@@ -30,7 +30,8 @@ private:
     double m_lenght = 0.0;
     void updateBridge();
     void updatePixmap();
-
+    const QStringList names;
+    const QStringList pixmaps;
     // QWidget interface
 protected:
     void resizeEvent(QResizeEvent* event) override;
