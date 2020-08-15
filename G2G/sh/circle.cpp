@@ -5,7 +5,6 @@
 #include "circle.h"
 #include "constructor.h"
 #include "sh.h"
-
 #include <QGraphicsScene>
 #include <QGraphicsSceneMouseEvent>
 #include <QPainter>
