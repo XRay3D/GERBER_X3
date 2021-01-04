@@ -29,7 +29,7 @@ GCUtils::GCUtils(const GCodeParams& gcp)
 
 QString GCUtils::getLastDir()
 {
-    if (GlobalSettings::gcSameFolder())
+    if (AppSettings::gcSameFolder())
         lastDir = QFileInfo(App::project()->name()).absolutePath();
     else if (lastDir.isEmpty()) {
         QSettings settings;
@@ -44,7 +44,7 @@ QString GCUtils::getLastDir()
 
 void GCUtils::setLastDir(QString value)
 {
-    if (GlobalSettings::gcSameFolder())
+    if (AppSettings::gcSameFolder())
         return;
     value = QFileInfo(value).absolutePath();
     if (lastDir != value) {
