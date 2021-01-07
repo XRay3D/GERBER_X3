@@ -56,6 +56,7 @@ INCLUDEPATH += ../project
 INCLUDEPATH += ../tooldatabase
 
 SOURCES += \
+    bridgeitem.cpp \
     componentitem.cpp \
     datapathitem.cpp \
     datasoliditem.cpp \
@@ -65,8 +66,10 @@ SOURCES += \
     gcpathitem.cpp \
     graphicsitem.cpp \
     itemgroup.cpp \
+    thermalpreviewitem.cpp
 
 HEADERS += \
+    bridgeitem.h \
     componentitem.h \
     datapathitem.h \
     datasoliditem.h \
@@ -76,3 +79,4 @@ HEADERS += \
     gcpathitem.h \
     graphicsitem.h \
     itemgroup.h \
+    thermalpreviewitem.h
