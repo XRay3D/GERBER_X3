@@ -15,7 +15,7 @@
 
 #include "extypes.h"
 
-#include "interfaces/fileplugin.h"
+#include "interfaces/pluginfile.h"
 
 class FileInterface;
 
