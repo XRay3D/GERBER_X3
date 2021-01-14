@@ -28,7 +28,7 @@ public:
     int type() const override;
 
     SettingsTab createSettingsTab(QWidget* parent) override;
-    std::shared_ptr<FileInterface> createFile() override;
+    FileInterface* createFile() override;
     QJsonObject info() const override;
     void createMainMenu(QMenu& menu, FileTreeView* tv) override;
 
