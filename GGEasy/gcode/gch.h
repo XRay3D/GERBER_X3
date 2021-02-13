@@ -12,6 +12,7 @@
 *                                                                              *
 *******************************************************************************/
 #pragma once
+
 #include <QSyntaxHighlighter>
 
 class QTextDocument;
