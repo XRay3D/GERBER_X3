@@ -12,8 +12,11 @@
 *                                                                              *
 *******************************************************************************/
 #pragma once
+
 #include "gccreator.h"
+
 namespace GCode {
+
 class RasterCreator : public Creator {
 public:
     RasterCreator();
@@ -37,4 +40,5 @@ private:
 
     IntRect rect;
 };
+
 }
