@@ -69,14 +69,13 @@ add_library(gerber SHARED
     mathparser.h
     )
 
-
 target_link_libraries(gerber PRIVATE
     clipper
     common
     filetree
     gi
     graphicsview
-    thermal
+#    thermal
     tooldatabase
     Qt${QT_VERSION_MAJOR}::Concurrent
     Qt${QT_VERSION_MAJOR}::Core
