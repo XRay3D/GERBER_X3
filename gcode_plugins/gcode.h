@@ -10,14 +10,14 @@
 *******************************************************************************/
 #pragma once
 
-#include "gccreator.h"
-#include "gcfile.h"
-#include "gch.h"
-#include "gcnode.h"
-#include "gcplugin.h"
-#include "gctypes.h"
-#include "gcutils.h"
-#include "voroni/gcvoronoi.h"
+#include "gc_creator.h"
+#include "gc_file.h"
+#include "gc_h.h"
+#include "gc_node.h"
+#include "gc_plugin.h"
+#include "gc_types.h"
+#include "gc_utils.h"
+#include "voroni/gc_voronoi.h"
 #include "voroni/jc_voronoi.h"
 
 //#include "gchatching.h"
