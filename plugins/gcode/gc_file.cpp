@@ -3,10 +3,10 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
  * Version   :  na                                                              *
- * Date      :  11 November 2021                                                *
+ * Date      :  03 October 2022                                                 *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2022                                          *
- * License:                                                                     *
+ * License   :                                                                  *
  * Use, modification & distribution is subject to Boost Software License Ver 1. *
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  ********************************************************************************/
@@ -67,11 +67,11 @@ void calcArcs(Path path) {
     //        //                App::graphicsView()->scene()->addLine(line, QPen(QColor(0, 255, 0), 0.0));
     //        if (normals.size()) {
     //            QPointF intersectionPoint;
-    //#if (QT_VERSION >= QT_VERSION_CHECK(6, 0, 0))
+    // #if (QT_VERSION >= QT_VERSION_CHECK(6, 0, 0))
     //            normals.back().intersects(line, &intersectionPoint);
-    //#else
+    // #else
     //            normals.back().intersect(line, &intersectionPoint);
-    //#endif
+    // #endif
     //            if (polyOfCenters.size() && QLineF(polyOfCenters.back(), intersectionPoint).length() < centerError) {
     //                center += intersectionPoint;
     //                addPoint(intersectionPoint, Qt::darkGray);
