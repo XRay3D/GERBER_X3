@@ -11,7 +11,7 @@ BuildDirectory: /home/x-ray/projects/qt/GERBER_X3/third_party/ctre-build
 CostDataFile: 
 
 # Site is something like machine.domain, i.e. pragmatic.crd
-Site: comp-ryzen-5
+Site: 9-3395d5
 
 # Build name is osname-revision-compiler, i.e. Linux-2.4.2-2smp-c++
 BuildName: Linux-g++
@@ -63,8 +63,8 @@ UpdateOptions:
 UpdateType: git
 
 # Compiler info
-Compiler: /usr/bin/g++
-CompilerVersion: 14.2.1
+Compiler: /opt/gcc-15/bin/g++
+CompilerVersion: 15.2.0
 
 # Dynamic analysis (MemCheck)
 PurifyCommand: 

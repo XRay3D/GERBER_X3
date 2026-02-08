@@ -69,16 +69,29 @@ set(FETCHCONTENT_BASE_DIR ${CMAKE_CURRENT_LIST_DIR}/third_party)
 
 FetchContent_Declare(
   pfr
-  # GIT_REPOSITORY https://github.com/boostorg/pfr.git
   GIT_REPOSITORY https://github.com/apolukhin/pfr_non_boost.git
   GIT_TAG master)
 FetchContent_Declare(
   ctre
   GIT_REPOSITORY
-    "https://github.com/hanickadot/compile-time-regular-expressions.git"
+    https://github.com/hanickadot/compile-time-regular-expressions.git
   GIT_TAG main)
-FetchContent_MakeAvailable(pfr)
-FetchContent_MakeAvailable(ctre)
+FetchContent_MakeAvailable(pfr ctre)
+
+#[[
+add_custom_command(
+      OUTPUT ${CMAKE_BINARY_DIR}/rust_bindings.h
+      COMMAND ${CBINDGEN} --config ${rust_component_SOURCE_DIR}/cbindgen.toml
+              --crate myrustlib --output ${CMAKE_BINARY_DIR}/rust_bindings.h
+      DEPENDS ${rust_component_SOURCE_DIR}/src/lib.rs
+      COMMENT "Generating C bindings for Rust library..."
+  )
+
+  add_custom_target(generate_bindings
+      DEPENDS ${CMAKE_BINARY_DIR}/rust_bindings.h
+  )
+  add_dependencies(rust_lib_target generate_bindings)
+]]
 
 #[[FIND CGAL
 find_package(CGAL)
@@ -107,20 +120,7 @@ endif()
 
 # add_library(Qt INTERFACE) target_precompile_headers(Qt INTERFACE qt_pch.h)
 
-include_directories(
-  ggeasy
-  plugins/file
-  plugins/gcode
-  plugins/shape
-  static_libs/clipper
-  static_libs/common
-  static_libs/filetree
-  static_libs/gi
-  static_libs/graphicsview
-  static_libs/tooldatabase
-  third_party/clipper2/CPP/Clipper2Lib/include #
-  third_party/pfr-src/include
-  third_party/ctre-src/single-header)
+include_directories(ggeasy)
 
 # add_library(std MODULE) target_sources(std PUBLIC FILE_SET all_my_modules TYPE
 # CXX_MODULES FILES static_libs / common / std.cppm)

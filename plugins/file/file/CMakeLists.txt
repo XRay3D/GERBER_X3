@@ -42,4 +42,3 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 
 
 
-#target_compile_definitions(excellon PRIVATE EXCELLON_LIBRARY)

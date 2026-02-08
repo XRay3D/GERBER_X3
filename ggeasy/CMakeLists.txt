@@ -48,9 +48,9 @@ if(6 GREATER_EQUAL 6)
     REQUIRED)
 endif()
 
-# if(6 GREATER_EQUAL 6) qt6_add_resources(RESOURCES
-# ${QRC_FILES}) else() set(Qt5Core_RCC_EXECUTABLE /usr/share/qt5/bin/rcc)
-# qt5_add_resources(RESOURCES ${QRC_FILES}) endif()
+# if(6 GREATER_EQUAL 6) qt6_add_resources(RESOURCES ${QRC_FILES}) else()
+# set(Qt5Core_RCC_EXECUTABLE /usr/share/qt5/bin/rcc) qt5_add_resources(RESOURCES
+# ${QRC_FILES}) endif()
 
 set(PROJECT_SOURCES ${APP_ICON_RESOURCE_WINDOWS} ${HEADERS} ${QRC_FILES}
                     ${RESOURCES} ${SOURCES} ${UIS})
@@ -83,7 +83,10 @@ target_link_libraries(
           shape
           tooldatabase
           Qt6::PrintSupport
-          Qt6::Widgets)
+          Qt6::Widgets
+          $<$<CXX_COMPILER_ID:GNU>:
+          stdc++exp
+          >)
 
 if(EXISTS XrStyle)
   target_link_libraries(${PROJECT_NAME} PRIVATE XrStyle)
@@ -97,9 +100,9 @@ else()
 endif()
 ]]
 
-if(6 GREATER_EQUAL 6)
-  target_link_libraries(${PROJECT_NAME} PRIVATE Qt6::OpenGLWidgets)
-endif()
+# target_link_libraries(${PROJECT_NAME} PRIVATE Qt6::OpenGLWidgets)
+
+target_include_directories(${PROJECT_NAME} PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 
 set_target_properties(
   ${PROJECT_NAME}

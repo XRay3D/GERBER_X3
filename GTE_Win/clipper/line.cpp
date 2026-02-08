@@ -58,8 +58,8 @@
 //     const double angleR = angle * two_pi / 360.0;
 //     const double l = length();
 
-//    const double dx = qCos(angleR) * l;
-//    const double dy = -qSin(angleR) * l;
+//    const double dx = std::cos(angleR) * l;
+//    const double dy = -std::sin(angleR) * l;
 
 //    pt2.X = pt1.X + dx;
 //    pt2.Y = pt1.Y + dy;
@@ -68,7 +68,7 @@
 // IntLine IntLine::fromPolar(double length, double angle)
 //{
 //     const double angleR = angle * two_pi / 360.0;
-//     return IntLine(0, 0, qCos(angleR) * length, -qSin(angleR) * length);
+//     return IntLine(0, 0, std::cos(angleR) * length, -std::sin(angleR) * length);
 // }
 
 // IntLine IntLine::unitVector() const

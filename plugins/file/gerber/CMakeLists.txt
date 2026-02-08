@@ -37,9 +37,11 @@ add_library(${PROJECT_NAME} SHARED ${PROJECT_SOURCES})
 target_link_libraries(
   ${PROJECT_NAME}
   PRIVATE clipper
+          cavalier_contours
           common
           filetree
           gi
+          ctre
           graphicsview
           tooldatabase
           file_plugins

@@ -162,9 +162,9 @@ Result MathParser::processFunction(QString func, Result r) {
     };
     switch(QString("sin,cos,tan").split(',').indexOf(func)) {
     case sin:
-        return Result(qSin(r.acc), r.rest);
+        return Result(std::sin(r.acc), r.rest);
     case cos:
-        return Result(qCos(r.acc), r.rest);
+        return Result(std::cos(r.acc), r.rest);
     case tan:
         return Result(qTan(r.acc), r.rest);
     default:

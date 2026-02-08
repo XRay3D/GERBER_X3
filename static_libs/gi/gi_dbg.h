@@ -19,7 +19,8 @@ class Debug : public Item {
 public:
     Debug(const Paths& paths, const QPen& = {Qt::white, 1.0});
     Debug(const Path& path, const QPen& = {Qt::white, 1.0});
-    Debug(const QPainterPath& path, const QPen& = {Qt::white, 1.0});
+    Debug(const QPainterPath& path, const QColor& color = Qt::white, double width = 0.0);
+    Debug(const QPainterPath& path, const QPen& pen);
     ~Debug() override = default;
     QRectF boundingRect() const override;
     void paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* widget) override;

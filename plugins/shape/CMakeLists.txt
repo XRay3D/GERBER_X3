@@ -21,7 +21,7 @@ add_library(${PROJECT_NAME} STATIC ${HEADERS} ${SOURCES} # ${UIS}
 
 link_directories(${CMAKE_SOURCE_DIR}/libs${PATHS})
 
-target_link_libraries(${PROJECT_NAME} PRIVATE Qt6::Widgets)
+target_link_libraries(${PROJECT_NAME} PRIVATE gi Qt6::Widgets)
 
 if(Enable_Circle)
   add_subdirectory(circle)
@@ -42,3 +42,5 @@ endif()
 if(Enable_Text)
   add_subdirectory(text)
 endif()
+
+target_include_directories(${PROJECT_NAME} PUBLIC ${CMAKE_CURRENT_LIST_DIR})
