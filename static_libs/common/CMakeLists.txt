@@ -22,7 +22,7 @@ find_package(
 file(GLOB HEADERS *.h)
 file(GLOB SOURCES *.cpp)
 
-add_library(common STATIC ${HEADERS} ${SOURCES})
+add_library(${PROJECT_NAME} STATIC ${HEADERS} ${SOURCES})
 # target_precompile_headers(${PROJECT_NAME} PUBLIC ${HEADERS})
 
 if(${CMAKE_HOST_SYSTEM_NAME} STREQUAL Linux)
@@ -32,12 +32,15 @@ else()
 endif()
 
 target_link_libraries(
-  common
-  PRIVATE filetree shape gi graphicsview Qt6::Widgets
-  PUBLIC #[[tbb12]] ${EXECUTION} Qt6::Qml)
+  ${PROJECT_NAME}
+  PUBLIC tooldatabase
+         filetree
+         shape
+         gi
+         graphicsview
+         Qt6::Widgets
+         #[[tbb12]]
+         ${EXECUTION}
+         Qt6::Qml)
 
-# add_subdirectory(doublespinbox)
-
-# add_module_library(QT qt.cpp)
-
-# target_compile_definitions(common PRIVATE COMMON_LIBRARY)
+target_include_directories(${PROJECT_NAME} PUBLIC ${CMAKE_CURRENT_LIST_DIR})

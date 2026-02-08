@@ -80,6 +80,7 @@ public:
     void colorChanged();
 
     explicit Item(AbstractFile* file = nullptr);
+    explicit Item(const QPainterPath& shape, AbstractFile* file = nullptr);
     ~Item() override = default;
 
     bool isEditable() const;

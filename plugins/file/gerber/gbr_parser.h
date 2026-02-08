@@ -13,6 +13,7 @@
 #include "gbr_attributes.h"
 #include "gbr_types.h"
 #include "gbrcomp_onent.h"
+#include "my_cavalier_contours.h"
 
 class AbstractFilePlugin;
 
@@ -64,6 +65,7 @@ protected:
 
     QStack<WorkingType> abSrIdStack_;
 
+    CC::Path path;
     Path path_;
     State state_;
     QString currentGerbLine_;

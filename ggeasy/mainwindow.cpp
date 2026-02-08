@@ -186,7 +186,6 @@ void MainWindow::messageHandler(QtMsgType type, const QStringList& context, cons
     ui.loggingTextBrowser->append(u"%1: %2 '%3'"_s.arg(file, context[Line], context[Function].split('(').front()));
     ui.loggingTextBrowser->setTextColor(color[type]);
     ui.loggingTextBrowser->append(message);
-    ui.loggingTextBrowser->append("");
     ui.loggingTextBrowser->moveCursor(QTextCursor::MoveOperation::End);
 }
 
@@ -232,6 +231,8 @@ void MainWindow::fileError(const QString& fileName, const QString& error) {
 }
 
 void MainWindow::fileProgress(const QString& fileName, int max, int value) {
+    return; // FIIXME
+    qCritical() << fileName << max << value;
     if(max && !value) {
         QProgressDialog* pd = new QProgressDialog{this};
         pd->setCancelButton(nullptr);

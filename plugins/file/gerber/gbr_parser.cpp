@@ -15,6 +15,7 @@
 #include "gbr_attraperfunction.h"
 #include "gbr_attrfilefunction.h"
 #include "gbr_file.h"
+#include "gi_dbg.h"
 #include "myclipper.h"
 #include "utils.h"
 #include <QElapsedTimer>
@@ -118,7 +119,8 @@ void Parser::parseLines(const QString& gerberLines, const QString& fileName) {
                 if(parseLoadName(gerberLine)) continue;
                 if(dummy(gerberLine)) continue;
                 [[fallthrough]];
-            case 'D': [[fallthrough]];
+            case 'D':
+                [[fallthrough]];
             case 'G':
                 if(parseDCode(gerberLine)) continue;
                 if(parseGCode(gerberLine)) continue;
@@ -126,7 +128,8 @@ void Parser::parseLines(const QString& gerberLines, const QString& fileName) {
             case 'M':
                 if(parseEndOfFile(gerberLine)) continue;
                 [[fallthrough]];
-            case 'X': [[fallthrough]];
+            case 'X':
+                [[fallthrough]];
             case 'Y':
             default:
                 if(parseLineInterpolation(gerberLine)) continue;
@@ -146,7 +149,7 @@ void Parser::parseLines(const QString& gerberLines, const QString& fileName) {
             delete file;
             file = nullptr;
         } else {
-
+            CC::Path path_;
             if((attFile.function_ && attFile.function_->side_() == Attr::AbstrFileFunc::Side::Bot)
                 || file->shortName().contains("bot", Qt::CaseInsensitive)
                 || (file->shortName().contains(".gb", Qt::CaseInsensitive) && !file->shortName().endsWith(".gbr", Qt::CaseInsensitive)))
@@ -194,6 +197,7 @@ mvector<QString> Parser::cleanAndFormatFile(QString data) {
 
     State state = Data;
     QString lastLine;
+    CC::Path path_;
 
     auto gerberLinesAppend = [&gerberLines, &lastLine](State& state, const QString& val) -> void {
         switch(state) {
@@ -427,26 +431,13 @@ void Parser::addFlash() {
     int type = GrObject::FlStamp;
 
     switch(ap->type()) {
-    case Circle:
-        type |= GrObject::Circle;
-        break;
-    case Rectangle:
-        type |= GrObject::Rect;
-        break;
-    case Obround:
-        type |= GrObject::Elipse;
-        break;
-    case Polygon:
-        type |= GrObject::Polygon;
-        break;
-    case Macro:
-        type |= GrObject::Composite;
-        break;
-    case Block:
-        type |= GrObject::Composite;
-        break;
-    default:
-        break;
+    case Circle: type |= GrObject::Circle; break;
+    case Rectangle: type |= GrObject::Rect; break;
+    case Obround: type |= GrObject::Elipse; break;
+    case Polygon: type |= GrObject::Polygon; break;
+    case Macro: type |= GrObject::Composite; break;
+    case Block: type |= GrObject::Composite; break;
+    default: break;
     }
 
     switch(abSrIdStack_.top().workingType) {
@@ -491,6 +482,7 @@ void Parser::reset() {
     currentGerbLine_.clear();
     goId_ = 0;
     path_.clear();
+    path.clear();
     state_ = State(file);
     stepRepeat_.reset();
     refDes.clear();
@@ -501,6 +493,9 @@ void Parser::resetStep() {
     currentGerbLine_.clear();
     path_.clear();
     path_.push_back(state_.curPos());
+
+    path.clear();
+    path.push_back(~state_.curPos());
 }
 
 Point Parser::parsePosition(const QString& xyStr) {
@@ -530,22 +525,27 @@ Point Parser::parsePosition(const QString& xyStr) {
 }
 
 Paths Parser::createLine() {
-    if(file->apertures_.contains(state_.aperture()) && file->apertures_[state_.aperture()].get())
-        file->apertures_[state_.aperture()].get()->setUsed();
-    Paths solution;
-    if(!file->apertures_.contains(state_.aperture())) {
+
+    auto ap = file->apertures_.find(state_.aperture());
+
+    if(ap != file->apertures_.end())
+        ap->second->setUsed();
+    else {
         QString str;
         for(const auto& [ap, apPtr]: file->apertures_)
             str += QString::number(ap) + ", ";
         throw Exception{GbrObj::tr("Aperture %1 not found! Available %2").arg(state_.aperture()).arg(str)};
     }
+    auto& aperture = ap->second;
 
-    if(file->apertures_[state_.aperture()]->type() == Rectangle) {
+    Paths solution;
+
+    if(aperture->type() == Rectangle) {
         if(Settings::wireMinkowskiSum()) {
-            solution = Clipper2Lib::MinkowskiSum(file->apertures_[state_.aperture()]->draw(State{file}).front(), path_, {});
+            solution = Clipper2Lib::MinkowskiSum(aperture->draw(State{file}).front(), path_, {});
             std::ranges::for_each(std::views::join(solution), &SetZs);
         } else {
-            auto rect = std::static_pointer_cast<ApRectangle>(file->apertures_[state_.aperture()]);
+            auto rect = std::static_pointer_cast<ApRectangle>(aperture);
             if(!qFuzzyCompare(rect->width_, rect->height_)) // only square Aperture
                 throw Exception{GbrObj::tr("Aperture D%1 (%2) not supported!\n"
                                            "Only square Aperture or use Minkowski Sum")
@@ -560,7 +560,7 @@ Paths Parser::createLine() {
         if(state_.imgPolarity() == Negative)
             ReversePaths(solution);
     } else {
-        double size = file->apertures_[state_.aperture()]->size() * uScale * state_.scaling();
+        double size = aperture->size() * uScale * state_.scaling();
         if(qFuzzyIsNull(size))
             return {};
 
@@ -569,28 +569,32 @@ Paths Parser::createLine() {
         if(Settings::wireMinkowskiSum())
             solution = Clipper2Lib::MinkowskiSum(CirclePath(size), path_, {});
         else {
-            // if(path_.front() != path_.back())
             solution = Inflate({path_}, size, JoinType::Round, EndType::Round, 2.0, uScale / 1000);
-            // else {
-            //     Clipper clipper;
-            //     clipper.AddSubject(
-            //         Inflate({path_}, +size, JoinType::Round, EndType::Polygon, 2.0, uScale / 1000));
-            //     clipper.AddClip(
-            //         Inflate({path_}, -size, JoinType::Round, EndType::Polygon, 2.0, uScale / 1000));
-            //     clipper.Execute(CT::Difference, FR::NonZero, solution);
-            // }
         }
 
-        //        ClipperOffset offset;
-        //        offset.AddPath(path_, JoinType::Round, EndType::Round);
-        //        solution = offset.Execute(size);
-        if(state_.imgPolarity() == Negative)
-            ReversePaths(solution);
+        // if(path.size() == 2 /*|| path.front() == path.back()*/)
+
+        new Gi::Debug{path};
+        CC::Paths solution2;
+        solution2 = CC::Inflate(path, +aperture->size());
+        new Gi::Debug{solution2, Qt::green};
+        solution2 = CC::Inflate(path, -aperture->size());
+        new Gi::Debug{solution2, Qt::red};
+
+        if(state_.imgPolarity() == Negative) ReversePaths(solution);
     }
     return solution;
 }
 
 Paths Parser::createPolygon() {
+    if(path.area() > 0.0) {
+        if(state_.imgPolarity() == Negative)
+            path.invert_direction();
+    } else {
+        if(state_.imgPolarity() == Positive)
+            path.invert_direction();
+    }
+
     if(Area(path_) > 0.0) {
         if(state_.imgPolarity() == Negative)
             ReversePath(path_);
@@ -971,6 +975,29 @@ bool Parser::parseCircularInterpolation(const QString& gLine) {
         if(arcPath.size()) arcPath.back() = state_.curPos();
         else arcPath.emplace_back(state_.curPos());
         // SetZ(arcPath.back(), center);
+
+        {
+            // Вычисляем угол охвата дуги
+            double sweepAngleRad = stop /*endAngleRad*/ - start /*startAngleRad*/;
+
+            // Нормализуем угол охвата в диапазон (-2π, 2π)
+            if(sweepAngleRad > M_PI) {
+                sweepAngleRad -= 2 * M_PI;
+            } else if(sweepAngleRad < -M_PI) {
+                sweepAngleRad += 2 * M_PI;
+            }
+
+            // Вычисляем bulge по формуле: bulge = tan(угол_охвата / 4)
+            double bulge = std::tan(std::abs(sweepAngleRad) / 4.0);
+
+            // Знак bulge указывает направление:
+            // положительный - против часовой стрелки
+            // отрицательный - по часовой стрелке
+            if(sweepAngleRad < 0) bulge = -bulge;
+            path.back().setBulge(bulge);
+            path.push_back(~state_.curPos());
+        }
+
         return arcPath;
     };
 
@@ -1206,6 +1233,7 @@ bool Parser::parseLineInterpolation(const QString& gLine) {
         case D01: // перемещение в указанную точку x-y с открытым затвором засветки
             state_.setDCode(dcode);
             path_.push_back(state_.curPos());
+            path.push_back(~state_.curPos());
             break;
         case D02: // перемещение в указанную точку x-y с закрытым затвором засветки
             addPath();

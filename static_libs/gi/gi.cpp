@@ -49,6 +49,9 @@ Item::Item(AbstractFile* file)
     //    qDebug("rotationChanged"); });
 }
 
+Item::Item(const QPainterPath& shape, AbstractFile* file): boundingRect_{shape.boundingRect()}, file_{file}, shape_{shape} {
+}
+
 bool Item::isEditable() const { return QGraphicsItem::flags() & ItemIsMovable; }
 
 void Item::setEditable(bool fl) {

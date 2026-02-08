@@ -47,7 +47,7 @@ bool MainWindow::debug() {
 
         if(0) {
             QDir dir{
-                R"(C:\Users\bakiev\Junk_Yard\SFT\CAM\CopperCAM)"
+                R"(/home/x-ray/Nextcloud/SRC/parse_gerber_x3/doc/Gerber_File_Format_Examples 20210409)"
                 // "C:/Users/X-Ray/Documents/3018/CNC"
                 // "D:/Gerber Test Files/CopperCAM/"
                 // "E:/PRO/Новая папка/en.stm32f 746g-disco_gerber/gerber_B01"
@@ -59,22 +59,27 @@ bool MainWindow::debug() {
             for(auto&& str: dir.entryList({"*.gbr"}, QDir::Files)) {
                 str = dir.path() % '/' % str;
                 QTimer::singleShot(time += delay, [this, str] { loadFile(str); });
-                break;
+                // break;
             }
-            QTimer::singleShot(time += delay * 5, this, [] { App::grView().fitInView(App::grView().scene()->itemsBoundingRect()); });
+            QTimer::singleShot(time += 10000, this, [this] { selectAll(); });
+            QTimer::singleShot(time += 11000, this, [] { App::grView().zoomFit(); });
+            // QTimer::singleShot(time += delay * 5, this, [] { App::grView().fitInView(App::grView().scene()->itemsBoundingRect()); });
         }
         // file:///C:/Users/X-Ray/YandexDisk/Табуретка2/Фрагмент3_1.dxf
         // file:///C:/Users/X-Ray/YandexDisk/Табуретка2/Фрагмент3_2.dxf
 
-        if(0) {
+        if(1) {
 
             for(auto* file: {
+                    R"(/home/x-ray/Nextcloud/SRC/parse_gerber_x3/doc/Gerber_File_Format_Examples 20210409/sample_macro_X1.gbr)",
+                    R"(/home/x-ray/Nextcloud/SRC/parse_gerber_x3/doc/Gerber_File_Format_Examples 20210409/4-11-6_Block_with_different_orientations.gbr)",
                     R"(/home/x-ray/Загрузки/gerber1.gbr)",
                     R"(C:\Users\bakiev\Downloads\gerber1.gbr)",
                     R"(E:\YandexDisk\G2G\RefUcamco Gerber\20191107_ciaa_acc\ciaa_acc/ciaa_acc-F_Mask.gbr)"}) {
                 if(!QFileInfo::exists(file)) continue;
                 QTimer::singleShot(time += delay, this, [this, file] { loadFile(file); });
-                QTimer::singleShot(time += delay * 5, this, [] { App::grView().fitInView(App::grView().scene()->itemsBoundingRect()); });
+                // QTimer::singleShot(time += delay * 5, this, [] { App::grView().fitInView(App::grView().scene()->itemsBoundingRect()); });
+                break;
             }
         }
 

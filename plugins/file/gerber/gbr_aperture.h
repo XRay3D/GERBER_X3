@@ -37,6 +37,8 @@ class ApObround;
 class ApPolygon;
 class ApRectangle;
 
+using vAperture = std::variant<ApBlock, ApCircle, ApMacro, ApObround, ApPolygon, ApRectangle>;
+
 class AbstractAperture {
     Q_DISABLE_COPY(AbstractAperture)
     friend QDataStream& operator<<(QDataStream& stream, const std::shared_ptr<AbstractAperture>& aperture);
@@ -69,6 +71,8 @@ protected:
     double minSize_{};
     const File* file_;
     Paths paths_;
+    CC::Paths paths;
+
     bool isFlashed_{};
     bool isUsed_{};
 

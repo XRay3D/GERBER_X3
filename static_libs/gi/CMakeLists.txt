@@ -17,9 +17,7 @@ file(GLOB SOURCES *.cpp)
 
 add_library(${PROJECT_NAME} STATIC ${HEADERS} ${SOURCES})
 
-# target_precompile_headers(${PROJECT_NAME} PUBLIC ${HEADERS})
+target_link_libraries(${PROJECT_NAME} PUBLIC graphicsview gcode clipper common
+                                             Qt6::Widgets)
 
-target_link_libraries(${PROJECT_NAME} PRIVATE gcode clipper
-                                              Qt6::Widgets)
-
-# target_compile_definitions(gi PRIVATE GI_LIBRARY)
+target_include_directories(${PROJECT_NAME} PUBLIC ${CMAKE_CURRENT_LIST_DIR})

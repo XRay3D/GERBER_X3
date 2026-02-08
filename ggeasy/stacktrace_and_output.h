@@ -5,9 +5,11 @@
 #include <QDebug>
 #include <app.h>
 #include <csignal>
+#include <fstream>
+#include <iostream>
 #include <string>
 
-#if __cpp_lib_stacktrace_
+#if __cpp_lib_stacktrace
 #include <QMessageLogContext>
 #include <stacktrace>
 #define STACKTRACE std::to_string(std::stacktrace::current())
@@ -102,6 +104,14 @@ inline void death_signal(int signum) { // обработка Segfault
     };
 
     std::string str{STACKTRACE};
+
+    { // NOTE save
+        std::ofstream ostrm{
+            QDateTime::currentDateTime().toString().replace(u':', u'_').toStdString() + "_crash.log",
+            std::ios::binary};
+        ostrm << SIG() << '\n';
+        ostrm << str;
+    }
 
     // str = std::regex_replace(str, std::regex(R"(C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\VC\\Tools\\MSVC\\14.40.33807\\include\\)"), "Sys ==> ");
     // str = std::regex_replace(str, std::regex(R"(C:\\Users\\bakiev\\Nextcloud\\IKSU_3000_AUTO\\IKSU_3000_HANDLE\\)"), "XR ==> ");

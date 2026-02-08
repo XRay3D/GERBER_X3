@@ -12,6 +12,7 @@
 
 #include "datastream.h"
 #include "md5.h"
+#include "my_cavalier_contours.h"
 #include "plugintypes.h"
 
 #include <QDebug>

@@ -102,7 +102,7 @@ void AbstractAperture::transform(Path& poligon, const State& state) {
         if(state.rotating() != 0.0 || state.scaling() != 1.0) {
             const double tmpAangle = qDegreesToRadians(state.rotating() - Angle(IntPoint(), pt));
             const double length = Length(IntPoint(), pt) * state.scaling();
-            pt = IntPoint(static_cast<cInt>(qCos(tmpAangle) * length), static_cast<cInt>(qSin(tmpAangle) * length));
+            pt = IntPoint(static_cast<cInt>(std::cos(tmpAangle) * length), static_cast<cInt>(std::sin(tmpAangle) * length));
         }
     }
 
@@ -236,8 +236,8 @@ void ApPolygon::draw() {
     const double diam = this->m_diam * uScale;
     for(int i = 0; i < m_verticesCount; ++i)
         poligon.push_back(IntPoint(
-            static_cast<cInt>(qCos(qDegreesToRadians(step * i)) * diam * 0.5),
-            static_cast<cInt>(qSin(qDegreesToRadians(step * i)) * diam * 0.5)));
+            static_cast<cInt>(std::cos(qDegreesToRadians(step * i)) * diam * 0.5),
+            static_cast<cInt>(std::sin(qDegreesToRadians(step * i)) * diam * 0.5)));
     if(m_rotation > 0.1)
         RotatePath(poligon, m_rotation);
     m_paths.push_back(poligon);
@@ -518,8 +518,8 @@ Path ApMacro::drawOutlineRegularPolygon(const QList<double>& mod) {
     Path polygon;
     for(int j = 0; j < num; ++j)
         polygon.push_back(IntPoint(
-            static_cast<cInt>(qCos(qDegreesToRadians(j * 360.0 / num)) * diameter),
-            static_cast<cInt>(qSin(qDegreesToRadians(j * 360.0 / num)) * diameter)));
+            static_cast<cInt>(std::cos(qDegreesToRadians(j * 360.0 / num)) * diameter),
+            static_cast<cInt>(std::sin(qDegreesToRadians(j * 360.0 / num)) * diameter)));
 
     if(mod.size() > RotationAngle && mod[RotationAngle] != 0.0)
         RotatePath(polygon, mod[RotationAngle]);

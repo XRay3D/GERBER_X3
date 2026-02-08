@@ -10,6 +10,7 @@
  *******************************************************************************/
 #include "gbr_aperture.h"
 #include "gbr_file.h"
+#include "gi_dbg.h"
 
 #include <QDebug>
 #include <QLineF>
@@ -28,30 +29,17 @@ QDataStream& operator>>(QDataStream& stream, std::shared_ptr<AbstractAperture>& 
     int type;
     stream >> type;
     switch(type) {
-    case Circle:
-        aperture = std::make_shared<ApCircle>(stream, File::crutch);
-        break;
-    case Rectangle:
-        aperture = std::make_shared<ApRectangle>(stream, File::crutch);
-        break;
-    case Obround:
-        aperture = std::make_shared<ApObround>(stream, File::crutch);
-        break;
-    case Polygon:
-        aperture = std::make_shared<ApPolygon>(stream, File::crutch);
-        break;
-    case Macro:
-        aperture = std::make_shared<ApMacro>(stream, File::crutch);
-        break;
-    case Block:
-        aperture = std::make_shared<ApBlock>(stream, File::crutch);
-        break;
+    case Circle: aperture = std::make_shared<ApCircle>(stream, File::crutch); break;
+    case Rectangle: aperture = std::make_shared<ApRectangle>(stream, File::crutch); break;
+    case Obround: aperture = std::make_shared<ApObround>(stream, File::crutch); break;
+    case Polygon: aperture = std::make_shared<ApPolygon>(stream, File::crutch); break;
+    case Macro: aperture = std::make_shared<ApMacro>(stream, File::crutch); break;
+    case Block: aperture = std::make_shared<ApBlock>(stream, File::crutch); break;
     }
     return stream;
 }
 
-AbstractAperture::AbstractAperture(const File* file)
-    : file_{file} { }
+AbstractAperture::AbstractAperture(const File* file): file_{file} { }
 
 Paths AbstractAperture::draw(const State& state, bool notApBlock) {
     if(state.dCode() == D03 && state.imgPolarity() == Positive && notApBlock)
@@ -150,6 +138,8 @@ void ApCircle::write(QDataStream& stream) const {
 
 void ApCircle::draw() {
     paths_.emplace_back(CirclePath(diam_ * uScale));
+    paths.push_back(CC::CirclePath(diam_));
+    new Gi::Debug{paths};
     minSize_ = size_ = diam_;
 }
 
@@ -327,8 +317,8 @@ void ApPolygon::draw() {
     const double diam = diam_ * uScale;
     for(int i = 0; i < verticesCount_; ++i)
         polygon.emplace_back(Point(
-            static_cast</*Point::Type*/ int32_t>(qCos(qDegreesToRadians(step * i)) * diam * 0.5),
-            static_cast</*Point::Type*/ int32_t>(qSin(qDegreesToRadians(step * i)) * diam * 0.5)));
+            static_cast</*Point::Type*/ int32_t>(std::cos(qDegreesToRadians(step * i)) * diam * 0.5),
+            static_cast</*Point::Type*/ int32_t>(std::sin(qDegreesToRadians(step * i)) * diam * 0.5)));
     if(rotation_ > 0.1) RotatePath(polygon, rotation_);
     std::ranges::for_each(polygon, &SetZs);
     paths_.push_back(polygon);
@@ -376,6 +366,9 @@ void ApMacro::write(QDataStream& stream) const {
         size_);
 }
 
+CC::Path path;
+CC::Paths paths;
+
 void ApMacro::draw() {
     enum {
         Comment = 0,
@@ -390,6 +383,8 @@ void ApMacro::draw() {
 
     VarMap macroCoefficients{coefficients_};
     mvector<QPair<bool, Path>> items;
+    mvector<QPair<bool, CC::Path>> ccItems;
+
     try {
         //        for (int i = 0; i < modifiers_.size(); ++i) {
         //            QString var(modifiers_[i]);
@@ -398,11 +393,8 @@ void ApMacro::draw() {
         for(auto&& [name, value]: macroCoefficients)
             js.globalObject().setProperty(name, value);
         for(QString& var: modifiers_) {
-            if(var.at(0) == '0') // Skip Comment
-                continue;
-
+            if(var.at(0) == '0') continue; // Skip Comment
             mvector<double> mod;
-
             if(var.contains('=')) {
                 QList<QString> stringList = var.split('=');
                 stringList.last().replace(QChar('x'), '*', Qt::CaseInsensitive);
@@ -423,8 +415,7 @@ void ApMacro::draw() {
                 }
             }
 
-            if(mod.size() < 2)
-                continue;
+            if(mod.size() < 2) continue;
 
             const bool exposure = !qFuzzyIsNull(mod[1]);
             Path path;
@@ -462,6 +453,16 @@ void ApMacro::draw() {
                 ReversePath(path);
 
             items.emplace_back(exposure, path);
+
+            { // CC
+                const double area = Gerber::path.area();
+                if(area < 0 && exposure)
+                    Gerber::path.invert_direction();
+                else if(area > 0 && !exposure)
+                    Gerber::path.invert_direction();
+                // Gerber::paths.push_back(Gerber::path);
+                ccItems.emplace_back(exposure, Gerber::path);
+            }
         }
     } catch(...) {
         qWarning() << "Macro draw error";
@@ -469,9 +470,8 @@ void ApMacro::draw() {
     }
 
     if(items.size() > 1) {
-        Clipper clipper;
         for(size_t i{}; i < items.size();) {
-            clipper.Clear();
+            Clipper clipper;
             clipper.AddSubject(paths_);
             bool exp = items[i].first;
             while(i < items.size() && exp == items[i].first)
@@ -480,6 +480,19 @@ void ApMacro::draw() {
                 clipper.Execute(ClipType::Union, FillRule::NonZero, paths_);
             else
                 clipper.Execute(ClipType::Difference, FillRule::NonZero, paths_);
+        }
+        { // CC
+            for(size_t i{}; i < ccItems.size();) {
+                CC::Boolean clipper;
+                clipper.AddSubject(paths);
+                bool exp = ccItems[i].first;
+                while(i < ccItems.size() && exp == ccItems[i].first)
+                    clipper.AddClip(ccItems[i++].second);
+                if(exp)
+                    clipper.Execute(0u /*Or ClipType::Union*/, 0u /*FillRule::NonZero*/, paths);
+                else
+                    clipper.Execute(2u /*Not ClipType::Difference*/, 0u /*FillRule::NonZero*/, paths);
+            }
         }
     } else
         paths_.push_back(items.front().second);
@@ -512,10 +525,12 @@ Path ApMacro::drawCenterLine(const mvector<double>& mod) {
         static_cast</*Point::Type*/ int32_t>(mod[CenterY] * uScale));
 
     Path polygon = RectanglePath(mod[Width] * uScale, mod[Height] * uScale, center);
-
-    if(mod.size() > RotationAngle && mod[RotationAngle] != 0.0)
+    path = CC::RectanglePath(mod[Width], mod[Height], ~center);
+    if(mod.size() > RotationAngle && mod[RotationAngle] != 0.0) {
         RotatePath(polygon, mod[RotationAngle]);
-
+        CC::RotatePath(path, mod[RotationAngle]);
+    }
+    // new Gi::Debug{path};
     return polygon;
 }
 
@@ -532,14 +547,18 @@ Path ApMacro::drawCircle(const mvector<double>& mod) {
         static_cast</*Point::Type*/ int32_t>(mod[CenterY] * uScale));
 
     Path polygon = CirclePath(mod[Diameter] * uScale, center);
+    path = CC::CirclePath(mod[Diameter], ~center);
 
-    if(mod.size() > RotationAngle && mod[RotationAngle] != 0.0)
+    if(mod.size() > RotationAngle && mod[RotationAngle] != 0.0) {
         RotatePath(polygon, mod[RotationAngle]);
+        CC::RotatePath(path, mod[RotationAngle]);
+    }
+    // new Gi::Debug{path};
 
     return polygon;
 }
 
-void ApMacro::drawMoire(const mvector<double>& mod) {
+void ApMacro::drawMoire(const mvector<double>& mod) { // TODO CC
     enum {
         CenterX = 1,
         CenterY,
@@ -597,14 +616,21 @@ Path ApMacro::drawOutlineCustomPolygon(const mvector<double>& mod) {
     const size_t num = mod[NumberOfVertices];
 
     Path polygon;
-    for(size_t j{}; j < num; ++j)
+    path = CC::Path{};
+    path.reserve(num);
+    for(size_t j{}; j < num; ++j) {
         polygon.emplace_back(Point(
             static_cast</*Point::Type*/ int32_t>(mod[X + j * 2] * uScale),
             static_cast</*Point::Type*/ int32_t>(mod[Y + j * 2] * uScale)));
+        path.push_back({mod[X + j * 2], mod[Y + j * 2]});
+    }
     std::ranges::for_each(polygon, &SetZs);
-    if(mod.size() > (num * 2u + 3u) && mod.back() > 0)
-        RotatePath(polygon, mod.back());
 
+    if(mod.size() > (num * 2u + 3u) && mod.back() > 0) {
+        RotatePath(polygon, mod.back());
+        CC::RotatePath(path, mod.back());
+    }
+    // new Gi::Debug{path};
     return polygon;
 }
 
@@ -627,19 +653,25 @@ Path ApMacro::drawOutlineRegularPolygon(const mvector<double>& mod) {
         static_cast</*Point::Type*/ int32_t>(mod[CenterY] * uScale));
 
     Path polygon;
+    path = CC::Path{};
+    path.reserve(num);
     for(int j = 0; j < num; ++j) {
         auto angle = qDegreesToRadians(j * 360.0 / num);
         polygon.emplace_back(Point(
-            static_cast</*Point::Type*/ int32_t>(qCos(angle) * diameter),
-            static_cast</*Point::Type*/ int32_t>(qSin(angle) * diameter)));
+            static_cast</*Point::Type*/ int32_t>(std::cos(angle) * diameter),
+            static_cast</*Point::Type*/ int32_t>(std::sin(angle) * diameter)));
+        path.emplace_back({std::cos(angle) * diameter, std::sin(angle) * diameter});
     }
     std::ranges::for_each(polygon, &SetZs);
 
-    if(mod.size() > RotationAngle && mod[RotationAngle] != 0.0)
+    if(mod.size() > RotationAngle && mod[RotationAngle] != 0.0) {
         RotatePath(polygon, mod[RotationAngle]);
+        CC::RotatePath(path, mod[RotationAngle]);
+    }
 
     TranslatePath(polygon, center);
-
+    path.translate(~center);
+    // new Gi::Debug{path};
     return polygon;
 }
 
@@ -675,6 +707,17 @@ void ApMacro::drawThermal(const mvector<double>& mod) {
         clipper.Execute(ClipType::Difference, FillRule::NonZero, paths_);
     }
 
+    auto o = CC::CirclePath(outer);
+    auto i = CC::CirclePath(inner);
+    auto h = CC::RectanglePath(gap, outer), v = CC::RectanglePath(outer, gap);
+
+    new Gi::Debug{o};
+    new Gi::Debug{i};
+    new Gi::Debug{h};
+    new Gi::Debug{v};
+
+    CC::Boolean boolean;
+
     for(Path& path: paths_)
         TranslatePath(path, center);
 
@@ -704,12 +747,20 @@ Path ApMacro::drawVectorLine(const mvector<double>& mod) {
         static_cast</*Point::Type*/ int32_t>(0.5 * start.y + 0.5 * end.y));
 
     Path polygon = RectanglePath(distTo(start, end), mod[Width] * uScale);
+    path = CC::RectanglePath(distTo(start, end), mod[Width]);
+
     double angle = 180 - (angleTo(start, end) - 360); // FIXME ???
     RotatePath(polygon, angle);
+    RotatePath(path, angle);
     TranslatePath(polygon, center);
+    path.translate(~center);
 
-    if(mod.size() > RotationAngle && mod[RotationAngle] != 0.0)
+    if(mod.size() > RotationAngle && mod[RotationAngle] != 0.0) {
         RotatePath(polygon, mod[RotationAngle]);
+        RotatePath(path, angle);
+    }
+
+    new Gi::Debug{path};
 
     return polygon;
 }

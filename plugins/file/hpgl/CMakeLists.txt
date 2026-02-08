@@ -50,4 +50,3 @@ target_link_libraries(hpgl PRIVATE
     Qt${QT_VERSION_MAJOR}::Widgets
 )
 
-#target_compile_definitions(hpgl PRIVATE HPGL_LIBRARY)

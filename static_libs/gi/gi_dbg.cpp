@@ -9,6 +9,8 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  ********************************************************************************/
 #include "gi_dbg.h"
+#include "app.h"
+#include "graphicsview.h"
 #include <QPainter>
 #include <QStyleOptionGraphicsItem>
 
@@ -20,14 +22,28 @@ namespace Gi {
 Debug::Debug(const Paths& paths, const QPen& /*pen*/) {
     for(const Path& path: paths) shape_.addPolygon(~path);
     boundingRect_ = shape_.boundingRect(); // + QMarginsF(k, k, k, k);
+
+    // App::grView().addItem(this);
 }
 
 Debug::Debug(const Path& path, const QPen& /*pen*/) {
     shape_.addPolygon(~path);
     boundingRect_ = shape_.boundingRect(); // + QMarginsF(k, k, k, k);
+
+    // App::grView().addItem(this);
 }
 
-Debug::Debug(const QPainterPath& /*path*/, const QPen& /*pen*/) { }
+Debug::Debug(const QPainterPath& path, const QColor& color, double width)
+    : Debug{
+          path, {color, width}
+} { }
+
+Debug::Debug(const QPainterPath& path, const QPen& pen): Item{path} {
+    pen_ = pen;
+    App::grView().addItem(this);
+    setVisible(true);
+    setZValue(10000);
+}
 
 QRectF Debug::boundingRect() const { return boundingRect_; }
 
