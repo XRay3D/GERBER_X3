@@ -8,11 +8,11 @@
 namespace TopoR {
 
 bool Layers::LayerStackUpContains(LayerRef lref) const {
-    return std::ranges::find(StackUpLayers, lref.name, &Layer::name) != StackUpLayers.cend();
+    return r::find(StackUpLayers, lref.name, &Layer::name) != StackUpLayers.cend();
 }
 
 bool Layers::LayerUnStackContain(LayerRef lref) const {
-    return std::ranges::find(UnStackLayers, lref.name, &Layer::name) != UnStackLayers.cend();
+    return r::find(UnStackLayers, lref.name, &Layer::name) != UnStackLayers.cend();
 }
 
 

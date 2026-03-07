@@ -12,7 +12,7 @@
 
 #include "utils.h"
 #include <memory>
-#include <mvector.h>
+
 
 #include <QChar>
 #include <QModelIndex>
@@ -86,7 +86,7 @@ public:
 protected:
     int32_t id__{-1};
     Node* parent_{nullptr};
-    mvector<std::unique_ptr<Node, Deleter>> childs;
+    std::vector<std::unique_ptr<Node, Deleter>> childs;
 };
 
 } // namespace FileTree

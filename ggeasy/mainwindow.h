@@ -149,7 +149,7 @@ public:
             class Style : public QProxyStyle {
             public:
                 Style()
-                    : QProxyStyle{u"Fusion"_s} { }
+                    : QProxyStyle{u"Fusion"_s} {}
 
                 QPixmap getPixmap(StandardPixmap standardPixmap) const {
                     switch(standardPixmap) {
@@ -180,7 +180,7 @@ public:
                         if(!(option->state & State_Children)) {
                             if(option->state & State_Sibling) // The node in the tree has a sibling (i.e., there is another node in the same column).
                                 painter->drawLine(c.x(), r.top(), c.x(), r.bottom());
-                            if(option->state & State_Item) { // This branch indicator has an item.
+                            if(option->state & State_Item) {// This branch indicator has an item.
                                 painter->drawLine(c.x(), r.top(), c.x(), c.y());
                                 painter->drawLine(c.x(), c.y(), r.right(), c.y());
                             }
@@ -202,7 +202,7 @@ public:
                 //                    if(!(option->state & State_Children)) {
                 //                        if(option->state & State_Sibling) // The node in the tree has a sibling (i.e., there is another node in the same column).
                 //                            painter->drawLine(c.x(), r.top(), c.x(), r.bottom());
-                //                        if(option->state & State_Item) {  // This branch indicator has an item.
+                //                        if(option->state & State_Item) {// This branch indicator has an item.
                 //                            painter->drawLine(c.x(), r.top(), c.x(), c.y());
                 //                            painter->drawLine(c.x(), c.y(), r.right(), c.y());
                 //                        }
@@ -233,7 +233,7 @@ public:
                     { 61, 174, 233}, // highlight
                     { 61, 174, 233}, // link
                     {200, 200, 200}, // window
-                    {  0,   0,   0}  // windowText
+                    { 0,   0,   0}  // windowText
                 };
             case LightRed: return {
                     {230, 230, 230}, // base
@@ -241,7 +241,7 @@ public:
                     {218,  68,  83}, // highlight
                     { 61, 174, 233}, // link
                     {200, 200, 200}, // window
-                    {  0,   0,   0}  // windowText
+                    { 0,   0,   0}  // windowText
                 };
             case DarkBlue: return {
                     { 20,  20,  20}, // base

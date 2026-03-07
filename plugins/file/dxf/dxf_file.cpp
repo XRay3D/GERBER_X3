@@ -56,25 +56,25 @@ void File::setItemType(int type) {
 
 int File::itemsType() const { return itemsType_; }
 
-Pathss& File::groupedPaths(File::Group group, bool fl) {
-    if(groupedPaths_.empty()) {
+Pathss& File::groupedCurves(File::Group group, bool fl) {
+    if(groupedCurves_.empty()) {
         PolyTree polyTree;
         Clipper clipper;
-        clipper.AddSubject(mergedPaths());
-        Rect r(GetBounds(mergedPaths()));
+        clipper.AddSubject(mergedCurves());
+        Rect r(GetBounds(mergedCurves()));
         int k = /*uScale*/ 1;
         Path outer = {
-            Point(r.left - k, r.bottom + k),
-            Point(r.right + k, r.bottom + k),
-            Point(r.right + k, r.top - k),
-            Point(r.left - k, r.top - k)};
+            cPoint(r.left - k, r.bottom + k),
+            cPoint(r.right + k, r.bottom + k),
+            cPoint(r.right + k, r.top - k),
+            cPoint(r.left - k, r.top - k)};
         if(fl)
             ReversePath(outer);
         clipper.AddSubject({outer});
         clipper.Execute(ClipType::Union, FillRule::NonZero, polyTree);
         grouping(polyTree, group);
     }
-    return groupedPaths_;
+    return groupedCurves_;
 }
 
 void File::grouping(PolyTree& node, File::Group group) {
@@ -89,7 +89,7 @@ void File::grouping(PolyTree& node, File::Group group) {
                 path = node[i]->Polygon();
                 paths.push_back(path);
             }
-            groupedPaths_.push_back(paths);
+            groupedCurves_.push_back(paths);
         }
         for(size_t i = 0; i < node.Count(); ++i)
             grouping(*node[i], group);
@@ -102,7 +102,7 @@ void File::grouping(PolyTree& node, File::Group group) {
                 path = node[i]->Polygon();
                 paths.push_back(path);
             }
-            groupedPaths_.push_back(paths);
+            groupedCurves_.push_back(paths);
         }
         for(size_t i = 0; i < node.Count(); ++i)
             grouping(*node[i], group);
@@ -150,7 +150,7 @@ void File::createGi() {
             }
 
             Clipper clipper; // Clipper
-            const bool empty{layer->groupedPaths_.empty()};
+            const bool empty{layer->groupedCurves_.empty()};
             for(auto& go: layer->graphicObjects_) {
                 if(empty && go.fill.size())
                     clipper.AddSubject(go.fill);
@@ -169,14 +169,14 @@ void File::createGi() {
             }
 
             if(empty) {
-                clipper.Execute(ClipType::Union, FillRule::NonZero, mergedPaths_);
-                layer->groupedPaths_ = std::move(groupedPaths());
-                for(auto& paths: layer->groupedPaths_)
+                clipper.Execute(ClipType::Union, FillRule::NonZero, mergedCurves_);
+                layer->groupedCurves_ = std::move(groupedCurves());
+                for(auto& paths: layer->groupedCurves_)
                     CleanPaths(paths, uScale * 0.0005);
-                mergedPaths_.clear();
+                mergedCurves_.clear();
             }
 
-            for(Paths& paths: layer->groupedPaths_) {
+            for(Paths& paths: layer->groupedCurves_) {
                 auto gItem = new Gi::DataFill{paths, this};
                 gItem->setColorPtr(&layer->colorNorm_);
                 igNorm->push_back(gItem);
@@ -216,9 +216,9 @@ void File::setVisible(bool visible) {
     }
 }
 
-mvector<GraphicObject> File::getDataForGC(std::span<Criteria> criterias, GCType gcType, bool test) const {
+std::vector<GraphicObject> File::getDataForGC(std::span<Criteria> criterias, GCType gcType, bool test) const {
 
-    mvector<GraphicObject> retData;
+    std::vector<GraphicObject> retData;
     auto t = transform_.toQTransform(); // cached  QTransform
     for(auto&& criterion: criterias) {
         for(auto&& [name, layer]: layers())
@@ -308,6 +308,6 @@ void File::read(QDataStream& stream) {
     stream >> entities_;
 }
 
-Paths File::merge() const { return mergedPaths_; }
+Paths File::merge() const { return mergedCurves_; }
 
 } // namespace Dxf

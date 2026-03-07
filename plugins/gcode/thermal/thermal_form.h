@@ -48,7 +48,7 @@ private:
 
     void updateThermalGi();
 
-    mvector<std::shared_ptr<AbstractThermPrGi>> items_;
+    std::vector<std::shared_ptr<AbstractThermPrGi>> items_;
     PreviewGiMap thPaths;
 
     Model* model = nullptr;

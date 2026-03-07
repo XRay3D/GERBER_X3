@@ -15,7 +15,7 @@
 #include "project.h"
 
 // namespace ClipperLib {
-// inline size_t qHash(const Point& key, uint /*seed*/ = 0) { return qHash(QByteArray(reinterpret_cast<const char*>(&key), sizeof(Point))); }
+// inline size_t qHash(const cPoint& key, uint /*seed*/ = 0) { return qHash(QByteArray(reinterpret_cast<const char*>(&key), sizeof(cPoint))); }
 // } // namespace ClipperLib
 
 namespace Voronoi {
@@ -29,7 +29,7 @@ void Creator::create() {
     const auto depth = gcp_.params[GCode::Params::Depth].toDouble();
     const auto width = gcp_.params[Width].toDouble();
 
-    groupedPaths(GCode::Grouping::Copper);
+    groupedCurves(GCode::Grouping::Copper);
     switch(gcp_.params[VoronoiType].toInt()) {
     case 0:
         boostVoronoi();
@@ -50,7 +50,7 @@ void Creator::create() {
         copy.resize(copy.size() - 1); // remove frame
         createOffset(tool, depth, width);
 
-        { // создание пермычек.
+        {// создание пермычек.
             Clipper clipper;
             clipper.AddClip(openSrcPaths);
             clipper.AddOpenSubject(copy);
@@ -60,7 +60,7 @@ void Creator::create() {
                 returnPss.emplace_back(Paths{p});
         }
         dbgPaths(returnPs, u"создание пермычек"_s);
-        { // создание заливки.
+        {// создание заливки.
             Clipper2Lib::ClipperOffset offset(uScale);
             offset.AddPaths(openSrcPaths, JoinType::Round, EndType::Polygon);
             offset.AddPaths(copy, JoinType::Round, EndType::Round);
@@ -87,13 +87,13 @@ void Creator::createOffset(const Tool& tool, double depth, const double width) {
     stepOver = tool.stepover() * uScale;
     const Path frame{returnPs.back()};
     // returnPs.pop_back();
-    { // create offset
+    {// create offset
       // ClipperOffset offset;
       // offset.AddPaths(returnPs, JoinType::Round /*JoinType::Miter*/, EndType::Round);
       // returnPs = offset.Execute(width * uScale * 0.5);
         returnPs = Inflate(returnPs, width * uScale * 0.5, JoinType::Round /*JoinType::Miter*/, EndType::Round);
     }
-    { // fit offset to copper
+    {// fit offset to copper
         Clipper clipper;
         clipper.AddSubject(returnPs);
         for(const Paths& paths: groupedPss)
@@ -101,14 +101,14 @@ void Creator::createOffset(const Tool& tool, double depth, const double width) {
         // clipper.Execute(ClipType::Difference, returnPs, FillRule::Positive, FillRule::Negative);
         clipper.Execute(ClipType::Difference, FillRule::Positive, returnPs);
     }
-    if(0) { // cut to copper rect
+    if(0) {// cut to copper rect
         Clipper clipper;
         clipper.AddSubject(returnPs);
         clipper.AddClip({frame});
         clipper.Execute(ClipType::Intersection, FillRule::NonZero, returnPs);
         CleanPaths(returnPs, 0.001 * uScale);
     }
-    { // create pocket
+    {// create pocket
         // ClipperOffset offset(uScale);
         // offset.AddPaths(returnPs, JoinType::Round, EndType::Polygon);
         // Paths tmpPaths1;
@@ -136,7 +136,7 @@ void Creator::createOffset(const Tool& tool, double depth, const double width) {
 /////////////////////////////////////////////////////////////
 
 File::File()
-    : GCode::File() { }
+    : GCode::File() {}
 
 File::File(GCode::Params&& gcp, Pathss&& toolPathss, Paths&& pocketPaths)
     : GCode::File(std::move(gcp), std::move(toolPathss), std::move(pocketPaths)) {

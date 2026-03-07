@@ -274,7 +274,7 @@ index b93ef99c..dbd91dfc 100644
  // #include <QtWidgets>
  
 -
- // static auto PointConverter = QMetaType::registerConverter(&Point::toString); NOTE
+ // static auto PointConverter = QMetaType::registerConverter(&cPoint::toString); NOTE
  
  inline constexpr auto G_CODE_PROPERTIES = md5::hash32("GCodeProperties");
 @@ -916,6 +914,10 @@ const QDockWidget* MainWindow::dockWidget() const { return dockWidget_; }
@@ -928,7 +928,7 @@ index c4a7542b..fe59b1fe 100644
 +    mergePaths(rawPaths, mergDist);
  
      for(Path& path: rawPaths) {
-         Point& pf = path.front();
+         cPoint& pf = path.front();
 @@ -215,7 +214,7 @@ void Creator::createGc(Params* gcp) {
              try {
                  checkMillingFl = true;
@@ -970,15 +970,15 @@ index c4a7542b..fe59b1fe 100644
 -                    continue;
 -                if(i >= paths.size())
 -                    break;
--                Point pib = paths[i].back();
--                Point pjf = paths[j].front();
+-                cPoint pib = paths[i].back();
+-                cPoint pjf = paths[j].front();
 -                if(pib == pjf) {
 -                    paths[i] += paths[j] | skipFront;
 -                    paths -= j--;
 -                    continue;
 -                }
--                Point pif = paths[i].front();
--                Point pjb = paths[j].back();
+-                cPoint pif = paths[i].front();
+-                cPoint pjb = paths[j].back();
 -                if(pif == pjb) {
 -                    paths[j].insert(paths[j].end(), paths[i].begin() + 1, paths[i].end());
 -                    paths -= i--;
@@ -1005,15 +1005,15 @@ index c4a7542b..fe59b1fe 100644
 -                    continue;
 -                if(i >= paths.size())
 -                    break;
--                Point pib = paths[i].back();
--                Point pjf = paths[j].front();
+-                cPoint pib = paths[i].back();
+-                cPoint pjf = paths[j].front();
 -                if(distTo(pib, pjf) < maxDist) {
 -                    paths[i] += paths[j] | skipFront;
 -                    paths -= j--;
 -                    continue;
 -                }
--                Point pif = paths[i].front();
--                Point pjb = paths[j].back();
+-                cPoint pif = paths[i].front();
+-                cPoint pjb = paths[j].back();
 -                if(distTo(pif, pjb) < maxDist) {
 -                    paths[j].insert(paths[j].end(), paths[i].begin() + 1, paths[i].end());
 -                    paths -= i--;
@@ -1051,7 +1051,7 @@ index c4a7542b..fe59b1fe 100644
 -Paths& Creator::sortB(Paths& src) {
 -    qDebug(__FUNCTION__);
 -
--    Point startPt{~(App::home().pos() + App::zero().pos())};
+-    cPoint startPt{~(App::home().pos() + App::zero().pos())};
 -    for(size_t firstIdx{}; firstIdx < src.size(); ++firstIdx) {
 -        size_t swapIdx = firstIdx;
 -        double destLen = std::numeric_limits<double>::max();
@@ -1072,7 +1072,7 @@ index c4a7542b..fe59b1fe 100644
 -Paths& Creator::sortBeginEnd(Paths& src) {
 -    qDebug(__FUNCTION__);
 -
--    Point startPt{~(App::home().pos() + App::zero().pos())};
+-    cPoint startPt{~(App::home().pos() + App::zero().pos())};
 -    for(size_t firstIdx{}; firstIdx < src.size(); ++firstIdx) {
 -
 -        size_t swapIdx = firstIdx;
@@ -1107,7 +1107,7 @@ index c4a7542b..fe59b1fe 100644
 -Pathss& Creator::sortB(Pathss& src) {
 -    qDebug(__FUNCTION__);
 -
--    Point startPt{~(App::home().pos() + App::zero().pos())};
+-    cPoint startPt{~(App::home().pos() + App::zero().pos())};
 -    for(size_t i{}; i < src.size(); ++i)
 -        if(src[i].empty())
 -            src.erase(src.begin() + i--);
@@ -1131,7 +1131,7 @@ index c4a7542b..fe59b1fe 100644
 -Pathss& Creator::sortBeginEnd(Pathss& src) {
 -    qDebug(__FUNCTION__);
 -
--    Point startPt{~(App::home().pos() + App::zero().pos())};
+-    cPoint startPt{~(App::home().pos() + App::zero().pos())};
 -    for(size_t firstIdx{}; firstIdx < src.size(); ++firstIdx) {
 -        size_t swapIdx = firstIdx;
 -        double destLen = std::numeric_limits<double>::max();
@@ -1191,7 +1191,7 @@ index b0b2f8de..e655f912 100644
  namespace rviews = std::ranges::views;
 @@ -68,12 +59,6 @@ public:
  
-     Path boundOfPaths(const Paths& paths, /*Point::Type*/ int32_t k) const;
+     Path boundOfPaths(const Paths& paths, /*cPoint::Type*/ int32_t k) const;
  
 -    /*static*/ Paths& sortB(Paths& src);
 -    /*static*/ Paths& sortBeginEnd(Paths& src);
@@ -1804,7 +1804,7 @@ index 609f3e68..eb5d167a 100644
  
  Paths& normalize(Paths& paths) {
      PolyTree polyTree;
-@@ -677,3 +679,375 @@ Path arc(Point p1, Point p2, Point center, int interpolation) {
+@@ -677,3 +679,375 @@ Path arc(cPoint p1, cPoint p2, cPoint center, int interpolation) {
      double stop = atan2(p2.y - center.y, p2.x - center.x);
      return arc(center, radius, start, stop, interpolation);
  }
@@ -1932,8 +1932,8 @@ index 609f3e68..eb5d167a 100644
 +        list.emplace_front(idx.first);
 +        for(size_t i = paths.size() - 1, index = idx.first; i; --i) {
 +            double minDist = std::numeric_limits<double>::max();
-+            Point point;
-+            for(Point pt: paths[i - 1]) {
++            cPoint point;
++            for(cPoint pt: paths[i - 1]) {
 +                double dist = distTo(pt, paths[i][index]);
 +                if(minDist >= dist) {
 +                    minDist = dist;
@@ -1968,9 +1968,9 @@ index 609f3e68..eb5d167a 100644
 +                std::pair<size_t, size_t> idx;
 +                double d = std::numeric_limits<double>::max();
 +                //                for(size_t id {}; id < returnPss.back().back().size(); ++id) {
-+                //                    const Point& ptd = returnPss.back().back()[id];
++                //                    const cPoint& ptd = returnPss.back().back()[id];
 +                //                    for(size_t is {}; is < path.size(); ++is) {
-+                //                        const Point& pts = path[is];
++                //                        const cPoint& pts = path[is];
 +                //                        const double l = distTo(ptdpts);
 +                //                        if(d >= l) {
 +                //                            d = l;
@@ -2058,7 +2058,7 @@ index 609f3e68..eb5d167a 100644
 +
 +#endif
 +
-+Path boundOfPaths(const Paths& paths, /*Point::Type*/ int32_t k) {
++Path boundOfPaths(const Paths& paths, /*cPoint::Type*/ int32_t k) {
 +    Rect rect(GetBounds(paths));
 +    rect.bottom += k;
 +    rect.left -= k;
@@ -2068,9 +2068,9 @@ index 609f3e68..eb5d167a 100644
 +    return rect.AsPath();
 +}
 +
-+Paths& sortB(Paths& src, Point startPt) {
++Paths& sortB(Paths& src, cPoint startPt) {
 +    qDebug(__FUNCTION__);
-+    // Point startPt{~(App::home().pos() + App::zero().pos())};
++    // cPoint startPt{~(App::home().pos() + App::zero().pos())};
 +    for(size_t firstIdx{}; firstIdx < src.size(); ++firstIdx) {
 +        size_t swapIdx = firstIdx;
 +        double destLen = std::numeric_limits<double>::max();
@@ -2088,10 +2088,10 @@ index 609f3e68..eb5d167a 100644
 +    return src;
 +}
 +
-+Pathss& sortBeginEnd(Pathss& src, Point startPt) {
++Pathss& sortBeginEnd(Pathss& src, cPoint startPt) {
 +    qDebug(__FUNCTION__);
 +
-+    // Point startPt{~(App::home().pos() + App::zero().pos())};
++    // cPoint startPt{~(App::home().pos() + App::zero().pos())};
 +    for(size_t firstIdx{}; firstIdx < src.size(); ++firstIdx) {
 +        size_t swapIdx = firstIdx;
 +        double destLen = std::numeric_limits<double>::max();
@@ -2122,10 +2122,10 @@ index 609f3e68..eb5d167a 100644
 +    return src;
 +}
 +
-+Paths& sortBeginEnd(Paths& src, Point startPt) {
++Paths& sortBeginEnd(Paths& src, cPoint startPt) {
 +    qDebug(__FUNCTION__);
 +
-+    // Point startPt{~(App::home().pos() + App::zero().pos())};
++    // cPoint startPt{~(App::home().pos() + App::zero().pos())};
 +    for(size_t firstIdx{}; firstIdx < src.size(); ++firstIdx) {
 +
 +        size_t swapIdx = firstIdx;
@@ -2157,10 +2157,10 @@ index 609f3e68..eb5d167a 100644
 +    return src;
 +}
 +
-+Pathss& sortB(Pathss& src, Point startPt) {
++Pathss& sortB(Pathss& src, cPoint startPt) {
 +    qDebug(__FUNCTION__);
 +
-+    // Point startPt{~(App::home().pos() + App::zero().pos())};
++    // cPoint startPt{~(App::home().pos() + App::zero().pos())};
 +    for(size_t i{}; i < src.size(); ++i)
 +        if(src[i].empty())
 +            src.erase(src.begin() + i--);
@@ -2260,7 +2260,7 @@ index 58ef9499..37ec8415 100644
  enum {
      IconSize = 24
  };
-@@ -154,6 +85,10 @@ Paths& TranslatePaths(Paths& path, const Point& pos);
+@@ -154,6 +85,10 @@ Paths& TranslatePaths(Paths& path, const cPoint& pos);
  
  void mergeSegments(Paths& paths, double glue = 0.0);
  
@@ -2273,19 +2273,19 @@ index 58ef9499..37ec8415 100644
  QIcon drawIcon(const Paths& paths, QColor color = Qt::black);
 @@ -427,3 +362,14 @@ inline auto rwPolyTree(PolyTree& polyTree) {
  
- Path arc(const Point& center, double radius, double start, double stop, int interpolation);
- Path arc(Point p1, Point p2, Point center, int interpolation);
+ Path arc(const cPoint& center, double radius, double start, double stop, int interpolation);
+ Path arc(cPoint p1, cPoint p2, cPoint center, int interpolation);
 +
 +void markPolyTreeDByNesting(PolyTree& polynode);
 +void sortPolyTreeByNesting(PolyTree& polynode);
 +Pathss stacking(Paths& paths);
 +
-+Path boundOfPaths(const Paths& paths, /*Point::Type*/ int32_t k);
++Path boundOfPaths(const Paths& paths, /*cPoint::Type*/ int32_t k);
 +
-+Paths& sortB(Paths& src, Point startPt);
-+Paths& sortBeginEnd(Paths& src, Point startPt);
-+Pathss& sortB(Pathss& src, Point startPt);
-+Pathss& sortBeginEnd(Pathss& src, Point startPt);
++Paths& sortB(Paths& src, cPoint startPt);
++Paths& sortBeginEnd(Paths& src, cPoint startPt);
++Pathss& sortB(Pathss& src, cPoint startPt);
++Pathss& sortBeginEnd(Pathss& src, cPoint startPt);
 diff --git a/static_libs/common/CMakeLists.txt b/static_libs/common/CMakeLists.txt
 index 2dede4d9..638b3e05 100644
 --- a/static_libs/common/CMakeLists.txt

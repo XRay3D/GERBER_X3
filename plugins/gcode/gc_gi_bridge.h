@@ -28,7 +28,7 @@ public:
     int type() const override;
     // Item interface
     Paths paths(int alternate = {}) const override;
-    void changeColor() override { }
+    void changeColor() override {}
 
     bool ok() const;
     void update();
@@ -47,7 +47,7 @@ protected:
 
 private:
     QLineF testLine() const;
-    Point intersectPoint;
+    cPoint intersectPoint;
 
     double angle_{};
 
@@ -56,7 +56,7 @@ private:
 
     QPointF lastPos;
 
-    bool ok_ = false;
+    bool ok_{};
 };
 
 } // namespace Gi

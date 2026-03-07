@@ -270,7 +270,7 @@ void Ruler::DrawFromOriginTo(QPainter* painter, const QRectF& rect,
 
     painter->setFont(font());
 
-    mvector<QLineF> lines;
+    std::vector<QLineF> lines;
     lines.reserve(abs(ceil((endMark - startMark) / step)));
 
     constexpr double padding = 3;

@@ -19,7 +19,7 @@
 namespace Excellon {
 
 Parser::Parser(AbstractFilePlugin* const filePlugin)
-    : filePlugin{filePlugin} { }
+    : filePlugin{filePlugin} {}
 
 AbstractFile* Parser::parseFile(const QString& fileName) try {
     QFile exFile{fileName};
@@ -72,9 +72,9 @@ AbstractFile* Parser::parseFile(const QString& fileName) try {
 bool Parser::parseComment(QString line) {
     if(line.startsWith(u';')) {
         line = line.toUpper();
-        if(auto [match, comment] = ctre::match<R"(^;(.*)$)">(std::u16string_view{line}); match) { // regexComment
+        if(auto [match, comment] = ctre::match<R"(^;(.*)$)">(std::u16string_view{line}); match) {// regexComment
 
-            if(auto [matchTool, tool, diam] = ctre::match<R"(\s*(?:HOLESIZE)\s*(\d+\.?\d*)\s*=\s*(\d+\.?\d*).*)">(comment); matchTool) { // tool
+            if(auto [matchTool, tool, diam] = ctre::match<R"(\s*(?:HOLESIZE)\s*(\d+\.?\d*)\s*=\s*(\d+\.?\d*).*)">(comment); matchTool) {// tool
                 qDebug() << __FUNCTION__ << tool << diam;
                 const int tCode = static_cast<int>(CtreCapTo(tool).toDouble());
                 if(toolIt == file->tools_.end()) {
@@ -385,7 +385,7 @@ bool Parser::parseFormat(const QString& line) {
 }
 
 bool Parser::parseNumber(QStringView str, double& val) {
-    bool flag = false;
+    bool flag{};
     int sign = +1;
     if(!str.isEmpty()) {
         if(str.contains(u'.')) {

@@ -16,10 +16,14 @@
 namespace Gi {
 
 class Debug : public Item {
+    Debug(const QColor& color, double width);
+
 public:
-    Debug(const Paths& paths, const QPen& = {Qt::white, 1.0});
-    Debug(const Path& path, const QPen& = {Qt::white, 1.0});
-    Debug(const QPainterPath& path, const QPen& = {Qt::white, 1.0});
+    Debug(const Paths& paths, const QColor& color = Qt::white, double width = {});
+    Debug(const Path& path, const QColor& color = Qt::white, double width = {});
+    Debug(const Curve& curve, const QColor& color = Qt::white, double width = {});
+    Debug(const Curves& curve, const QColor& color = Qt::white, double width = {});
+    Debug(const QPainterPath& path, const QColor& color = Qt::white, double width = {});
     ~Debug() override = default;
     QRectF boundingRect() const override;
     void paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* widget) override;
@@ -32,7 +36,7 @@ private:
     void updateArrows();
 
 protected:
-    void changeColor() override { }
+    void changeColor() override {}
 };
 
 } // namespace Gi

@@ -14,12 +14,12 @@
 
 namespace Gi {
 
-class Group : public mvector<Item*> {
+class Group : public std::vector<Item*> {
 public:
     ~Group();
     void push_back(Item* item);
     void setVisible(bool visible);
-    void setSelected(const mvector<int>& ids);
+    void setSelected(const std::vector<int>& ids);
     bool isVisible() { return visible_; }
     void addToScene(QGraphicsScene* scene = nullptr);
     QColor brushColor() const { return brushColor_; }
@@ -32,7 +32,7 @@ public:
     void setPos(QPointF offset);
 
 private:
-    bool visible_ = false;
+    bool visible_{};
     QPen pen_;
     QColor brushColor_;
 };

@@ -56,7 +56,7 @@ void Shape::redraw() {
                 if(handles.size() > 4 && *curHandle == curHandle[-2]) {
                     // NOTE may invalidate the pointer↓, update↓
                     curHandle = handles.erase(curHandle - 2, curHandle);
-                } else { // update adder
+                } else {// update adder
                     curHandle[-1] = QLineF{*curHandle, curHandle[-2]}.center();
                 }
             }
@@ -64,7 +64,7 @@ void Shape::redraw() {
                 if(handles.size() > 4 && *curHandle == curHandle[+2]) {
                     // NOTE may invalidate the pointer↓, update↓
                     curHandle = handles.erase(curHandle, curHandle + 2);
-                } else { // update adder
+                } else {// update adder
                     curHandle[+1] = QLineF{*curHandle, curHandle[+2]}.center();
                 }
             }
@@ -74,8 +74,8 @@ void Shape::redraw() {
     auto filter = [](const auto& h) { return h.type() == Handle::Corner; };
     auto transform = [](const auto& h) { return ~h; };
     auto path = handles
-        | std::views::filter(filter)
-        | std::views::transform(transform);
+        | v::filter(filter)
+        | v::transform(transform);
 
     paths_.front() = {path.begin(), path.end()};
     shape_.clear();
@@ -120,7 +120,7 @@ QPointF Shape::centroid() {
     QPointF centroid;
     double signedArea = 0.0;
     double a = 0.0; // Partial signed area
-    mvector<QPointF> vertices;
+    std::vector<QPointF> vertices;
     vertices.reserve(handles.size() / 2);
     for(auto& h: handles)
         if(h.type() == Handle::Corner)
@@ -145,8 +145,8 @@ QPointF Shape::centroidFast() {
     double signedArea{}, a{}; // Partial signed area
 
     auto filter = [](const auto& h) { return h.type() == Handle::Corner; };
-    auto path = handles | std::views::filter(filter);
-    mvector<QPointF> vertices{path.begin(), path.end()};
+    auto path = handles | v::filter(filter);
+    std::vector<QPointF> vertices{path.begin(), path.end()};
 
     auto calc = [&](const QPointF& p0, const QPointF& p1) {
         a = p0.x() * p1.y() - p1.x() * p0.y();
@@ -155,7 +155,7 @@ QPointF Shape::centroidFast() {
     };
 
     // For all vertices except last
-    for(auto&& range: std::views::slide(vertices, 2))
+    for(auto&& range: v::slide(vertices, 2))
         calc(range.front(), range.back());
     // Do last vertex separately to avoid performing an expensive
     // modulus operation in each iteration.

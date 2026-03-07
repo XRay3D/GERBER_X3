@@ -68,10 +68,10 @@ inline QIcon errorIcon(const QPainterPath& path) {
 }
 
 class ErrorModel : public QAbstractTableModel {
-    mvector<Gi::Error*> items;
+    std::vector<Gi::Error*> items;
 
 public:
-    ErrorModel(mvector<Gi::Error*>&& items, QObject* parent = nullptr)
+    ErrorModel(std::vector<Gi::Error*>&& items, QObject* parent = nullptr)
         : QAbstractTableModel{parent}
         , items(std::move(items)) {
     }
@@ -136,7 +136,7 @@ public:
         setSelectionMode(QAbstractItemView::ExtendedSelection);
         setIconSize({IconSize, IconSize});
     }
-    virtual ~TableView() { }
+    virtual ~TableView() {}
 
     // QAbstractItemView interface
 protected slots:
@@ -167,7 +167,7 @@ BaseForm::BaseForm(Plugin* plugin, Creator* tpc, QWidget* parent)
     vLayout->addWidget(errWidget = new QWidget{this});
     vLayout->setContentsMargins(0, 0, 0, 0);
 
-    { // Creator
+    {// Creator
         content = new QWidget{ctrWidget};
 
         dsbxDepth = new DepthForm{ctrWidget};
@@ -211,7 +211,7 @@ BaseForm::BaseForm(Plugin* plugin, Creator* tpc, QWidget* parent)
         // clang-format on
         grid->setRowStretch(row, 1);
     }
-    { // On Error
+    {// On Error
         auto grid = new QVBoxLayout{errWidget};
         grid->addWidget(errTable = new TableView{errWidget});
         grid->addWidget(errBtnBox = new QDialogButtonBox{errWidget});
@@ -455,7 +455,7 @@ void BaseForm::errorHandler(int) {
     ctrWidget->setVisible(false);
     errWidget->setVisible(true);
 
-    std::ranges::for_each(creator_->items, [](auto i) { App::grView().addItem(i); });
+    r::for_each(creator_->items, [](auto i) { App::grView().addItem(i); });
 
     errTable->setModel(new ErrorModel{std::move(creator_->items), errTable});
     errTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);

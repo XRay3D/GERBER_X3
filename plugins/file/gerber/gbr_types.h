@@ -102,7 +102,7 @@ enum GCode {
     // Graphics state operators defining the interpolateparameter defining the interpolate operation (D01).
     G01 = 1, // Sets the interpolation mode tolinear
     G02 = 2, // Sets the interpolation mode to ‘Clockwise circular interpolation’
-    G03 = 3, // Sets the interpolation mode to ‘Counterclockwise circularinterpolation’
+    G03 = 3, // Sets the interpolation mode to ‘Counterclockwise circular interpolation’
     // Comment
     G04 = 4,
     // Region mode
@@ -259,11 +259,11 @@ public:
 struct GrObject : public GraphicObject {
 
     friend QDataStream& operator<<(QDataStream& stream, const GrObject& go) {
-        return ::Block{stream}.write(go.path, go.fill, go.state, go.type, go.name, go.pos);
+        return ::Block{stream}.write(go.curve, go.fill, go.state, go.type, go.name, go.pos);
     }
 
     friend QDataStream& operator>>(QDataStream& stream, GrObject& go) {
-        return ::Block{stream}.read(go.path, go.fill, go.state, go.type, go.name, go.pos);
+        return ::Block{stream}.read(go.curve, go.fill, go.state, go.type, go.name, go.pos);
     }
 
     File* gFile{nullptr};
@@ -271,12 +271,17 @@ struct GrObject : public GraphicObject {
 
     // public:
     GrObject() = default;
-    GrObject(int32_t id, const State& state, Paths&& paths, File* gFile, Type type, Path&& path = {})
+    GrObject(int32_t id,
+        const State& state,
+        Curves&& paths,
+        File* gFile,
+        Type type,
+        Curve&& path = {})
         : gFile{gFile}
         , state{state} {
         GraphicObject::id = id;
         GraphicObject::fill = std::move(paths);
-        GraphicObject::path = std::move(path);
+        GraphicObject::curve = std::move(path);
         GraphicObject::type = type;
     }
 };
@@ -293,7 +298,7 @@ struct StepRepeatStr {
     int y{};
     double i{};
     double j{};
-    QList<GrObject> storage;
+    std::vector<GrObject> storage;
 };
 
 class Settings {

@@ -53,50 +53,49 @@ QDataStream& operator>>(QDataStream& stream, std::shared_ptr<AbstractAperture>& 
 AbstractAperture::AbstractAperture(const File* file)
     : file_{file} { }
 
-Paths AbstractAperture::draw(const State& state, bool notApBlock) {
+Curves AbstractAperture::draw(const State& state, bool notApBlock) {
     if(state.dCode() == D03 && state.imgPolarity() == Positive && notApBlock)
         isFlashed_ = true;
 
-    if(paths_.empty())
-        draw();
+    if(curves_.m_curves.empty()) draw();
 
-    Paths retPaths(paths_);
+    Curves retCurves{curves_};
 
-    for(Path& path: retPaths) {
+    for(auto&& curve: retCurves.m_curves) {
         if(state.imgPolarity() == Negative)
-            ReversePath(path);
+            curve.Reverse();
 
         if(file_->format().unitMode == Inches && type() == Macro)
-            for(Point& pt: path)
+            for(auto& pt: curve.m_vertices)
                 pt *= 25.4;
 
-        transform(path, state);
-
+        transform(curve, state);
         if(state.curPos().x || state.curPos().y) //??????????
-            TranslatePath(path, state.curPos());
+            TranslateCurve(curve, state.curPos());
     }
 
-    return retPaths;
+    return retCurves;
 }
 
 double AbstractAperture::size() {
-    if(paths_.empty())
+    if(curves_.m_curves.empty())
         draw();
     return size_;
 }
 
-Path AbstractAperture::drawDrill(const State& state) {
+Curve AbstractAperture::drawDrill(const State& state) {
     if(qFuzzyIsNull(drillDiam_)) return {};
 
-    Path drill = CirclePath(drillDiam_ * uScale);
+    Curve drill = CircleCurve(drillDiam_);
 
-    if(state.imgPolarity() == Positive) ReversePath(drill);
+    if(state.imgPolarity() == Positive) drill.Reverse();
 
-    TranslatePath(drill, state.curPos());
+    TranslateCurve(drill, state.curPos());
+
     return drill;
 }
 
-void AbstractAperture::transform(Path& polygon, const State& state) {
+void AbstractAperture::transform(CCurve& curve, const State& state) {
     QTransform m;
     if(!qFuzzyIsNull(state.rotating())) m.rotate(state.rotating());
     if(!qFuzzyCompare(state.scaling(), 1.0)) m.scale(state.scaling(), state.scaling());
@@ -104,11 +103,11 @@ void AbstractAperture::transform(Path& polygon, const State& state) {
     if(state.mirroring() & Y_Mirroring) m.scale(+1, -1);
 
     if(!m.isIdentity()) {
-        for(Point& pt: polygon) {
-            pt = ~m.map(~pt);
-            SetZf(pt, ~m.map(~GetZ(pt)));
+        for(auto& v: curve.m_vertices) {
+            if(v.m_type) v.m_c = !m.map(!v.m_c);
+            v.m_p = !m.map(!v.m_p);
         }
-        if((m.m11() < 0) ^ (m.m22() < 0)) ReversePath(polygon);
+        if((m.m11() < 0) ^ (m.m22() < 0)) curve.Reverse();
     }
 }
 
@@ -149,7 +148,7 @@ void ApCircle::write(QDataStream& stream) const {
 }
 
 void ApCircle::draw() {
-    paths_.emplace_back(CirclePath(diam_ * uScale));
+    curves_.m_curves.emplace_back(CircleCurve(diam_));
     minSize_ = size_ = diam_;
 }
 
@@ -199,7 +198,7 @@ void ApRectangle::write(QDataStream& stream) const {
 }
 
 void ApRectangle::draw() {
-    paths_.emplace_back(RectanglePath(width_ * uScale, height_ * uScale));
+    curves_.m_curves.emplace_back(RectangleCurve(width_, height_));
     size_ = std::sqrt(width_ * width_ + height_ * height_);
     minSize_ = std::min(width_, height_);
 }
@@ -244,34 +243,49 @@ void ApObround::write(QDataStream& stream) const {
 }
 
 void ApObround::draw() {
+#if 0 // FIXME
+
     Clipper clipper;
-    const /*Point::Type*/ int32_t h = static_cast</*Point::Type*/ int32_t>(height_ * uScale);
-    const /*Point::Type*/ int32_t w = static_cast</*Point::Type*/ int32_t>(width_ * uScale);
+    const double h = height_ ;
+    const double w = width_ ;
     if(qFuzzyCompare(w + 1.0, h + 1.0)) {
-        paths_.emplace_back(CirclePath(w));
+        curves_.emplace_back(CircleCurve(w));
     } else {
         if(w > h) {
             clipper.AddSubject({//
-                CirclePath(h, Point(-(w - h) / 2., 0.)),
-                CirclePath(h, Point((w - h) / 2., 0.)),
-                RectanglePath(w - h, h)});
-            //            clipper.AddPath(CirclePath(h, Point(-(w - h) / 2, 0)), PathType::Clip, true);
-            //            clipper.AddPath(c PathType::Clip, true);
-            //            clipper.AddPath(RectanglePath(w - h, h), PathType::Clip, true);
+                CircleCurve(h, Point(-(w - h) / 2., 0.)),
+                CircleCurve(h, Point((w - h) / 2., 0.)),
+                RectangleCurve(w - h, h)});
+            //            clipper.AddCurve(CircleCurve(h, Point(-(w - h) / 2, 0)), CurveType::Clip, true);
+            //            clipper.AddCurve(c CurveType::Clip, true);
+            //            clipper.AddCurve(RectangleCurve(w - h, h), CurveType::Clip, true);
         } else if(w < h) {
             clipper.AddSubject({//
-                CirclePath(w, Point(0., -(h - w) / 2.)),
-                CirclePath(w, Point(0., (h - w) / 2.)),
-                RectanglePath(w, h - w)});
-            //            clipper.AddPath(CirclePath(w, Point(0, -(h - w) / 2)), PathType::Clip, true);
-            //            clipper.AddPath(CirclePath(w, Point(0, (h - w) / 2)), PathType::Clip, true);
-            //            clipper.AddPath(RectanglePath(w, h - w), PathType::Clip, true);
+                CircleCurve(w, Point(0., -(h - w) / 2.)),
+                CircleCurve(w, Point(0., (h - w) / 2.)),
+                RectangleCurve(w, h - w)});
+            //            clipper.AddCurve(CircleCurve(w, Point(0, -(h - w) / 2)), CurveType::Clip, true);
+            //            clipper.AddCurve(CircleCurve(w, Point(0, (h - w) / 2)), CurveType::Clip, true);
+            //            clipper.AddCurve(RectangleCurve(w, h - w), CurveType::Clip, true);
         }
-        // clipper.Execute(ClipType::Union, paths_, FillRule::NonZero, FillRule::NonZero);
-        clipper.Execute(ClipType::Union, FillRule::NonZero, paths_);
+        // clipper.Execute(ClipType::Union, curves_, FillRule::NonZero, FillRule::NonZero);
+        clipper.Execute(ClipType::Union, FillRule::NonZero, curves_);
     }
     size_ = std::max(height_, width_);
     minSize_ = std::min(width_, height_);
+#else
+    auto [min, max] = r::minmax({height_, width_});
+    curves_.append({
+        {
+         Point{-((max - min) / 2), 0.},
+         Point{+((max - min) / 2), 0.},
+         }
+    });
+    curves_.OffsetWithClipper(max / 2);
+
+    size_ = max;
+    minSize_ = min;
+#endif
 }
 
 /////////////////////////////////////////////////////
@@ -322,16 +336,16 @@ void ApPolygon::write(QDataStream& stream) const {
 }
 
 void ApPolygon::draw() {
-    Path polygon;
+    Curve polygon;
     const double step = 360.0 / verticesCount_;
-    const double diam = diam_ * uScale;
+    const double diam = diam_;
     for(int i = 0; i < verticesCount_; ++i)
-        polygon.emplace_back(Point(
-            static_cast</*Point::Type*/ int32_t>(qCos(qDegreesToRadians(step * i)) * diam * 0.5),
-            static_cast</*Point::Type*/ int32_t>(qSin(qDegreesToRadians(step * i)) * diam * 0.5)));
-    if(rotation_ > 0.1) RotatePath(polygon, rotation_);
-    std::ranges::for_each(polygon, &SetZs);
-    paths_.push_back(polygon);
+        polygon.emplace_back(Point{
+            qCos(qDegreesToRadians(step * i)) * diam * 0.5,
+            qSin(qDegreesToRadians(step * i)) * diam * 0.5,
+        });
+    if(rotation_ > 0.1) RotateCurve(polygon, rotation_);
+    curves_.append(polygon);
     minSize_ = size_ = diam_;
 }
 
@@ -389,7 +403,7 @@ void ApMacro::draw() {
     };
 
     VarMap macroCoefficients{coefficients_};
-    mvector<QPair<bool, Path>> items;
+    std::vector<QPair<bool, Curve>> items;
     try {
         //        for (int i = 0; i < modifiers_.size(); ++i) {
         //            QString var(modifiers_[i]);
@@ -401,7 +415,7 @@ void ApMacro::draw() {
             if(var.at(0) == u'0') // Skip Comment
                 continue;
 
-            mvector<double> mod;
+            std::vector<double> mod;
 
             if(var.contains(u'=')) {
                 QList<QString> stringList = var.split(u'=');
@@ -427,19 +441,19 @@ void ApMacro::draw() {
                 continue;
 
             const bool exposure = !qFuzzyIsNull(mod[1]);
-            Path path;
+            Curve curve;
 
             switch(static_cast<int>(mod[0])) {
             case Comment:
                 continue;
             case Circle:
-                path = drawCircle(mod);
+                curve = drawCircle(mod);
                 break;
             case OutlineCustomPolygon:
-                path = drawOutlineCustomPolygon(mod);
+                curve = drawOutlineCustomPolygon(mod);
                 break;
             case OutlineRegularPolygon:
-                path = drawOutlineRegularPolygon(mod);
+                curve = drawOutlineRegularPolygon(mod);
                 break;
             case Moire:
                 drawMoire(mod);
@@ -448,47 +462,47 @@ void ApMacro::draw() {
                 drawThermal(mod);
                 return;
             case VectorLine:
-                path = drawVectorLine(mod);
+                curve = drawVectorLine(mod);
                 break;
             case CenterLine:
-                path = drawCenterLine(mod);
+                curve = drawCenterLine(mod);
                 break;
             }
 
-            const double area = Area(path);
+            const double area = curve.GetArea();
             if(area < 0 && exposure)
-                ReversePath(path);
+                curve.Reverse();
             else if(area > 0 && !exposure)
-                ReversePath(path);
+                curve.Reverse();
 
-            items.emplace_back(exposure, path);
+            items.emplace_back(exposure, curve);
         }
     } catch(...) {
         qWarning() << "Macro draw error";
         throw u"Macro draw error"_s;
     }
-
+#if 0 // FIXME
     if(items.size() > 1) {
         Clipper clipper;
         for(size_t i{}; i < items.size();) {
             clipper.Clear();
-            clipper.AddSubject(paths_);
+            clipper.AddSubject(curves_);
             bool exp = items[i].first;
             while(i < items.size() && exp == items[i].first)
                 clipper.AddClip({items[i++].second});
             if(exp)
-                clipper.Execute(ClipType::Union, FillRule::NonZero, paths_);
+                clipper.Execute(ClipType::Union, FillRule::NonZero, curves_);
             else
-                clipper.Execute(ClipType::Difference, FillRule::NonZero, paths_);
+                clipper.Execute(ClipType::Difference, FillRule::NonZero, curves_);
         }
     } else
-        paths_.push_back(items.front().second);
+        curves_.push_back(items.front().second);
 
-    /// ReversePaths(paths_);
-    /// normalize(paths_);
+    /// ReverseCurves(curves_);
+    /// normalize(curves_);
 
     {
-        auto rect = GetBounds(paths_);
+        auto rect = GetBounds(curves_);
         rect.right -= rect.left;
         rect.top -= rect.bottom;
         const double x = rect.right * dScale;
@@ -496,9 +510,10 @@ void ApMacro::draw() {
         size_ = std::sqrt(x * x + y * y);
         minSize_ = std::min(x, y);
     }
+#endif
 }
 
-Path ApMacro::drawCenterLine(const mvector<double>& mod) {
+Curve ApMacro::drawCenterLine(const std::vector<double>& mod) {
     enum {
         Width = 2,
         Height,
@@ -508,18 +523,18 @@ Path ApMacro::drawCenterLine(const mvector<double>& mod) {
     };
 
     const Point center(
-        static_cast</*Point::Type*/ int32_t>(mod[CenterX] * uScale),
-        static_cast</*Point::Type*/ int32_t>(mod[CenterY] * uScale));
+        mod[CenterX],
+        mod[CenterY]);
 
-    Path polygon = RectanglePath(mod[Width] * uScale, mod[Height] * uScale, center);
+    Curve polygon = RectangleCurve(mod[Width], mod[Height], center);
 
     if(mod.size() > RotationAngle && mod[RotationAngle] != 0.0)
-        RotatePath(polygon, mod[RotationAngle]);
+        RotateCurve(polygon, mod[RotationAngle]);
 
     return polygon;
 }
 
-Path ApMacro::drawCircle(const mvector<double>& mod) {
+Curve ApMacro::drawCircle(const std::vector<double>& mod) {
     enum {
         Diameter = 2,
         CenterX,
@@ -528,18 +543,18 @@ Path ApMacro::drawCircle(const mvector<double>& mod) {
     };
 
     const Point center(
-        static_cast</*Point::Type*/ int32_t>(mod[CenterX] * uScale),
-        static_cast</*Point::Type*/ int32_t>(mod[CenterY] * uScale));
+        mod[CenterX],
+        mod[CenterY]);
 
-    Path polygon = CirclePath(mod[Diameter] * uScale, center);
+    Curve polygon = CircleCurve(mod[Diameter], center);
 
     if(mod.size() > RotationAngle && mod[RotationAngle] != 0.0)
-        RotatePath(polygon, mod[RotationAngle]);
+        RotateCurve(polygon, mod[RotationAngle]);
 
     return polygon;
 }
 
-void ApMacro::drawMoire(const mvector<double>& mod) {
+void ApMacro::drawMoire(const std::vector<double>& mod) {
     enum {
         CenterX = 1,
         CenterY,
@@ -552,42 +567,43 @@ void ApMacro::drawMoire(const mvector<double>& mod) {
         RotationAngle,
     };
 
-    /*Point::Type*/ int32_t diameter = static_cast</*Point::Type*/ int32_t>(mod[Diameter] * uScale);
-    const /*Point::Type*/ int32_t thickness = static_cast</*Point::Type*/ int32_t>(mod[Thickness] * uScale);
-    const /*Point::Type*/ int32_t gap = static_cast</*Point::Type*/ int32_t>(mod[Gap] * uScale);
-    const /*Point::Type*/ int32_t ct = static_cast</*Point::Type*/ int32_t>(mod[CrossThickness] * uScale);
-    const /*Point::Type*/ int32_t cl = static_cast</*Point::Type*/ int32_t>(mod[CrossLength] * uScale);
+    double diameter = mod[Diameter];
+    const double thickness = mod[Thickness];
+    const double gap = mod[Gap];
+    const double ct = mod[CrossThickness];
+    const double cl = mod[CrossLength];
 
     const Point center(
-        static_cast</*Point::Type*/ int32_t>(mod[CenterX] * uScale),
-        static_cast</*Point::Type*/ int32_t>(mod[CenterY] * uScale));
-
+        mod[CenterX],
+        mod[CenterY]);
+#if 0 // FIXME
     {
         Clipper clipper;
         if(thickness && gap) {
             for(int num = 0; num < mod[NumberOfRings]; ++num) {
-                clipper.AddClip({CirclePath(diameter)});
+                clipper.AddClip({CircleCurve(diameter)});
                 diameter -= thickness * 2;
-                Path polygon(CirclePath(diameter));
-                ReversePath(polygon);
+                Curve polygon(CircleCurve(diameter));
+                polygon.Reverse();
                 clipper.AddClip({polygon});
                 diameter -= gap * 2;
             }
         }
         if(cl && ct)
-            clipper.AddClip({RectanglePath(cl, ct), RectanglePath(ct, cl)});
-        clipper.Execute(ClipType::Union, FillRule::Positive, paths_);
+            clipper.AddClip({RectangleCurve(cl, ct), RectangleCurve(ct, cl)});
+        clipper.Execute(ClipType::Union, FillRule::Positive, curves_);
     }
 
-    for(Path& path: paths_)
-        TranslatePath(path, center);
+    for(Curve& curve: curves_)
+        TranslateCurve(curve, center);
 
     if(mod.size() > RotationAngle && mod[RotationAngle] != 0.0)
-        for(Path& path: paths_)
-            RotatePath(path, mod[RotationAngle]);
+        for(Curve& curve: curves_)
+            RotateCurve(curve, mod[RotationAngle]);
+#endif
 }
 
-Path ApMacro::drawOutlineCustomPolygon(const mvector<double>& mod) {
+Curve ApMacro::drawOutlineCustomPolygon(const std::vector<double>& mod) {
     enum {
         NumberOfVertices = 2,
         X,
@@ -596,19 +612,19 @@ Path ApMacro::drawOutlineCustomPolygon(const mvector<double>& mod) {
 
     const size_t num = mod[NumberOfVertices];
 
-    Path polygon;
+    Curve polygon;
     for(size_t j{}; j < num; ++j)
         polygon.emplace_back(Point(
-            static_cast</*Point::Type*/ int32_t>(mod[X + j * 2] * uScale),
-            static_cast</*Point::Type*/ int32_t>(mod[Y + j * 2] * uScale)));
-    std::ranges::for_each(polygon, &SetZs);
+            mod[X + j * 2],
+            mod[Y + j * 2]));
+
     if(mod.size() > (num * 2u + 3u) && mod.back() > 0)
-        RotatePath(polygon, mod.back());
+        RotateCurve(polygon, mod.back());
 
     return polygon;
 }
 
-Path ApMacro::drawOutlineRegularPolygon(const mvector<double>& mod) {
+Curve ApMacro::drawOutlineRegularPolygon(const std::vector<double>& mod) {
     enum {
         NumberOfVertices = 2,
         CenterX,
@@ -621,29 +637,28 @@ Path ApMacro::drawOutlineRegularPolygon(const mvector<double>& mod) {
     if(3 > num || num > 12)
         throw GbrObj::tr("Bad outline (regular polygon) macro!");
 
-    const /*Point::Type*/ int32_t diameter = static_cast</*Point::Type*/ int32_t>(mod[Diameter] * uScale * 0.5);
+    const double diameter = mod[Diameter] * 0.5;
     const Point center(
-        static_cast</*Point::Type*/ int32_t>(mod[CenterX] * uScale),
-        static_cast</*Point::Type*/ int32_t>(mod[CenterY] * uScale));
+        mod[CenterX],
+        mod[CenterY]);
 
-    Path polygon;
+    Curve polygon;
     for(int j = 0; j < num; ++j) {
         auto angle = qDegreesToRadians(j * 360.0 / num);
         polygon.emplace_back(Point(
-            static_cast</*Point::Type*/ int32_t>(qCos(angle) * diameter),
-            static_cast</*Point::Type*/ int32_t>(qSin(angle) * diameter)));
+            qCos(angle * diameter),
+            qSin(angle * diameter)));
     }
-    std::ranges::for_each(polygon, &SetZs);
 
     if(mod.size() > RotationAngle && mod[RotationAngle] != 0.0)
-        RotatePath(polygon, mod[RotationAngle]);
+        RotateCurve(polygon, mod[RotationAngle]);
 
-    TranslatePath(polygon, center);
+    TranslateCurve(polygon, center);
 
     return polygon;
 }
 
-void ApMacro::drawThermal(const mvector<double>& mod) {
+void ApMacro::drawThermal(const std::vector<double>& mod) {
     enum {
         CenterX = 1,
         CenterY,
@@ -656,34 +671,36 @@ void ApMacro::drawThermal(const mvector<double>& mod) {
     if(mod[OuterDiameter] <= mod[InnerDiameter] || mod[InnerDiameter] < 0.0 || mod[GapThickness] >= (mod[OuterDiameter] / qPow(2.0, 0.5)))
         throw GbrObj::tr("Bad thermal macro!");
 
-    const /*Point::Type*/ int32_t outer = static_cast</*Point::Type*/ int32_t>(mod[OuterDiameter] * uScale);
-    const /*Point::Type*/ int32_t inner = static_cast</*Point::Type*/ int32_t>(mod[InnerDiameter] * uScale);
-    const /*Point::Type*/ int32_t gap = static_cast</*Point::Type*/ int32_t>(mod[GapThickness] * uScale);
+    const double outer = mod[OuterDiameter];
+    const double inner = mod[InnerDiameter];
+    const double gap = mod[GapThickness];
 
     const Point center(
-        static_cast</*Point::Type*/ int32_t>(mod[CenterX] * uScale),
-        static_cast</*Point::Type*/ int32_t>(mod[CenterY] * uScale));
-
+        mod[CenterX],
+        mod[CenterY]);
+#if 1 // FIXME
     {
-        Clipper clipper;
-        clipper.AddSubject({CirclePath(outer)});
-        clipper.AddClip({CirclePath(inner), RectanglePath(gap, outer), RectanglePath(outer, gap)});
-        //        clipper.AddPath(CirclePath(outer), PathType::Subject, true);
-        //        clipper.AddPath(CirclePath(inner), PathType::Clip, true);
-        //        clipper.AddPath(RectanglePath(gap, outer), PathType::Clip, true);
-        //        clipper.AddPath(RectanglePath(outer, gap), PathType::Clip, true);
-        clipper.Execute(ClipType::Difference, FillRule::NonZero, paths_);
+        Curves clipper;
+        clipper.append(CircleCurve(outer));
+        std::list<CCurve> curves{CircleCurve(inner), RectangleCurve(gap, outer), RectangleCurve(outer, gap)};
+        clipper.Subtract(Curves::UniteCurves(curves));
+        //        clipper.AddCurve(CircleCurve(outer), CurveType::Subject, true);
+        //        clipper.AddCurve(CircleCurve(inner), CurveType::Clip, true);
+        //        clipper.AddCurve(RectangleCurve(gap, outer), CurveType::Clip, true);
+        //        clipper.AddCurve(RectangleCurve(outer, gap), CurveType::Clip, true);
+        // clipper.Execute(ClipType::Difference, FillRule::NonZero, curves_);
     }
 
-    for(Path& path: paths_)
-        TranslatePath(path, center);
+    for(auto& curve: curves_.m_curves)
+        TranslateCurve(curve, center);
 
     if(mod.size() > RotationAngle && mod[RotationAngle] != 0.0)
-        for(Path& path: paths_)
-            RotatePath(path, mod[RotationAngle]);
+        for(auto& curve: curves_.m_curves)
+            RotateCurve(curve, mod[RotationAngle]);
+#endif
 }
 
-Path ApMacro::drawVectorLine(const mvector<double>& mod) {
+Curve ApMacro::drawVectorLine(const std::vector<double>& mod) {
     enum {
         Width = 2,
         StartX,
@@ -693,25 +710,22 @@ Path ApMacro::drawVectorLine(const mvector<double>& mod) {
         RotationAngle,
     };
 
-    const Point start(
-        static_cast</*Point::Type*/ int32_t>(mod[StartX] * uScale),
-        static_cast</*Point::Type*/ int32_t>(mod[StartY] * uScale));
-    const Point end(
-        static_cast</*Point::Type*/ int32_t>(mod[EndX] * uScale),
-        static_cast</*Point::Type*/ int32_t>(mod[EndY] * uScale));
-    const Point center(
-        static_cast</*Point::Type*/ int32_t>(0.5 * start.x + 0.5 * end.x),
-        static_cast</*Point::Type*/ int32_t>(0.5 * start.y + 0.5 * end.y));
-
-    Path polygon = RectanglePath(distTo(start, end), mod[Width] * uScale);
+    const Point start(mod[StartX], mod[StartY]);
+    const Point end(mod[EndX], mod[EndY]);
+    const Point center(0.5 * start.x + 0.5 * end.x, 0.5 * start.y + 0.5 * end.y);
+#if 1 // FIXME
+    Curve polygon = RectangleCurve(start.dist(end), mod[Width]);
     double angle = 180 - (angleTo(start, end) - 360); // FIXME ???
-    RotatePath(polygon, angle);
-    TranslatePath(polygon, center);
+    RotateCurve(polygon, angle);
+    TranslateCurve(polygon, center);
 
     if(mod.size() > RotationAngle && mod[RotationAngle] != 0.0)
-        RotatePath(polygon, mod[RotationAngle]);
+        RotateCurve(polygon, mod[RotationAngle]);
 
     return polygon;
+#else
+    return {};
+#endif
 }
 
 /////////////////////////////////////////////////////
@@ -741,26 +755,50 @@ void ApBlock::write(QDataStream& stream) const {
 }
 
 void ApBlock::draw() {
-    paths_.clear();
-    int i = 0;
+    curves_.m_curves.clear();
+    size_t i = 0;
+#if 1
     while(i < V::size()) {
-        Clipper clipper; //(ioStrictlySimple);
-        clipper.AddSubject(paths_);
+        // curves_.Reorder();
+        const auto exp = at(i).state.imgPolarity();
+        // Curves curves;
+        CArea areaClip;
+        do {
+            // curves.append_range( at(i++).fill);
+            areaClip.Union(CArea::UniteCurves(const_cast<GrObject&>(at(i++)).fill.m_curves));
+            // for(auto&& curve:  at(i++).fill) areaClip.append(curve);
+        } while(i < V::size() && exp == at(i).state.imgPolarity());
+        // curves_.Reorder();
+        if(V::at(i - 1).state.imgPolarity() == Positive) {
+            // curves_.Union(CArea::UniteCurves(curves));
+            curves_.Union(areaClip);
+        } else {
+            // curves_.Subtract(CArea::UniteCurves(curves));
+            curves_.Subtract(areaClip);
+        }
+        // emit App::filePlugin(type())->fileProgress(shortName(), 0, i); FIXME
+        // mergedCurves_ = area.m_curves;
+    }
+#else
+    while(i < V::size()) {
         const int exp = at(i).state.imgPolarity();
         do {
-            paths_ += at(i).fill;
-            clipper.AddClip(at(i++).fill);
+            curves_.append(CArea::UniteCurves(at(i).fill));
+            curves_.AddClip(at(i++).fill);
         } while(i < V::size() && exp == at(i).state.imgPolarity());
         if(at(i - 1).state.imgPolarity() == Positive)
-            clipper.Execute(ClipType::Union, FillRule::Positive, paths_);
+            curves_.Execute(ClipType::Union, FillRule::Positive, curves_);
         else
-            clipper.Execute(ClipType::Difference, FillRule::NonZero, paths_);
+            curves_.Execute(ClipType::Difference, FillRule::NonZero, curves_);
     }
-    // CleanPaths(paths_, 0.0009 * uScale);
+#endif
+
+#if 0 // FIXME
+    // CleanCurves(curves_, 0.0009 );
     {
         Clipper clipperBase;
-        clipperBase.AddSubject(paths_);
-        auto rect{GetBounds(paths_)};
+        clipperBase.AddSubject(curves_);
+        auto rect{GetBounds(curves_)};
         rect.right -= rect.left;
         rect.top -= rect.bottom;
         const double x = rect.right * dScale;
@@ -768,6 +806,14 @@ void ApBlock::draw() {
         size_ = std::sqrt(x * x + y * y);
         minSize_ = std::min(x, y);
     }
+#else
+    CBox2D rect;
+    curves_.GetBox(rect);
+    const double x = rect.Width();
+    const double y = rect.Height();
+    size_ = std::sqrt(x * x + y * y);
+    minSize_ = std::min(x, y);
+#endif
 }
 
 } // namespace Gerber

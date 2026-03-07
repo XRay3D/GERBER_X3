@@ -79,11 +79,11 @@ enum class GCType {
 struct GraphicObject {
 
     friend QDataStream& operator<<(QDataStream& stream, const GraphicObject& go) {
-        return Block{stream}.write(go.id, go.type, go.pos, go.path, go.fill, go.name);
+        return Block{stream}.write(go.id, go.type, go.pos, go.curve, go.fill, go.name);
     }
 
     friend QDataStream& operator>>(QDataStream& stream, GraphicObject& go) {
-        return Block{stream}.read(go.id, go.type, go.pos, go.path, go.fill, go.name);
+        return Block{stream}.read(go.id, go.type, go.pos, go.curve, go.fill, go.name);
     }
 
     // clang-format off
@@ -110,9 +110,9 @@ struct GraphicObject {
     };
     // clang-format on
 
-    Paths fill;
-    Path path;
-    Point pos{std::numeric_limits</*Point::Type*/ int32_t>::lowest(), std::numeric_limits</*Point::Type*/ int32_t>::lowest()};
+    Curves fill;
+    Curve curve;
+    Point pos{std::nan(""), std::nan("")};
     QString name;
     Type type{Null};
     int32_t id{-1};
@@ -121,15 +121,21 @@ struct GraphicObject {
     inline bool isType(uint32_t t) const { return (t & 0xFF) ? (type & 0xFF) == (t & 0xFF) : true; }
     inline bool isFlags(uint32_t f) const { return (f & ~0xFF) ? (type & ~0xFF) & f : true; }
     inline bool test(uint32_t t) const { return isType(t) && isFlags(t); }
-    inline bool closed() const { return path.size() > 2 && path.front() == path.back(); }
-    bool positive() const { return Clipper2Lib::IsPositive(path); }
+    inline bool closed() const { return curve.IsClosed(); }
+    bool positive() const {
+        return
+            // Clipper2Lib::IsPositive(path); FIXME
+            {};
+    }
 };
 
 inline GraphicObject operator*(GraphicObject go, const QTransform& t) {
+#if 0 // FIXME
     for(auto& path: go.fill)
         path = ~t.map(~path);
-    go.path = ~t.map(~go.path);
+    // go.path = ~t.map(~go.path);
     go.pos = ~t.map(~go.pos);
+#endif
     return go;
 }
 
@@ -153,10 +159,12 @@ struct Criteria {
         for(auto type: types)
             if((fl = go.test(type)))
                 break;
+#if 0 // FIXME
         if(fl && !length.isNull())
             fl &= length(Clipper2Lib::Length(go.path));
         if(fl && !area.isNull())
             fl &= area(Clipper2Lib::Area(go.fill));
+#endif
         return fl;
     }
 };

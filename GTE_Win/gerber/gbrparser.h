@@ -86,28 +86,28 @@ private:
     QMap<int, QSharedPointer<AbstractAperture>> m_apertures;
     ApBlock* apBlock(int32_t id) { return static_cast<ApBlock*>(m_apertures[id].data()); }
     QList<QString> m_lines;
-    Paths m_mergedPaths;
+    Paths m_mergedCurves;
     QList<GraphicObject> m_file;
     Format m_format;
     QVector<int> rawIndex;
 
     Paths merge() {
-        m_mergedPaths.clear();
+        m_mergedCurves.clear();
         int i = 0;
         while(i < m_file.size()) {
             Clipper clipper;
-            clipper.AddPaths(m_mergedPaths, ptSubject, true);
+            clipper.AddPaths(m_mergedCurves, ptSubject, true);
             const auto exp = m_file.at(i).state().imgPolarity();
             do {
                 const GraphicObject& go = m_file.at(i++);
                 clipper.AddPaths(go.paths(), ptClip, true);
             } while(i < m_file.size() && exp == m_file.at(i).state().imgPolarity());
             if(m_file.at(i - 1).state().imgPolarity() == Positive)
-                clipper.Execute(ctUnion, m_mergedPaths, pftPositive);
+                clipper.Execute(ctUnion, m_mergedCurves, pftPositive);
             else
-                clipper.Execute(ctDifference, m_mergedPaths, pftNonZero);
+                clipper.Execute(ctDifference, m_mergedCurves, pftNonZero);
         }
-        return m_mergedPaths;
+        return m_mergedCurves;
     }
 };
 } // namespace Gerber

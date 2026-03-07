@@ -114,8 +114,8 @@ void Shape::redraw() {
 
     size_t intSteps = App::settings().clpCircleSegments(radius_);
     const double stepAngle = two_pi / intSteps;
-    const /*Point::Type*/ int32_t radius = static_cast</*Point::Type*/ int32_t>(radius_ * uScale);
-    const Point center = ~handles[Center];
+    const /*cPoint::Type*/ int32_t radius = static_cast</*cPoint::Type*/ int32_t>(radius_ * uScale);
+    const cPoint center = ~handles[Center];
     intSteps *= angle / two_pi;
 
     Path& path = paths_.front();
@@ -129,7 +129,7 @@ void Shape::redraw() {
             static_cast<int32_t>(radius * sin(angle)) + center.y);
     }
 
-    path.back() = Point{
+    path.back() = cPoint{
         static_cast<int32_t>(radius * cos(angle2)) + center.x,
         static_cast<int32_t>(radius * sin(angle2)) + center.y,
     };

@@ -128,7 +128,7 @@ Paths Parser::parseLines(const QString& gerberLines) {
 
         } else {
             return merge();
-            /*mergedPaths();*/
+            /*mergedCurves();*/
             // m_file->itemGroup()->setVisible(true);
             // emit fileReady(m_file);
         }
@@ -280,7 +280,7 @@ double Parser::toDouble(const QString& Str, bool scale, bool inchControl) {
 }
 
 bool Parser::parseNumber(QString Str, cInt& val, int integer, int decimal) {
-    bool flag = false;
+    bool flag{};
     int sign = 1;
     if(!Str.isEmpty()) {
         if(!decimal)
@@ -775,7 +775,7 @@ bool Parser::parseCircularInterpolation(const QString& gLine) {
             {curPos.X - i, curPos.Y - j}
         };
 
-        bool valid = false;
+        bool valid{};
 
         m_path.push_back(m_state.curPos());
         Path arcPolygon;

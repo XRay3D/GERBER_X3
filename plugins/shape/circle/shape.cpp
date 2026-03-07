@@ -50,14 +50,14 @@ void Shape::redraw() {
     }
 
     const int intSteps = App::settings().clpCircleSegments(radius_);
-    const /*Point::Type*/ int32_t radius = static_cast</*Point::Type*/ int32_t>(radius_ * uScale);
-    const Point center = ~handles[Center];
+    const /*cPoint::Type*/ int32_t radius = static_cast</*cPoint::Type*/ int32_t>(radius_ * uScale);
+    const cPoint center = ~handles[Center];
     const double delta_angle = (2.0 * pi) / intSteps;
     Path& path = paths_.front();
     path.clear();
     for(int i = 0; i <= intSteps; i++) {
         const double theta = delta_angle * i;
-        path.emplace_back(Point{
+        path.emplace_back(cPoint{
             radius * cos(theta) + center.x,
             radius * sin(theta) + center.y,
         });

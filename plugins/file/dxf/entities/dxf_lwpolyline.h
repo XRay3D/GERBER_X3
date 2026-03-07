@@ -68,7 +68,7 @@ public:
     void write(QDataStream& stream) const override;
     void read(QDataStream& stream) override;
 
-    mvector<Segment> poly;
+    std::vector<Segment> poly;
     int16_t counter = 0;
     int16_t polylineFlag = 0;
     int32_t numberOfVertices = 0;

@@ -22,8 +22,8 @@ namespace Hpgl {
 class DxfObj : public QObject {
     Q_OBJECT
 public:
-    DxfObj() { }
-    virtual ~DxfObj() { }
+    DxfObj() {}
+    virtual ~DxfObj() {}
 };
 
 enum class ItemsType {

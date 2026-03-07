@@ -11,7 +11,6 @@
 #include "gi_datasolid.h"
 
 #include "abstract_file.h"
-#include "graphicsview.h"
 #include <QElapsedTimer>
 #include <QPainter>
 #include <QPropertyAnimation>
@@ -21,12 +20,21 @@ namespace Gi {
 
 DataFill::DataFill(Paths& paths, AbstractFile* file)
     : Item{file}
-    , paths_{paths} {
+    , paths_{&paths} {
     for(Path path: paths) {
         if(path.size() && path.back() != path.front())
             path.push_back(path.front());
         shape_.addPolygon(~path);
     }
+    boundingRect_ = shape_.boundingRect();
+    setAcceptHoverEvents(true);
+    setFlag(ItemIsSelectable, true);
+}
+
+DataFill::DataFill(Curves& curves, AbstractFile* file)
+    : Item{file}
+    , curves{&curves} {
+    shape_ = toPath(curves);
     boundingRect_ = shape_.boundingRect();
     setAcceptHoverEvents(true);
     setFlag(ItemIsSelectable, true);
@@ -68,7 +76,7 @@ void DataFill::redraw() {
 }
 
 Paths& DataFill::getPaths() {
-    return paths_;
+    return *paths_;
 }
 
 void DataFill::setPaths(Paths paths, int /*alternate*/) {
@@ -86,7 +94,7 @@ void DataFill::setPaths(Paths paths, int /*alternate*/) {
     shape_ = {};
     for(auto&& path: paths)
         shape_.addPolygon(t.map(~path));
-    paths_ = std::move(paths);
+    *paths_ = std::move(paths);
 
     redraw();
 }

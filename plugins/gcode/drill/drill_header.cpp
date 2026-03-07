@@ -24,7 +24,7 @@ Header::Header(Qt::Orientation orientation, QWidget* parent)
     setHighlightSections(true);
 }
 
-Header::~Header() { }
+Header::~Header() {}
 
 void Header::setAll(bool ch) {
     for(int i = 0; i < count(); ++i) {

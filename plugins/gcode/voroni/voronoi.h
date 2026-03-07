@@ -29,7 +29,7 @@ class Creator :
 {
 
 public:
-    Creator() { }
+    Creator() {}
     ~Creator() override = default;
 
 protected:

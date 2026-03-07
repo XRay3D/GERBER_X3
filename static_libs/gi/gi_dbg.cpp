@@ -9,25 +9,52 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  ********************************************************************************/
 #include "gi_dbg.h"
+#include "graphicsview.h"
 #include <QPainter>
 #include <QStyleOptionGraphicsItem>
+#include <app.h>
 
 #define QT_DEBUG
 // #undef QT_DEBUG
 
 namespace Gi {
 
-Debug::Debug(const Paths& paths, const QPen& /*pen*/) {
+Debug::Debug(const QColor& color, double width) {
+    pen_ = {color, width};
+    App::grView().addItem(this);
+    setVisible(true);
+    setZValue(std::numeric_limits<double>::max());
+}
+
+Debug::Debug(const Paths& paths, const QColor& color, double width)
+    : Debug{color, width} {
     for(const Path& path: paths) shape_.addPolygon(~path);
-    boundingRect_ = shape_.boundingRect(); // + QMarginsF(k, k, k, k);
+    boundingRect_ = shape_.boundingRect();
 }
 
-Debug::Debug(const Path& path, const QPen& /*pen*/) {
+Debug::Debug(const Path& path, const QColor& color, double width)
+    : Debug{color, width} {
     shape_.addPolygon(~path);
-    boundingRect_ = shape_.boundingRect(); // + QMarginsF(k, k, k, k);
+    boundingRect_ = shape_.boundingRect();
 }
 
-Debug::Debug(const QPainterPath& /*path*/, const QPen& /*pen*/) { }
+Debug::Debug(const Curve& curve, const QColor& color, double width)
+    : Debug{color, width} {
+    shape_ = toPath(curve);
+    boundingRect_ = shape_.boundingRect();
+}
+
+Debug::Debug(const Curves& curves, const QColor& color, double width)
+    : Debug{color, width} {
+    shape_ = toPath(curves);
+    boundingRect_ = shape_.boundingRect();
+}
+
+Debug::Debug(const QPainterPath& path, const QColor& color, double width)
+    : Debug{color, width} {
+    shape_ = path;
+    boundingRect_ = shape_.boundingRect();
+}
 
 QRectF Debug::boundingRect() const { return boundingRect_; }
 

@@ -27235,7 +27235,7 @@
       "falseAlarm": false,
       "favorite": false,
       "level": 2,
-      "message": "Instantiation of Point < int64_t >: Implicit type conversion from memsize to double type or vice versa.",
+      "message": "Instantiation of cPoint < int64_t >: Implicit type conversion from memsize to double type or vice versa.",
       "positions": [
         {
           "column": 1,
@@ -27262,7 +27262,7 @@
       "falseAlarm": false,
       "favorite": false,
       "level": 1,
-      "message": "Instantiation of Point < int64_t >: There should be no 'integral to floating' implicit cast. Consider inspecting the left operand 'x' of the operator '*'.",
+      "message": "Instantiation of cPoint < int64_t >: There should be no 'integral to floating' implicit cast. Consider inspecting the left operand 'x' of the operator '*'.",
       "positions": [
         {
           "column": 1,
@@ -27289,7 +27289,7 @@
       "falseAlarm": false,
       "favorite": false,
       "level": 1,
-      "message": "Instantiation of Point < int64_t >: There should be no 'integral to floating' implicit cast. Consider inspecting the left operand 'x' of the operator '*'.",
+      "message": "Instantiation of cPoint < int64_t >: There should be no 'integral to floating' implicit cast. Consider inspecting the left operand 'x' of the operator '*'.",
       "positions": [
         {
           "column": 1,
@@ -27316,7 +27316,7 @@
       "falseAlarm": false,
       "favorite": false,
       "level": 1,
-      "message": "Instantiation of Point < int64_t >: There should be no 'integral to floating' implicit cast. Consider inspecting the left operand 'y' of the operator '*'.",
+      "message": "Instantiation of cPoint < int64_t >: There should be no 'integral to floating' implicit cast. Consider inspecting the left operand 'y' of the operator '*'.",
       "positions": [
         {
           "column": 1,
@@ -27343,7 +27343,7 @@
       "falseAlarm": false,
       "favorite": false,
       "level": 1,
-      "message": "Instantiation of Point < int64_t >: There should be no 'integral to floating' implicit cast. Consider inspecting the left operand 'y' of the operator '*'.",
+      "message": "Instantiation of cPoint < int64_t >: There should be no 'integral to floating' implicit cast. Consider inspecting the left operand 'y' of the operator '*'.",
       "positions": [
         {
           "column": 1,
@@ -27370,7 +27370,7 @@
       "falseAlarm": false,
       "favorite": false,
       "level": 2,
-      "message": "Instantiation of Point < int64_t >: The 'point.x' variable of the memsize type is written to a stream. Consider verifying the compatibility of 32 and 64 bit versions of the application in the context of a stored data.",
+      "message": "Instantiation of cPoint < int64_t >: The 'point.x' variable of the memsize type is written to a stream. Consider verifying the compatibility of 32 and 64 bit versions of the application in the context of a stored data.",
       "positions": [
         {
           "column": 1,
@@ -27397,7 +27397,7 @@
       "falseAlarm": false,
       "favorite": false,
       "level": 2,
-      "message": "Instantiation of Point < int64_t >: The 'point.y' variable of the memsize type is written to a stream. Consider verifying the compatibility of 32 and 64 bit versions of the application in the context of a stored data.",
+      "message": "Instantiation of cPoint < int64_t >: The 'point.y' variable of the memsize type is written to a stream. Consider verifying the compatibility of 32 and 64 bit versions of the application in the context of a stored data.",
       "positions": [
         {
           "column": 1,
@@ -27424,7 +27424,7 @@
       "falseAlarm": false,
       "favorite": false,
       "level": 1,
-      "message": "Instantiation of Point < double >: Floating-point expressions should not be directly tested for equality or inequality. It is better to use a comparison with defined precision: fabs(A - B) < Epsilon.",
+      "message": "Instantiation of cPoint < double >: Floating-point expressions should not be directly tested for equality or inequality. It is better to use a comparison with defined precision: fabs(A - B) < Epsilon.",
       "positions": [
         {
           "column": 1,
@@ -27451,7 +27451,7 @@
       "falseAlarm": false,
       "favorite": false,
       "level": 1,
-      "message": "Instantiation of Point < double >: Floating-point expressions should not be directly tested for equality or inequality. It is better to use a comparison with defined precision: fabs(A - B) < Epsilon.",
+      "message": "Instantiation of cPoint < double >: Floating-point expressions should not be directly tested for equality or inequality. It is better to use a comparison with defined precision: fabs(A - B) < Epsilon.",
       "positions": [
         {
           "column": 1,
@@ -27478,7 +27478,7 @@
       "falseAlarm": false,
       "favorite": false,
       "level": 3,
-      "message": "Instantiation of Point < double >: An odd precise comparison: a.x == b.x. It's probably better to use a comparison with defined precision: fabs(A - B) < Epsilon.",
+      "message": "Instantiation of cPoint < double >: An odd precise comparison: a.x == b.x. It's probably better to use a comparison with defined precision: fabs(A - B) < Epsilon.",
       "positions": [
         {
           "column": 1,
@@ -27505,7 +27505,7 @@
       "falseAlarm": false,
       "favorite": false,
       "level": 3,
-      "message": "Instantiation of Point < double >: An odd precise comparison: a.y == b.y. It's probably better to use a comparison with defined precision: fabs(A - B) < Epsilon.",
+      "message": "Instantiation of cPoint < double >: An odd precise comparison: a.y == b.y. It's probably better to use a comparison with defined precision: fabs(A - B) < Epsilon.",
       "positions": [
         {
           "column": 1,
@@ -378991,7 +378991,7 @@
       "falseAlarm": false,
       "favorite": false,
       "level": 1,
-      "message": "Instantiation of mvector < pair < Paths, Point > >: The body of the 'for' statement should be enclosed in braces.",
+      "message": "Instantiation of mvector < pair < Paths, cPoint > >: The body of the 'for' statement should be enclosed in braces.",
       "positions": [
         {
           "column": 1,
@@ -379018,7 +379018,7 @@
       "falseAlarm": false,
       "favorite": false,
       "level": 1,
-      "message": "Instantiation of mvector < pair < Paths, Point > >: The body of the 'for' statement should be enclosed in braces.",
+      "message": "Instantiation of mvector < pair < Paths, cPoint > >: The body of the 'for' statement should be enclosed in braces.",
       "positions": [
         {
           "column": 1,

@@ -363,7 +363,7 @@ void GraphicsView::drawRuller(QPainter* painter, const QRectF& rect_) const {
     painter->setBrush(QColor(127, 127, 127, 100));
     painter->drawRect(rect);
 #endif
-    auto drawCross = [&crossLength, painter](QPointF pt) { // draw cross
+    auto drawCross = [&crossLength, painter](QPointF pt) {// draw cross
         painter->drawLine(QLineF{
             {pt.x(), pt.y() - crossLength},
             {pt.x(), pt.y() + crossLength}
@@ -464,7 +464,7 @@ void GraphicsView::GiToShapeEvent(QMouseEvent* event, QGraphicsItem* item) {
 
         for(const auto& paths: ditem->getPaths()) {
             for(const auto& path: paths) {
-                QPointF point{path.x * dScale, path.y * dScale};
+                QPointF point{path.X * dScale, path.Y * dScale};
                 distance = std::max(distance,
                     std::sqrt(std::pow(point.x() - center.x(), 2)
                         + std::pow(point.y() - center.y(), 2)));
@@ -583,7 +583,7 @@ void GraphicsView::mousePressEvent(QMouseEvent* event) {
         QGraphicsView::mousePressEvent(&fakeEvent);
     } else if(event->button() == Qt::RightButton) {
         qInfo("RightButton");
-        //        { // удаление мостика
+        //        {// удаление мостика
         //            QGraphicsItem* item = scene()->itemAt(mapToScene(event->position().toPoint()), transform());
         //            if (item && item->type() == Gi::Type::Bridge && !static_cast<BridgeItem*>(item)->ok())
         //                delete item;
@@ -614,7 +614,7 @@ void GraphicsView::mousePressEvent(QMouseEvent* event) {
 
         if(auto item{scene()->itemAt(mapToScene(event->position().toPoint()), transform())};
             0 && item
-            && item->type() == QGraphicsPixmapItem::Type) { // NOTE  возможно DD для направляющих не сделаю.
+            && item->type() == QGraphicsPixmapItem::Type) {// NOTE  возможно DD для направляющих не сделаю.
             QMimeData* mimeData = new QMimeData;
             mimeData->setText(Ruler::MimeType);
             mimeData->setData(Ruler::MimeType,
@@ -629,7 +629,7 @@ void GraphicsView::mousePressEvent(QMouseEvent* event) {
             drag->setPixmap(pixmapIcon);
             drag->setHotSpot(pixmapIcon.rect().center());
             Qt::DropAction dropAction = drag->exec(); // Qt::CopyAction | Qt::MoveAction, Qt::CopyAction);
-            if(dropAction == Qt::MoveAction) { }
+            if(dropAction == Qt::MoveAction) {}
         }
     }
 }
@@ -688,7 +688,7 @@ void GraphicsView::drawForeground(QPainter* painter, const QRectF& rect) {
     painter->setRenderHint(QPainter::TextAntialiasing); // | QPainter::HighQualityAntialiasing);
 
     int gs{};
-    mvector<QLineF> lines[3];
+    std::vector<QLineF> lines[3];
     std::unordered_set<int> dublicateFilter[2]{{0}, {0}}; // reserve to draw the origin
     int size[3][2]{};
 
@@ -756,7 +756,7 @@ void GraphicsView::drawForeground(QPainter* painter, const QRectF& rect) {
         painter->drawLines(lines[i].data(), lines[i].size());
     }
 
-    { // draw mouse cross
+    {// draw mouse cross
         const double k = 100 /*px*/ / getScale();
         painter->setPen({Qt::red, penWidth});
         QLineF lines[2]{
@@ -824,7 +824,7 @@ void GraphicsView::drawForeground(QPainter* painter, const QRectF& rect) {
     gridLinesX[0] = 0; // рисовние нулей красным
     gridLinesY[0] = 0;
 
-    static mvector<QLineF> lines[4];
+    static std::vector<QLineF> lines[4];
     for(auto&& vec: lines)
         vec.clear();
     double tmp{};

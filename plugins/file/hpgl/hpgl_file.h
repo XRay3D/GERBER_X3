@@ -29,7 +29,7 @@ class LayerModel;
 class NodeLayer;
 struct SectionParser;
 
-class File : public AbstractFile, public mvector<GraphicObject> {
+class File : public AbstractFile, public std::vector<GraphicObject> {
     friend class LayerModel;
     friend class NodeLayer;
     friend class Plugin;
@@ -47,7 +47,7 @@ private:
         CopperGroup,
         CutoffGroup,
     };
-    Pathss& groupedPaths(Group group = CopperGroup, bool fl = false);
+    Pathss& groupedCurves(Group group = CopperGroup, bool fl = false);
     void grouping(PolyNode* node, Pathss* pathss, Group group);
 
     // AbstractFile interface

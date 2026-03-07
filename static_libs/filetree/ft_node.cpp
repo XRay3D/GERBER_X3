@@ -59,8 +59,7 @@ void Node::setChild(int row, Node* item) {
 int Node::childCount() const { return static_cast<int>(childs.size()); }
 
 int Node::row() const {
-    if(parent_)
-        return parent_->childs.indexOf(this);
+    if(parent_) return indexOf(parent_->childs, this);
     //    for (int i = 0, size = parent_->childs.size(); i < size; ++i)
     //        if (parent_->childs[i].get() == this)
     //            return i;
@@ -76,7 +75,7 @@ void Node::addChild(Node* item, Deleter::Polycy delPolycy) {
     //    childs.back().get_deleter().del = delPolycy; // swap(std::unique_ptr<Node, Deleter>(item, Deleter {!dontDelete}));
 }
 
-void Node::remove(int row) { childs.takeAt(row); }
+void Node::remove(int row) { childs.erase(childs.begin() + row); }
 
 QModelIndex Node::index(int column) const {
     return App::fileModel().createIndex(row(), column, reinterpret_cast<quintptr>(this));

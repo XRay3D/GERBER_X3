@@ -19,16 +19,16 @@ enum ArcDir {
 };
 
 // 23:10:03: Прошло времени: 00:40.
-namespace Enumerations { // Все enum в алфавитном порядке
+namespace Enumerations {// Все enum в алфавитном порядке
 
 namespace Impl {
 
-namespace ranges = std::ranges;
+namespace ranges = r;
 using std::array;
 using std::string_view;
 
 template <class Ty>
-inline constexpr bool hasStrings = false;
+inline constexpr bool hasStrings{};
 
 template <class Ty>
 inline constexpr Ty Tokens = Ty{};
@@ -83,15 +83,15 @@ public:
 } // namespace Impl
 
 #define XML_ENUM(Enum, ...)                                                            \
-    enum class Enum : int {                                                            \
+    enum class Enum : int {                                                          \
         __VA_ARGS__                                                                    \
     };                                                                                 \
     inline auto operator+(Enum e) noexcept { return std::underlying_type_t<Enum>(e); } \
-    namespace Impl {                                                                   \
+    namespace Impl {                                                                 \
     template <>                                                                        \
     inline constexpr auto hasStrings<Enum> = true;                                     \
     template <>                                                                        \
-    inline constexpr auto Tokens<Enum> = [] {                                          \
+    inline constexpr auto Tokens<Enum> = [] {                                        \
         using enum Enum; /* using enum ↓  P1099R5 */                                 \
         return Tokenizer<Enum, __VA_ARGS__>();                                         \
     }();                                                                               \

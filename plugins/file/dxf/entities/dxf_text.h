@@ -51,7 +51,7 @@ public:
         //        https : //help.autodesk.com/view/OARX/2020/RUS/?guid=GUID-62E5383D-8A14-47B4-BFC4-35824CAE8363
     };
 
-    enum TextGenerationFlagsE { // 71
+    enum TextGenerationFlagsE {// 71
         Norm = 0,               // my val
         MirroredInX = 2,        // текст в обратном направлении (зеркально отражен по X)
         MirroredInY = 4,        // текст перевернут (зеркально отражен по Y)
@@ -60,7 +60,7 @@ public:
     };
     Q_ENUM(TextGenerationFlagsE)
 
-    enum HorizontalJustTypeE { // 72
+    enum HorizontalJustTypeE {// 72
         Left = 0,              // слева
         Center = 1,            // по центру
         Right = 2,             // справа
@@ -70,7 +70,7 @@ public:
     };
     Q_ENUM(HorizontalJustTypeE)
 
-    enum VerticalJustTypeE { // 73
+    enum VerticalJustTypeE {// 73
         Baseline = 0,        // по базовой линии
         Bottom = 1,          // снизу
         MiddleV = 2,         // посередине

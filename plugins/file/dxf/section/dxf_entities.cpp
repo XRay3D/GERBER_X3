@@ -104,7 +104,7 @@ std::shared_ptr<Entity> SectionENTITIES::entityParse(CodeData& code) {
     case Entity::OLEFRAME:
         return std::make_shared<OleFrame>(sp);
     case Entity::POINT:
-        return std::make_shared<Point>(sp);
+        return std::make_shared<cPoint>(sp);
     case Entity::POLYLINE:
         return std::make_shared<PolyLine>(sp);
     case Entity::RAY:

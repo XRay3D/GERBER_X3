@@ -41,7 +41,7 @@ template <typename T, auto Get, auto Set>
 struct RWS {
     T* obj;
     using Arg = std::remove_cvref_t<decltype((obj->*Get)())>;
-    operator Arg() const { (obj->*Get)(); }
+    operator Arg() const {(obj->*Get)(); }
     auto& operator=(const Arg& val) { return (obj->*Set)(val), *obj; }
     template <typename Stream>
     Stream& operator>>(Stream& stream) {
@@ -62,7 +62,7 @@ using setEditable = RWS<AbstractShape*, &AbstractShape::isEditable, &AbstractSha
 
 QDataStream& operator>>(QDataStream& stream, AbstractShape& shape) {
     bool bFlag[2];
-    if(App::project().ver() == Project::Ver_7) { // Load Prewios
+    if(App::project().ver() == Project::Ver_7) {// Load Prewios
         BlockRead in{shape.id_, bFlag[0]};
         stream >> in;
         uint32_t size;
@@ -97,11 +97,11 @@ void drawPos(QPainter* painter, const QPointF& pos, double scale) {
 
     QPainterPath path;
 
-    for(int i{}; auto&& txt: std::views::split(text, "\n"sv))
+    for(int i{}; auto&& txt: v::split(text, "\n"sv))
         path.addText(QPointF{textRect.left(), textRect.height() * 0.25 * ++i},
             painter->font(), QString::fromLatin1(txt.data(), txt.size()));
     // TODO цвет текста в соответствии с темой?...
-    static const auto zip = std::views::zip(
+    static const auto zip = v::zip(
         std::array{
             QPen{Qt::black, 4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin},
             QPen{Qt::NoPen}
@@ -247,7 +247,7 @@ void AbstractShape::redraw() {
 
     const auto hs = HandleR * scale();
 
-    std::ranges::for_each(handles,
+    r::for_each(handles,
         std::bind(qOverload<const QPointF&, qreal, qreal>(&QPainterPath::addEllipse),
             &pPathHandle, _1, hs, hs));
 }
@@ -352,7 +352,7 @@ QVariant AbstractShape::itemChange(GraphicsItemChange change, const QVariant& va
     return value_;
 }
 
-void AbstractShape::mouseMoveEvent(QGraphicsSceneMouseEvent* event) { // групповое перемещение
+void AbstractShape::mouseMoveEvent(QGraphicsSceneMouseEvent* event) {// групповое перемещение
     if(isEditable() && curHandle.base()) {
         *curHandle = event->pos();
         AbstractShape::redraw();
@@ -362,7 +362,7 @@ void AbstractShape::mouseMoveEvent(QGraphicsSceneMouseEvent* event) { // гру�
     QGraphicsItem::mouseMoveEvent(event);
 }
 
-void AbstractShape::mousePressEvent(QGraphicsSceneMouseEvent* event) { // групповое перемещение
+void AbstractShape::mousePressEvent(QGraphicsSceneMouseEvent* event) {// групповое перемещение
     if(isEditable()) {
         if(bool fl{}; scale(&fl) && fl) AbstractShape::redraw();
         initPos = event->pos();
@@ -378,7 +378,7 @@ void AbstractShape::mouseReleaseEvent(QGraphicsSceneMouseEvent* event) {
             AbstractShape* const shape;
             // ssize_t curHandle{};
             QPointF pos;
-            // mvector<Handle> handles;
+            // std::vector<Handle> handles;
 
         public:
             ShapeMoveCommand(AbstractShape* shape, QUndoCommand* parent = nullptr)

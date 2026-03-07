@@ -18,7 +18,7 @@ GCode::Tab::Tab(QWidget* parent)
     setObjectName(u"tabGCode"_s);
 
     tabWidget = new QTabWidget{this};
-    { // рамещение tabWidget
+    {// рамещение tabWidget
         auto vLayout = new QVBoxLayout{this};
         vLayout->setContentsMargins(6, 6, 6, 6);
         vLayout->addWidget(tabWidget);
@@ -49,7 +49,7 @@ GCode::Tab::Tab(QWidget* parent)
     vLayout->addWidget(leFileExtension);
     {
         auto tabWidget = new QTabWidget{this};
-        { // Tab Milling
+        {// Tab Milling
 
             auto tab = new QWidget();
             auto verticalLayoutM = new QVBoxLayout{tab};
@@ -75,7 +75,7 @@ GCode::Tab::Tab(QWidget* parent)
             verticalLayoutM->addWidget(leFormatMilling);
             tabWidget->addTab(tab, QApplication::translate("GCodeSettings", "Milling", nullptr));
         }
-        { // Tab Laser
+        {// Tab Laser
             auto tab = new QWidget();
             auto verticalLayoutL = new QVBoxLayout{tab};
             verticalLayoutL->setContentsMargins(6, 6, 6, 6);
@@ -104,7 +104,7 @@ GCode::Tab::Tab(QWidget* parent)
         vLayout->addWidget(tabWidget);
     }
 
-    //    { // Tab HLDI
+    //    {// Tab HLDI
     //        auto tabHldi = new QWidget();
     //        tabHldi->setObjectName(u"tabHldi"_s);
     //        chbxSimplifyHldi = new QCheckBox{QApplication::translate("GCodeSettings", "Simplify Hldi", nullptr), tabHldi);
@@ -159,7 +159,7 @@ GCode::Tab::Tab(QWidget* parent)
             tabWidget->addTab(tab, tab->windowTitle());
 }
 
-GCode::Tab::~Tab() { }
+GCode::Tab::~Tab() {}
 
 void GCode::Tab::readSettings(MySettings& settings) {
     settings.beginGroup("GCode");

@@ -8,7 +8,7 @@
  Use, modification & distribution is subject to Boost Software License Ver 1.
  http://www.boost.org/LICENSE_1_0.txt
 ]]
-cmake_minimum_required(VERSION 3.30.0 FATAL_ERROR)
+cmake_minimum_required(VERSION 4.00 FATAL_ERROR)
 
 project(
   GGEasy
@@ -41,16 +41,14 @@ file(GLOB UIS *.ui)
 
 set(TS_FILES ${PROJECT_NAME}_en.ts ${PROJECT_NAME}_ru.ts)
 
-if(6 GREATER_EQUAL 6)
-  find_package(
-    Qt6
-    COMPONENTS OpenGLWidgets
-    REQUIRED)
-endif()
+find_package(
+  Qt6
+  COMPONENTS OpenGLWidgets
+  REQUIRED)
 
-# if(6 GREATER_EQUAL 6) qt6_add_resources(RESOURCES
-# ${QRC_FILES}) else() set(Qt5Core_RCC_EXECUTABLE /usr/share/qt5/bin/rcc)
-# qt5_add_resources(RESOURCES ${QRC_FILES}) endif()
+# if(6 GREATER_EQUAL 6) qt6_add_resources(RESOURCES ${QRC_FILES}) else()
+# set(Qt5Core_RCC_EXECUTABLE /usr/share/qt5/bin/rcc) qt5_add_resources(RESOURCES
+# ${QRC_FILES}) endif()
 
 set(PROJECT_SOURCES ${APP_ICON_RESOURCE_WINDOWS} ${HEADERS} ${QRC_FILES}
                     ${RESOURCES} ${SOURCES} ${UIS})
@@ -58,17 +56,11 @@ set(PROJECT_SOURCES ${APP_ICON_RESOURCE_WINDOWS} ${HEADERS} ${QRC_FILES}
 set_source_files_properties(
   ${TS_FILES} PROPERTIES OUTPUT_LOCATION "${OUTPUT_DIRECTORY}/translations")
 
-if(6 GREATER_EQUAL 6)
-  qt_add_executable(${PROJECT_NAME} MANUAL_FINALIZATION ${PROJECT_SOURCES})
-  # qt_create_translation(QM_FILES ${PROJECT_SOURCES} ${TS_FILES})
-  # qt_add_lupdate(${PROJECT_NAME} TS_FILES ${TS_FILES} SOURCES
-  # ${PROJECT_SOURCES}) qt_add_lrelease(${PROJECT_NAME} TS_FILES ${TS_FILES}
-  # QM_FILES_OUTPUT_VARIABLE QM_FILES)
-else()
-  add_executable(${PROJECT_NAME} ${PROJECT_SOURCES})
-  # qt5_create_translation(QM_FILES ${PROJECT_SOURCES} ${TS_FILES})
-  # qt5_add_translation(${QM_FILES} ${TS_FILES})
-endif()
+qt_add_executable(${PROJECT_NAME} MANUAL_FINALIZATION ${PROJECT_SOURCES})
+# qt_create_translation(QM_FILES ${PROJECT_SOURCES} ${TS_FILES})
+# qt_add_lupdate(${PROJECT_NAME} TS_FILES ${TS_FILES} SOURCES
+# ${PROJECT_SOURCES}) qt_add_lrelease(${PROJECT_NAME} TS_FILES ${TS_FILES}
+# QM_FILES_OUTPUT_VARIABLE QM_FILES)
 
 # add_translation(${PROJECT_NAME})
 
@@ -89,17 +81,9 @@ if(EXISTS XrStyle)
   target_link_libraries(${PROJECT_NAME} PRIVATE XrStyle)
 endif()
 
-#[[
-if(CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 14)
-  target_link_libraries(${PROJECT_NAME} PRIVATE stdc++exp)
-else()
-  target_link_libraries(${PROJECT_NAME} PRIVATE stdc++_libbacktrace)
-endif()
-]]
+target_link_libraries(${PROJECT_NAME} PRIVATE Qt6::OpenGLWidgets)
 
-if(6 GREATER_EQUAL 6)
-  target_link_libraries(${PROJECT_NAME} PRIVATE Qt6::OpenGLWidgets)
-endif()
+target_include_directories(${PROJECT_NAME} PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 
 set_target_properties(
   ${PROJECT_NAME}
@@ -110,14 +94,7 @@ set_target_properties(
              MACOSX_BUNDLE TRUE
              WIN32_EXECUTABLE TRUE)
 
-install(
-  TARGETS ${PROJECT_NAME}
-  BUNDLE DESTINATION .
-  LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})
-
-if(QT_VERSION_MAJOR EQUAL 6)
-  qt_finalize_executable(${PROJECT_NAME})
-endif()
+qt_finalize_executable(${PROJECT_NAME})
 
 if(WIN32_)
   target_link_libraries(${PROJECT_NAME} PRIVATE setupapi)

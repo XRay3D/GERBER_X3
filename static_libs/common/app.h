@@ -15,7 +15,7 @@
 #include <QObject>
 #include <QSharedMemory>
 
-#include "mvector.h"
+
 #include "settings.h"
 #include "tool.h"
 #include "utils.h" //using namespace Qt::Literals;
@@ -55,7 +55,7 @@ class Plugin;
 // class Handle;
 } // namespace Shapes
 
-// using handles = mvector<Shapes::Handle*>;
+// using handles = std::vector<Shapes::Handle*>;
 
 using FilePluginMap = std::map<uint32_t, AbstractFilePlugin*, std::less<>>;
 using GCodePluginMap = std::map<uint32_t, GCode::Plugin*>;
@@ -66,15 +66,15 @@ private:                                          \
     class TYPE* NAME##_ = nullptr;                \
                                                   \
 public:                                           \
-    static auto& NAME() {                         \
+    static auto& NAME() {                       \
         assert(app->NAME##_);                     \
         return *app->NAME##_;                     \
     }                                             \
-    static auto* NAME##Ptr() {                    \
+    static auto* NAME##Ptr() {                  \
         /*assert(app->NAME##_);*/                 \
         return app->NAME##_;                      \
     }                                             \
-    static void SET(TYPE* NAME) {                 \
+    static void SET(TYPE* NAME) {               \
         if(app->NAME##_ && NAME)                  \
             throw std::logic_error(__FUNCTION__); \
         /*qInfo() << #NAME << NAME;*/             \

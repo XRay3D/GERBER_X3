@@ -18,10 +18,12 @@ class File;
 namespace Gi {
 
 class DataFill final : public Item {
-    Paths& paths_;
+    Paths* paths_;
+    Curves* curves;
 
 public:
-    explicit DataFill(Paths& paths_, AbstractFile* file);
+    explicit DataFill(Paths& paths, AbstractFile* file);
+    explicit DataFill(Curves& curves, AbstractFile* file);
     ~DataFill() override = default;
 
     // QGraphicsItem interface

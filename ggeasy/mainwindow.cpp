@@ -34,7 +34,7 @@
 #include <QPrinter>
 // #include <QtWidgets>
 
-// static auto PointConverter = QMetaType::registerConverter(&Point::toString); NOTE
+// static auto PointConverter = QMetaType::registerConverter(&cPoint::toString); NOTE
 
 inline constexpr auto G_CODE_PROPERTIES = md5::hash32("GCodeProperties");
 
@@ -728,6 +728,7 @@ void MainWindow::createActionsToolPath() {
 void MainWindow::createActionsShape() {
     if(App::shapePlugins().empty())
         return;
+#if 0 // FIXME
 
     QToolBar* toolBar = addToolBar(tr("Graphics Items"));
     toolBar->setObjectName("GraphicsItemsToolBar");
@@ -807,6 +808,7 @@ void MainWindow::createActionsShape() {
         Paths p{CirclePath(100 * uScale, {100 * uScale, 100 * uScale})};
         App::project().addItem(new Gi::DataPath{p, nullptr});
     });
+#endif
 }
 
 void MainWindow::customContextMenuForToolBar(const QPoint& pos) {
@@ -847,10 +849,10 @@ void MainWindow::saveSelectedGCodeFiles() {
     if(project_->pinsPlacedMessage())
         return;
 
-    mvector<GCode::File*> gcFiles(project_->files<GCode::File>());
+    std::vector<GCode::File*> gcFiles(project_->files<GCode::File>());
     for(size_t i = 0; i < gcFiles.size(); ++i)
         if(!gcFiles[i]->itemGroup()->isVisible())
-            gcFiles.remove(i--);
+            gcFiles.erase(gcFiles.begin() + i--);
 
     using Key = std::pair<size_t, Side>;
     using GcFiles = QList<GCode::File*>;
@@ -888,7 +890,7 @@ void MainWindow::saveSelectedGCodeFiles() {
 
             if(name.isEmpty())
                 return;
-            mvector<QString> sl;
+            QStringList sl;
 
             sl.emplace_back(tr(";\tContains files:"));
             for(auto file: files)

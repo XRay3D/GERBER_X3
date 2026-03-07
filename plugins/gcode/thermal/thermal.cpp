@@ -14,7 +14,7 @@
 
 namespace Thermal {
 
-Creator::Creator() { }
+Creator::Creator() {}
 
 void Creator::create() {
     qDebug(__FUNCTION__);
@@ -30,8 +30,8 @@ void Creator::createThermal(AbstractFile* file, const Tool& tool, const double d
 
     dbgPaths(closedSrcPaths, u"closedSrcPaths"_s);
 
-    {     // create tool path
-        { // execute offset
+    {   // create tool path
+        {// execute offset
             // ClipperOffset offset;
             // offset.AddPaths(closedSrcPaths, JoinType::Round, EndType::Polygon);
             // returnPs = offset.Execute(dOffset);
@@ -55,12 +55,12 @@ void Creator::createThermal(AbstractFile* file, const Tool& tool, const double d
     }
 
     Paths framePaths;
-    { // create frame
+    {// create frame
         const auto graphicObjects(file->graphicObjects());
         Clipper clipper;
         {
             Clipper2Lib::ClipperOffset offset;
-            for(auto go: graphicObjects | std::views::filter([](auto* go) { return go->positive(); }))
+            for(auto go: graphicObjects | v::filter([](auto* go) { return go->positive(); }))
                 offset.AddPaths(go->fill /*polyLineW()*/, JoinType::Round, EndType::Polygon);
             offset.Execute(dOffset - 0.005 * uScale, framePaths); // FIXME
             clipper.AddSubject(framePaths);
@@ -86,7 +86,7 @@ void Creator::createThermal(AbstractFile* file, const Tool& tool, const double d
         clipper.Execute(ClipType::Union, FillRule::EvenOdd, framePaths);
     }
 
-    { // Execute
+    {// Execute
         Clipper clipper;
         clipper.AddOpenSubject(returnPs);
         clipper.AddClip(framePaths);
@@ -110,7 +110,7 @@ void Creator::createThermal(AbstractFile* file, const Tool& tool, const double d
 //////////////////////////////////////////////////////
 
 File::File()
-    : GCode::File() { }
+    : GCode::File() {}
 
 File::File(GCode::Params&& gcp, Pathss&& toolPathss)
     : GCode::File(std::move(gcp), std::move(toolPathss)) {

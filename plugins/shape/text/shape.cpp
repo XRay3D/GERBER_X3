@@ -50,7 +50,7 @@ void Shape::redraw() {
         // clang-format off
         switch(handleAlign) {
         case BotCenter:   return {width / 2, 0            };
-        case BotLeft:     return {                        };
+        case BotLeft:     return {                      };
         case BotRight:    return {width,     0            };
         case Center:      return {width / 2, capHeight / 2};
         case CenterLeft:  return {0,         capHeight / 2};
@@ -58,7 +58,7 @@ void Shape::redraw() {
         case TopCenter:   return {width / 2, capHeight    };
         case TopLeft:     return {0,         capHeight    };
         case TopRight:    return {width,     capHeight    };
-        default:          return {                        };
+        default:          return {                      };
         }
         // clang-format on
     }(iData.handleAlign)
@@ -198,7 +198,7 @@ void Shape::readAndInit(QDataStream& stream) {
 void Shape::saveIData() {
     QSettings settings;
     settings.beginGroup("ShapeText");
-    boost::pfr::for_each_field(iData, [&settings](auto& field, auto index) { // TODO for_each_field_name
+    boost::pfr::for_each_field(iData, [&settings](auto& field, auto index) {// TODO for_each_field_name
                                                                              // if constexpr(requires { field.family(); })
                                                                              //     settings.setValue(boost::pfr::get_name<index, ShapeData>(), field.toString());
                                                                              // else
@@ -209,7 +209,7 @@ void Shape::saveIData() {
 Shape::ShapeData Shape::loadIData() {
     QSettings settings;
     settings.beginGroup("ShapeText");
-    boost::pfr::for_each_field(iData, [&settings]<typename Ty>(Ty& field, auto index) { // TODO for_each_field_name
+    boost::pfr::for_each_field(iData, [&settings]<typename Ty>(Ty& field, auto index) {// TODO for_each_field_name
                                                                                         // if constexpr(requires { field.family(); })
                                                                                         //     field.fromString(settings.value(boost::pfr::get_name<index, ShapeData>()).toString());
                                                                                         // else

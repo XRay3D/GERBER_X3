@@ -55,13 +55,13 @@ private:
     void createProfile(const Tool& tool, const double depth);
     void trimmingOpenPaths(Paths& paths);
 
-    Point from;
+    cPoint from;
 
     void cornerTrimming();
     void makeBridges();
 
     void reorder();
-    void reduceDistance(Point& from, Path& to);
+    void reduceDistance(cPoint& from, Path& to);
     enum NodeType {
         ntAny,
         ntOpen,

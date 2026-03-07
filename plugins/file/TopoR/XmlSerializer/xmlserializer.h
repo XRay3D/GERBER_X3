@@ -19,8 +19,8 @@ namespace Xml {
 // using namespace TopoR; // call to function 'stringToEnum' ADL
 
 // namespace pfr = boost::pfr;
-namespace ranges = std::ranges;
-namespace views = std::ranges::views;
+namespace ranges = r;
+namespace views = r::views;
 using sl = std::source_location;
 
 template <typename R> concept Range = requires(R& r) { std::begin(r); std::end(r); };
@@ -102,7 +102,7 @@ private:
 
     void debugNode() const;
 
-    template <typename T> struct Tag { };
+    template <typename T> struct Tag {};
     static constexpr auto ArrayNull = std::numeric_limits<int>::max();
 
     bool read(void*) { return true; }
@@ -133,7 +133,7 @@ private:
         return true;
     }
     /// Numbers
-    template <Numbers T> bool read(T& value) { // float`ы int`ы
+    template <Numbers T> bool read(T& value) {// float`ы int`ы
         QString text;
         if(node.isElement()) {
             auto element = node.toElement();
@@ -151,7 +151,7 @@ private:
         return text.size();
     }
 
-    template <Numbers T> bool write(const T& value) const { // float`ы int`ы
+    template <Numbers T> bool write(const T& value) const {// float`ы int`ы
         const auto numStr = QVariant{value}.toString();
         if(isAttribute) {
             outNode.toElement().setAttribute(fieldName, numStr);
@@ -164,7 +164,7 @@ private:
     }
 
     /// Enums
-    template <Enums T> bool read(T& e) { // enum`ы
+    template <Enums T> bool read(T& e) {// enum`ы
         QString value;
         if(node.isElement()) {
             if(value = node.toElement().attribute(TypeName<T>); value.size()) {
@@ -181,7 +181,7 @@ private:
         e = stringToEnum<T>(value.toStdString());
         return value.size();
     }
-    template <Enums T> bool write(const T& e) const { // enum`ы
+    template <Enums T> bool write(const T& e) const {// enum`ы
         auto str = QString::fromStdString(std::string{enumToString(e)});
         str.replace(u'_', u' '); // NOTE workaround for enumerations with spaces
         if(!str.size()) return false;
@@ -198,18 +198,18 @@ private:
     /**************************************************************************/
 
     /// Optional
-    template <typename T> bool read(Optional<T>& optional) { // перенаправление ↑↑↑
+    template <typename T> bool read(Optional<T>& optional) {// перенаправление ↑↑↑
         if(T val; read(val)) optional = std::move(val);
         return optional.has_value();
     }
 
-    template <typename T> bool write(const Optional<T>& optional) const { // перенаправление ↑↑↑
+    template <typename T> bool write(const Optional<T>& optional) const {// перенаправление ↑↑↑
         if(optional) return write(*optional);
         return optional.has_value();
     }
 
     /// Attr<T>
-    template <typename T, bool Opt> bool read(Attr<T, Opt>& attr) { // перенаправление ↑↑↑
+    template <typename T, bool Opt> bool read(Attr<T, Opt>& attr) {// перенаправление ↑↑↑
         auto attributes = node.attributes();
         if(attributes.contains(TypeName<T>)) {
             node = attributes.namedItem(TypeName<T>);
@@ -225,14 +225,14 @@ private:
         return false;
     }
 
-    template <typename T, bool Opt> bool write(const Attr<T, Opt>& attr) const { // перенаправление ↑↑↑
+    template <typename T, bool Opt> bool write(const Attr<T, Opt>& attr) const {// перенаправление ↑↑↑
         if(!attr) return false;
         isAttribute.set();
         return write(attr.value);
     }
 
     /// Variant<Ts...>
-    template <typename... Ts> bool read(Variant<Ts...>& variant) { // перенаправление ↑↑↑
+    template <typename... Ts> bool read(Variant<Ts...>& variant) {// перенаправление ↑↑↑
         if(!node.isElement()) return false;
         // debugNode();
         int ctr{};
@@ -254,13 +254,13 @@ private:
         return ctr > 0;
     }
 
-    template <typename... Ts> bool write(const Variant<Ts...>& variant) const { // перенаправление ↑↑↑
+    template <typename... Ts> bool write(const Variant<Ts...>& variant) const {// перенаправление ↑↑↑
         if(!variant.has_value()) return false;
         return variant.visit([this](auto&& val) { return write(val); });
     }
 
     /// ArrayElem<T>
-    template <typename T, typename CanSkip> bool read(ArrayElem<T, CanSkip>& vector) { // перенаправление ↑↑↑
+    template <typename T, typename CanSkip> bool read(ArrayElem<T, CanSkip>& vector) {// перенаправление ↑↑↑
         QDomNode node_ = node.firstChildElement(fieldName);
         if(node_.isNull()) return false;
         auto childNodes = node_.childNodes();
@@ -282,7 +282,7 @@ private:
         return ok;
     }
 
-    template <typename T, typename CanSkip> bool write(const ArrayElem<T, CanSkip>& vector) const { // перенаправление ↑↑↑
+    template <typename T, typename CanSkip> bool write(const ArrayElem<T, CanSkip>& vector) const {// перенаправление ↑↑↑
         if(vector.canSkip()) return false;                                                          // NOTE maybe true
         bool ok{true};
         outNode = outNode.appendChild(outDoc.createElement(fieldName));
@@ -293,7 +293,7 @@ private:
     }
 
     /// Array<T>
-    template <typename T, typename CanSkip> bool read(Array<T, CanSkip>& vector) { // перенаправление ↑↑↑
+    template <typename T, typename CanSkip> bool read(Array<T, CanSkip>& vector) {// перенаправление ↑↑↑
         if(node.isNull()) return false;
 
         auto childNodes = node.childNodes();
@@ -303,7 +303,7 @@ private:
 
         constexpr auto typeNames = Overload{
             []<typename... Ts>(Tag<Variant<Ts...>>) { return std::array{TypeName<Ts>...}; },
-            []<typename Ty>(Tag<Ty>) { /*             */ return std::array{TypeName<T>}; },
+            []<typename Ty>(Tag<Ty>) {/*             */ return std::array{TypeName<T>}; },
         }(Tag<T>{});
 
         std::pair index{-1, -1};
@@ -330,7 +330,7 @@ private:
         return ok;
     }
 
-    template <typename T, typename CanSkip> bool write(const Array<T, CanSkip>& vector) const { // перенаправление ↑↑↑
+    template <typename T, typename CanSkip> bool write(const Array<T, CanSkip>& vector) const {// перенаправление ↑↑↑
         if(vector.canSkip()) return false;                                                      // NOTE maybe true
         int ok{};
         for(auto&& var: vector) ok += write(var);
@@ -342,16 +342,16 @@ private:
     template <typename T> bool write(const Skip<T>&) const { return true; }
 
     /// Named<T>
-    template <typename T, Name NAME> bool read(NamedTag<T, NAME>& named) { // чтение именованного поля
+    template <typename T, Name NAME> bool read(NamedTag<T, NAME>& named) {// чтение именованного поля
         return read(*named, NAME);
     }
 
-    template <typename T, Name NAME> bool write(const NamedTag<T, NAME>& named) const { // чтение именованного поля
+    template <typename T, Name NAME> bool write(const NamedTag<T, NAME>& named) const {// чтение именованного поля
         return write(*named, NAME);
     }
 
     // public:
-    template <Struct T> bool read(T& str, const QString& name = {}) { // чтение полей структуры
+    template <Struct T> bool read(T& str, const QString& name = {}) {// чтение полей структуры
         const QString tagName = name.size() ? name : TypeName<T>;
 
         if(!isArray && !isVariant)
@@ -376,7 +376,7 @@ private:
         return ok;
     }
 
-    template <Struct T> bool write(const T& str, const QString& name = {}) const { // чтение полей структуры
+    template <Struct T> bool write(const T& str, const QString& name = {}) const {// чтение полей структуры
         if constexpr(requires { str.isEmpty(); })
             if(str.isEmpty()) return false;
 

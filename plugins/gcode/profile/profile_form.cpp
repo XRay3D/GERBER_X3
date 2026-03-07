@@ -168,6 +168,7 @@ void Form::onAddBridgeClicked() {
         qDeleteAll(App::grView().items<Gi::Bridge>());
         return;
     }
+#if 0 // FIXME
 
     const double value = ui->dsbxBridgeValue->value();
 
@@ -190,14 +191,14 @@ void Form::onAddBridgeClicked() {
             auto bounds = GetBounds(gi->paths());
             int stepH = bounds.Width() / (value + 1);
             int stepV = bounds.Height() / (value + 1);
-            for(int var: std::views::iota(1, lround(value) + 1)) {
+            for(int var: v::iota(1, lround(value) + 1)) {
                 QLineF testLineH{
-                    ~Point{bounds.left + stepH * var, bounds.bottom + uScale},
-                    ~Point{bounds.left + stepH * var, bounds.top - uScale   }
+                    ~cPoint{bounds.left + stepH * var, bounds.bottom + uScale},
+                    ~cPoint{bounds.left + stepH * var, bounds.top - uScale   }
                 };
                 QLineF testLineV{
-                    ~Point{bounds.left - uScale,  bounds.top + stepV * var},
-                    ~Point{bounds.right + uScale, bounds.top + stepV * var}
+                    ~cPoint{bounds.left - uScale,  bounds.top + stepV * var},
+                    ~cPoint{bounds.right + uScale, bounds.top + stepV * var}
                 };
                 for(auto&& path: gi->paths()) {
                     // auto pathHash = path.hash();
@@ -253,6 +254,7 @@ void Form::onAddBridgeClicked() {
     default:
         break;
     }
+#endif
 }
 
 void Form::updateBridges() {
@@ -308,7 +310,7 @@ void Form::editFile(GCode::File* /*file*/) {
     //    fileId = gcp_.fileId;
     //    editMode_ = true;
 
-    //    { // GUI
+    //    {// GUI
     //        side = gcp_.side();
     //        direction = static_cast<GCode::Direction>(gcp_.convent());
     //        ui->toolHolder->setTool(gcp_.tools.front());
@@ -336,7 +338,7 @@ void Form::editFile(GCode::File* /*file*/) {
     //        }
     //    }
 
-    //    { // GrItems
+    //    {// GrItems
     //        usedItems_.clear();
     //        auto items {gcp_.params[GCode::Params::GrItems].value<UsedItems>()};
 
@@ -350,7 +352,7 @@ void Form::editFile(GCode::File* /*file*/) {
     //        }
     //    }
 
-    //    { // Bridges
+    //    {// Bridges
     //        if (gcp_.params.contains(GCode::Params::Bridges)) {
     //            ui->dsbxBridgeLenght->setValue(gcp_.params[GCode::Params::BridgeLen].toDouble());
     //            //            for (auto& pos : gcp_.params[GCode::Params::Bridges].value<QPolygonF>()) {

@@ -40,14 +40,14 @@ QDataStream& operator<<(QDataStream& s, const Tools& c) {
 }
 
 File::File()
-    : AbstractFile() { }
+    : AbstractFile() {}
 
-File::~File() { }
+File::~File() {}
 
 Paths File::merge() const {
     for(Gi::Item* item: *itemGroups_.back())
-        mergedPaths_.append(item->paths());
-    return mergedPaths_;
+        mergedCurves_.append(item->paths());
+    return mergedCurves_;
 }
 
 void File::write(QDataStream& stream) const {

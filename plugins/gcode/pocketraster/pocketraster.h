@@ -19,7 +19,7 @@ constexpr auto POCKET_RASTER = md5::hash32("PocketRaster");
 
 class Creator : public GCode::Creator {
 public:
-    Creator() { }
+    Creator() {}
     ~Creator() override = default;
 
     enum {
@@ -43,7 +43,7 @@ protected:
 private:
     void createRaster(const Tool& tool, const double depth, const double angle, const int prPass);
     void createRasterAccLaser(const Tool& tool, const double depth, const double angle, const int prPass);
-    void addAcc(Paths& src, const /*Point::Type*/ int32_t accDistance);
+    void addAcc(Paths& src, const /*cPoint::Type*/ int32_t accDistance);
 
     Paths calcScanLines(const Paths& src, const Path& frame);
     Paths calcFrames(const Paths& src, const Path& frame);

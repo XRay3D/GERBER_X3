@@ -12,7 +12,7 @@ QString ComponentsOnBoard::AddComponent(QString name, units units, const QString
 
     double x{}, y{}; // координаты нового компонента
 
-    for(int i = Components.size(); i > 0; --i) { // вычисление максимально возможных координат
+    for(int i = Components.size(); i > 0; --i) {// вычисление максимально возможных координат
         x = std::max<double>(x, Components[i - 1].org.x);
         y = std::max<double>(y, Components[i - 1].org.y);
     }
@@ -53,12 +53,12 @@ QTransform ComponentsOnBoard::FreePad::transform() const {
 }
 
 bool ComponentsOnBoard::RemoveComponent(const QString& name) {
-    auto it = std::ranges::find(Components, name, &CompInstance::name);
+    auto it = r::find(Components, name, &CompInstance::name);
     return (it != Components.end()) ? Components.erase(it), true : false;
 }
 
 int ComponentsOnBoard::ComponentIndexOf(const QString& name) {
-    auto it = std::ranges::find(Components, name, &CompInstance::name);
+    auto it = r::find(Components, name, &CompInstance::name);
     return (Components.end() == it) ? distance(Components.begin(), it) : -1;
 }
 

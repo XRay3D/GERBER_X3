@@ -47,7 +47,7 @@ File::File()
     format_.file = this;
 }
 
-File::~File() { }
+File::~File() {}
 
 Format File::format() const { return format_; }
 
@@ -77,8 +77,8 @@ Tools File::tools() const {
 
 Paths Excellon::File::merge() const {
     for(Gi::Item* item: *itemGroups_.back())
-        mergedPaths_ += item->paths();
-    return mergedPaths_;
+        mergedCurves_ += item->paths();
+    return mergedCurves_;
 }
 
 void File::write(QDataStream& stream) const {
@@ -119,8 +119,8 @@ FileTree::Node* File::node() {
     return node_ ? node_ : node_ = new Excellon::Node{this};
 }
 
-mvector<GraphicObject> File::getDataForGC(std::span<Criteria> /*criterias*/, GCType /*gcType*/, bool /*test*/) const {
-    mvector<GraphicObject> retData;
+std::vector<GraphicObject> File::getDataForGC(std::span<Criteria> /*criterias*/, GCType /*gcType*/, bool /*test*/) const {
+    std::vector<GraphicObject> retData;
     // QTransform t = transform_;
     for(const Excellon::Hole& hole: *this) {
         double diam = tools_.at(hole.state.toolId);

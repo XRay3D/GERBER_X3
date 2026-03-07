@@ -34,6 +34,6 @@ private:
     void updateArrows();
 
 protected:
-    void changeColor() override { }
+    void changeColor() override {}
 };
 } // namespace Gi

@@ -69,7 +69,7 @@ private:
         CopperGroup,
         CutoffGroup,
     };
-    Pathss& groupedPaths(Group group = CopperGroup, bool fl = false);
+    Pathss& groupedCurves(Group group = CopperGroup, bool fl = false);
     void grouping(PolyTree& node, Group group);
 
     // AbstractFile interface
@@ -80,7 +80,7 @@ public:
     void createGi() override;
     bool isVisible() const override;
     void setVisible(bool visible) override;
-    mvector<GraphicObject> getDataForGC(std::span<Criteria> criterias, GCType gcType, bool test = {}) const override;
+    std::vector<GraphicObject> getDataForGC(std::span<Criteria> criterias, GCType gcType, bool test = {}) const override;
     QIcon icon() const override { return QIcon::fromTheme(u"crosshairs"_s); }
 
 protected:

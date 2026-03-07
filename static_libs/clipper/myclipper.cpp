@@ -12,26 +12,9 @@
 
 #include "myclipper.h"
 
-#include "app.h"
-#include "cancelation.h"
-#include "graphicsview.h"
-
-#include "qmath.h"
-#include <QElapsedTimer>
-#include <QGraphicsScene>
-#include <QLineF>
-#include <boost/range/combine.hpp>
-#include <qglobal.h>
-#include <set>
-
 #include <QPainter>
-#include <QPainterPath>
-#include <QPixmap>
-#include <forward_list>
 
-// export module myclipper;
-
-// export namespace MC {
+auto _ = [] { return CArea::m_accuracy = 0.0001; }(); // NOTE Setup CArea
 
 QIcon drawIcon(const Paths& paths, QColor color) {
     static std::mutex m;
@@ -79,19 +62,177 @@ QIcon drawDrillIcon(QColor color) {
     return pixmap;
 }
 
+//------------------------------------------------------------------------------
+
+QDataStream& operator<<(QDataStream& stream, const Point& pt) {
+    return stream << pt.x
+                  << pt.y;
+}
+
+QDataStream& operator>>(QDataStream& stream, Point& pt) {
+    return stream >> pt.x
+        >> pt.y;
+}
+
+QDataStream& operator<<(QDataStream& stream, const CVertex& vert) {
+    return stream << vert.m_type
+                  << vert.m_p
+                  << vert.m_c
+                  << vert.m_user_data;
+}
+
+QDataStream& operator>>(QDataStream& stream, CVertex& vert) {
+    return stream >> vert.m_type
+        >> vert.m_p
+        >> vert.m_c
+        >> vert.m_user_data;
+}
+
+//------------------------------------------------------------------------------
+
+QDataStream& operator<<(QDataStream& stream, const cPoint& pt) { return stream << pt.X << pt.Y; }
+
+QDataStream& operator>>(QDataStream& stream, cPoint& pt) { return stream >> pt.X >> pt.Y; }
+
+QPainterPath toPath(const CCurve& curve_) {
+    const auto& curve = curve_.m_vertices;
+
+    if(curve.size() < 2) return {};
+
+    auto source = curve.front().m_p;
+
+    QPainterPath path;
+    path.moveTo(source.x, source.y);
+
+    for(auto&& v: curve | v::drop(1)) {
+        if(!v.m_type) {
+            path.lineTo(v.m_p.x, v.m_p.y);
+            source = v.m_p;
+            continue;
+        }
+
+#if 1
+        const Point& center = v.m_c;
+        const Point& target = v.m_p;
+
+        QLineF ls{!center, !source};
+        const double r = ls.length();
+        const double asource = ls.angle();
+        const double atarget = ls.angleTo(QLineF{!center, !target});
+
+        double span = atarget;
+        // if(curve.size() == 3)
+        //     qCritical() << asource
+        //                 << atarget
+        //                 << span;
+
+        QRectF rect{
+            center.x - r,
+            center.y - r,
+            r * 2,
+            r * 2,
+        };
+
+        if(v.m_type == ccw) span = span - 360.;
+
+        path.arcTo(rect, asource, span);
+
+        source = v.m_p;
+#else
+        const double r = Span(v.m_p, v.m_c).Length() * 2;
+        const Point& center = v.m_c;
+        const Point& target = v.m_p;
+        const Point p1 = source - center;
+        const Point p2 = target - center;
+        const double asource = std::atan2(p1.y, p1.x);
+        const double atarget = std::atan2(p2.y, p2.x);
+
+        double span = atarget - asource;
+
+        qCritical() << qRadiansToDegrees(asource)
+                    << qRadiansToDegrees(atarget)
+                    << qRadiansToDegrees(span);
+
+        if(span < -pi || (qFuzzyCompare(span, -pi) && v.m_type == ccw))
+            span += 2.0 * pi;
+        else if(span > pi || (qFuzzyCompare(span, pi) && v.m_type == cw))
+            span -= 2.0 * pi;
+
+        QRectF rect{
+            center.x - r / 2,
+            center.y - r / 2,
+            r,
+            r,
+        };
+
+        path.arcTo(rect,
+            qRadiansToDegrees(-asource),
+            qRadiansToDegrees(-span));
+
+        source = v.m_p;
+#endif
+    }
+    return path;
+}
+
+QPainterPath toPath(const Curves& curves) {
+    if(curves.m_curves.empty()) return {};
+    QPainterPath path(toPath(curves.m_curves.front()));
+    for(const auto& curve: curves.m_curves | v::drop(1))
+        path.addPath(toPath(curve));
+    return path;
+}
+
+void print(const CCurve& curve) {
+    qInfo() << "\n";
+    for(auto&& v: curve.m_vertices)
+        qInfo().noquote() << std::format("T{:3} EP[{:3},{:3}] C[{:3},{:3}] U{:3}",
+            v.m_type,
+            v.m_p.x,
+            v.m_p.y,
+            v.m_c.x,
+            v.m_c.y,
+            v.m_user_data);
+}
+
+#if 0
+
+#include "app.h"
+#include "cancelation.h"
+#include "graphicsview.h"
+
+#include "qmath.h"
+#include <QElapsedTimer>
+#include <QGraphicsScene>
+#include <QLineF>
+#include <boost/range/combine.hpp>
+#include <qglobal.h>
+#include <set>
+
+#include <QPainter>
+#include <QPainterPath>
+#include <QPixmap>
+#include <forward_list>
+
+// export module myclipper;
+
+// export namespace MC {
+
+
+
 using namespace std::placeholders;
 
 bool operator<(const QPointF& r, const QPointF& l) {
     return r.x() < l.x() && r.y() < l.y();
 }
 
-bool operator<(const Point& r, const Point& l) {
+bool operator<(const cPoint& r, const cPoint& l) {
     return r.x < l.x && r.y < l.y;
 }
 
 template <>
-struct std::hash<Point> {
-    std::size_t operator()(const Point& pt) const noexcept {
+struct std::hash<cPoint> {
+    std::size_t operator()(const cPoint& pt) const noexcept {
         // const std::pair pair{pt.x, pt.y};
         // return std::hash<decltype(pair)>{}(pair);
         std::size_t h1 = std::hash<int64_t>{}(pt.x);
@@ -100,7 +241,7 @@ struct std::hash<Point> {
     }
 };
 
-using CenterKey = std::pair<Point, const void*>;
+using CenterKey = std::pair<cPoint, const void*>;
 
 template <>
 struct std::hash<CenterKey> {
@@ -114,7 +255,7 @@ struct std::hash<CenterKey> {
     }
 };
 
-double Length(const Point& A, const Point& B) {
+double Length(const cPoint& A, const cPoint& B) {
     return hypot(A.x - B.x, A.y - B.y);
 }
 
@@ -140,12 +281,12 @@ void TestPaths(const Paths& paths_) {
     QPainterPath ppr;
     auto const scene = App::grView().scene();
 
-    auto test = [](auto& toErace, const Point& side, Path::iterator it) {
-        if(side == *it) { // toErace
+    auto test = [](auto& toErace, const cPoint& side, Path::iterator it) {
+        if(side == *it) {// toErace
             toErace.emplace_back(it);
             return false;
         }
-        Point center = GetZ(side);
+        cPoint center = GetZ(side);
         if(center == side) return false; //"skip side"
 
         double a = Length(center, side) * dScale;
@@ -161,7 +302,7 @@ void TestPaths(const Paths& paths_) {
 
     // fix single point arc centers
     for(auto&& path: paths) {
-        std::unordered_map<Point, std::vector<Path::iterator>> counter;
+        std::unordered_map<cPoint, std::vector<Path::iterator>> counter;
         for(auto it = path.begin(); it < path.end(); ++it) counter[GetZ(*it)].emplace_back(it);
 
         const auto count = std::erase_if(counter, [](const auto& item) {
@@ -208,7 +349,7 @@ void TestPaths(const Paths& paths_) {
         double radius{};
 
         size_t count = ranges::count_if(path,
-            [prevR = 0.0, center = GetZ(path.front()), &radius](const Point& pt) mutable {
+            [prevR = 0.0, center = GetZ(path.front()), &radius](const cPoint& pt) mutable {
                 const double r = QLineF{~center, ~pt}.length();
                 radius += r;
                 if(prevR == 0.0) prevR = r;
@@ -232,7 +373,7 @@ void TestPaths(const Paths& paths_) {
 
             // continue;
 
-            Point center, currPt, source, target;
+            cPoint center, currPt, source, target;
             double radius{};
             auto addArc = [&]() {
                 radius = Length(center, source) * dScale;
@@ -306,33 +447,26 @@ void TestPaths(const Paths& paths_) {
     // new Gi::Debug{pp};
 }
 
-QDataStream& operator<<(QDataStream& stream, const Point& pt) {
-    return stream << static_cast<int32_t>(pt.x) << static_cast<int32_t>(pt.y);
-}
 
-QDataStream& operator>>(QDataStream& stream, Point& pt) {
-    int32_t x, y;
-    return stream >> x >> y, pt.Init(x, y), stream;
-}
 
-Point GetZ(const Point& dst) {
+cPoint GetZ(const cPoint& dst) {
     int32_t array[2];
     memcpy(&array, &dst.z, 8);
     return {array[0], array[1]};
 }
 
-void SetZs(Point& dst) { SetZ(dst, dst); }
+void SetZs(cPoint& dst) { SetZ(dst, dst); }
 
 using limInt32 = std::numeric_limits<int32_t>;
 
-void SetZf(Point& dst, const Point& center) {
+void SetZf(cPoint& dst, const cPoint& center) {
     assert((limInt32::min() < center.x && center.x < limInt32::max()));
     assert((limInt32::min() < center.y && center.y < limInt32::max()));
     const int32_t array[]{static_cast<int32_t>(center.x), static_cast<int32_t>(center.y)};
     memcpy(&dst.z, array, 8);
 }
 
-void SetZ(Point& dst, const Point& center) {
+void SetZ(cPoint& dst, const cPoint& center) {
     if(!/*~*/ dst.z) {
         assert((limInt32::min() < center.x && center.x < limInt32::max()));
         assert((limInt32::min() < center.y && center.y < limInt32::max()));
@@ -341,24 +475,24 @@ void SetZ(Point& dst, const Point& center) {
     }
 }
 
-Path CirclePath(double diametr, const Point& center) {
+Path CirclePath(double diametr, const cPoint& center) {
     if(qFuzzyIsNull(diametr)) return {};
     const double radius = diametr * 0.5;
     const int intSteps = App::settings().clpCircleSegments(radius * dScale);
     Path polygon(intSteps);
     for(int i{}; auto&& pt: polygon) {
-        pt = Point{
+        pt = cPoint{
                  cos(i * 2 * pi / intSteps) * radius,
                  sin(i * 2 * pi / intSteps) * radius,
              }
             + center;
         ++i;
     };
-    std::ranges::for_each(polygon, std::bind(&SetZ, _1, center));
+    r::for_each(polygon, std::bind(&SetZ, _1, center));
     return polygon;
 }
 
-Path RectanglePath(double width, double height, const Point& center) {
+Path RectanglePath(double width, double height, const cPoint& center) {
     const double halfWidth = width * 0.5;
     const double halfHeight = height * 0.5;
     Path polygon{
@@ -368,17 +502,17 @@ Path RectanglePath(double width, double height, const Point& center) {
         {+halfWidth + center.x, +halfHeight + center.y},
         // {-halfWidth + center.x, +halfHeight + center.y},
     };
-    std::ranges::for_each(polygon, &SetZs);
+    r::for_each(polygon, &SetZs);
     // if(Area(polygon) < 0.0) ReversePath(polygon);
     return polygon;
 }
 
-void RotatePath(Path& polygon, double angle, const Point& center) {
+void RotatePath(Path& polygon, double angle, const cPoint& center) {
     const bool fl = Area(polygon) < 0;
-    for(Point& pt: polygon) {
+    for(cPoint& pt: polygon) {
         const double dAangle = qDegreesToRadians(angle - angleTo(center, pt));
         const double length = distTo(center, pt);
-        pt = Point{cos(dAangle) * length, sin(dAangle) * length};
+        pt = cPoint{cos(dAangle) * length, sin(dAangle) * length};
         pt.x += center.x;
         pt.y += center.y;
     }
@@ -386,7 +520,7 @@ void RotatePath(Path& polygon, double angle, const Point& center) {
         ReversePath(polygon);
 }
 
-Path& TranslatePath(Path& path, const Point& pos) {
+Path& TranslatePath(Path& path, const cPoint& pos) {
     if(pos.x || pos.y)
         for(auto& pt: path) {
             pt.x += pos.x;
@@ -396,8 +530,8 @@ Path& TranslatePath(Path& path, const Point& pos) {
     return path;
 }
 
-Paths& TranslatePaths(Paths& paths, const Point& pos) {
-    std::ranges::for_each(paths, std::bind(&TranslatePath, _1, pos));
+Paths& TranslatePaths(Paths& paths, const cPoint& pos) {
+    r::for_each(paths, std::bind(&TranslatePath, _1, pos));
     return paths;
 }
 
@@ -423,15 +557,15 @@ void mergeSegments(Paths& paths, double glue) {
                 if(i == j) continue;
                 if(i >= paths.size()) break;
                 auto& pj = paths[j];
-                Point pib = pi.back();
-                Point pjf = pj.front();
+                cPoint pib = pi.back();
+                cPoint pjf = pj.front();
                 if(pib == pjf) {
                     pi.insert(pi.end(), ++pj.begin(), pj.end());
                     paths.erase(paths.begin() + j--);
                     continue;
                 }
-                Point pif = pi.front();
-                Point pjb = pj.back();
+                cPoint pif = pi.front();
+                cPoint pjb = pj.back();
                 if(pif == pjb) {
                     pj.insert(pj.end(), ++pi.begin(), pi.end());
                     paths.erase(paths.begin() + i--);
@@ -456,15 +590,15 @@ void mergeSegments(Paths& paths, double glue) {
                 auto& pj = paths[j];
                 if(i == j) continue;
                 if(i >= paths.size()) break;
-                Point pib = pi.back();
-                Point pjf = pj.front();
+                cPoint pib = pi.back();
+                cPoint pjf = pj.front();
                 if(distTo(pib, pjf) < glue) {
                     pi.insert(pi.end(), ++pj.begin(), pj.end());
                     paths.erase(paths.begin() + j--);
                     continue;
                 }
-                Point pif = pi.front();
-                Point pjb = pj.back();
+                cPoint pif = pi.front();
+                cPoint pjb = pj.back();
                 if(distTo(pif, pjb) < glue) {
                     pj.insert(pj.end(), ++pi.begin(), pi.end());
                     paths.erase(paths.begin() + i--);
@@ -545,10 +679,10 @@ Paths& normalize(Paths& paths) {
     clipper.AddSubject(paths); //    clipper.AddPaths(paths, PathType::Subject, true);
     Rect r(GetBounds(paths));
     Path outer = {
-        Point(r.left - uScale, r.top - uScale),
-        Point(r.right + uScale, r.top - uScale),
-        Point(r.right + uScale, r.bottom + uScale),
-        Point(r.left - uScale, r.bottom + uScale),
+        cPoint(r.left - uScale, r.top - uScale),
+        cPoint(r.right + uScale, r.top - uScale),
+        cPoint(r.right + uScale, r.bottom + uScale),
+        cPoint(r.left - uScale, r.bottom + uScale),
     };
     // ReversePath(outer);
     clipper.AddSubject({outer}); //      clipper.AddPath(outer, PathType::Subject, true);
@@ -590,7 +724,7 @@ struct span {
     span(T& val, size_t w, size_t h)
         : w{w}
         , h{h}
-        , val{val} { }
+        , val{val} {}
     auto operator[](size_t i) {
         return std::span{val.begin() + i * h, h};
     }
@@ -599,7 +733,7 @@ struct span {
     }
 };
 
-void reductionOfDistance(Path& path, Point point) {
+void reductionOfDistance(Path& path, cPoint point) {
     if(point.x == 0 && point.y == 0) point = path.front();
     // sort by distance
 
@@ -646,8 +780,8 @@ void reductionOfDistance(Path& path, Point point) {
     }
 }
 
-Path arc(const Point& center, double radius, double start, double stop, int interpolation) {
-    enum { // interpolation
+Path arc(const cPoint& center, double radius, double start, double stop, int interpolation) {
+    enum {// interpolation
         Linear = 1,
         ClockwiseCircular = 2,
         CounterClockwiseCircular = 3
@@ -676,7 +810,7 @@ Path arc(const Point& center, double radius, double start, double stop, int inte
     return points;
 }
 
-Path arc(Point p1, Point p2, Point center, int interpolation) {
+Path arc(cPoint p1, cPoint p2, cPoint center, int interpolation) {
     double radius = sqrt(pow((center.x - p1.x), 2) + pow((center.y - p1.y), 2));
     double start = atan2(p1.y - center.y, p1.x - center.x);
     double stop = atan2(p2.y - center.y, p2.x - center.x);
@@ -806,8 +940,8 @@ Pathss stacking(Paths& paths) {
         list.emplace_front(idx.first);
         for(size_t i = paths.size() - 1, index = idx.first; i; --i) {
             double minDist = std::numeric_limits<double>::max();
-            Point point;
-            for(Point pt: paths[i - 1]) {
+            cPoint point;
+            for(cPoint pt: paths[i - 1]) {
                 double dist = distTo(pt, paths[i][index]);
                 if(minDist >= dist) {
                     minDist = dist;
@@ -842,9 +976,9 @@ Pathss stacking(Paths& paths) {
                 std::pair<size_t, size_t> idx;
                 double d = std::numeric_limits<double>::max();
                 //                for(size_t id {}; id < returnPss.back().back().size(); ++id) {
-                //                    const Point& ptd = returnPss.back().back()[id];
+                //                    const cPoint& ptd = returnPss.back().back()[id];
                 //                    for(size_t is {}; is < path.size(); ++is) {
-                //                        const Point& pts = path[is];
+                //                        const cPoint& pts = path[is];
                 //                        const double l = distTo(ptdpts);
                 //                        if(d >= l) {
                 //                            d = l;
@@ -874,7 +1008,7 @@ Pathss stacking(Paths& paths) {
 
             for(size_t i{}; auto&& var: *node)
                 stacker(var.get(), static_cast<bool>(i++));
-        } else { // Start from here
+        } else {// Start from here
             for(auto&& var: *node)
                 stacker(var.get(), true);
         }
@@ -886,7 +1020,7 @@ Pathss stacking(Paths& paths) {
     for(Paths& retPaths: returnPss) {
         for(size_t i{}; i < retPaths.size(); ++i)
             if(retPaths[i].empty()) retPaths.erase(retPaths.begin() + i--);
-        std::ranges::reverse(retPaths);
+        r::reverse(retPaths);
         for(Path& path: retPaths)
             path.emplace_back(path.front());
     }
@@ -894,7 +1028,7 @@ Pathss stacking(Paths& paths) {
     sortB(returnPss, ~(App::home().pos() + App::zero().pos()));
 }
 
-// Pathss& groupedPaths(Grouping group, int32_t offset, bool skipFrame) {
+// Pathss& groupedCurves(Grouping group, int32_t offset, bool skipFrame) {
 //     PolyTree polyTree;
 //     {
 //         Timer t("Union EvenOdd");
@@ -932,7 +1066,7 @@ Pathss stacking(Paths& paths) {
 
 #endif
 
-Path boundOfPaths(const Paths& paths, /*Point::Type*/ int32_t k) {
+Path boundOfPaths(const Paths& paths, /*cPoint::Type*/ int32_t k) {
     Rect rect(GetBounds(paths));
     rect.bottom += k;
     rect.left -= k;
@@ -942,9 +1076,9 @@ Path boundOfPaths(const Paths& paths, /*Point::Type*/ int32_t k) {
     return rect.AsPath();
 }
 
-Paths& sortB(Paths& src, Point startPt) {
+Paths& sortB(Paths& src, cPoint startPt) {
     qDebug(__FUNCTION__);
-    // Point startPt{~(App::home().pos() + App::zero().pos())};
+    // cPoint startPt{~(App::home().pos() + App::zero().pos())};
     for(size_t firstIdx{}; firstIdx < src.size(); ++firstIdx) {
         size_t swapIdx = firstIdx;
         double destLen = std::numeric_limits<double>::max();
@@ -962,14 +1096,14 @@ Paths& sortB(Paths& src, Point startPt) {
     return src;
 }
 
-Pathss& sortBeginEnd(Pathss& src, Point startPt) {
+Pathss& sortBeginEnd(Pathss& src, cPoint startPt) {
     qDebug(__FUNCTION__);
 
-    // Point startPt{~(App::home().pos() + App::zero().pos())};
+    // cPoint startPt{~(App::home().pos() + App::zero().pos())};
     for(size_t firstIdx{}; firstIdx < src.size(); ++firstIdx) {
         size_t swapIdx = firstIdx;
         double destLen = std::numeric_limits<double>::max();
-        bool reverse = false;
+        bool reverse{};
         for(size_t secondIdx = firstIdx; secondIdx < src.size(); ++secondIdx) {
             const double lenFirst = distTo(startPt, src[secondIdx].front().front());
             const double lenLast = distTo(startPt, src[secondIdx].back().back());
@@ -996,15 +1130,15 @@ Pathss& sortBeginEnd(Pathss& src, Point startPt) {
     return src;
 }
 
-Paths& sortBeginEnd(Paths& src, Point startPt) {
+Paths& sortBeginEnd(Paths& src, cPoint startPt) {
     qDebug(__FUNCTION__);
 
-    // Point startPt{~(App::home().pos() + App::zero().pos())};
+    // cPoint startPt{~(App::home().pos() + App::zero().pos())};
     for(size_t firstIdx{}; firstIdx < src.size(); ++firstIdx) {
 
         size_t swapIdx = firstIdx;
         double destLen = std::numeric_limits<double>::max();
-        bool reverse = false;
+        bool reverse{};
         for(size_t secondIdx = firstIdx; secondIdx < src.size(); ++secondIdx) {
             const double lenFirst = distTo(startPt, src[secondIdx].front());
             const double lenLast = distTo(startPt, src[secondIdx].back());
@@ -1031,10 +1165,10 @@ Paths& sortBeginEnd(Paths& src, Point startPt) {
     return src;
 }
 
-Pathss& sortB(Pathss& src, Point startPt) {
+Pathss& sortB(Pathss& src, cPoint startPt) {
     qDebug(__FUNCTION__);
 
-    // Point startPt{~(App::home().pos() + App::zero().pos())};
+    // cPoint startPt{~(App::home().pos() + App::zero().pos())};
     for(size_t i{}; i < src.size(); ++i)
         if(src[i].empty())
             src.erase(src.begin() + i--);
@@ -1056,3 +1190,4 @@ Pathss& sortB(Pathss& src, Point startPt) {
 }
 
 // } // namespace MC
+#endif

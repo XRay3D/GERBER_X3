@@ -47,8 +47,8 @@ AbstractFile* Plugin::parseFile(const QString& fileName, uint32_t type_) {
 
 QIcon drawApertureIcon(AbstractAperture* aperture) {
     QPainterPath painterPath;
-    for(const auto& polygon: aperture->draw(State()))
-        painterPath.addPolygon(~polygon);
+    for(const auto& polygon: aperture->draw(State()).m_curves)
+        painterPath += toPath(polygon);
     painterPath.addEllipse(QPointF(0, 0), aperture->drillDiameter() * 0.5, aperture->drillDiameter() * 0.5);
     const QRectF rect = painterPath.boundingRect();
     double scale = static_cast<double>(IconSize) / std::max(rect.width(), rect.height());

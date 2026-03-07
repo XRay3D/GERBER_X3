@@ -24,10 +24,10 @@ class Model : public QAbstractTableModel {
     friend class Shape;
     QStringList headerData_{
         tr(" Center"),
-        tr(" Point 1"),
-        tr(" Point 2"),
-        tr(" Point 3"),
-        tr(" Point 4"),
+        tr(" cPoint 1"),
+        tr(" cPoint 2"),
+        tr(" cPoint 3"),
+        tr(" cPoint 4"),
         tr(" Width"),
         tr(" Height"),
     };

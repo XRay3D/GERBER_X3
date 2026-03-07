@@ -29,7 +29,7 @@ FolderNode::FolderNode(const QString& name, int32_t id)
     setId(id);
 }
 
-FolderNode::~FolderNode() { }
+FolderNode::~FolderNode() {}
 
 QVariant FolderNode::data(const QModelIndex& index, int role) const {
     if(!index.column()) {
@@ -71,7 +71,7 @@ bool FolderNode::setData(const QModelIndex& index, const QVariant& value, int ro
     }
 }
 
-void FolderNode::menu(QMenu& /*menu*/, View* /*tv*/) { }
+void FolderNode::menu(QMenu& /*menu*/, View* /*tv*/) {}
 
 ///////////////////////////////////////////////////////////////
 /// \brief ItemNode::ItemNode
@@ -80,9 +80,9 @@ void FolderNode::menu(QMenu& /*menu*/, View* /*tv*/) { }
 ///
 ItemNode::ItemNode(Gi::Item* item)
     : FileTree::Node{PathGroup}
-    , item{item} { }
+    , item{item} {}
 
-ItemNode::~ItemNode() { }
+ItemNode::~ItemNode() {}
 
 QVariant ItemNode::data(const QModelIndex& index, int role) const {
     if(!index.column()) {
@@ -124,6 +124,6 @@ Qt::ItemFlags ItemNode::flags(const QModelIndex& /*index*/) const {
     return Qt::ItemIsEnabled /*| Qt::ItemIsDropEnabled*/;
 }
 
-void ItemNode::menu(QMenu& /*menu*/, View* /*tv*/) { }
+void ItemNode::menu(QMenu& /*menu*/, View* /*tv*/) {}
 
 } // namespace FileTree

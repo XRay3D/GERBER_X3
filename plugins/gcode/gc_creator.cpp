@@ -46,6 +46,15 @@ public:
         genGcodeAndTile();
         endFile();
     }
+    explicit GCDbgFile(GCode::Params&& gcp, Curves&& toolPaths, QColor color)
+        : GCode::File(std::move(gcp), {}, std::move(toolPaths))
+        , color{color} {
+        initSave();
+        addInfo();
+        statFile();
+        genGcodeAndTile();
+        endFile();
+    }
     void write(QDataStream& stream [[maybe_unused]]) const override { }
     void read(QDataStream& stream [[maybe_unused]]) override { }
     void initFrom(AbstractFile* file [[maybe_unused]]) override { qWarning(__FUNCTION__); }
@@ -72,12 +81,27 @@ void dbgPaths(Paths ps, const QString& fileName, QColor color, bool close, const
     if(ps.empty())
         return;
     if(close)
-        std::ranges::for_each(ps, [](Path& p) { p.push_back(p.front()); });
+        r::for_each(ps, [](Path& p) { p.push_back(p.front()); });
     GCode::Params gcp{tool, 0.0};
     auto file = new GCDbgFile{std::move(gcp), std::move(ps), color};
     file->setFileName(fileName);
     emit App::project().addFileDbg(file);
 };
+
+void dbgPaths(Curves cs, const QString& fileName, QColor color, bool closed, const Tool& tool) {
+
+#if 0 // FIXME
+    std::erase_if(cs, [](const Curve& path) { return path.size() < 2; });
+    if(cs.empty())
+        return;
+    if(closed)
+        r::for_each(cs, [](Curve& p) { p.emplace_back(p.front()); });
+    GCode::Params gcp{tool, 0.0};
+    auto file = new GCDbgFile{std::move(gcp), std::move(cs), color};
+    file->setFileName(fileName);
+    emit App::project().addFileDbg(file);
+#endif
+}
 
 namespace GCode {
 
@@ -102,7 +126,15 @@ void Creator::reset() {
 
 Creator::~Creator() { ProgressCancel::reset(); }
 
-Pathss& Creator::groupedPaths(Grouping group, /*Point::Type*/ int32_t offset, bool skipFrame) {
+File* Creator::file() const { return file_; }
+
+std::pair<int, int> Creator::getProgress() {
+    return {max(), current()};
+}
+
+Pathss& Creator::groupedCurves(Grouping group, /*cPoint::Type*/ int32_t offset, bool skipFrame) {
+#if 0 // FIXME
+
     PolyTree polyTree;
     {
         Timer t("Union EvenOdd");
@@ -121,10 +153,12 @@ Pathss& Creator::groupedPaths(Grouping group, /*Point::Type*/ int32_t offset, bo
         && groupedPss.size() > 2
         && groupedPss.front().size() == 2)
         groupedPss.erase(groupedPss.begin());
+#endif
     return groupedPss;
 }
 
 void Creator::grouping(Grouping group, PolyTree& node) {
+#if 0 // FIXME
 
     if((group == Grouping::Cutoff) ^ node.IsHole()) {
         Paths paths;
@@ -136,9 +170,11 @@ void Creator::grouping(Grouping group, PolyTree& node) {
     }
     for(auto&& child: node)
         grouping(group, *child);
+#endif
 }
 
-Path Creator::boundOfPaths(const Paths& paths, /*Point::Type*/ int32_t k) const {
+Path Creator::boundOfPaths(const Paths& paths, /*cPoint::Type*/ int32_t k) const {
+#if 0 // FIXME
     Rect rect(GetBounds(paths));
     rect.bottom += k;
     rect.left -= k;
@@ -146,47 +182,8 @@ Path Creator::boundOfPaths(const Paths& paths, /*Point::Type*/ int32_t k) const 
     rect.top -= k;
     // dbgPaths({rect.AsPath()}, "boundOfPaths", Qt::magenta);
     return rect.AsPath();
-}
-
-void Creator::addRawPaths(Paths&& rawPaths) {
-    qDebug(__FUNCTION__);
-
-    if(rawPaths.empty())
-        return;
-
-    //    if (gcp_.side() == On) {
-    //        workingRawPs_.push_back(rawPaths);
-    //        return;
-    //    }
-    std::erase_if(rawPaths, [](auto&& path) { return path.size() < 2; });
-
-    const double mergDist = App::project().glue() * uScale;
-
-    Clipper clipper;
-    for(size_t i{}; i < rawPaths.size(); ++i) {
-        Point& pf = rawPaths[i].front();
-        Point& pl = rawPaths[i].back();
-        if(rawPaths[i].size() > 3 && (pf == pl || distTo(pf, pl) < mergDist)) {
-            clipper.AddSubject({rawPaths[i]});
-            rawPaths.erase(rawPaths.begin() + i--);
-        }
-    }
-
-    mergePaths(rawPaths, mergDist);
-
-    for(Path& path: rawPaths) {
-        Point& pf = path.front();
-        Point& pl = path.back();
-        if(path.size() > 3 && (pf == pl || distTo(pf, pl) < mergDist))
-            clipper.AddSubject({path});
-        else
-            openSrcPaths.push_back(path);
-    }
-
-    Paths paths;
-    clipper.AddClip({boundOfPaths(rawPaths, uScale)});
-    clipper.Execute(ClipType::Xor, FillRule::EvenOdd, paths);
-    closedSrcPaths.insert(closedSrcPaths.end(), paths.begin() + 1, paths.end()); // paths.takeFirst();
+#endif
+    return {};
 }
 
 void Creator::createGc(Params* gcp) {
@@ -199,7 +196,7 @@ void Creator::createGc(Params* gcp) {
     if(gcp->openPaths.size())
         addRawPaths(std::move(gcp->openPaths));
     if(gcp->supportPathss.size())
-        supportPss.append(std::move(gcp->supportPathss));
+        supportPss.append_range(std::move(gcp->supportPathss));
 
     // dbgPaths(closedSrcPaths, "closedPaths");
     // dbgPaths(openSrcPaths, "openPaths");
@@ -240,123 +237,53 @@ void Creator::createGc(Params* gcp) {
     delete gcp;
 }
 
-File* Creator::file() const { return file_; }
-
-std::pair<int, int> Creator::getProgress() {
-    return {max(), current()};
+void Creator::continueCalc(bool fl) { // direct connection!!
+    setCancel(!fl);
+    // condition = 1;
+    cv.notify_all();
 }
 
-void Creator::stacking(Paths& paths) {
+void Creator::addRawPaths(Paths&& rawPaths) {
     qDebug(__FUNCTION__);
+#if 0 // FIXME
 
-    if(paths.empty())
+    if(rawPaths.empty())
         return;
-    Timer t("stacking");
 
-    PolyTree polyTree;
-    {
-        Timer t("stacking 1");
-        Clipper clipper;
-        clipper.AddSubject(paths);
-        clipper.AddSubject({boundOfPaths(paths, uScale)});
-        clipper.Execute(ClipType::Union, FillRule::EvenOdd, polyTree);
-        paths.clear();
-    }
-    sortPolyTreeByNesting(polyTree);
-    returnPss.clear();
-    /**************************************************************************************/
-    // повернуть для уменшения дистанции между путями
-    auto rotateDiest = [this](Paths& paths, Path& path, std::pair<size_t, size_t> idx) -> bool {
-        std::forward_list<size_t> list;
-        list.emplace_front(idx.first);
-        for(size_t i = paths.size() - 1, index = idx.first; i; --i) {
-            double minDist = std::numeric_limits<double>::max();
-            Point point;
-            for(Point pt: paths[i - 1]) {
-                double dist = distTo(pt, paths[i][index]);
-                if(minDist >= dist) {
-                    minDist = dist;
-                    point = pt;
-                }
-            }
-            if(minDist <= toolDiameter) {
-                list.emplace_front(indexOf(paths[i - 1], point));
-                index = list.front();
-            } else
-                return false;
+    //    if (gcp_.side() == On) {
+    //        workingRawPs_.push_back(rawPaths);
+    //        return;
+    //    }
+    std::erase_if(rawPaths, [](auto&& path) { return path.size() < 2; });
+
+    const double mergDist = App::project().glue() * uScale;
+
+    Clipper clipper;
+    for(size_t i{}; i < rawPaths.size(); ++i) {
+        cPoint& pf = rawPaths[i].front();
+        cPoint& pl = rawPaths[i].back();
+        if(rawPaths[i].size() > 3 && (pf == pl || distTo(pf, pl) < mergDist)) {
+            clipper.AddSubject({rawPaths[i]});
+            rawPaths.erase(rawPaths.begin() + i--);
         }
-        for(size_t i{}; auto it: list)
-            std::rotate(paths[i].begin(), paths[i].begin() + it, paths[i].end()), ++i;
-        std::rotate(path.begin(), path.begin() + idx.second, path.end());
-        return true;
-    };
-
-    std::function<void(PolyTree*, bool)> stacker = [&stacker, &rotateDiest, this](PolyTree* node, bool newPaths) {
-        if(!returnPss.empty() || newPaths) {
-            Path path(node->Polygon());
-            if(!(gcp_.convent() ^ !node->IsHole()) ^ (gcp_.side() == Outer))
-                ReversePath(path);
-
-            // if(false && App::settings().cleanPolygons())
-            //     CleanPolygon(path, uScale * 0.0005);
-
-            if(returnPss.empty() || newPaths) {
-                returnPss.push_back({std::move(path)});
-            } else {
-                // check distance;
-                std::pair<size_t, size_t> idx;
-                double d = std::numeric_limits<double>::max();
-                //                for(size_t id {}; id < returnPss.back().back().size(); ++id) {
-                //                    const Point& ptd = returnPss.back().back()[id];
-                //                    for(size_t is {}; is < path.size(); ++is) {
-                //                        const Point& pts = path[is];
-                //                        const double l = distTo(ptdpts);
-                //                        if(d >= l) {
-                //                            d = l;
-                //                            idx.first = id;
-                //                            idx.second = is;
-                //                        }
-                //                    }
-                //                }
-
-                for(size_t iDst{}; auto ptd: returnPss.back().back()) {
-                    for(size_t iSrc{}; auto pts: path) {
-                        if(const double l = distTo(ptd, pts); d >= l) {
-                            d = l;
-                            idx.first = iDst;
-                            idx.second = iSrc;
-                        }
-                        ++iSrc;
-                    }
-                    ++iDst;
-                }
-
-                if(d <= toolDiameter && rotateDiest(returnPss.back(), path, idx))
-                    returnPss.back().emplace_back(std::move(path)); // append to last Paths
-                else
-                    returnPss.push_back({std::move(path)}); // new Paths
-            }
-
-            for(size_t i{}; auto&& var: *node)
-                stacker(var.get(), static_cast<bool>(i++));
-        } else { // Start from here
-            for(auto&& var: *node)
-                stacker(var.get(), true);
-        }
-    };
-    /**************************************************************************************/
-
-    stacker(polyTree.Count() == 1 ? polyTree[0] : &polyTree, false);
-
-    for(Paths& retPaths: returnPss) {
-        for(size_t i{}; i < retPaths.size(); ++i)
-            if(retPaths[i].empty()) retPaths.erase(retPaths.begin() + i--);
-        std::ranges::reverse(retPaths);
-        for(Path& path: retPaths)
-            path.emplace_back(path.front());
     }
 
-    sortB(returnPss, ~(App::home().pos() + App::zero().pos()));
+    mergePaths(rawPaths, mergDist);
+
+    for(Path& path: rawPaths) {
+        cPoint& pf = path.front();
+        cPoint& pl = path.back();
+        if(path.size() > 3 && (pf == pl || distTo(pf, pl) < mergDist))
+            clipper.AddSubject({path});
+        else
+            openSrcPaths.push_back(path);
+    }
+
+    Paths paths;
+    clipper.AddClip({boundOfPaths(rawPaths, uScale)});
+    clipper.Execute(ClipType::Xor, FillRule::EvenOdd, paths);
+    closedSrcPaths.insert(closedSrcPaths.end(), paths.begin() + 1, paths.end()); // paths.takeFirst();
+#endif
 }
 
 #if 0
@@ -417,67 +344,17 @@ void Creator::mergePaths(Paths& paths, const double maxDist) {
 }
 #endif
 
-void Creator::markPolyTreeDByNesting(PolyTree& polynode) {
-    qDebug(__FUNCTION__);
+Params Creator::getGcp() const { return gcp_; }
 
-    int nestCtr{};
-    nesting.clear();
-    std::function<int(PolyTree&)> sorter = [&sorter, &nestCtr, this](PolyTree& polynode) {
-        ++nestCtr;
-        for(auto&& node: polynode)
-            sorter(*node);
-        return nesting[&polynode] = nestCtr--;
-    };
-    sorter(polynode);
-}
-
-void Creator::sortPolyTreeByNesting(PolyTree& polynode) {
-    qDebug(__FUNCTION__);
-
-    int nestCtr{};
-    nesting.clear();
-    std::function<int(PolyTree&)> sorter = [&sorter, &nestCtr, this](PolyTree& polynode) {
-        ++nestCtr;
-        nesting[&polynode] = nestCtr;
-        switch(polynode.Count()) {
-        case 0:
-            return nestCtr--;
-        case 1:
-            return std::max(nestCtr--, sorter(*reinterpret_cast<CL2::PolyPath64*>(polynode.begin()->get()))); // FIXME очень грязный хак
-        default:
-            std::map<int, std::vector<std::unique_ptr<PolyTree>>, std::greater<>> map;
-            for(auto&& node: rwPolyTree(polynode))
-                map[sorter(*node)].emplace_back(std::move(node));
-            // auto i = polynode.Count();
-            auto it_ = polynode.end();                                      // std::reverse_iterator(polynode);
-            auto it = *std::bit_cast<CL2::PolyPath64List::iterator*>(&it_); // FIXME очень грязный хак
-            for(auto&& [nest, nodes]: map)
-                for(auto&& node: nodes)
-                    *(--it) = std::move(node);
-            return std::max(nestCtr--, map.begin()->first);
-        }
-    };
-    sorter(polynode);
+void Creator::setGcp(const Params& gcp) {
+    gcp_ = gcp;
+    reset();
 }
 
 static int condition{};
 
-void Creator::isContinueCalc() {
-    condition = 0;
-    emit errorOccurred();
-    std::unique_lock lk(mutex);
-    cv.wait(lk, [] { return condition == 1; });
-    items.clear();
-    lk.unlock();
-}
-
-void Creator::continueCalc(bool fl) { // direct connection!!
-    setCancel(!fl);
-    condition = 1;
-    cv.notify_all();
-}
-
 bool Creator::checkMilling(SideOfMilling side) {
+#if 0 // FIXME
     qDebug(__FUNCTION__);
     Timer t(__FUNCTION__);
 
@@ -540,7 +417,7 @@ bool Creator::checkMilling(SideOfMilling side) {
         if constexpr(1) {
             Paths nonCutPaths;
             constexpr auto k = 1;
-            groupedPaths(Grouping::Copper);
+            groupedCurves(Grouping::Copper);
 
             auto mill = [](Paths& paths, double offset1, double offset2) {
                 Timer t("mill");
@@ -562,8 +439,8 @@ bool Creator::checkMilling(SideOfMilling side) {
             const double testArea = toolDiameter * toolDiameter - pi * toolRadius * toolRadius;
 
             Paths srcPaths;
-            mvector<QPainterPath> srcPPaths;
-            mvector<QPainterPath> nonCutPPaths;
+            std::vector<QPainterPath> srcPPaths;
+            std::vector<QPainterPath> nonCutPPaths;
             srcPPaths.reserve(groupedPss.size());
             for(auto&& paths: groupedPss) {
                 srcPaths.insert(srcPaths.end(), paths.begin(), paths.end()); //  srcPaths.append(paths);
@@ -601,7 +478,7 @@ bool Creator::checkMilling(SideOfMilling side) {
                 if(!frPath.isEmpty())
                     nonCutPaths.emplace_back(~frPath.toFillPolygon());
             std::erase_if(nonCutPaths, [](Path& path) { return path.empty(); }); // убрать пустые
-            std::ranges::for_each(nonCutPaths, [this](auto&& path) {
+            r::for_each(nonCutPaths, [this](auto&& path) {
                 items.push_back(new Gi::Error{{path}, Area(path) * dScale * dScale});
             });
         } else {
@@ -642,15 +519,15 @@ bool Creator::checkMilling(SideOfMilling side) {
     } break;
     case Inner: {
         Timer t("Inner");
-        groupedPaths(Grouping::Copper);
+        groupedCurves(Grouping::Copper);
         std::mutex m;
         std::for_each(std::execution::par, std::begin(groupedPss), std::end(groupedPss), [&](auto&& srcPaths) {
             // for (int i {}; auto&& srcPaths : groupedPss) {
             Paths frPaths = createFrame(srcPaths);
-            if(frPaths.size() == 0) { // Doesn't fit at all
+            if(frPaths.size() == 0) {// Doesn't fit at all
                 std::lock_guard guard{m};
                 items.push_back(new Gi::Error{srcPaths, Area(srcPaths) * dScale * dScale});
-            } else if(frPaths.size() > 1) { // Fits with breaks
+            } else if(frPaths.size() > 1) {// Fits with breaks
                 srcPaths = Clipper2Lib::Difference(srcPaths, frPaths, FillRule::EvenOdd);
                 if(srcPaths.empty())
                     return; //
@@ -671,13 +548,178 @@ bool Creator::checkMilling(SideOfMilling side) {
     if(items.size())
         isContinueCalc();
     return true;
+#endif
 }
 
-Params Creator::getGcp() const { return gcp_; }
+void Creator::stacking(Paths& paths) {
+    qDebug(__FUNCTION__);
+#if 0 // FIXME
 
-void Creator::setGcp(const Params& gcp) {
-    gcp_ = gcp;
-    reset();
+    if(paths.empty())
+        return;
+    Timer t("stacking");
+
+    PolyTree polyTree;
+    {
+        Timer t("stacking 1");
+        Clipper clipper;
+        clipper.AddSubject(paths);
+        clipper.AddSubject({boundOfPaths(paths, uScale)});
+        clipper.Execute(ClipType::Union, FillRule::EvenOdd, polyTree);
+        paths.clear();
+    }
+    sortPolyTreeByNesting(polyTree);
+    returnPss.clear();
+    /**************************************************************************************/
+    // повернуть для уменшения дистанции между путями
+    auto rotateDiest = [this](Paths& paths, Path& path, std::pair<size_t, size_t> idx) -> bool {
+        std::forward_list<size_t> list;
+        list.emplace_front(idx.first);
+        for(size_t i = paths.size() - 1, index = idx.first; i; --i) {
+            double minDist = std::numeric_limits<double>::max();
+            cPoint point;
+            for(cPoint pt: paths[i - 1]) {
+                double dist = distTo(pt, paths[i][index]);
+                if(minDist >= dist) {
+                    minDist = dist;
+                    point = pt;
+                }
+            }
+            if(minDist <= toolDiameter) {
+                list.emplace_front(indexOf(paths[i - 1], point));
+                index = list.front();
+            } else
+                return false;
+        }
+        for(size_t i{}; auto it: list)
+            std::rotate(paths[i].begin(), paths[i].begin() + it, paths[i].end()), ++i;
+        std::rotate(path.begin(), path.begin() + idx.second, path.end());
+        return true;
+    };
+
+    std::function<void(PolyTree*, bool)> stacker = [&stacker, &rotateDiest, this](PolyTree* node, bool newPaths) {
+        if(!returnPss.empty() || newPaths) {
+            Path path(node->Polygon());
+            if(!(gcp_.convent() ^ !node->IsHole()) ^ (gcp_.side() == Outer))
+                ReversePath(path);
+
+            // if(false && App::settings().cleanPolygons())
+            //     CleanPolygon(path, uScale * 0.0005);
+
+            if(returnPss.empty() || newPaths) {
+                returnPss.push_back({std::move(path)});
+            } else {
+                // check distance;
+                std::pair<size_t, size_t> idx;
+                double d = std::numeric_limits<double>::max();
+                //                for(size_t id {}; id < returnPss.back().back().size(); ++id) {
+                //                    const cPoint& ptd = returnPss.back().back()[id];
+                //                    for(size_t is {}; is < path.size(); ++is) {
+                //                        const cPoint& pts = path[is];
+                //                        const double l = distTo(ptdpts);
+                //                        if(d >= l) {
+                //                            d = l;
+                //                            idx.first = id;
+                //                            idx.second = is;
+                //                        }
+                //                    }
+                //                }
+
+                for(size_t iDst{}; auto ptd: returnPss.back().back()) {
+                    for(size_t iSrc{}; auto pts: path) {
+                        if(const double l = distTo(ptd, pts); d >= l) {
+                            d = l;
+                            idx.first = iDst;
+                            idx.second = iSrc;
+                        }
+                        ++iSrc;
+                    }
+                    ++iDst;
+                }
+
+                if(d <= toolDiameter && rotateDiest(returnPss.back(), path, idx))
+                    returnPss.back().emplace_back(std::move(path)); // append to last Paths
+                else
+                    returnPss.push_back({std::move(path)}); // new Paths
+            }
+
+            for(size_t i{}; auto&& var: *node)
+                stacker(var.get(), static_cast<bool>(i++));
+        } else {// Start from here
+            for(auto&& var: *node)
+                stacker(var.get(), true);
+        }
+    };
+    /**************************************************************************************/
+
+    stacker(polyTree.Count() == 1 ? polyTree[0] : &polyTree, false);
+
+    for(Paths& retPaths: returnPss) {
+        for(size_t i{}; i < retPaths.size(); ++i)
+            if(retPaths[i].empty()) retPaths.erase(retPaths.begin() + i--);
+        r::reverse(retPaths);
+        for(Path& path: retPaths)
+            path.emplace_back(path.front());
+    }
+
+    sortB(returnPss, ~(App::home().pos() + App::zero().pos()));
+#endif
+}
+
+void Creator::markPolyTreeDByNesting(PolyTree& polynode) {
+    qDebug(__FUNCTION__);
+#if 0 // FIXME
+
+    int nestCtr{};
+    nesting.clear();
+    std::function<int(PolyTree&)> sorter = [&sorter, &nestCtr, this](PolyTree& polynode) {
+        ++nestCtr;
+        for(auto&& node: polynode)
+            sorter(*node);
+        return nesting[&polynode] = nestCtr--;
+    };
+    sorter(polynode);
+#endif
+}
+
+void Creator::sortPolyTreeByNesting(PolyTree& polynode) {
+    qDebug(__FUNCTION__);
+#if 0 // FIXME
+
+    int nestCtr{};
+    nesting.clear();
+    std::function<int(PolyTree&)> sorter = [&sorter, &nestCtr, this](PolyTree& polynode) {
+        ++nestCtr;
+        nesting[&polynode] = nestCtr;
+        switch(polynode.Count()) {
+        case 0:
+            return nestCtr--;
+        case 1:
+            return std::max(nestCtr--, sorter(*reinterpret_cast<CL2::PolyPath64*>(polynode.begin()->get()))); // FIXME очень грязный хак
+        default:
+            std::map<int, std::vector<std::unique_ptr<PolyTree>>, std::greater<>> map;
+            for(auto&& node: rwPolyTree(polynode))
+                map[sorter(*node)].emplace_back(std::move(node));
+            // auto i = polynode.Count();
+            auto it_ = polynode.end();                                      // std::reverse_iterator(polynode);
+            auto it = *std::bit_cast<CL2::PolyPath64List::iterator*>(&it_); // FIXME очень грязный хак
+            for(auto&& [nest, nodes]: map)
+                for(auto&& node: nodes)
+                    *(--it) = std::move(node);
+            return std::max(nestCtr--, map.begin()->first);
+        }
+    };
+    sorter(polynode);
+#endif
+}
+
+void Creator::isContinueCalc() {
+    condition = 0;
+    emit errorOccurred();
+    std::unique_lock lk(mutex);
+    cv.wait(lk, [] { return condition == 1; });
+    items.clear();
+    lk.unlock();
 }
 
 } // namespace GCode

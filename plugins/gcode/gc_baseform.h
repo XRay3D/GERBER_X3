@@ -65,7 +65,7 @@ protected:
     QString trDepth{tr("Depth:")};
     QString trTool{tr("Tool:")};
 
-    bool editMode_ = false;
+    bool editMode_{};
     int fileId{-1};
 
     int fileCount{1};
@@ -105,8 +105,8 @@ private:
 
     public:
         Runer(BaseForm* form)
-            : form{form} { }
-        virtual ~Runer() { }
+            : form{form} {}
+        virtual ~Runer() {}
         void createGc(Params* newGcp) {
             gcp = newGcp;
             start();

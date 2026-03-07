@@ -30,11 +30,11 @@ struct Handle final : QPointF {
     using QPointF::operator=;
 
     Handle(const QPointF& p, Type t)
-        : QPointF{p}, type_{t} { }
+        : QPointF{p}, type_{t} {}
     Handle(const QPointF& p)
-        : Handle{p, Corner} { }
+        : Handle{p, Corner} {}
     Handle()
-        : Handle{{}, Corner} { }
+        : Handle{{}, Corner} {}
 
     QColor color() const noexcept {
         static const QColor colors[]{
@@ -93,14 +93,14 @@ protected:
     bool test(const QPointF& point);
 
     Plugin* const plugin;
-    mutable mvector<Handle> handles;
-    using HIter = mvector<Handle>::iterator;
+    mutable std::vector<Handle> handles;
+    using HIter = std::vector<Handle>::iterator;
     HIter curHandle{};
     QPointF curHandlePos;
     mutable double hSize{1};
 
     Paths paths_;
-    std::unordered_map<AbstractShape*, mvector<QPointF>> hInitPos; // групповое перемещение
+    std::unordered_map<AbstractShape*, std::vector<QPointF>> hInitPos; // групповое перемещение
     QPointF initPos;                                               // групповое перемещение
 
     // QGraphicsItem interface
@@ -112,7 +112,7 @@ protected:
     void mouseReleaseEvent(QGraphicsSceneMouseEvent* event) final;
 
     // AbstractShape interface
-    virtual void write(QDataStream& stream [[maybe_unused]]) const { };                          // write to project
+    virtual void write(QDataStream& stream [[maybe_unused]]) const {};                          // write to project
     virtual void readAndInit(QDataStream& stream [[maybe_unused]]) { AbstractShape::redraw(); }; // read from project
 };
 

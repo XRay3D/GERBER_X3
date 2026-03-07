@@ -82,7 +82,7 @@ public:
 private:
     auto get() const {
         return Xml::Overload{
-            [](const QString& str) -> QVariant { // Строки
+            [](const QString& str) -> QVariant {// Строки
                 return str;
             },
             []<typename T>(const T& value) -> QVariant // float`ы int`ы
@@ -95,20 +95,20 @@ private:
             {
                 return QString::fromStdString(std::string{enumToString(e)});
             },
-            [this]<typename T>(const std::optional<T>& optional) -> QVariant { // перенаправление ↑↑↑
+            [this]<typename T>(const std::optional<T>& optional) -> QVariant {// перенаправление ↑↑↑
                 if(optional.has_value()) return get(optional.value());
                 return {};
             },
-            [this]<typename T>(const Xml::Attr<T>& attr) -> QVariant { // перенаправление ↑↑↑
+            [this]<typename T>(const Xml::Attr<T>& attr) -> QVariant {// перенаправление ↑↑↑
                 return get(attr.value);
             },
-            []<typename... Ts>(const Xml::Variant<Ts...>& variant) -> QVariant { // перенаправление ↑↑↑
+            []<typename... Ts>(const Xml::Variant<Ts...>& variant) -> QVariant {// перенаправление ↑↑↑
                 return variant.visit([]<typename T>(const T&) { return Xml::TypeName<T>; });
             },
-            []<typename T>(const Xml::ArrayElem<T>& vector) -> QVariant { // перенаправление ↑↑↑
+            []<typename T>(const Xml::ArrayElem<T>& vector) -> QVariant {// перенаправление ↑↑↑
                 return QString{"Elem: %1[%2]"}.arg(Xml::TypeName<T>).arg(vector.size());
             },
-            []<typename T>(const Xml::Array<T>& vector) -> QVariant { // перенаправление ↑↑↑
+            []<typename T>(const Xml::Array<T>& vector) -> QVariant {// перенаправление ↑↑↑
                 return QString{"Field: %1[%2]"}.arg(Xml::TypeName<T>).arg(vector.size());
             },
             []<typename T>(const T& str) -> QVariant // чтение полей структуры
@@ -121,7 +121,7 @@ private:
 
     auto set() {
         return Xml::Overload{
-            [this](QString& str) -> bool { // Строки
+            [this](QString& str) -> bool {// Строки
                 return str = value_.toString(), true;
             },
             [this]<typename T>(T& value) -> bool // float`ы int`ы
@@ -136,21 +136,21 @@ private:
                 if(enumToString(E) == "!!!") return false;
                 return e = E, true;
             },
-            [this]<typename T>(std::optional<T>& optional) -> bool { // перенаправление ↑↑↑
+            [this]<typename T>(std::optional<T>& optional) -> bool {// перенаправление ↑↑↑
                 T val;
                 if(set(val)) return optional = val, true;
                 return false;
             },
-            [this]<typename T>(Xml::Attr<T>& attr) -> bool { // перенаправление ↑↑↑
+            [this]<typename T>(Xml::Attr<T>& attr) -> bool {// перенаправление ↑↑↑
                 return set(attr.value);
             },
-            []<typename... Ts>(Xml::Variant<Ts...>& variant) -> bool { // перенаправление ↑↑↑
+            []<typename... Ts>(Xml::Variant<Ts...>& variant) -> bool {// перенаправление ↑↑↑
                 return false;                                        // variant.visit([]<typename T>( T&) { return typeName<T>; });
             },
-            []<typename T>(Xml::ArrayElem<T>& vector) -> bool { // перенаправление ↑↑↑
+            []<typename T>(Xml::ArrayElem<T>& vector) -> bool {// перенаправление ↑↑↑
                 return false;                                 // QString{"Elem: %1[%2]"}.arg(typeName<T>).arg(vector.size());
             },
-            []<typename T>(Xml::Array<T>& vector) -> bool { // перенаправление ↑↑↑
+            []<typename T>(Xml::Array<T>& vector) -> bool {// перенаправление ↑↑↑
                 return false;                             // QString{"Field: %1[%2]"}.arg(typeName<T>).arg(vector.size());
             },
             []<typename T>(T& str) -> bool // чтение полей структуры

@@ -13,7 +13,7 @@
 
 namespace Thermal {
 
-Node::Node(const QIcon& icon, const QString& name, const ThParam& par, const Point& pos, AbstractThermPrGi* item, Model* model)
+Node::Node(const QIcon& icon, const QString& name, const ThParam& par, const cPoint& pos, AbstractThermPrGi* item, Model* model)
     : container{false}
     , icon(icon)
     , name(name)
@@ -64,7 +64,7 @@ void Node::remove(int row) { childs.remove(row); }
 
 bool Node::setData(const QModelIndex& index, const QVariant& value, int role) {
     if(role == Qt::CheckStateRole && !index.column()) {
-        static bool updateGuard = false;
+        static bool updateGuard{};
         checked_ = (value.value<Qt::CheckState>() == Qt::Checked);
         if(container) {
             auto childItems(this->childs);
@@ -200,7 +200,7 @@ int Node::count() const { return par.count; }
 
 ThParam Node::getParam() const { return par; }
 
-Point Node::pos() const { return pos_; }
+cPoint Node::pos() const { return pos_; }
 
 AbstractThermPrGi* Node::item() const { return item_; }
 

@@ -23,12 +23,13 @@ class DataPath : public Item {
     void updateSelection() const;
 
     void redraw() override { update(); }
-    void changeColor() override { }
+    void changeColor() override {}
     friend class ::MainWindow;
 
 public:
-    DataPath(const Path& path, AbstractFile* file);
-    DataPath(const Paths& path, AbstractFile* file);
+    // DataPath(const Path& path, AbstractFile* file);
+    // DataPath(const Paths& path, AbstractFile* file);
+    DataPath(const Curve &path, AbstractFile* file);
 
 protected:
     // QGraphicsItem interface

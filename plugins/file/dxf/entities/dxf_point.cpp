@@ -12,11 +12,11 @@
 
 namespace Dxf {
 
-Point::Point(SectionParser* sp)
+cPoint::cPoint(SectionParser* sp)
     : Entity{sp} {
 }
 
-// void Point::draw(const Dxf::InsertEntity* const i) const
+// void cPoint::draw(const Dxf::InsertEntity* const i) const
 //{
 //     if (i) {
 //         for (int r = 0; r < i->rowCount; ++r) {
@@ -32,7 +32,7 @@ Point::Point(SectionParser* sp)
 //     }
 // }
 
-void Point::parse(Dxf::CodeData& code) {
+void cPoint::parse(Dxf::CodeData& code) {
     do {
         data.push_back(code);
         switch(static_cast<DataEnum>(code.code())) {
@@ -62,9 +62,9 @@ void Point::parse(Dxf::CodeData& code) {
     } while(code.code() != 0);
 }
 
-Entity::Type Point::type() const { return POINT; }
+Entity::Type cPoint::type() const { return POINT; }
 
-DxfGo Point::toGo() const {
+DxfGo cPoint::toGo() const {
     // QPolygonF p;
     // p.append(point);
 
@@ -72,12 +72,12 @@ DxfGo Point::toGo() const {
     return go;
 }
 
-void Point::write(QDataStream& stream) const {
+void cPoint::write(QDataStream& stream) const {
     stream << point;
     stream << thickness;
 }
 
-void Point::read(QDataStream& stream) {
+void cPoint::read(QDataStream& stream) {
     stream >> point;
     stream >> thickness;
 }

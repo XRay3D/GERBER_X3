@@ -425,7 +425,7 @@ bool PointIsVertex(const IntPoint& Pt, OutPt* pp) {
 }
 //------------------------------------------------------------------------------
 
-// See "The Point in Polygon Problem for Arbitrary Polygons" by Hormann & Agathos
+// See "The cPoint in Polygon Problem for Arbitrary Polygons" by Hormann & Agathos
 // http://citeseerx.ist.psu.edu/viewdoc/download?doi=10.1.1.88.5498&rep=rep1&type=pdf
 int PointInPolygon(const IntPoint& pt, const Path& path) {
     // returns 0 if false, +1 if true, -1 if pt ON polygon boundary
@@ -1168,7 +1168,7 @@ bool ClipperBase::AddPath(const Path& pg, PolyType PolyTyp, bool Closed) {
 //------------------------------------------------------------------------------
 
 bool ClipperBase::AddPaths(const Paths& ppg, PolyType PolyTyp, bool Closed) {
-    bool result = false;
+    bool result{};
     for(Paths::size_type i = 0; i < ppg.size(); ++i)
         if(AddPath(ppg[i], PolyTyp, Closed))
             result = true;

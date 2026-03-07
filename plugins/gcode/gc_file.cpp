@@ -26,16 +26,21 @@
 
 namespace GCode {
 
-void findArcs(Path path);
-
 File::File(Params&& gcp, Pathss&& toolPathss, Paths&& pocketPaths)
     : pocketPaths_{std::move(pocketPaths)}
     , toolPathss_{std::move(toolPathss)}
     , gcp_{std::move(gcp)} {
 
-    for(auto&& paths: toolPathss_)
-        for(auto&& path: paths)
-            findArcs(path);
+    feedRate_ = gcp_.getTool().feedRate();
+    plungeRate_ = gcp_.getTool().plungeRate();
+    spindleSpeed_ = gcp_.getTool().spindleSpeed();
+    toolType_ = gcp_.getTool().type();
+}
+
+File::File(Params&& gcp, Curvess&& toolCurvess, Curves&& pocketCurves)
+    : pocketCurves_{std::move(pocketCurves)}
+    , toolCurvess_{std::move(toolCurvess)}
+    , gcp_{std::move(gcp)} {
 
     feedRate_ = gcp_.getTool().feedRate();
     plungeRate_ = gcp_.getTool().plungeRate();
@@ -47,7 +52,7 @@ File::File() { }
 
 // GCodeType File::gtype() const { return gcp_.gcType; }
 
-mvector<QString> File::gCodeText() const { return lines_; }
+QStringList File::gCodeText() const { return lines_; }
 
 const Tool& File::getTool() const { return gcp_.getTool(); }
 
@@ -212,8 +217,8 @@ void File::endPath() {
     }
 }
 
-mvector<QList<QPolygonF>> File::normalizedPathss(const QPointF& offset) {
-    mvector<QList<QPolygonF>> pathss;
+std::vector<QList<QPolygonF>> File::normalizedPathss(const QPointF& offset) {
+    std::vector<QList<QPolygonF>> pathss;
     pathss.reserve(toolPathss_.size());
     for(const Paths& paths: toolPathss_) {
         pathss.emplace_back(normalizedPaths(offset, paths));
@@ -257,39 +262,39 @@ QList<QPolygonF> File::normalizedPaths(const QPointF& offset, const Paths& paths
     if(side_ == Bottom) {
         const double k = Gi::Pin::minX() + Gi::Pin::maxX();
         if(toolType() != Tool::Laser)
-            std::ranges::for_each(paths, [](auto& path) { std::reverse(path.begin(), path.end()); });
-        for(QPointF& point: std::views::join(paths))
+            r::for_each(paths, [](auto& path) { std::reverse(path.begin(), path.end()); });
+        for(QPointF& point: v::join(paths))
             point.rx() = -point.x() + k;
     }
 
-    for(QPointF& point: std::views::join(paths))
+    for(QPointF& point: v::join(paths))
         point -= App::zero().pos();
 
     return paths;
 }
 
-mvector<double> File::getDepths() {
+std::vector<double> File::getDepths() {
     const auto gDepth{gcp_.getDepth()};
     if(gDepth < gcp_.getTool().passDepth() || qFuzzyCompare(gDepth, gcp_.getTool().passDepth()))
         return {-gDepth - gcp_.getTool().getDepth()};
 
     const int count = static_cast<int>(ceil(gDepth / gcp_.getTool().passDepth()));
     const double depth = gDepth / count;
-    mvector<double> depths(count);
+    std::vector<double> depths(count);
     for(int i = 0; i < count; ++i)
         depths[i] = (i + 1) * -depth;
     depths.back() = -gDepth - gcp_.getTool().depth();
     return depths;
 }
 
-mvector<QString> File::savePath(const QPolygonF& path, double spindleSpeed, double depth) {
-    mvector<QString> lines;
+QStringList File::savePath(const QPolygonF& path, double spindleSpeed, double depth) {
+    QStringList lines;
     lines.reserve(path.size());
     bool skip = true;
     if(depth) {
         double zk = depth - z_;
         double perimetr = QLineF{path.front(), path.back()}.length();
-        for(auto&& r: std::ranges::slide_view(path, 2))
+        for(auto&& r: r::slide_view(path, 2))
             perimetr += QLineF{r.front(), r.back()}.length();
 
         for(QPointF prevPt; const QPointF& point: path)
@@ -312,10 +317,10 @@ mvector<QString> File::savePath(const QPolygonF& path, double spindleSpeed, doub
     return lines;
 }
 
-QString File::formated(const mvector<QString>& data) {
+QString File::formated(const QStringList& data) {
     QString ret;
     for(const QString& str: data) {
-        const int index = cmdList.indexOf(str.front().toUpper());
+        const int index = indexOf(cmdList, str.front().toUpper());
         if(index != -1) {
             if(formatFlags[AlwaysG + index] || lastValues[index] != str) {
                 lastValues[index] = str;
@@ -390,7 +395,7 @@ FileTree::Node* File::node() { return node_ ? node_ : node_ = new Node{this}; }
 void File::saveDrill(const QPointF& offset) {
     QPolygonF path(normalizedPaths(offset, toolPathss_.front()).front());
 
-    const mvector<double> depths(getDepths());
+    const std::vector<double> depths(getDepths());
 
     for(QPointF& point: path) {
         startPath(point);
@@ -412,9 +417,9 @@ void File::saveLaserPocket(const QPointF& offset) {
 void File::saveMillingPocket(const QPointF& offset) {
     lines_.emplace_back(App::gcSettings().spindleOn());
 
-    mvector<QList<QPolygonF>> toolPathss(normalizedPathss(offset));
+    std::vector<QList<QPolygonF>> toolPathss(normalizedPathss(offset));
 
-    const mvector<double> depths(getDepths());
+    const std::vector<double> depths(getDepths());
 
     for(QList<QPolygonF>& paths: toolPathss) {
         startPath(paths.front().front());
@@ -445,8 +450,8 @@ void File::saveMillingProfile(const QPointF& offset) {
     //        return;
     //    }
 
-    mvector<QList<QPolygonF>> pathss(normalizedPathss(offset));
-    const mvector<double> depths(getDepths());
+    std::vector<QList<QPolygonF>> pathss(normalizedPathss(offset));
+    const std::vector<double> depths(getDepths());
 
     for(auto& paths: pathss) {
         for(size_t i{}; i < depths.size(); ++i) {
@@ -485,7 +490,7 @@ void File::saveMillingProfile(const QPointF& offset) {
 void File::saveLaserProfile(const QPointF& offset) {
     lines_.emplace_back(App::gcSettings().laserDynamOn());
 
-    mvector<QList<QPolygonF>> pathss(normalizedPathss(offset));
+    std::vector<QList<QPolygonF>> pathss(normalizedPathss(offset));
 
     for(auto& paths: pathss) {
         for(auto& path: paths) {
@@ -500,8 +505,8 @@ void File::saveLaserProfile(const QPointF& offset) {
 void File::saveMillingRaster(const QPointF& offset) {
     lines_.emplace_back(App::gcSettings().spindleOn());
 
-    mvector<QList<QPolygonF>> pathss(normalizedPathss(offset));
-    const mvector<double> depths(getDepths());
+    std::vector<QList<QPolygonF>> pathss(normalizedPathss(offset));
+    const std::vector<double> depths(getDepths());
 
     for(auto& paths: pathss) {
         for(size_t i = 0; i < depths.size(); ++i) {
@@ -519,7 +524,7 @@ void File::saveMillingRaster(const QPointF& offset) {
 void File::saveLaserHLDI(const QPointF& offset) {
     lines_.emplace_back(App::gcSettings().laserConstOn());
 
-    mvector<QList<QPolygonF>> pathss(normalizedPathss(offset));
+    std::vector<QList<QPolygonF>> pathss(normalizedPathss(offset));
 
     int i = 0;
 
@@ -547,7 +552,7 @@ void File::saveLaserHLDI(const QPointF& offset) {
 
 void File::createGiDrill() {
     Gi::Item* item;
-    for(const Point& point: toolPathss_.front().front()) {
+    for(const cPoint& point: toolPathss_.front().front()) {
         item = new Gi::Drill{{point}, gcp_.getTool().diameter(), this, gcp_.getTool().id()};
         item->setPenColorPtr(&App::settings().guiColor(GuiColors::ToolPath));
         item->setColorPtr(&App::settings().guiColor(GuiColors::CutArea));
@@ -652,7 +657,7 @@ void File::createGiRaster() {
     }
     size_t i = 0;
 
-    //    for (int i {}; auto& path : std::views::join(toolPathss_)) { }
+    //    for (int i {}; auto& path : v::join(toolPathss_)) {}
 
     for(const Paths& paths: toolPathss_) {
         item = new Gi::GcPath{paths, this};

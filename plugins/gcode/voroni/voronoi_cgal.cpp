@@ -42,38 +42,38 @@ using ST = CGAL::Segment_Delaunay_graph_storage_traits_with_info_2<GT, int, conv
 using DS = CGAL::Triangulation_data_structure_2<CGAL::Segment_Delaunay_graph_vertex_base_2<ST>, CGAL::Segment_Delaunay_graph_face_base_2<GT>>;
 using SDG2 = CGAL::Segment_Delaunay_graph_2<GT, ST, DS>;
 
-inline auto toPoint(const CGAL::Point_2<K>& point) { return Point{static_cast</*Point::Type*/ int32_t>(point.x()), static_cast</*Point::Type*/ int32_t>(point.y())}; }
+inline auto toPoint(const CGAL::Point_2<K>& point) { return cPoint{static_cast</*cPoint::Type*/ int32_t>(point.x()), static_cast</*cPoint::Type*/ int32_t>(point.y())}; }
 
 ///////////////////////////////////
 
-#include "mvector.h"
+
 #include <cstdio>
 
 struct Segment {
-    Point p0;
-    Point p1;
-    Segment(/*Point::Type*/ int32_t x1, /*Point::Type*/ int32_t y1, /*Point::Type*/ int32_t x2, /*Point::Type*/ int32_t y2)
+    cPoint p0;
+    cPoint p1;
+    Segment(/*cPoint::Type*/ int32_t x1, /*cPoint::Type*/ int32_t y1, /*cPoint::Type*/ int32_t x2, /*cPoint::Type*/ int32_t y2)
         : p0(x1, y1)
         , p1(x2, y2) {
     }
-    Segment(const Point& p0_, const Point& p1_)
+    Segment(const cPoint& p0_, const cPoint& p1_)
         : p0{p0_}
         , p1(p1_) {
     }
 };
 
 namespace ClipperLib {
-inline size_t qHash(const Point& key, uint /*seed*/ = 0) { return qHash(QByteArray(reinterpret_cast<const char*>(&key), sizeof(Point))); }
+inline size_t qHash(const cPoint& key, uint /*seed*/ = 0) { return qHash(QByteArray(reinterpret_cast<const char*>(&key), sizeof(cPoint))); }
 
 } // namespace ClipperLib
 
 namespace Voronoi {
 
 void VoronoiCgal::cgalVoronoi() {
-    /*Point::Type*/ int32_t minX = std::numeric_limits</*Point::Type*/ int32_t>::max(),
-                            minY = std::numeric_limits</*Point::Type*/ int32_t>::max(),
-                            maxX = std::numeric_limits</*Point::Type*/ int32_t>::min(),
-                            maxY = std::numeric_limits</*Point::Type*/ int32_t>::min();
+    /*cPoint::Type*/ int32_t minX = std::numeric_limits</*cPoint::Type*/ int32_t>::max(),
+                            minY = std::numeric_limits</*cPoint::Type*/ int32_t>::max(),
+                            maxX = std::numeric_limits</*cPoint::Type*/ int32_t>::min(),
+                            maxY = std::numeric_limits</*cPoint::Type*/ int32_t>::min();
     //    progress(4, 0);
     SDG2 sdg;
     int32_t id = 0;
@@ -93,7 +93,7 @@ void VoronoiCgal::cgalVoronoi() {
             for(size_t i = 0; i < path.size(); ++i) {
                 incCurrent();
                 getCancelThrow();
-                const Point& point = path[i];
+                const cPoint& point = path[i];
                 const SDG2::Site_2 site = !i ? SDG2::Site_2::construct_site_2({path.back().x, path.back().y}, {point.x, point.y}) : SDG2::Site_2::construct_site_2({path[i - 1].x, path[i - 1].y}, {point.x, point.y});
                 sdg.insert(site, id);
                 maxX = std::max(maxX, point.x);
@@ -104,8 +104,8 @@ void VoronoiCgal::cgalVoronoi() {
         }
         ++id;
     }
-    const /*Point::Type*/ int32_t kx = (maxX - minX) * 2;
-    const /*Point::Type*/ int32_t ky = (maxY - minY) * 2;
+    const /*cPoint::Type*/ int32_t kx = (maxX - minX) * 2;
+    const /*cPoint::Type*/ int32_t ky = (maxY - minY) * 2;
     sdg.insert(SDG2::Site_2::construct_site_2({maxX + kx, minY - ky}, {maxX + kx, maxY + ky}), id);
     sdg.insert(SDG2::Site_2::construct_site_2({maxX + kx, minY - ky}, {minX - kx, minY - ky}), id);
     sdg.insert(SDG2::Site_2::construct_site_2({minX - kx, maxY + ky}, {maxX + kx, maxY + ky}), id);
@@ -129,7 +129,7 @@ void VoronoiCgal::cgalVoronoi() {
             } else if(SDG2::Geotraits_::Segment_2 sdgSegment; CGAL::assign(sdgSegment, o) && !sdgSegment.is_degenerate()) {
                 pathPairs[idIdx].push_back(Path{toPoint(sdgSegment.point(0)), toPoint(sdgSegment.point(1))});
             } else if(CGAL::Parabola_segment_2<GT> cgalParabola; CGAL::assign(cgalParabola, o)) {
-                mvector<SDG2::Point_2> points;
+                std::vector<SDG2::Point_2> points;
                 cgalParabola.generate_points(points, 0.1 * uScale);
                 Path path;
                 path.reserve(static_cast<int>(points.size()));
@@ -144,7 +144,7 @@ void VoronoiCgal::cgalVoronoi() {
             segments.append(edge);
         }
     }
-    const /*Point::Type*/ int32_t fo = gcp_.params[GCode::Params::FrameOffset].toDouble() * uScale;
+    const /*cPoint::Type*/ int32_t fo = gcp_.params[GCode::Params::FrameOffset].toDouble() * uScale;
     Path frame{
         {minX - fo, minY - fo},
         {minX - fo, maxY + fo},
@@ -159,7 +159,7 @@ void VoronoiCgal::cgalVoronoi() {
         clipper.Execute(ClipType::Intersection, segments, FillRule::NonZero);
     }
 
-    std::ranges::sort(segments, {}, [](const Path& path) { return (path.front().y + path.back().y); });
+    r::sort(segments, {}, [](const Path& path) { return (path.front().y + path.back().y); });
     //    mergePaths(segments, 0.005 * uScale);
     mergeSegments(segments, 0.005 * uScale);
 
@@ -171,7 +171,7 @@ void VoronoiCgal::cgalVoronoi() {
                 path.remove(i--);
         }
     };
-    std::ranges::for_each(segments, clean);
+    r::for_each(segments, clean);
 
     returnPs_ = segments;
     returnPs_.push_back(frame);
@@ -180,6 +180,6 @@ void VoronoiCgal::cgalVoronoi() {
 } // namespace Voronoi
 #else
 namespace Voronoi {
-void VoronoiCgal::cgalVoronoi() { }
+void VoronoiCgal::cgalVoronoi() {}
 } // namespace Voronoi
 #endif

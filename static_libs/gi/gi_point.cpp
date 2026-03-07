@@ -50,12 +50,12 @@ Marker::Marker(Type type)
         App::setHome(this);
         path_.arcTo(ARC_RECT, 0, 90);
         path_.arcTo(ARC_RECT, 270, -90);
-        setToolTip(QObject::tr("G-Code Home Point"));
+        setToolTip(QObject::tr("G-Code Home cPoint"));
     } else {
         App::setZero(this);
         path_.arcTo(ARC_RECT, 90, 90);
         path_.arcTo(ARC_RECT, 360, -90);
-        setToolTip(QObject::tr("G-Code Zero Point"));
+        setToolTip(QObject::tr("G-Code Zero cPoint"));
     }
     shape_.addEllipse(ARC_RECT);
     rect_ = path_.boundingRect();
@@ -215,7 +215,7 @@ Pin::Pin()
     setZValue(std::numeric_limits<double>::max() - index_);
 }
 
-Pin::~Pin() { }
+Pin::~Pin() {}
 
 QRectF Pin::boundingRect() const {
     if(App::drawPdf())

@@ -80,14 +80,18 @@ QPointF Bridge::snapedPos(const QPointF& pos) {
         if(gi->type() == Type::DataPath
             && paths.size() == 1
             && paths.front().front() == paths.front().back()
-            && IsPositive(paths.front())) // fix direction for drawing
+            // && IsPositive(paths.front()) FIXME
+
+            ) // fix direction for drawing
             ReversePath(paths.front());
         for(Path& path: paths) {
             for(size_t i{}, s = path.size(); i < s; ++i) {
                 QLineF tmpLine{~path[i], ~path[(i + 1) % s]};
+#if 0 // FIXME
                 double tmp = LineABC(tmpLine).distance(pos);
                 if(minLenght > tmp && tmp < lenght)
                     minLenght = tmp, line = tmpLine;
+#endif
             }
         }
     }
@@ -143,7 +147,7 @@ void Bridge::update() {
         break;
     }
 
-    if(0) { // test
+    if(0) {// test
         QLineF lTool2 = testLine();
         lTool2.translate(pos() - lTool2.center());
         cutoff.moveTo(lTool2.p1());
@@ -165,7 +169,10 @@ void Bridge::update() {
     QGraphicsItem::update();
 }
 
-bool Bridge::test(const Path& path) { return pointOnPolygon(testLine(), path, &intersectPoint); }
+bool Bridge::test(const Path& path) {
+    return // pointOnPolygon(testLine(), path, &intersectPoint); FIXME
+        {};
+}
 
 QLineF Bridge::testLine() const {
     QLineF lTool2 = QLineF::fromPolar(toolDiam * 1.2, angle_ - 90);
@@ -189,6 +196,7 @@ void Bridge::mouseReleaseEvent(QGraphicsSceneMouseEvent* event) {
 
 int Bridge::type() const { return Type::Bridge; }
 
-Paths Bridge::paths(int /*alternate*/) const { return {CirclePath((lenght + toolDiam) * uScale, intersectPoint)}; }
+Paths Bridge::paths(int /*alternate*/) const { return // {CirclePath((lenght + toolDiam) * uScale, intersectPoint)} FIXME
+    {}; }
 
 } // namespace Gi

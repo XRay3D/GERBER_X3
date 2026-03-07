@@ -23,8 +23,8 @@ class Model : public QAbstractTableModel {
     Q_OBJECT
     friend class Shape;
     QStringList headerData_{
-        tr(" Point 1"),
-        tr(" Point 2"),
+        tr(" cPoint 1"),
+        tr(" cPoint 2"),
         tr(" Center"),
         tr(" Radius"),
         tr(" Diameter"),

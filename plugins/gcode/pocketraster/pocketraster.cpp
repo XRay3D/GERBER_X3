@@ -36,10 +36,10 @@ uint32_t Creator::type() { return POCKET_RASTER; }
 void Creator::createRaster(const Tool& tool, const double depth, const double angle, const int prPass) {
     switch(gcp_.side()) {
     case GCode::Outer:
-        groupedPaths(GCode::Grouping::Cutoff, toolDiameter + uScale);
+        groupedCurves(GCode::Grouping::Cutoff, toolDiameter + uScale);
         break;
     case GCode::Inner:
-        groupedPaths(GCode::Grouping::Copper);
+        groupedCurves(GCode::Grouping::Copper);
         break;
     case GCode::On:
         emit fileReady(nullptr);
@@ -129,14 +129,14 @@ void Creator::createRasterAccLaser(const Tool& tool, const double depth, const d
 
     toolDiameter = tool.getDiameter(depth) * uScale;
     dOffset = toolDiameter / 2;
-    stepOver = static_cast</*Point::Type*/ int32_t>(tool.stepover() * uScale);
+    stepOver = static_cast</*cPoint::Type*/ int32_t>(tool.stepover() * uScale);
 
     switch(gcp_.side()) {
     case GCode::Outer:
-        groupedPaths(GCode::Grouping::Cutoff, toolDiameter + uScale);
+        groupedCurves(GCode::Grouping::Cutoff, toolDiameter + uScale);
         break;
     case GCode::Inner:
-        groupedPaths(GCode::Grouping::Copper);
+        groupedCurves(GCode::Grouping::Copper);
         break;
     case GCode::On:
         emit fileReady(nullptr);
@@ -145,25 +145,25 @@ void Creator::createRasterAccLaser(const Tool& tool, const double depth, const d
 
     Paths profilePaths;
 
-    { // create exposure frames
+    {// create exposure frames
       // ClipperOffset o;
       // for(auto& p: groupedPss)
       //     o.AddPaths(p, JT::Round, ET::Polygon);
       // profilePaths = o.Execute(-tool.diameter() * uScale);
-        // auto it = std::views::join(groupedPss);
+        // auto it = v::join(groupedPss);
         profilePaths = Inflate(join(groupedPss), -tool.diameter() * uScale, JT::Round, ET::Polygon);
     }
-    auto pss = std::views::join(groupedPss);
+    auto pss = v::join(groupedPss);
     profilePaths = Inflate(Paths{pss.begin(), pss.end()}, -dOffset, JT::Round, ET::Polygon, uScale);
 
     // get bounds of frames
     rect = GetBounds(profilePaths);
 
-    const Point center{rect.left + (rect.right - rect.left) / 2, rect.top + (rect.bottom - rect.top) / 2};
+    const cPoint center{rect.left + (rect.right - rect.left) / 2, rect.top + (rect.bottom - rect.top) / 2};
 
     Paths laserPath(profilePaths);
 
-    if(!qFuzzyIsNull(angle)) { // Rotate Paths
+    if(!qFuzzyIsNull(angle)) {// Rotate Paths
         for(Path& path: laserPath)
             RotatePath(path, angle, center);
         // get bounds of frames if angle > 0.0
@@ -174,23 +174,23 @@ void Creator::createRasterAccLaser(const Tool& tool, const double depth, const d
     rect.right += uScale;
 
     Path zPath;
-    { // create "snake"
+    {// create "snake"
         auto y = rect.top;
         while(y < rect.bottom) {
             zPath += Path{
-                Point{ rect.left, y},
-                Point{rect.right, y},
+                cPoint{ rect.left, y},
+                cPoint{rect.right, y},
             };
             y += stepOver;
             zPath += Path{
-                Point{rect.right, y},
-                Point{ rect.left, y},
+                cPoint{rect.right, y},
+                cPoint{ rect.left, y},
             };
             y += stepOver;
         }
     }
 
-    { //  calculate
+    {//  calculate
         Clipper c;
         c.AddOpenSubject({zPath});
         c.AddClip(laserPath);
@@ -224,7 +224,7 @@ void Creator::createRasterAccLaser(const Tool& tool, const double depth, const d
     }
 }
 
-void Creator::addAcc(Paths& src, const /*Point::Type*/ int32_t accDistance) {
+void Creator::addAcc(Paths& src, const /*cPoint::Type*/ int32_t accDistance) {
 
     Paths pPath;
     pPath.reserve(src.size() * 2 + 1);
@@ -237,9 +237,9 @@ void Creator::addAcc(Paths& src, const /*Point::Type*/ int32_t accDistance) {
 
     auto format = [&reverse](Path& src) -> Path& {
         if(reverse)
-            std::sort(src.begin(), src.end(), [](const Point& p1, const Point& p2) -> bool { return p1.x > p2.x; });
+            std::sort(src.begin(), src.end(), [](const cPoint& p1, const cPoint& p2) -> bool { return p1.x > p2.x; });
         else
-            std::sort(src.begin(), src.end(), [](const Point& p1, const Point& p2) -> bool { return p1.x < p2.x; });
+            std::sort(src.begin(), src.end(), [](const cPoint& p1, const cPoint& p2) -> bool { return p1.x < p2.x; });
         return src;
     };
 
@@ -250,7 +250,7 @@ void Creator::addAcc(Paths& src, const /*Point::Type*/ int32_t accDistance) {
             else
                 return p1.front().x < p2.front().x;
         });
-        if(pPath.size()) { // acc
+        if(pPath.size()) {// acc
             Path acc;
             {
                 const Path& path = pPath.back();
@@ -277,7 +277,7 @@ void Creator::addAcc(Paths& src, const /*Point::Type*/ int32_t accDistance) {
                     };
             }
             pPath.push_back(acc);
-        } else { // acc first
+        } else {// acc first
             pPath.emplace_back(Path{
                 {paths.front().front().x - accDistance, paths.front().front().y},
                 paths.front().front()
@@ -290,8 +290,8 @@ void Creator::addAcc(Paths& src, const /*Point::Type*/ int32_t accDistance) {
         }
     };
 
-    { //  calculate
-        /*Point::Type*/ int32_t yLast = src.front().front().y;
+    {//  calculate
+        /*cPoint::Type*/ int32_t yLast = src.front().front().y;
         Paths paths;
 
         for(size_t i = 0; i < src.size(); ++i) {
@@ -309,7 +309,7 @@ void Creator::addAcc(Paths& src, const /*Point::Type*/ int32_t accDistance) {
         adder(paths);
     }
 
-    { // acc last
+    {// acc last
         Path& path = pPath.back();
         if(path.front().x < path.back().x)
             pPath.emplace_back(Path{
@@ -334,11 +334,11 @@ Paths Creator::calcScanLines(const Paths& src, const Path& frame) {
     if(!scanLines.size())
         return scanLines;
     std::sort(scanLines.begin(), scanLines.end(), [](const Path& l, const Path& r) { return l.front().y < r.front().y; }); // vertical sort
-    /*Point::Type*/ int32_t start = scanLines.front().front().y;
+    /*cPoint::Type*/ int32_t start = scanLines.front().front().y;
     bool fl = {};
     for(size_t i{}, last{}; i < scanLines.size(); ++i) {
         if(auto y = scanLines[i].front().y; y != start || i - 1 == scanLines.size()) {
-            std::sort(scanLines.begin() + last, scanLines.begin() + i, [&fl](const Path& l, const Path& r) { // horizontal sort
+            std::sort(scanLines.begin() + last, scanLines.begin() + i, [&fl](const Path& l, const Path& r) {// horizontal sort
                 return fl ? l.front().x < r.front().x : l.front().x > r.front().x;
             });
             for(size_t k = last; k < i; ++k) // fix direction
@@ -377,7 +377,7 @@ Path Creator::calcZigzag(const Paths& src) {
     Clipper clipper;
     clipper.AddClip(src);
     Rect rect(GetBounds(src));
-    /*Point::Type*/ int32_t o = uScale - (rect.Height() % stepOver) / 2;
+    /*cPoint::Type*/ int32_t o = uScale - (rect.Height() % stepOver) / 2;
     rect.top -= o;
     rect.bottom += o;
     rect.left -= uScale;
@@ -452,7 +452,7 @@ Paths Creator::merge(const Paths& scanLines, const Paths& frames) {
 //////////////////////////////////////
 
 File::File()
-    : GCode::File() { }
+    : GCode::File() {}
 
 File::File(GCode::Params&& gcp, Pathss&& toolPathss, Paths&& pocketPaths)
     : GCode::File(std::move(gcp), std::move(toolPathss), std::move(pocketPaths)) {

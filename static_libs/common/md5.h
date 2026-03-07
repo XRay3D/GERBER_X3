@@ -131,7 +131,7 @@ struct Context {
         : buffer()
         , state{0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476}
         , nl(0)
-        , nh(0) { }
+        , nh(0) {}
 
     constexpr void append(const char* data, size_t len) noexcept {
         std::array<uint32_t, LBLOCK> input{};

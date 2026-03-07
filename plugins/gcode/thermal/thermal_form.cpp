@@ -156,7 +156,7 @@ void Form::updateName() {
     redraw();
 }
 
-void Form::hideEvent(QHideEvent* event) { // NOTE clean and hide pr gi
+void Form::hideEvent(QHideEvent* event) {// NOTE clean and hide pr gi
     delete ui->treeView->model();
     model = nullptr;
     items_.clear();
@@ -186,7 +186,7 @@ void Form::updateThermalGi() {
     QProgressDialog pd(u"create th"_s, {}, 0, count, this);
     pd.setCancelButton(nullptr);
     count = 0;
-    { // create Preview Items
+    {// create Preview Items
         QColor color{App::settings().theme() > LightRed ? Qt::white : Qt::black};
 
         items_.clear();
@@ -271,7 +271,7 @@ void Form::onDsbxDepthValueChanged(double arg1) {
     redraw();
 }
 
-void Form::editFile(GCode::File* /*file*/) { }
+void Form::editFile(GCode::File* /*file*/) {}
 
 void Form::onDsbxAreaMinEditingFinished() {
     if(lastMin != ui->dsbxAreaMin->value()) // skip if dsbxAreaMin hasn't changed

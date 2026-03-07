@@ -103,8 +103,8 @@ public:
             class Model : public QAbstractTableModel {
             public:
                 Model(QWidget* parent)
-                    : QAbstractTableModel{parent} { }
-                virtual ~Model() { }
+                    : QAbstractTableModel{parent} {}
+                virtual ~Model() {}
 
                 // QAbstractItemModel interface
                 int rowCount(const QModelIndex& parent) const override { return Settings::threads.size(); }
@@ -186,7 +186,7 @@ public:
             class Delegate : public QStyledItemDelegate {
             public:
                 Delegate(QWidget* parent)
-                    : QStyledItemDelegate{parent} { }
+                    : QStyledItemDelegate{parent} {}
 
                 QWidget* createEditor(QWidget* parent, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
                     auto dsbx = new QDoubleSpinBox{parent};

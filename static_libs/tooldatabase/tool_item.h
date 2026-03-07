@@ -55,7 +55,7 @@ public:
     ToolItem& operator=(const ToolItem&) = delete;
 
 private:
-    static inline bool deleteEnable_ = false;
+    static inline bool deleteEnable_{};
     ToolItem* parentItem = nullptr;
     QList<ToolItem*> childItems;
     QString name_;
