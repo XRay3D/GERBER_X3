@@ -15,11 +15,10 @@
 #include "gbrcomp_onent.h"
 #include "gi_datapath.h"
 #include "gi_datasolid.h"
-#include "graphicsview.h"
+#include "gi_dbg.h"
 #include <algorithm>
 #include <cassert>
 #include <forward_list>
-#include <qglobal.h>
 #include <utility>
 
 namespace Gerber {
@@ -45,7 +44,7 @@ QDebug operator<<(QDebug debug, const State& state) {
 
 File::File()
     : AbstractFile() {
-    itemGroups_.append({new Gi::Group, new Gi::Group});
+    itemGroups_.append_range(std::array{new Gi::Group, new Gi::Group});
     layerTypes_ = {
         {Normal,     GbrObj::tr("Normal"),         GbrObj::tr("Normal view")                                                               },
         {ApPaths,    GbrObj::tr("Aperture paths"), GbrObj::tr("Displays only aperture paths of copper\nwithout width and without contacts")},
@@ -57,8 +56,8 @@ File::~File() { }
 
 const ApertureMap* File::apertures() const { return &apertures_; }
 
-mvector<GraphicObject> File::getDataForGC(std::span<Criteria> criterias, GCType gcType, bool test) const {
-    mvector<GraphicObject> retData;
+std::vector<GraphicObject> File::getDataForGC(std::span<Criteria> criterias, GCType gcType, bool test) const {
+    std::vector<GraphicObject> retData;
     auto t = transform_.toQTransform(); // cached  QTransform
     for(auto&& criterion: criterias) {
         for(const GrObject& go: graphicObjects_) {
@@ -92,104 +91,43 @@ mvector<GraphicObject> File::getDataForGC(std::span<Criteria> criterias, GCType 
     return retData;
 }
 
-Paths File::merge() const {
+Curves File::merge() const {
     Timer t;
-    mergedPaths_.clear();
+    mergedCurves_.m_curves.clear();
     size_t i = 0;
-
-#if 0 // FIXME fill closed line
-    std::list<Paths> pathList;
-
-    using Map = std::map<int, Paths>;
-    std::list<Map> pathListMap;
-    int exp = -1;
-    auto& back = pathListMap.emplace_back(Map{});
-    for(auto& go: graphicObjects_) {
-        if(exp != go.state.imgPolarity()) {
-            exp = go.state.imgPolarity();
-            back = pathListMap.emplace_back(Map{});
-        }
-        if(go.state.type() == Line)
-            back[go.state.aperture()].emplace_back(go.path);
-    }
-    qWarning() << name_;
-    for(auto& map: pathListMap) {
-        auto& back = pathList.emplace_back(Paths{});
-        for(auto& [aperture, paths]: map) {
-            if(paths.empty()) continue;
-            qWarning() << "1" << aperture << paths.size();
-            mergePaths(paths);
-            qWarning() << "2" << aperture << paths.size();
-            CL2::ClipperOffset offset;
-            // for(int i{}; i < paths.size(); ++i) {
-            //     auto& path = paths[i];
-            //     if(path.back() == path.front()) {
-            //         offset.AddPath(paths[i], JoinType::Round, EndType::Polygon);
-            //         paths.erase(paths.begin() + i--);
-            //     }
-            // }
-            offset.AddPaths(paths, JoinType::Round, EndType::Round);
-            offset.Execute(apertures_.at(aperture)->size() * uScale * 0.5, paths);
-            // pathList.back().append(std::move(paths));
-            qWarning() << "3" << aperture << paths.size();
-            // assert(paths.size());
-            back += std::move(paths); // NOTE maybe move
-        }
-        qWarning() << "4" << back.size();
-    }
-    // pathList.reverse();
-
+    // emit App::filePlugin(type())->fileProgress(shortName(), graphicObjects_.size(), 0); FIXME
+    CArea areaSubj;
     while(i < graphicObjects_.size()) {
-        Clipper clipper;
-        clipper.AddSubject(mergedPaths_);
-        const auto exp = graphicObjects_.at(i).state.imgPolarity();
-        do {
-            if(graphicObjects_[i].state.type() == Line) {
-                ++i;
-            } else {
-                const GrObject& go = graphicObjects_.at(i++);
-                clipper.AddClip(go.fill);
-            }
-        } while(i < graphicObjects_.size() && exp == graphicObjects_.at(i).state.imgPolarity());
-
-        if(exp) ReversePaths(pathList.front());
-        clipper.AddClip(pathList.front());
-        pathList.pop_front();
-
-        if(graphicObjects_.at(i - 1).state.imgPolarity() == Positive)
-            clipper.Execute(ClipType::Union, FillRule::Positive, mergedPaths_);
-        else
-            clipper.Execute(ClipType::Difference, FillRule::NonZero, mergedPaths_);
-    }
-#else
-    emit App::filePlugin(type())->fileProgress(shortName(), graphicObjects_.size(), 0);
-
-    while(i < graphicObjects_.size()) {
-        Clipper clipper;
-        clipper.AddSubject(mergedPaths_);
+        // areaSubj.Reorder();
         const auto exp = graphicObjects_[i].state.imgPolarity();
+        // Curves curves;
+        CArea areaClip;
         do {
-            clipper.AddClip(graphicObjects_[i++].fill);
+            // curves.append_range(graphicObjects_[i++].fill);
+            areaClip.Union(CArea::UniteCurves(const_cast<GrObject&>(graphicObjects_[i++]).fill.m_curves));
+            // for(auto&& curve: graphicObjects_[i++].fill) areaClip.append(curve);
         } while(i < graphicObjects_.size() && exp == graphicObjects_[i].state.imgPolarity());
-        if(graphicObjects_.at(i - 1).state.imgPolarity() == Positive)
-            clipper.Execute(ClipType::Union, FillRule::Positive, mergedPaths_);
-        else
-            clipper.Execute(ClipType::Difference, FillRule::NonZero, mergedPaths_);
-        emit App::filePlugin(type())->fileProgress(shortName(), 0, i);
+        // areaSubj.Reorder();
+        if(graphicObjects_.at(i - 1).state.imgPolarity() == Positive) {
+            // areaSubj.Union(CArea::UniteCurves(curves));
+            areaSubj.Union(areaClip);
+        } else {
+            // areaSubj.Subtract(CArea::UniteCurves(curves));
+            areaSubj.Subtract(areaClip);
+        }
+        // emit App::filePlugin(type())->fileProgress(shortName(), 0, i); FIXME
+        // mergedCurves_ = area.m_curves;
     }
-#endif
+    mergedCurves_ = areaSubj;
 
-    if(Settings::cleanPolygons())
-        CleanPaths(mergedPaths_, Settings::cleanPolygonsDist() * uScale);
-
-    TestPaths(mergedPaths_);
-
-    return mergedPaths_;
+    return mergedCurves_;
 }
 
 const QList<Comp::Component>& File::components() const { return components_; }
 
+#if 0 // FIXME??
 void File::grouping(PolyTree& node, Pathss* pathss) {
+
     Path path;
     Paths paths;
     switch(group_) {
@@ -223,27 +161,38 @@ void File::grouping(PolyTree& node, Pathss* pathss) {
         break;
     }
 }
+#endif
 
-Pathss& File::groupedPaths(File::Group group, bool fl) {
-    if(groupedPaths_.empty()) {
+Curvess& File::groupedCurves(/*File::Group group, bool fl*/) {
+#if 0 // FIXME
+
+    if(groupedCurves_.empty()) {
         PolyTree polyTree;
         Clipper clipper;
-        clipper.AddSubject(mergedPaths());
-        auto r{GetBounds(mergedPaths())};
+        clipper.AddSubject(mergedCurves());
+        auto r{GetBounds(mergedCurves())};
         int k = uScale;
         Path outer = {
-            Point(r.left - k, r.bottom + k),
-            Point(r.right + k, r.bottom + k),
-            Point(r.right + k, r.top - k),
-            Point(r.left - k, r.top - k)};
+            cPoint(r.left - k, r.bottom + k),
+            cPoint(r.right + k, r.bottom + k),
+            cPoint(r.right + k, r.top - k),
+            cPoint(r.left - k, r.top - k)};
         if(fl)
             ReversePath(outer);
         clipper.AddSubject({outer});
         clipper.Execute(ClipType::Union, FillRule::NonZero, polyTree);
         group_ = group;
-        grouping(polyTree, &groupedPaths_);
+        grouping(polyTree, &groupedCurves_);
     }
-    return groupedPaths_;
+#else
+    if(groupedCurves_.empty()) {
+        mergedCurves();
+        CArea::UniteCurves(mergedCurves_.m_curves).Split(groupedCurves_);
+    }
+
+#endif
+
+    return groupedCurves_;
 }
 
 bool File::flashedApertures() const {
@@ -259,8 +208,8 @@ void File::setColor(const QColor& color) {
     itemGroups_[ApPaths]->setPen(QPen(color_, 0.0));
 }
 
-mvector<const ::GraphicObject*> File::graphicObjects() const {
-    mvector<const ::GraphicObject*> go(graphicObjects_.size());
+std::vector<const ::GraphicObject*> File::graphicObjects() const {
+    std::vector<const ::GraphicObject*> go(graphicObjects_.size());
     size_t i = 0;
     for(auto& refGo: graphicObjects_)
         go[i++] = &refGo;
@@ -330,8 +279,8 @@ void File::read(QDataStream& stream) {
 
 void File::createGi() {
     if constexpr(1) { // fill copper
-        for(Paths& paths: groupedPaths()) {
-            Gi::Item* item = new Gi::DataFill{paths, this};
+        for(auto& curves: groupedCurves()) {
+            Gi::Item* item = new Gi::DataFill{curves, this};
             itemGroups_[Normal]->push_back(item);
         }
         itemGroups_[Normal]->shrink_to_fit();
@@ -343,28 +292,31 @@ void File::createGi() {
         itemGroups_[Components]->shrink_to_fit();
     }
     if constexpr(1) { // add aperture paths
-        auto contains = [&](const Path& path) -> bool {
+        auto contains = [&](const CCurve& path) -> bool {
             constexpr double k = 0.001 * uScale;
-            for(const Path& chPath: checkList) { // find copy
+            for(const auto& chPath: checkList) { // find copy
                 size_t counter = 0;
-                if(chPath.size() == path.size()) {
-                    for(const Point& p1: chPath) {
-                        for(const Point& p2: path) {
-                            if((abs(p1.x - p2.x) < k) && (abs(p1.y - p2.y) < k)) {
+                if(chPath.m_vertices.size() == path.m_vertices.size()) {
+#if 0 // FIXME
+                    for(const auto& p1: chPath.m_vertices) {
+                        for(const auto& p2: path.m_vertices) {
+                            if((abs(p1.X - p2.X) < k) && (abs(p1.Y - p2.Y) < k)) {
                                 ++counter;
                                 break;
                             }
                         }
                     }
+#endif
                 }
-                if(counter == path.size())
+                if(counter == path.m_vertices.size())
                     return true;
             }
             return false;
         };
 
         for(const GrObject& go: graphicObjects_) {
-            if(!go.path.empty()) {
+            if(!go.curve.empty()) {
+#if 0 // FIXME
                 if(Settings::simplifyRegions() && go.path.front() == go.path.back()) {
                     Paths paths;
                     SimplifyPolygon(go.path, paths);
@@ -378,18 +330,20 @@ void File::createGi() {
                             itemGroups_[ApPaths]->push_back(new Gi::DataPath{checkList.front(), this});
                         }
                     }
-                } else if(!Settings::skipDuplicates()) {
-                    itemGroups_[ApPaths]->push_back(new Gi::DataPath{go.path, this});
-                } else if(!contains(go.path)) {
-                    itemGroups_[ApPaths]->push_back(new Gi::DataPath{go.path, this});
-                    checkList.push_front(go.path);
+                } else
+#endif
+                if(!Settings::skipDuplicates()) {
+                    itemGroups_[ApPaths]->push_back(new Gi::DataPath{go.curve, this});
+                } else if(!contains(go.curve)) {
+                    itemGroups_[ApPaths]->push_back(new Gi::DataPath{go.curve, this});
+                    checkList.push_front(go.curve);
                 }
             }
         }
         itemGroups_[ApPaths]->shrink_to_fit();
     }
 
-    bool zeroLine = false;
+    bool zeroLine{};
     for(auto& [dCode, ap]: apertures_)
         if(zeroLine = (qFuzzyIsNull(ap->minSize()) && ap->used()); zeroLine)
             break;

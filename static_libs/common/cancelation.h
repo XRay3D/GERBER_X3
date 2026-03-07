@@ -30,7 +30,7 @@ public:
     static void setMax(int max) { max_ = max; }
     static int current() { return current_; }
     static void setCurrent(int current = 0) { current_ = current; }
-    static void incCurrent() { ++current_; }
+    static void incCurrent() {++current_; }
     static bool isCancel() { return cancel_; }
     static void throwIfCancel() {
         ++current_;

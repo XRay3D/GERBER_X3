@@ -451,7 +451,7 @@ template <class T> constexpr bool /*is-extents*/ = false; // exposition only
 template <class SizeType, size_t... Args>
 constexpr bool /*is-extents*/<extents<IndexType, Args...>> = true; // exposition only
 
-template <class M> concept /*layout-mapping-alike*/ = requires { // exposition only
+template <class M> concept /*layout-mapping-alike*/ = requires {// exposition only
     requires /*is-extents*/<typename M::extents_type>;
     { M::is_always_strided() } -> same_as<bool>;
     { M::is_always_exhaustive() } -> same_as<bool>;

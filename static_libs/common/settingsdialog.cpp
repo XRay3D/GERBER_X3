@@ -55,9 +55,9 @@ class ModelSettings : public QAbstractListModel {
 
 public:
     ModelSettings(QObject* parent = nullptr)
-        : QAbstractListModel{parent} { }
+        : QAbstractListModel{parent} {}
 
-    virtual ~ModelSettings() { }
+    virtual ~ModelSettings() {}
 
     // QAbstractItemModel interface
     int rowCount(const QModelIndex& /*parent*/) const override { return data_.size(); }
@@ -151,7 +151,7 @@ SettingsDialog::SettingsDialog(QWidget* parent, int tab)
     if(tab > -1)
         ui.tabwMain->setCurrentIndex(tab);
 
-    { // Open Settings Folder
+    {// Open Settings Folder
         button = new QPushButton{tr("Open Settings Folder"), ui.buttonBox};
         button->setIcon(QIcon::fromTheme(u"folder"_s));
         button->setMinimumWidth(QFontMetrics(font()).boundingRect(button->text()).width() + 32);

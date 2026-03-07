@@ -78,7 +78,7 @@ SettingsTab::SettingsTab(QWidget* parent)
     labelOverrideFonts->setText(QApplication::translate("SettingsDialog", "Override declared fonts in DXF:", nullptr));
 }
 
-SettingsTab::~SettingsTab() { }
+SettingsTab::~SettingsTab() {}
 
 void SettingsTab::readSettings(MySettings& settings) {
     settings.beginGroup("Dxf");

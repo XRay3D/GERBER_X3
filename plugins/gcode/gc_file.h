@@ -25,10 +25,11 @@ class File : public AbstractFile {
 
 public:
     File(Params&& gcp, Pathss&& toolPathss, Paths&& pocketPaths = {});
+    File(Params&& gcp, Curvess&& toolPathss, Curves&& pocketPaths = {});
     File();
     //    GCodeType gtype() const;
 
-    mvector<QString> gCodeText() const;
+    QStringList gCodeText() const;
     const Tool& getTool() const;
     const Params& gcp() const;
 
@@ -69,14 +70,16 @@ protected:
     void startPath(const QPointF& point);
     void endPath();
 
-    mvector<QList<QPolygonF>> normalizedPathss(const QPointF& offset);
+    std::vector<QList<QPolygonF>> normalizedPathss(const QPointF& offset);
 
     QList<QPolygonF> normalizedPaths(const QPointF& offset, const Paths& paths_);
 
     ////////////////////////////////////////
-    Paths pocketPaths_; /////
-    Pathss toolPathss_; /////
-    mvector<QSharedPointer<QColor>> debugColor;
+    Paths pocketPaths_;   /////
+    Pathss toolPathss_;   /////
+    Curves pocketCurves_; /////
+    Curvess toolCurvess_; /////
+    std::vector<QSharedPointer<QColor>> debugColor;
 
     Params gcp_; ////
     enum {
@@ -102,17 +105,17 @@ protected:
 
     static inline QString lastDir;
     static inline bool redirected;
-    static inline const mvector<QChar> cmdList{u'G', u'X', u'Y', u'Z', u'F', u'S'};
+    static inline const std::vector<QChar> cmdList{u'G', u'X', u'Y', u'Z', u'F', u'S'};
 
-    mvector<double> getDepths();
+    std::vector<double> getDepths();
 
     bool formatFlags[Size]{};
     QString lastValues[6];
     Code gCode_ = GNull;
 
-    mvector<QString> savePath(const QPolygonF& path, double spindleSpeed, double depth = {});
+    QStringList savePath(const QPolygonF& path, double spindleSpeed, double depth = {});
 
-    QString formated(const mvector<QString>& data);
+    QString formated(const QStringList& data);
 
     QString g0();
     QString g1();
@@ -125,7 +128,7 @@ protected:
     QString speed(int val);
     QString format(double val);
 
-    virtual Paths merge() const override { return {}; }
+    virtual Curves merge() const override { return {}; }
 
     // AbstractFile interfaces
     void write(QDataStream& stream) const override;

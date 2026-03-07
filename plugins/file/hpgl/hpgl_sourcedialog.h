@@ -31,15 +31,15 @@ signals:
 };
 
 // class Model : public QAbstractTableModel {
-//     const mvector<QString>& lines;
+//     const QStringList& lines;
 
 // public:
-//     Model(const mvector<QString>& lines, QObject* parent = nullptr)
+//     Model(const QStringList& lines, QObject* parent = nullptr)
 //         : QAbstractTableModel(parent)
 //         , lines(lines)
 //     {
 //     }
-//     ~Model() { }
+//     ~Model() {}
 
 //    int rowCount(const QModelIndex& = {}) const override { return static_cast<int>(lines.size()); }
 //    int columnCount(const QModelIndex& = {}) const override { return 3; }

@@ -31,7 +31,7 @@ LocalLibrary::PadOval::operator QPainterPath() const {
     return path;
 }
 
-LocalLibrary::PadRect::operator QPainterPath() const { // FIXME addRoundedRect
+LocalLibrary::PadRect::operator QPainterPath() const {// FIXME addRoundedRect
     QPainterPath path;
     const QRectF rect{-width * .5, -height * .5, width, height};
     if(handlingValue) {

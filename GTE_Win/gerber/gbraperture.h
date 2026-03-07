@@ -54,7 +54,7 @@ public:
     virtual bool fit(double toolDiam) const = 0;
 
 protected:
-    bool m_isFlashed = false;
+    bool m_isFlashed{};
     double m_drillDiam = 0.0;
     double m_size = 0.0;
 

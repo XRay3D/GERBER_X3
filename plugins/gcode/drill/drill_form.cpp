@@ -178,7 +178,7 @@ void Form::initToolTable() {
     checkBox->setFocusPolicy(Qt::NoFocus);
     checkBox->setGeometry(Header::getRect(cornerButton->rect()) /*.translated(1, -4)*/);
     connect(checkBox, &QCheckBox::clicked, [this](bool checked) {
-        if(1) { // NOTE CheckBox behavior #112
+        if(1) {// NOTE CheckBox behavior #112
             Qt::CheckState state = header->checkBoxState;
             header->setAll(checked ? (state == Qt::Unchecked ? 1 : 0) : 0);
         } else {
@@ -194,7 +194,7 @@ void Form::initToolTable() {
             int fl{};
             for(int i{}; i < model->rowCount(); ++i)
                 if(model->useForCalc(i)) ++fl;
-            if(1) { // NOTE CheckBox behavior #112
+            if(1) {// NOTE CheckBox behavior #112
                 header->checkBoxState = !fl ? Qt::Unchecked : (fl == model->rowCount() ? Qt::Checked : Qt::PartiallyChecked);
                 checkBox->setCheckState(header->checkBoxState);
             } else {
@@ -215,15 +215,15 @@ void Form::on_cbxFileCurrentIndexChanged() {
 
     try {
         // auto peview = std::any_cast<Preview>(App::filePlugin(int(file->type()))->getDataForGC(file, plugin));
-        // auto peview = ui->cbxFile->currentData().value<mvector<const GraphicObject*>>();
+        // auto peview = ui->cbxFile->currentData().value<std::vector<const GraphicObject*>>();
         // for (auto* var : peview)
         // qDebug() << var->name << var->pos;
 
         using Key = std::pair<QString, bool>;
-        using Val = mvector<const GraphicObject*>;
+        using Val = std::vector<const GraphicObject*>;
         std::map<Key, Val> map;
 
-        static mvector<GraphicObject> gos;
+        static std::vector<GraphicObject> gos;
         gos = file->getDataForGC(criterias, GCType::Drill);
 
         for(auto& var: gos) {
@@ -279,8 +279,8 @@ void Form::on_cbxFileCurrentIndexChanged() {
 
 void Form::on_doubleClicked(const QModelIndex& current) {
     if(current.column() == 1) {
-        mvector<Tool::Type> tools;
-        // FIXME       tools = model->isSlot(current.row()) ? mvector<Tool::Type> {Tool::EndMill} : ((worckType == GCType::Profile || worckType == GCType::Pocket) ? mvector<Tool::Type> {Tool::Drill, Tool::EndMill, Tool::Engraver, Tool::Laser} : mvector<Tool::Type> {Tool::Drill, Tool::EndMill});
+        std::vector<Tool::Type> tools;
+        // FIXME       tools = model->isSlot(current.row()) ? std::vector<Tool::Type> {Tool::EndMill} : ((worckType == GCType::Profile || worckType == GCType::Pocket) ? std::vector<Tool::Type> {Tool::Drill, Tool::EndMill, Tool::Engraver, Tool::Laser} : std::vector<Tool::Type> {Tool::Drill, Tool::EndMill});
         ToolDatabase tdb(this, tools);
         if(tdb.exec()) {
             const Tool tool(tdb.tool());
@@ -312,11 +312,11 @@ void Form::on_customContextMenuRequested(const QPoint& pos) {
                 break;
         }
 
-        mvector<Tool::Type> tools;
+        std::vector<Tool::Type> tools;
         if(flag)
-            tools = mvector<Tool::Type>{Tool::EndMill};
+            tools = std::vector<Tool::Type>{Tool::EndMill};
         else
-            tools = (worckType == GCType::Drill) ? mvector<Tool::Type>{Tool::Drill, Tool::EndMill} : mvector<Tool::Type>{Tool::Drill, Tool::EndMill, Tool::Engraver, Tool::Laser};
+            tools = (worckType == GCType::Drill) ? std::vector<Tool::Type>{Tool::Drill, Tool::EndMill} : std::vector<Tool::Type>{Tool::Drill, Tool::EndMill, Tool::Engraver, Tool::Laser};
 
         ToolDatabase tdb(this, tools);
         if(tdb.exec()) {
@@ -360,11 +360,11 @@ void Form::customContextMenuRequested(const QPoint& pos) {
             if(!fl)
                 break;
         }
-        mvector<Tool::Type> tools;
+        std::vector<Tool::Type> tools;
         if(fl)
-            tools = mvector<Tool::Type>{Tool::EndMill};
+            tools = std::vector<Tool::Type>{Tool::EndMill};
         else
-            tools = (worckType == GCType::Drill) ? mvector<Tool::Type>{Tool::Drill, Tool::EndMill} : mvector<Tool::Type>{Tool::Drill, Tool::EndMill, Tool::Engraver, Tool::Laser};
+            tools = (worckType == GCType::Drill) ? std::vector<Tool::Type>{Tool::Drill, Tool::EndMill} : std::vector<Tool::Type>{Tool::Drill, Tool::EndMill, Tool::Engraver, Tool::Laser};
         ToolDatabase tdb(this, tools);
         if(tdb.exec()) {
             const Tool tool(tdb.tool());
@@ -454,10 +454,10 @@ void Form::computePaths() {
         return indexes;
     };
 
-    if(worckType == GCType::Drill) { // slots only
+    if(worckType == GCType::Drill) {// slots only
         struct Data {
             Paths paths;
-            mvector<int> toolsApertures;
+            std::vector<int> toolsApertures;
         };
 
         std::map<int, Data> pathsMap;
@@ -487,11 +487,11 @@ void Form::computePaths() {
         }
     }
 
-    { // other
+    {// other
         struct Data {
             Path drillPath;
             Paths paths;
-            mvector<int> toolsApertures;
+            std::vector<int> toolsApertures;
         };
 
         std::map<int, Data> pathsMap;
@@ -593,15 +593,15 @@ void Form::computePaths() {
     QTimer::singleShot(1, Qt::CoarseTimer, [this] { header->onChecked(); });
 }
 
-void Form::updateName() { }
+void Form::updateName() {}
 
-void Form::hideEvent(QHideEvent* event) { // NOTE clean and hide pr gi
+void Form::hideEvent(QHideEvent* event) {// NOTE clean and hide pr gi
     delete ui->toolTable->model();
     model = nullptr;
     event->accept();
 }
 
-void Form::editFile(GCode::File* /*file*/) { }
+void Form::editFile(GCode::File* /*file*/) {}
 
 } // namespace Drilling
 

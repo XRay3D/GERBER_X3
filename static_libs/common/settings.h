@@ -236,6 +236,6 @@ private:
     uint mrkZeroPos_{Qt::BottomLeftCorner};
 
     /*Other*/
-    bool banana_ = false;
-    bool snap_ = false;
+    bool banana_{};
+    bool snap_{};
 };

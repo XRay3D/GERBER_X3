@@ -188,7 +188,7 @@ QVariant AbstractThermPrGi::itemChange(QGraphicsItem::GraphicsItemChange change,
     return QGraphicsItem::itemChange(change, value);
 }
 
-PreviewItem::PreviewItem(const Paths& paths, const Point pos, Tool& tool)
+PreviewItem::PreviewItem(const Paths& paths, const cPoint pos, Tool& tool)
     : AbstractThermPrGi{tool}
     , paths_{paths}
     , pos_{pos} {
@@ -198,7 +198,7 @@ PreviewItem::PreviewItem(const Paths& paths, const Point pos, Tool& tool)
     }
 }
 
-Point PreviewItem::pos() const { return pos_; }
+cPoint PreviewItem::pos() const { return pos_; }
 
 Paths PreviewItem::paths() const { return paths_; }
 
@@ -222,27 +222,27 @@ void PreviewItem::redraw() {
         Clipper clipper;
         clipper.AddSubject(cashedFrame);
         const auto rect{sourcePath.boundingRect()};
-        const Point center{~rect.center()};
+        const cPoint center{~rect.center()};
         const double radius = sqrt((rect.width() + diameter) * (rect.height() + diameter)) * uScale;
         const auto fp(sourcePath.toFillPolygons()); // FIXME not used
-        for(int i = 0; i < node_->count(); ++i) {   // Gaps
+        for(int i = 0; i < node_->count(); ++i) { // Gaps
             // ClipperOffset offset;
             double angle = i * 2 * pi / node_->count() + qDegreesToRadians(node_->angle());
             // offset.AddPath({center,
-            // Point(
-            // static_cast</*Point::Type*/ int32_t>((cos(angle) * radius) + center.x),
-            // static_cast</*Point::Type*/ int32_t>((sin(angle) * radius) + center.y))},
+            // cPoint(
+            // static_cast</*cPoint::Type*/ int32_t>((cos(angle) * radius) + center.x),
+            // static_cast</*cPoint::Type*/ int32_t>((sin(angle) * radius) + center.y))},
             // JoinType::Square, EndType::Butt);
             // Paths paths = offset.Execute((node_->tickness() + diameter) * uScale * 0.5);
             Paths paths = Inflate({
-                                      {center, Point{cos(angle) * radius + center.x, sin(angle) * radius + center.y}}
+                                      {center, cPoint{cos(angle) * radius + center.x, sin(angle) * radius + center.y}}
             },
                 (node_->tickness() + diameter) * uScale * 0.5, JoinType::Square, EndType::Butt);
             clipper.AddClip({paths.front()});
         }
         clipper.Execute(ClipType::Intersection, FillRule::Positive, bridge_);
     }
-    { // cut
+    {// cut
         Clipper clipper;
         clipper.AddOpenSubject(cashedPath);
         clipper.AddClip(bridge_);

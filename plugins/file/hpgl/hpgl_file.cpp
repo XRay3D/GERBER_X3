@@ -44,11 +44,11 @@ void File::setItemType(int type) {
 
 int File::itemsType() const { return m_itemsType; }
 
-Pathss& File::groupedPaths(File::Group group, bool fl) {
-    if(m_groupedPaths.empty()) {
+Pathss& File::groupedCurves(File::Group group, bool fl) {
+    if(m_groupedCurves.empty()) {
         PolyTree polyTree;
         Clipper clipper;
-        clipper.AddPaths(mergedPaths(), ptSubject, true);
+        clipper.AddPaths(mergedCurves(), ptSubject, true);
         IntRect r(clipper.GetBounds());
         int k = /*uScale*/ 1;
         Path outer = {
@@ -60,9 +60,9 @@ Pathss& File::groupedPaths(File::Group group, bool fl) {
             ReversePath(outer);
         clipper.AddPath(outer, ptSubject, true);
         clipper.Execute(ctUnion, polyTree, pftNonZero);
-        grouping(polyTree.GetFirst(), &m_groupedPaths, group);
+        grouping(polyTree.GetFirst(), &m_groupedCurves, group);
     }
-    return m_groupedPaths;
+    return m_groupedCurves;
 }
 
 void File::grouping(PolyNode* node, Pathss* pathss, File::Group group) {
@@ -126,7 +126,7 @@ void File::createGi() {
     //            Clipper clipper; // Clipper
 
     //            for (auto& go : layer->m_graphicObjects) {
-    //                if (layer->m_groupedPaths.empty() && go.paths().size())
+    //                if (layer->m_groupedCurves.empty() && go.paths().size())
     //                    clipper.AddPaths(go.paths(), ptSubject, true); // Clipper
 
     //                if (go.path().size() > 1) {
@@ -141,16 +141,16 @@ void File::createGi() {
     //                }
     //            }
 
-    //            if (layer->m_groupedPaths.empty()) {
-    //                clipper.Execute(ctUnion, m_mergedPaths, pftNonZero); // Clipper
-    //                //                dbgPaths(m_mergedPaths, "m_mergedPaths", true);
-    //                layer->m_groupedPaths = std::move(groupedPaths());
-    //                for (auto& paths : layer->m_groupedPaths)
+    //            if (layer->m_groupedCurves.empty()) {
+    //                clipper.Execute(ctUnion, m_mergedCurves, pftNonZero); // Clipper
+    //                //                dbgPaths(m_mergedCurves, "m_mergedCurves", true);
+    //                layer->m_groupedCurves = std::move(groupedCurves());
+    //                for (auto& paths : layer->m_groupedCurves)
     //                    CleanPolygons(paths, uScale * 0.0005);
-    //                m_mergedPaths.clear();
+    //                m_mergedCurves.clear();
     //            }
 
-    //            for (Paths& paths : layer->m_groupedPaths) {
+    //            for (Paths& paths : layer->m_groupedCurves) {
     //                auto gItem = new Gi::DataSolid(paths, this);
     //                gItem->setColorPtr(&layer->m_colorNorm);
     //                igNorm->push_back(gItem);
@@ -228,5 +228,5 @@ void File::read(QDataStream& stream) {
     //    stream >> m_layersVisible;
 }
 
-Paths File::merge() const { return m_mergedPaths; }
+Paths File::merge() const { return m_mergedCurves; }
 } // namespace Hpgl

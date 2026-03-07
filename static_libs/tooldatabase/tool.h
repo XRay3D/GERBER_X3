@@ -18,6 +18,8 @@ class QIcon;
 class QDataStream;
 
 using namespace Qt::Literals;
+namespace r = std ::ranges;
+namespace v = std ::views;
 
 class Tool {
     friend QDataStream& operator<<(QDataStream& stream, const Tool& tool);

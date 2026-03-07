@@ -39,7 +39,7 @@ using namespace Qt::Literals;
 
 namespace Gerber {
 
-namespace Attr { // Attributes
+namespace Attr {// Attributes
 
 struct AbstrFileFunc;
 struct AbstrAperFunc;

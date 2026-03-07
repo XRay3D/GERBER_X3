@@ -8,7 +8,7 @@
  Use, modification & distribution is subject to Boost Software License Ver 1.
  http://www.boost.org/LICENSE_1_0.txt
 ]]
-cmake_minimum_required(VERSION 3.30.0 FATAL_ERROR)
+cmake_minimum_required(VERSION 4.00 FATAL_ERROR)
 
 # set_property(GLOBAL PROPERTY RULE_LAUNCH_COMPILE "${CMAKE_COMMAND} -E time")
 # set_property(GLOBAL PROPERTY RULE_LAUNCH_LINK "${CMAKE_COMMAND} -E time")
@@ -21,6 +21,11 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
+set(CMAKE_UNITY_BUILD ON)
+set_source_files_properties(
+  ${CMAKE_CURRENT_LIST_DIR}/third_party/FreeCAD/src/Mod/CAM/libarea/kurve/Matrix.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/third_party/FreeCAD/src/Mod/CAM/libarea/clipper.cpp
+  PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
 
 # SET(CMAKE_FIND_PACKAGE_SORT_ORDER NATURAL)
 # SET(CMAKE_FIND_PACKAGE_SORT_DIRECTION DEC)
@@ -34,25 +39,9 @@ add_definitions(
   -DQT_NO_URL_CAST_FROM_STRING
   -DQT_NO_CAST_FROM_BYTEARRAY
   -DQT_USE_QSTRINGBUILDER
-  # -DQT_NO_KEYWORDS QT_NO_SIGNALS_SLOTS_KEYWORDS
+  # * DQT_NO_KEYWORDS QT_NO_SIGNALS_SLOTS_KEYWORDS
   -DQT_USE_FAST_OPERATOR_PLUS
   -DQT_DISABLE_DEPRECATED_BEFORE=0x070000)
-
-link_libraries(stdc++exp)
-
-set(FreeCAD ${CMAKE_CURRENT_LIST_DIR}/third_party/FreeCAD)
-
-if(NOT EXISTS ${FreeCAD})
-  execute_process(COMMAND ${CMAKE_CURRENT_LIST_DIR}/libarea.sh
-                          ${CMAKE_CURRENT_LIST_DIR}/third_party)
-endif()
-
-file(GLOB_RECURSE SRC ${FreeCAD}/src/Mod/CAM/libarea/*.cpp)
-list(FILTER SRC EXCLUDE REGEX "[Pp]y.+|.+Dxf.+")
-add_library(FreeCAD_Area STATIC ${SRC})
-target_include_directories(
-  FreeCAD_Area PUBLIC ${FreeCAD}/src/Mod/CAM/libarea
-                      ${FreeCAD}/src/Mod/CAM/libarea/kurve)
 
 # FIND BOOST
 find_package(Boost)
@@ -74,7 +63,7 @@ set(FETCHCONTENT_BASE_DIR ${CMAKE_CURRENT_LIST_DIR}/third_party)
 
 FetchContent_Declare(
   pfr
-  # GIT_REPOSITORY https://github.com/boostorg/pfr.git
+  # GIT_REPOSITORY https: // github.com/boostorg/pfr.git
   GIT_REPOSITORY https://github.com/apolukhin/pfr_non_boost.git
   GIT_TAG master)
 FetchContent_Declare(
@@ -82,8 +71,7 @@ FetchContent_Declare(
   GIT_REPOSITORY
     "https://github.com/hanickadot/compile-time-regular-expressions.git"
   GIT_TAG main)
-FetchContent_MakeAvailable(pfr)
-FetchContent_MakeAvailable(ctre)
+FetchContent_MakeAvailable(pfr ctre)
 
 #[[FIND CGAL
 find_package(CGAL)
@@ -112,33 +100,17 @@ endif()
 
 # add_library(Qt INTERFACE) target_precompile_headers(Qt INTERFACE qt_pch.h)
 
-include_directories(
-  ggeasy
-  plugins/file
-  plugins/gcode
-  plugins/shape
-  static_libs/clipper
-  static_libs/common
-  static_libs/filetree
-  static_libs/gi
-  static_libs/graphicsview
-  static_libs/tooldatabase
-  third_party/clipper2/CPP/Clipper2Lib/include #
-  third_party/pfr-src/include
-  third_party/ctre-src/single-header)
+include_directories(ggeasy)
 
 # add_library(std MODULE) target_sources(std PUBLIC FILE_SET all_my_modules TYPE
 # CXX_MODULES FILES static_libs / common / std.cppm)
 
-set(CLIPPER2_UTILS OFF)
-set(CLIPPER2_EXAMPLES OFF)
-set(CLIPPER2_TESTS OFF)
-set(CLIPPER2_USINGZ "ONLY")
-add_definitions(-DUSINGZ=1)
+# set(CLIPPER2_UTILS OFF) set(CLIPPER2_EXAMPLES OFF) set(CLIPPER2_TESTS OFF)
+# set(CLIPPER2_USINGZ "ONLY") add_definitions(-DUSINGZ = 1)
 
-add_subdirectory(third_party/clipper2/CPP)
+# add_subdirectory(third_party / clipper2 / CPP)
 
-# set(CTRE_MODULE ON) add_subdirectory(third_party/ctre)
+# set(CTRE_MODULE ON) add_subdirectory(third_party / ctre)
 
 set(COMMON_COMPILE_OPTIONS
     -fPIC
@@ -146,8 +118,7 @@ set(COMMON_COMPILE_OPTIONS
     -march=native
     # * xc ++ - system - header iostream
     -Wall
-    # * Wconversion
-    -Werror
+    # * Wconversion - Werror
     -Wextra
     -Wimplicit-fallthrough
     -Wpedantic)
@@ -156,6 +127,7 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
   add_compile_options(${COMMON_COMPILE_OPTIONS})
 elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
   add_compile_options(${COMMON_COMPILE_OPTIONS})
+  link_libraries(stdc++exp)
 elseif(CMAKE_CXX_COMPILER_ID STREQUAL "Intel")
 
 elseif(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
@@ -176,6 +148,29 @@ find_package(
 # qt_standard_project_setup(I18N_TRANSLATED_LANGUAGES ru en)
 
 include(${CMAKE_SOURCE_DIR}/PATHS.cmake)
+
+# FreeCAD######################################################################
+set(FreeCAD ${CMAKE_CURRENT_LIST_DIR}/third_party/FreeCAD/src/Mod/CAM/libarea)
+
+if(NOT EXISTS ${FreeCAD})
+  execute_process(COMMAND ${CMAKE_CURRENT_LIST_DIR}/libarea.sh
+                          ${CMAKE_CURRENT_LIST_DIR}/third_party)
+endif()
+
+file(GLOB_RECURSE SOURCES ${FreeCAD}/*.cpp)
+list(FILTER SOURCES EXCLUDE REGEX "[Pp]y.+|.+Dxf.+|geometry")
+
+file(GLOB_RECURSE HEADERS ${FreeCAD}/*.h*)
+list(FILTER HEADERS EXCLUDE REGEX "[Pp]y.+|.+Dxf.+|geometry")
+
+add_library(FreeCAD_Area STATIC)
+target_sources(
+  FreeCAD_Area
+  PRIVATE ${SOURCES}
+  PUBLIC ${HEADERS})
+
+target_include_directories(FreeCAD_Area PUBLIC ${FreeCAD} ${FreeCAD}/kurve)
+# ##############################################################################
 
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)

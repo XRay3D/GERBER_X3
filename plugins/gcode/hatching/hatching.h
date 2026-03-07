@@ -29,7 +29,7 @@ public:
 
 class Creator : public GCode::Creator {
 public:
-    Creator() { }
+    Creator() {}
     ~Creator() override = default;
 
     enum {

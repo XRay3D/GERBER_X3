@@ -10,12 +10,10 @@
  ********************************************************************************/
 #include "gc_highlighter.h"
 
-#include "mvector.h"
+#include "ctre.hpp"
 #include "utils.h"
-
 #include <QBoxLayout>
 #include <QTextBrowser>
-#include <ctre.hpp>
 
 namespace GCode {
 
@@ -27,8 +25,8 @@ Highlighter::Highlighter(QTextDocument* parent)
 void Highlighter::highlightBlock(const QString& text) {
     //
 
-    static const mvector<char16_t> key{'F', 'G', 'M', 'S', 'X', 'Y', 'Z'};
-    static const mvector<Qt::GlobalColor> color{
+    static const std::vector<char16_t> key{'F', 'G', 'M', 'S', 'X', 'Y', 'Z'};
+    static const std::vector<Qt::GlobalColor> color{
         Qt::darkMagenta, // 'F',
         Qt::black,       // 'G',
         Qt::darkYellow,  // 'M',

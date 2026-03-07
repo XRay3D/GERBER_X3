@@ -3,7 +3,7 @@
 
 // TreeItem::TreeItem(const QVector<QVariant>& data, TreeItem* parent)
 //     : itemData(data)
-//     , parentItem(parent) { }
+//     , parentItem(parent) {}
 
 TreeItem::~TreeItem() { qDeleteAll(childItems); }
 
@@ -64,7 +64,7 @@ int TreeItem::childCount() const { return childItems.size(); }
 
 int TreeItem::childNumber() const {
     if(parentItem)
-        if(auto it = std::ranges::find(parentItem->childItems, this); it != parentItem->childItems.end())
+        if(auto it = r::find(parentItem->childItems, this); it != parentItem->childItems.end())
             return std::distance(parentItem->childItems.begin(), it);
     return 0;
 }

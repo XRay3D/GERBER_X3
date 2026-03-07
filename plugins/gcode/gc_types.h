@@ -103,11 +103,11 @@ struct Variant : V {
         return stream;
     }
 
-    Variant() { }
+    Variant() {}
 
     template <class T>
     Variant(const T& val)
-        : V{val} { }
+        : V{val} {}
 
     int toInt() const {
         return std::visit([](auto&& val) -> int {
@@ -146,10 +146,10 @@ struct Variant : V {
     }
 
     template <class T>
-    void setValue(const T& val) { *this = val; }
+    void setValue(const T& val) {*this = val; }
 
     template <class T>
-    void setValue(T&& val) { *this = val; }
+    void setValue(T&& val) {*this = val; }
 
     template <class T>
     decltype(auto) value() const { return std::get<std::decay_t<T>>(*this); }
@@ -201,7 +201,7 @@ public:
         //        gcType = type;
     }
 
-    mvector<Tool> tools;
+    std::vector<Tool> tools;
     std::map<std::underlying_type_t<Param>, Variant> params;
 
     //    GCodeType gcType = Null;

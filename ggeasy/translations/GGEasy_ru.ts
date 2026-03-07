@@ -3035,11 +3035,11 @@ The old border will be used.</source>
 Будет использована предыдущая граница.</translation>
     </message>
     <message>
-        <source>G-Code Home Point</source>
+        <source>G-Code Home cPoint</source>
         <translation type="vanished">Дом.УП</translation>
     </message>
     <message>
-        <source>G-Code Zero Point</source>
+        <source>G-Code Zero cPoint</source>
         <translation type="vanished">Ноль УП</translation>
     </message>
     <message>

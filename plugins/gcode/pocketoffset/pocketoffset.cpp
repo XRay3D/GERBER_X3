@@ -1,12 +1,8 @@
 /*******************************************************************************
- * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
- * Website   :  na                                                              *
- * Copyright :  Damir Bakiev 2016-2025                                          *
- * License   :                                                                  *
- * Use, modification & distribution is subject to Boost Software License Ver 1. *
- * http://www.boost.org/LICENSE_1_0.txt                                         *
+ * Author    :  Damir Bakiev * Version   :  na * Date      :  XXXXX XX, 2025 *
+ * Website   :  na * Copyright :  Damir Bakiev 2016-2025 * License   : * Use,
+ *modification & distribution is subject to Boost Software License Ver 1. *
+ * http://www.boost.org/LICENSE_1_0.txt *
  *******************************************************************************/
 #include "pocketoffset.h"
 #include "project.h"
@@ -15,6 +11,7 @@
 namespace PocketOffset {
 
 // //dbgPaths(clipFrame, u"clipFrame %1"_s.arg(tIdx), Qt::red);
+#if 0 // FIXME
 
 void Creator::create() {
     setMax(10000);
@@ -54,14 +51,14 @@ void Creator::createFixedSteps(const Tool& tool, const double depth, int steps) 
 
     if(gcp_.side() == GCode::Inner) {
         dOffset = -dOffset, stepOver = -stepOver;
-        for(Paths paths: groupedPaths(GCode::Grouping::Copper)) {
+        for(Paths paths: groupedCurves(GCode::Grouping::Copper)) {
             paths = Inflate(paths, dOffset, JT::Round, ET::Polygon, uScale);
             if(paths.empty())
                 continue;
             // if (App::settings().gbrCleanPolygons()) CleanPaths(paths, uScale * 0.0005);
             calculate(std::move(paths));
         }
-    } else { // Outer
+    } else {// Outer
         Paths paths{Inflate(closedSrcPaths, +dOffset, JT::Round, ET::Polygon, uScale)};
         if(paths.empty()) {
             emit fileReady(nullptr);
@@ -95,9 +92,9 @@ void Creator::createStdFull(const Tool& tool, const double depth) {
     Paths cutAreaPaths;
 
     if(gcp_.side() == GCode::Outer)
-        groupedPaths(GCode::Grouping::Cutoff, static_cast</*Point::Type*/ int32_t>(toolDiameter * 1.005));
+        groupedCurves(GCode::Grouping::Cutoff, static_cast</*cPoint::Type*/ int32_t>(toolDiameter * 1.005));
     else // Inner:
-        groupedPaths(GCode::Grouping::Copper);
+        groupedCurves(GCode::Grouping::Copper);
 
     // dbgPaths(groupedPss, "groupedPss", Qt::red);
 
@@ -130,12 +127,12 @@ void Creator::createStdFull(const Tool& tool, const double depth) {
     emit fileReady(file_);
 }
 
-void Creator::createMultiTool(const mvector<Tool>& tools, double depth) {
+void Creator::createMultiTool(const std::vector<Tool>& tools, double depth) {
 
     if(gcp_.side() == GCode::Outer)
-        groupedPaths(GCode::Grouping::Cutoff, tools.front().getDiameter(depth) * 1.005 * uScale);
+        groupedCurves(GCode::Grouping::Cutoff, tools.front().getDiameter(depth) * 1.005 * uScale);
     else // Inner:
-        groupedPaths(GCode::Grouping::Copper);
+        groupedCurves(GCode::Grouping::Copper);
 
     auto removeSmall = [](Paths& paths, double dOffset) {
         const auto ta = dOffset * dOffset * pi;
@@ -220,7 +217,7 @@ void Creator::createMultiTool(const mvector<Tool>& tools, double depth) {
 }
 
 File::File()
-    : GCode::File() { }
+    : GCode::File() {}
 
 File::File(GCode::Params&& gcp, Pathss&& toolPathss, Paths&& pocketPaths)
     : GCode::File(std::move(gcp), std::move(toolPathss), std::move(pocketPaths)) {
@@ -264,5 +261,16 @@ void File::createGi() {
 
     itemGroup()->setVisible(true);
 }
+#else
+void Creator::create() {}
+void Creator::createFixedSteps(const Tool &tool, const double depth,
+                               int steps) {}
+void Creator::createStdFull(const Tool &tool, const double depth) {}
+void Creator::createMultiTool(const std::vector<Tool> &tools, double depth) {}
+File::File() {}
+File::File(GCode::Params &&gcp, Pathss &&toolPathss, Paths &&pocketPaths) {}
+void File::genGcodeAndTile() {}
+void File::createGi() {}
+#endif
 
 } // namespace PocketOffset

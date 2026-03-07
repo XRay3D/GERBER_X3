@@ -22,6 +22,7 @@
 #define emit
 
 namespace Profile {
+#if 0 // FIXME
 
 void Creator::create() {
     // WARNING App::fileTreeView().closeFiles();
@@ -42,10 +43,10 @@ void Creator::createProfile(const Tool& tool, const double depth) {
         } else {
             if(closedSrcPaths.size()) {
                 // ClipperOffset offset;
-                // for(Paths& paths: groupedPaths(GCode::Grouping::Copper))
+                // for(Paths& paths: groupedCurves(GCode::Grouping::Copper))
                 //     offset.AddPaths(paths, JT::Round, ET::Polygon);
                 // returnPs = offset.Execute(dOffset);
-                auto it = std::views::join(groupedPaths(GCode::Grouping::Copper));
+                auto it = v::join(groupedCurves(GCode::Grouping::Copper));
                 returnPs = Inflate(Paths{it.begin(), it.end()}, dOffset, JT::Round, ET::Polygon);
             }
             if(openSrcPaths.size()) {
@@ -145,7 +146,7 @@ void Creator::cornerTrimming() {
         QLineF l1{~*cornerPrev, ~*corner};
         QLineF l2{~*corner, ~*cornerNext};
         if(abs(l1.angleTo(l2) - testAngle) < 1.e-3                     // Angle is 90
-            && sqareSide <= l1.length() && sqareSide <= l2.length()) { // Dog bone fit in
+            && sqareSide <= l1.length() && sqareSide <= l2.length()) {// Dog bone fit in
             l2.setAngle(l1.angle() + trimAngle), l2.setLength(trimDepth);
             auto it = std::find(path.begin(), path.end(), *corner);
             path.insert(it, {l2.p1(), l2.p2()});
@@ -153,7 +154,7 @@ void Creator::cornerTrimming() {
         }
     };
 
-    auto paths = std::views::join(returnPss);
+    auto paths = v::join(returnPss);
 
     std::for_each(std::execution::par_unseq, std::begin(paths), std::end(paths), [insert](Path& path) {
         path.reserve(path.size() * 3);
@@ -168,7 +169,7 @@ void Creator::cornerTrimming() {
         QLineF l1{~*cornerPrev, ~*corner};
         QLineF l2{~*corner, ~*cornerNext};
         if(abs(l1.angleTo(l2) - testAngle) < 1.e-3                     // Angle is 90
-            && sqareSide <= l1.length() && sqareSide <= l2.length()) { // Dog bone fit in
+            && sqareSide <= l1.length() && sqareSide <= l2.length()) {// Dog bone fit in
             l2.setAngle(l1.angle() + trimAngle), l2.setLength(trimDepth);
             auto tmp = {~l2.p1(), ~l2.p2()};
             auto it = path.begin() + std::distance(path.data(), corner);
@@ -177,11 +178,11 @@ void Creator::cornerTrimming() {
         }
     };
 
-    auto paths = std::views::join(returnPss);
+    auto paths = v::join(returnPss);
 
     std::for_each(std::execution::par_unseq, std::begin(paths), std::end(paths), [insert](Path& path) {
         path.reserve(path.size() * 3);
-        for(Point* corner = std::next(path.data()); corner < std::prev(path.data() + path.size()); ++corner)
+        for(cPoint* corner = std::next(path.data()); corner < std::prev(path.data() + path.size()); ++corner)
             insert(path, std::prev(corner), corner, std::next(corner));
         if(path.front() == path.back()) // for trimming between the beginning and the end of the path
             insert(path, &path.back() - 1, &path.back(), &path.front() + 1);
@@ -223,7 +224,7 @@ void Creator::makeBridges() {
         sortBeginEnd(rPaths, ~(App::home().pos() + App::zero().pos()));
 
         auto IsPositive = [](Paths paths) {
-            for(auto&& path: paths | std::views::drop(1))
+            for(auto&& path: paths | v::drop(1))
                 paths.front() += std::move(path); // NOTE  move?
             return CL2::IsPositive(paths.front());
         };
@@ -270,7 +271,7 @@ void Creator::reorder() {
     }
 }
 
-void Creator::reduceDistance(Point& from, Path& to) {
+void Creator::reduceDistance(cPoint& from, Path& to) {
     double d = std::numeric_limits<double>::max();
     int ctr2 = 0, idx = 0;
     for(auto pt2: to) {
@@ -294,7 +295,7 @@ void Creator::polyTreeToPaths(PolyTree& polytree, Paths& rpaths) {
 
     std::function<void(PolyTree&, Creator::NodeType)> addPolyNodeToPaths;
 
-    if(!settings.sort) { // Grouping by nesting
+    if(!settings.sort) {// Grouping by nesting
 
         markPolyTreeDByNesting(polytree);
 
@@ -322,9 +323,9 @@ void Creator::polyTreeToPaths(PolyTree& polytree, Paths& rpaths) {
                 sortB(paths, ~(App::home().pos() + App::zero().pos()));
             rpaths += std::move(paths); // NOTE move?
         }
-    } else { // Grouping by nesting depth
+    } else {// Grouping by nesting depth
         sortPolyTreeByNesting(polytree);
-        Point from = ~App::settings().mkrZeroOffset();
+        cPoint from = ~App::settings().mkrZeroOffset();
         std::function<void(PolyTree&, Creator::NodeType)> addPolyNodeToPaths =
             [&addPolyNodeToPaths, &rpaths, &from, this](PolyTree& polynode, Creator::NodeType nodetype) {
                 bool match = true;
@@ -357,7 +358,7 @@ void Creator::polyTreeToPaths(PolyTree& polytree, Paths& rpaths) {
 ////////////////////////////////////////////////////////
 
 File::File()
-    : GCode::File() { }
+    : GCode::File() {}
 
 File::File(GCode::Params&& gcp, Pathss&& toolPathss)
     : GCode::File(std::move(gcp), std::move(toolPathss)) {
@@ -414,5 +415,21 @@ void File::createGi() {
 
     itemGroup()->setVisible(true);
 }
+#else
+void Creator::create() {}
+void Creator::createProfile(const Tool& tool, const double depth) {}
+void Creator::trimmingOpenPaths(Paths& paths) {}
+void Creator::cornerTrimming() {}
+void Creator::makeBridges() {}
+void Creator::reorder() {}
+void Creator::reduceDistance(cPoint& from, Path& to) {}
+void Creator::polyTreeToPaths(PolyTree& polytree, Paths& rpaths) {}
+
+File::File() {}
+File::File(GCode::Params&& gcp, Pathss&& toolPathss) {}
+void File::genGcodeAndTile() {}
+void File::createGi() {}
+
+#endif
 
 } // namespace Profile

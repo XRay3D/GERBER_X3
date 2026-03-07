@@ -78,7 +78,7 @@ DialogAboutPlugins::DialogAboutPlugins(QWidget* parent)
     resize(600, 600);
 }
 
-DialogAboutPlugins::~DialogAboutPlugins() { }
+DialogAboutPlugins::~DialogAboutPlugins() {}
 
 void DialogAboutPlugins::setupUi(QDialog* Dialog) {
     if(Dialog->objectName().isEmpty())

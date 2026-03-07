@@ -67,9 +67,9 @@
 
 //    static inline QString lastDir;
 //    static inline bool redirected;
-//    inline static const mvector<QChar> cmdList {'G', 'X', 'Y', 'Z', 'F', 'S'};
+//    inline static const std::vector<QChar> cmdList {'G', 'X', 'Y', 'Z', 'F', 'S'};
 
-//    mvector<double> getDepths();
+//    std::vector<double> getDepths();
 
 //    bool formatFlags[Size];
 //    QString lastValues[6];
@@ -85,8 +85,8 @@
 //        return "G1";
 //    }
 
-//    mvector<QString> savePath(const QPolygonF& path, double spindleSpeed) {
-//        mvector<QString> lines;
+//    QStringList savePath(const QPolygonF& path, double spindleSpeed) {
+//        QStringList lines;
 //        lines.reserve(path.size());
 //        bool skip = true;
 //        for (const QPointF& point : path) {
@@ -98,7 +98,7 @@
 //        return lines;
 //    }
 
-//    QString formated(const mvector<QString>& data) {
+//    QString formated(const QStringList& data) {
 //        QString ret;
 //        for (const QString& str : data) {
 //            const int index = cmdList.indexOf(str.front().toUpper());
@@ -124,7 +124,7 @@
 //        return str;
 //    }
 
-//    virtual void pathsToGCode() { }
+//    virtual void pathsToGCode() {}
 //};
 
 //} // namespace GCode

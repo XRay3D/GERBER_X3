@@ -59,10 +59,10 @@ class AbstractFile {
         Block{out}.write(
             file.id_,
             file.date_,
-            file.groupedPaths_,
+            file.groupedCurves_,
             file.itemsType_,
             file.lines_,
-            file.mergedPaths_,
+            file.mergedCurves_,
             file.name_,
             file.side_,
             file.transform_,
@@ -81,10 +81,10 @@ class AbstractFile {
         Block{in}.read(
             file.id_,
             file.date_,
-            file.groupedPaths_,
+            file.groupedCurves_,
             file.itemsType_,
             file.lines_,
-            file.mergedPaths_,
+            file.mergedCurves_,
             file.name_,
             file.side_,
             file.transform_,
@@ -120,15 +120,15 @@ public:
 
     Gi::Group* itemGroup(int type = -1) const;
 
-    const mvector<Gi::Group*>& itemGroups() const;
+    const std::vector<Gi::Group*>& itemGroups() const;
 
-    Paths mergedPaths() const;
-    Pathss groupedPaths() const;
+    Curves mergedCurves() const;
+    Curvess groupedCurves() const;
 
-    mvector<QString>& lines();
-    const mvector<QString>& lines() const;
+    QStringList& lines();
+    const QStringList& lines() const;
     const QString lines2() const;
-    virtual mvector<const GraphicObject*> graphicObjects() const;
+    virtual std::vector<const GraphicObject*> graphicObjects() const;
 
     enum Group {
         CopperGroup,
@@ -139,7 +139,7 @@ public:
     Side side() const;
     void setSide(Side side);
 
-    virtual mvector<GraphicObject> getDataForGC(
+    virtual std::vector<GraphicObject> getDataForGC(
         std::span<Criteria> criterias [[maybe_unused]],
         GCType gcType [[maybe_unused]],
         bool test [[maybe_unused]] = {}) const { return {}; };
@@ -169,11 +169,12 @@ public:
 protected:
     virtual void write(QDataStream& stream) const = 0;
     virtual void read(QDataStream& stream) = 0;
-    virtual Paths merge() const = 0;
+    virtual Curves merge() const = 0;
 
     LayerTypes layerTypes_;
     FileTree::Node* node_ = nullptr;
-    Pathss groupedPaths_;
+    Curvess groupedCurves_;
+
     QColor color_;
     bool colorFlag_{};
     QDateTime date_;
@@ -181,17 +182,15 @@ protected:
     Side side_ = Top;
     int32_t id_ = -1;
     int itemsType_ = -1;
-    mutable Paths mergedPaths_;
-    mutable bool visible_ = false;
-    mvector<Gi::Group*> itemGroups_;
-    mvector<QString> lines_;
+    mutable Curves mergedCurves_;
+    mutable bool visible_{};
+    std::vector<Gi::Group*> itemGroups_;
+    QStringList lines_;
     //    QTransform transform_;
     Transform transform_;
 };
 
-inline AbstractFile::AbstractFile()
-    : itemGroups_{new Gi::Group} {
-}
+inline AbstractFile::AbstractFile(): itemGroups_{new Gi::Group} { }
 
 inline AbstractFile::~AbstractFile() { qDeleteAll(itemGroups_); }
 
@@ -219,15 +218,15 @@ inline Gi::Group* AbstractFile::itemGroup(int type) const {
     return itemGroups_.front();
 }
 
-inline const mvector<Gi::Group*>& AbstractFile::itemGroups() const { return itemGroups_; }
+inline const std::vector<Gi::Group*>& AbstractFile::itemGroups() const { return itemGroups_; }
 
-inline Paths AbstractFile::mergedPaths() const { return mergedPaths_.size() ? mergedPaths_ : merge(); }
+inline Curves AbstractFile::mergedCurves() const { return mergedCurves_.m_curves.size() ? mergedCurves_ : merge(); }
 
-inline Pathss AbstractFile::groupedPaths() const { return groupedPaths_; }
+inline Curvess AbstractFile::groupedCurves() const { return groupedCurves_; }
 
-inline mvector<QString>& AbstractFile::lines() { return lines_; }
+inline QStringList& AbstractFile::lines() { return lines_; }
 
-inline const mvector<QString>& AbstractFile::lines() const { return lines_; }
+inline const QStringList& AbstractFile::lines() const { return lines_; }
 
 inline const QString AbstractFile::lines2() const {
     QString rstr;
@@ -236,7 +235,7 @@ inline const QString AbstractFile::lines2() const {
     return rstr;
 }
 
-inline mvector<const GraphicObject*> AbstractFile::graphicObjects() const { return {}; }
+inline std::vector<const GraphicObject*> AbstractFile::graphicObjects() const { return {}; }
 
 inline void AbstractFile::initFrom(AbstractFile* file) {
     id_ = file->id_;
@@ -379,4 +378,4 @@ public:
 };
 
 Q_DECLARE_METATYPE(AbstractFile*)
-// Q_DECLARE_METATYPE(mvector<const GraphicObject*>)
+// Q_DECLARE_METATYPE(std::vector<const GraphicObject*>)

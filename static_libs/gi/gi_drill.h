@@ -19,7 +19,7 @@ class Drill final : public Item {
 
 public:
     Drill(const Path& path, double diameter, AbstractFile* file, int toolId);
-    ~Drill() override { }
+    ~Drill() override {}
 
     // QGraphicsItem interface
     void paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* widget) override;

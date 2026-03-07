@@ -18,8 +18,8 @@ class VoronoiJc : public virtual GCode::Creator {
 
 protected:
     struct Pair {
-        Point first;
-        Point second;
+        cPoint first;
+        cPoint second;
         int32_t id;
         bool operator==(const Pair& b) const { return first == b.first && second == b.second; }
     };
@@ -27,10 +27,10 @@ protected:
     friend inline size_t qHash(const Pair& tag, uint seed);
 
     using Pairs = QSet<Pair>;
-    using Pairss = mvector<Pairs>;
+    using Pairss = std::vector<Pairs>;
     struct OrdPath {
         int count = 1;
-        Point Pt;
+        cPoint Pt;
         OrdPath* Next = nullptr;
         OrdPath* Prev = nullptr;
         OrdPath* Last = nullptr;

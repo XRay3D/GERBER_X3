@@ -81,7 +81,7 @@
 //                 else if (span > CGAL_PI || (qFuzzyCompare(span, CGAL_PI) && isClockwise))
 //                     span -= 2.0 * CGAL_PI;
 //                 result.arcTo(rect, qRadiansToDegrees(-asource), qRadiansToDegrees(-span));
-//             } else { // ?!?
+//             } else {// ?!?
 //                 Q_UNREACHABLE();
 //             }
 //         } while (++current != end);

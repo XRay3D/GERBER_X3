@@ -19,10 +19,20 @@
 
 namespace Gi {
 
-Error::Error(const Paths& paths, double area)
-    : area_{area} {
-    for(auto& path: paths)
-        shape_.addPolygon(~path);
+Error::Error(const Paths& paths, double area): area_{area} {
+    for(auto& path: paths) shape_.addPolygon(~path);
+    setFlag(ItemIsSelectable);
+    setZValue(std::numeric_limits<double>::max());
+}
+
+Error::Error(const Curves& curves, double area): area_{area} {
+    for(auto& path: curves.m_curves) shape_.addPath(toPath(path));
+    setFlag(ItemIsSelectable);
+    setZValue(std::numeric_limits<double>::max());
+}
+
+Error::Error(const Curve& path, double area): area_{area} {
+    shape_ = toPath(path);
     setFlag(ItemIsSelectable);
     setZValue(std::numeric_limits<double>::max());
 }

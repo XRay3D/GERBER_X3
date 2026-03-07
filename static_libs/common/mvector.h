@@ -6,9 +6,9 @@
 #include <vector>
 
 template <class T>
-struct mvector : std::vector<T> {
+struct std::vector : std::vector<T> {
     using V = std::vector<T>;
-    using M = mvector<T>;
+    using M = std::vector<T>;
 
     using V::V;
 
@@ -30,7 +30,7 @@ struct mvector : std::vector<T> {
         if(vec.empty()) return;
         if(V::capacity() - V::size() < vec.size())
             V::reserve(V::size() + vec.size());
-        std::ranges::move(vec, std::back_insert_iterator{*this});
+        r::move(vec, std::back_insert_iterator{*this});
     }
 
     inline void remove(size_t idx) { V::erase(V::begin() + idx); }
@@ -42,8 +42,8 @@ struct mvector : std::vector<T> {
         return true;
     }
 
-    mvector mid(size_t idx, size_t len) const {
-        mvector v;
+    std::vector mid(size_t idx, size_t len) const {
+        std::vector v;
         if(idx >= V::size())
             return v;
         typename V::const_iterator end;
@@ -73,8 +73,8 @@ struct mvector : std::vector<T> {
         return {begin, end};
     }
 
-    mvector mid(size_t idx) const {
-        mvector v;
+    std::vector mid(size_t idx) const {
+        std::vector v;
         if(idx >= V::size())
             return v;
         v.insert(v.end(), V::cbegin() + idx, V::cend());
@@ -87,9 +87,9 @@ struct mvector : std::vector<T> {
         return std::span{V::cbegin() + idx, V::cend()};
     }
 
-    //    mvector mid(size_t idx, size_t len = 0)
+    //    std::vector mid(size_t idx, size_t len = 0)
     //    {
-    //        mvector v;
+    //        std::vector v;
     //        if (idx >= V::size())
     //            return v;
     //        typename V::iterator end;
@@ -120,12 +120,12 @@ struct mvector : std::vector<T> {
         return rt;
     }
 
-    friend inline mvector& operator<<(mvector& v, const T& t) {
+    friend inline std::vector& operator<<(std::vector& v, const T& t) {
         v.push_back(t);
         return v;
     }
 
-    friend inline mvector& operator<<(mvector& v, T&& t) {
+    friend inline std::vector& operator<<(std::vector& v, T&& t) {
         v.push_back(std::move(t));
         return v;
     }
@@ -143,7 +143,7 @@ struct mvector : std::vector<T> {
     {
         // using CP = const P;
         // auto it = std::find(V::begin(), V::end(), std::unique_ptr<CP, std::function<void(CP*)>>(t, [](CP*) {}));
-        auto it = std::ranges::find(V::begin(), V::end(), ptr, &T::get);
+        auto it = r::find(V::begin(), V::end(), ptr, &T::get);
         if(it == V::end())
             return std::distance(V::begin() + 1, V::begin());
         else
@@ -155,7 +155,7 @@ struct mvector : std::vector<T> {
         requires std::is_base_of_v<T, std::shared_ptr<P>>
     {
         // auto it = std::find(V::begin(), V::end(), t /*std::shared_ptr<P, std::function<void(P*)>>(t, [](P*) {})*/);
-        auto it = std::ranges::find(V::begin(), V::end(), ptr, &T::get);
+        auto it = r::find(V::begin(), V::end(), ptr, &T::get);
         if(it == V::end())
             return std::distance(V::begin() + 1, V::begin());
         else

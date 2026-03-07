@@ -112,8 +112,8 @@ int main(int argc, char* argv[]) {
         // MainWindow* mainWin = nullptr;
         QSharedMemory sharedMemory{u"GGEasyMemory"_s}; // Создаём экземпляр разделяемой памяти
         auto instance = [&sharedMemory]() -> MainWindow*& { return *static_cast<MainWindow**>(sharedMemory.data()); };
-        bool is_running = false;    // переменную для проверки ууже запущенного приложения
-        if(sharedMemory.attach()) { // пытаемся присоединить экземпляр разделяемой памяти к уже существующему сегменту
+        bool is_running{};    // переменную для проверки ууже запущенного приложения
+        if(sharedMemory.attach()) {// пытаемся присоединить экземпляр разделяемой памяти к уже существующему сегменту
             is_running = true;      // Если успешно, то определяем, что уже есть запущенный экземпляр
         } else {
             sharedMemory.create(sizeof(void*)); // В противном случае выделяем размером с указатель кусок памяти   xxx1 байт памяти
@@ -133,7 +133,7 @@ int main(int argc, char* argv[]) {
         }
     }
 
-    { // Splash Screen
+    {// Splash Screen
         auto splash = new QSplashScreen{QPixmap{u":/256.png"_s}};
         splash->setAttribute(Qt::WA_DeleteOnClose);
         splash->show();
@@ -141,7 +141,7 @@ int main(int argc, char* argv[]) {
         App::setSplashScreen(splash);
     }
 
-    { // Translate
+    {// Translate
         QSettings settings;
         settings.beginGroup("MainWindow");
         QString locale(settings.value("locale").toString());
@@ -179,12 +179,12 @@ int main(int argc, char* argv[]) {
 
     // load plugins
     QDir dir(QApplication::applicationDirPath() + u"/plugins"_s);
-    if(dir.exists()) { // Поиск всех файлов в папке "plugins"
+    if(dir.exists()) {// Поиск всех файлов в папке "plugins"
         QStringList listFiles(dir.entryList(QStringList(suffix), QDir::Files));
-        for(const auto& str: listFiles) { // Проход по всем файлам
+        for(const auto& str: listFiles) {// Проход по всем файлам
             App::splashScreen().showMessage(QObject::tr("Load plugin %1\n\n\n").arg(str), Qt::AlignBottom | Qt::AlignHCenter, Qt::white);
             loaders.emplace_back(std::make_unique<QPluginLoader>(dir.absolutePath() + u'/' + str));
-            if(auto* pobj = loaders.back()->instance(); pobj) { // Загрузка плагина
+            if(auto* pobj = loaders.back()->instance(); pobj) {// Загрузка плагина
                 if(auto* gCode = qobject_cast<GCode::Plugin*>(pobj); gCode) {
                     gCode->setInfo(loaders.back()->metaData().value(u"MetaData").toObject());
                     App::gCodePlugins().try_emplace(gCode->type(), gCode);

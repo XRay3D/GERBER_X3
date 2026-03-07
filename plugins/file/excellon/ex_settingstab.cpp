@@ -215,7 +215,7 @@ ExSettingsTab::ExSettingsTab(QWidget* parent)
     rbTrailing->setText(QApplication::translate("ExcellonDialog", "Trailing", nullptr));
 }
 
-ExSettingsTab::~ExSettingsTab() { }
+ExSettingsTab::~ExSettingsTab() {}
 
 void ExSettingsTab::readSettings(MySettings& settings) {
     settings.beginGroup("Excellon");

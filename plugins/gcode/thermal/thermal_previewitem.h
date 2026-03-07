@@ -61,7 +61,7 @@ public:
     Paths bridge() const { return bridge_; }
     virtual bool isValid() const;
 
-    virtual Point pos() const = 0;
+    virtual cPoint pos() const = 0;
     virtual Paths paths() const = 0;
     virtual void redraw() = 0;
 
@@ -103,7 +103,7 @@ private:
 
     int colorState = Default;
 
-    inline static mvector<AbstractThermPrGi*> thpi;
+    inline static std::vector<AbstractThermPrGi*> thpi;
 
     // QGraphicsItem interface
 protected:
@@ -131,11 +131,11 @@ protected:
 
 class PreviewItem final : public AbstractThermPrGi {
     const Paths& paths_;
-    const Point pos_;
+    const cPoint pos_;
 
 public:
-    PreviewItem(const Paths& paths, const Point pos, Tool& tool);
-    Point pos() const override;
+    PreviewItem(const Paths& paths, const cPoint pos, Tool& tool);
+    cPoint pos() const override;
     Paths paths() const override;
     void redraw() override;
 

@@ -84,7 +84,7 @@ inline std::string print_trace1() {
 
 using namespace std::literals;
 
-inline void death_signal(int signum) { // обработка Segfault
+inline void death_signal(int signum) {// обработка Segfault
     auto SIG = [signum] {
         switch(signum) {
         case SIGABRT: return "SIGABRT";

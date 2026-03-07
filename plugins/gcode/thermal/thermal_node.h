@@ -25,7 +25,7 @@ class Node;
 
 // class NodeI {
 // public:
-//     virtual ~NodeI() { }
+//     virtual ~NodeI() {}
 //     virtual bool isChecked() const = 0;
 //     virtual void disable() = 0;
 //     virtual void enable() = 0;
@@ -40,7 +40,7 @@ class Node;
 
 class Node final /*: public NodeI*/ {
 public:
-    explicit Node(const QIcon& icon, const QString& name, const ThParam& par, const Point& pos, AbstractThermPrGi* item, Model* model);
+    explicit Node(const QIcon& icon, const QString& name, const ThParam& par, const cPoint& pos, AbstractThermPrGi* item, Model* model);
     explicit Node(const QIcon& icon, const QString& name, const ThParam& par, Model* model);
     explicit Node(Model* model);
 
@@ -67,7 +67,7 @@ public:
     int count() const OVERRIDE;
     ThParam getParam() const;
 
-    Point pos() const;
+    cPoint pos() const;
     AbstractThermPrGi* item() const;
     bool loadFile(QDataStream& stream) const;
     void disable() OVERRIDE;
@@ -82,18 +82,18 @@ public:
     ThParam getPar() const;
 
 private:
-    const bool container = false;
+    const bool container{};
     const QIcon icon;
     const QString name;
-    const Point pos_;
+    const cPoint pos_;
 
     ThParam par;
 
     AbstractThermPrGi* const item_;
 
     Node* parent_ = nullptr;
-    mvector<std::shared_ptr<Node>> childs;
-    bool checked_ = false;
+    std::vector<std::shared_ptr<Node>> childs;
+    bool checked_{};
 
     Model* const model; // static wrong from anotherr dll
     static inline const Qt::CheckState chState[]{

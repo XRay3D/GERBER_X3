@@ -26,7 +26,7 @@ struct ThParam {
 
 class Model;
 
-using PreviewGiMapValVec = mvector<std::pair<Paths, Point>>;
+using PreviewGiMapValVec = std::vector<std::pair<Paths, cPoint>>;
 using PreviewGiMap = std::map<QString, PreviewGiMapValVec>;
 
 } // namespace Thermal

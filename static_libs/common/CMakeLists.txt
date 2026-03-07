@@ -8,7 +8,7 @@
  Use, modification & distribution is subject to Boost Software License Ver 1.
  http://www.boost.org/LICENSE_1_0.txt
 ]]
-cmake_minimum_required(VERSION 3.30.0 FATAL_ERROR)
+cmake_minimum_required(VERSION 4.00 FATAL_ERROR)
 
 project(common LANGUAGES CXX)
 
@@ -22,7 +22,7 @@ find_package(
 file(GLOB HEADERS *.h)
 file(GLOB SOURCES *.cpp)
 
-add_library(common STATIC ${HEADERS} ${SOURCES})
+add_library(${PROJECT_NAME} STATIC ${HEADERS} ${SOURCES})
 # target_precompile_headers(${PROJECT_NAME} PUBLIC ${HEADERS})
 
 if(${CMAKE_HOST_SYSTEM_NAME} STREQUAL Linux)
@@ -32,10 +32,18 @@ else()
 endif()
 
 target_link_libraries(
-  common
-  PRIVATE filetree shape gi graphicsview Qt6::Widgets
-  PUBLIC #[[tbb12]] ${EXECUTION} Qt6::Qml)
+  ${PROJECT_NAME}
+  PUBLIC tooldatabase
+         filetree
+         shape
+         gi
+         graphicsview
+         Qt6::Widgets
+         #[[tbb12]]
+         ${EXECUTION}
+         Qt6::Qml)
 
+target_include_directories(${PROJECT_NAME} PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 # add_subdirectory(doublespinbox)
 
 # add_module_library(QT qt.cpp)

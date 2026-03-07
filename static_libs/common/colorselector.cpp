@@ -38,7 +38,7 @@ public:
         connect(this, &QPushButton::clicked, this, &PushButton::selectColor);
         //        setText("ARGB " + color_.name(QColor::HexArgb).toUpper());
     }
-    virtual ~PushButton() { }
+    virtual ~PushButton() {}
 
 protected:
     void paintEvent(QPaintEvent* event) override {
@@ -97,7 +97,7 @@ ColorSelector::ColorSelector(QColor& color, const QColor& defaultColor, QWidget*
     updateName();
 }
 
-ColorSelector::~ColorSelector() { }
+ColorSelector::~ColorSelector() {}
 
 void ColorSelector::resetColor() {
     color_ = defaultColor_;

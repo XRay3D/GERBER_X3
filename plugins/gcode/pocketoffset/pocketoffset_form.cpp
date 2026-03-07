@@ -103,7 +103,7 @@ void Form::computePaths() {
             break;
     }
 
-    { // sort and unique
+    {// sort and unique
         auto cmp = [this](const Tool& t1, const Tool& t2) -> bool {
             return t1.getDiameter(dsbxDepth->value()) > t2.getDiameter(dsbxDepth->value());
         };
@@ -182,7 +182,7 @@ void Form::showEvent(QShowEvent* event) {
 
 void Form::onNameTextChanged(const QString& arg1) { fileName_ = arg1; }
 
-void Form::editFile(GCode::File* /*file*/) { }
+void Form::editFile(GCode::File* /*file*/) {}
 
 } // namespace PocketOffset
 

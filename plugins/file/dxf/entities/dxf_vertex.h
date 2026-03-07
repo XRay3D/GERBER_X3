@@ -26,8 +26,8 @@ public:
         qWarning("%s NOT IMPLEMENTED!", __FUNCTION__);
         return {};
     }
-    // void write(QDataStream&) const override { }
-    // void read(QDataStream&) override { }
+    // void write(QDataStream&) const override {}
+    // void read(QDataStream&) override {}
 
     enum DataEnum {
         SubclassMarker = 100, // Маркер подкласса (AcDbVertex)

@@ -14,6 +14,6 @@
 namespace Dxf {
 
 Wipeout::Wipeout(SectionParser* sp)
-    : Entity{sp} { }
+    : Entity{sp} {}
 
 } // namespace Dxf

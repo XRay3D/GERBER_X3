@@ -45,12 +45,12 @@ The old border will be used.</source>
     </message>
     <message>
         <location filename="gi_point.cpp" line="53"/>
-        <source>G-Code Home Point</source>
+        <source>G-Code Home cPoint</source>
         <translation>Дом УП</translation>
     </message>
     <message>
         <location filename="gi_point.cpp" line="57"/>
-        <source>G-Code Zero Point</source>
+        <source>G-Code Zero cPoint</source>
         <translation>Ноль УП</translation>
     </message>
     <message>

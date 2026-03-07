@@ -500,7 +500,7 @@ mvector<QString> File::gCodeText() const { return lines_; }
 
 void File::createGiDrill() {
     GraphicsItem* item;
-    for(const Point& point: toolPathss_.front().front()) {
+    for(const cPoint& point: toolPathss_.front().front()) {
         item = new GiDrill({point}, gcp_.getTool().diameter(), this, gcp_.getTool().id());
         item->setPenColorPtr(&App::settings().guiColor(GuiColors::ToolPath));
         item->setColorPtr(&App::settings().guiColor(GuiColors::CutArea));

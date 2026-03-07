@@ -117,7 +117,7 @@ class Delegate : public QStyledItemDelegate {
 
 public:
     Delegate(QObject* parent)
-        : QStyledItemDelegate{parent} { }
+        : QStyledItemDelegate{parent} {}
     ~Delegate() override = default;
 
     // QAbstractItemDelegate interface
@@ -393,7 +393,7 @@ void Form::editFile(GCode::File* file) {
     //    fileId = gcp_.fileId;
     //    editMode_ = true;
 
-    //    { // GUI
+    //    {// GUI
     //        side = gcp_.side();
     //        direction = static_cast<GCode::Direction>(gcp_.convent());
     //        ui->toolHolder->setTool(gcp_.tools.front());
@@ -421,7 +421,7 @@ void Form::editFile(GCode::File* file) {
     //        }
     //    }
 
-    //    { // GrItems
+    //    {// GrItems
     //        usedItems_.clear();
     //        auto items {gcp_.params[GCode::Params::GrItems].value<UsedItems>()};
 
@@ -435,7 +435,7 @@ void Form::editFile(GCode::File* file) {
     //        }
     //    }
 
-    //    { // Bridges
+    //    {// Bridges
     //        if (gcp_.params.contains(GCode::Params::Bridges)) {
     //            ui->dsbxBridgeLenght->setValue(gcp_.params[GCode::Params::BridgeLen].toDouble());
     //            //            for (auto& pos : gcp_.params[GCode::Params::Bridges].value<QPolygonF>()) {

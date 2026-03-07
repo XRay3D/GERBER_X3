@@ -20,19 +20,20 @@
 #include <condition_variable>
 #include <mutex>
 
-namespace ranges = std::ranges;
-namespace rviews = std::ranges::views;
+namespace ranges = r;
+namespace rviews = r::views;
 
 // namespace Gi {
 // class Error;
 // }
 
 void dbgPaths(Paths ps, const QString& fileName, QColor color = Qt::red, bool closed = false, const Tool& tool = {0.});
+void dbgPaths(Curves cs, const QString& fileName, QColor color = Qt::red, bool closed = false, const Tool& tool = {0.});
 
 inline void dbgPaths(Pathss pss, const QString& fileName, QColor color = Qt::red, bool closed = false, const Tool& tool = {0.}) {
     if(pss.empty())
         return;
-    for(auto&& paths: pss.midRef(1))
+    for(auto&& paths: pss | v::drop(1))
         pss.front().insert(pss.front().end(), paths.begin(), paths.end());
     dbgPaths(pss.front(), fileName, color, closed, tool);
 }
@@ -54,10 +55,10 @@ public:
 
     std::pair<int, int> getProgress();
 
-    Pathss& groupedPaths(Grouping group, /*Point::Type*/ int32_t offset = uScale, bool skipFrame = {});
+    Pathss& groupedCurves(Grouping group, /*cPoint::Type*/ int32_t offset = uScale, bool skipFrame = {});
     void grouping(Grouping group, PolyTree& node);
 
-    Path boundOfPaths(const Paths& paths, /*Point::Type*/ int32_t k) const;
+    Path boundOfPaths(const Paths& paths, /*cPoint::Type*/ int32_t k) const;
 
     void createGc(Params* gcp);
 
@@ -69,7 +70,7 @@ public:
 
     QString msg;
 
-    mvector<Gi::Error*> items;
+    std::vector<Gi::Error*> items;
 
     bool checkMillingFl{};
 
@@ -119,7 +120,7 @@ protected:
 
     double toolDiameter{};
     double dOffset{};
-    /*Point::Type*/ int32_t stepOver{};
+    /*cPoint::Type*/ int32_t stepOver{};
     Params gcp_;
 
     void isContinueCalc();

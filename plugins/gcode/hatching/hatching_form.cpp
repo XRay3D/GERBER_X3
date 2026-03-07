@@ -140,7 +140,7 @@ void Form::showEvent(QShowEvent* event) {
 
 void Form::onNameTextChanged(const QString& arg1) { fileName_ = arg1; }
 
-void Form::editFile(GCode::File* /*file*/) { }
+void Form::editFile(GCode::File* /*file*/) {}
 
 } // namespace CrossHatch
 

@@ -11,7 +11,7 @@
 #pragma once
 
 #include "datastream.h"
-#include "mvector.h"
+
 #include "utils.h"
 
 #include <QFileSystemWatcher>
@@ -72,9 +72,9 @@ public:
     }
 
     template <typename T = AbstractFile>
-    mvector<T*> files() {
+    std::vector<T*> files() {
         QMutexLocker locker(&mutex);
-        mvector<T*> rfiles;
+        std::vector<T*> rfiles;
         for(const auto& [id, sp]: files_) {
             T* file = dynamic_cast<T*>(sp.get());
             if(file)
@@ -84,7 +84,7 @@ public:
     }
 
     template <typename T>
-    mvector<T*> count() {
+    std::vector<T*> count() {
         QMutexLocker locker(&mutex);
         int count = 0;
         for(const auto& [id, sp]: files_)
@@ -96,8 +96,8 @@ public:
     int addFile(AbstractFile* const file);
     int addFile(GCode::File* const file);
     bool contains(AbstractFile* file);
-    mvector<AbstractFile*> files(uint32_t type);
-    mvector<AbstractFile*> files(const mvector<uint32_t>& types);
+    std::vector<AbstractFile*> files(uint32_t type);
+    std::vector<AbstractFile*> files(const std::vector<uint32_t>& types);
     void deleteFile(int32_t id);
     //    QString fileNames();
     int contains(const QString& name);
@@ -202,7 +202,7 @@ private:
 
     // File Watcher
     QFileSystemWatcher watcher;
-    bool reloadFile_ = false;
+    bool reloadFile_{};
 
     Version ver_;
 
@@ -213,9 +213,9 @@ private:
     QMutex mutex;
 
     QString fileName_;
-    bool isModified_ = false;
+    bool isModified_{};
     bool isUntitled_ = true;
-    bool isPinsPlaced_ = false;
+    bool isPinsPlaced_{};
     bool pinsUsed_[4]{true, true, true, true};
     QPointF pins_[4];
     QPointF home_;

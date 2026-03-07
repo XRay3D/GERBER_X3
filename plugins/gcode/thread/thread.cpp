@@ -37,7 +37,7 @@ void Creator::createThread(const Tool& tool, const double depth) {
         //        } else {
         //            if(closedSrcPaths.size()) {
         //                ClipperOffset offset;
-        //                for(Paths& paths: groupedPaths(GCode::Grouping::Copper))
+        //                for(Paths& paths: groupedCurves(GCode::Grouping::Copper))
         //                    offset.AddPaths(paths, JoinType::Round, EndType::Polygon);
         //                returnPs = offset.Execute(dOffset);
         //            }
@@ -82,7 +82,7 @@ void Creator::createThread(const Tool& tool, const double depth) {
 ////////////////////////////////////////////////////////
 
 File::File()
-    : GCode::File() { }
+    : GCode::File() {}
 
 File::File(GCode::Params&& gcp, Pathss&& toolPathss)
     : GCode::File(std::move(gcp), std::move(toolPathss)) {

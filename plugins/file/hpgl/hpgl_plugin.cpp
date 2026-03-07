@@ -53,10 +53,10 @@ AbstractFile* Plugin::loadFile(QDataStream& stream) { return new / File(); }
 
 QJsonObject Plugin::info() const {
     return QJsonObject{
-        {        "Name",                   "HPGL"},
-        {     "Version",                    "1.0"},
+        {      "Name",                   "HPGL"},
+        {   "Version",                    "1.0"},
         {"VendorAuthor", "X-Ray aka Bakiev Damir"},
-        {        "Info",     "Opening HPGL Files"}
+        {      "Info",     "Opening HPGL Files"}
     };
 }
 
@@ -130,7 +130,7 @@ AbstractFileSettings* Plugin::createSettingsTab(QWidget* parent) {
             labelItalicFont->setText(QApplication::translate("SettingsDialog", "Italic:", nullptr));
             labelOverrideFonts->setText(QApplication::translate("SettingsDialog", "Override declared fonts in DXF:", nullptr));
         }
-        virtual ~Tab() override { }
+        virtual ~Tab() override {}
         virtual void readSettings(MySettings& settings) override {
             settings.beginGroup("Dxf");
             m_defaultFont = settings.getValue(fcbxDxfDefaultFont, "Arial");

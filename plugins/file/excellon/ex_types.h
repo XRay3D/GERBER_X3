@@ -102,7 +102,7 @@ enum GCode {
     G32 = 32, // Routed Circle Canned Cycle (X#Y#A#)
     // CCW G34,#(,#)	Select Vision Tool
     // CW G33X#Y#A#	Routed Circle Canned Cycle
-    G35 = 35, // Single Point Vision Offset (Relative to Work Zero)  (X#Y#)
+    G35 = 35, // Single cPoint Vision Offset (Relative to Work Zero)  (X#Y#)
     G36 = 36, // Multipoint Vision Translation (Relative to Work Zero)  (X#Y#)
     G37 = 37, // Cancel Vision Translation or Offset (From G35 or G36)
     G38 = 38, // Vision Corrected Single Hole Drilling (Relative to Work Zero)  (X#Y#)
@@ -110,7 +110,7 @@ enum GCode {
     G40 = 40, // Cutter Compensation Off
     G41 = 41, // Cutter Compensation Left
     G42 = 42, // Cutter Compensation Right
-    G45 = 45, // Single Point Vision Offset (Relative to G35 or G36)  (X#Y#)
+    G45 = 45, // Single cPoint Vision Offset (Relative to G35 or G36)  (X#Y#)
     G46 = 46, // Multipoint Vision Translation (Relative to G35 or G36)  (X#Y#)
     G47 = 47, // Cancel Vision Translation or Offset (From G45 or G46)
     G48 = 48, // Vision Corrected Single Hole Drilling (Relative to G35 or G36)  (X#Y#)
@@ -172,7 +172,7 @@ class File;
 
 struct Format {
     Format(File* file = nullptr)
-        : file{file} { }
+        : file{file} {}
     ZeroMode zeroMode = LeadingZeros;
     UnitMode unitMode = Millimeters;
     int decimal = 0;

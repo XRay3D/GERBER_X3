@@ -67,7 +67,7 @@ std::shared_ptr<Entity> createEntity(Entity::Type key, Blocks& blocks, SectionPa
     case Entity::OLEFRAME:
         return std::make_shared<OleFrame>(sp);
     case Entity::POINT:
-        return std::make_shared<Point>(sp);
+        return std::make_shared<cPoint>(sp);
     case Entity::POLYLINE:
         return std::make_shared<PolyLine>(sp);
     case Entity::RAY:
@@ -131,9 +131,9 @@ QDataStream& operator>>(QDataStream& stream, std::shared_ptr<Entity>& entity) {
 }
 
 Entity::Entity(SectionParser* sp)
-    : sp{sp} { }
+    : sp{sp} {}
 
-Entity::~Entity() { }
+Entity::~Entity() {}
 
 void Entity::draw(const InsertEntity* const i) const {
     if(i) {
@@ -246,7 +246,7 @@ QString Entity::typeName(int key) { return QString::fromUtf8(staticMetaObject.en
 QString Entity::name() const { return QString::fromUtf8(staticMetaObject.enumerator(0).valueToKey(type())); }
 
 QColor Entity::color() const {
-    if(auto layer = sp->file->layer(layerName); layer != nullptr) { //-V2006
+    if(auto layer = sp->file->layer(layerName); layer != nullptr) {//-V2006
         QColor c(dxfColors[layer->colorNumber()]);
         c.setAlpha(200);
         return c;

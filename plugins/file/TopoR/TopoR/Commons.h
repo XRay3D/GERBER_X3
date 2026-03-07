@@ -40,7 +40,7 @@ struct BaseRef {
 };
 
 #define ELEMENT_REF(NAME)                         \
-    struct NAME {                                 \
+    struct NAME {                               \
         Xml::Attr<QString> name;                  \
         operator QString() const { return name; } \
     };
@@ -48,7 +48,7 @@ struct BaseRef {
 // Ссылка на слой.
 ELEMENT_REF(LayerRef)
 /// \note !Если в дизайне определён только один слой с заданным именем, то тип слоя не указывается.
-// struct LayerRef : BaseRef { };
+// struct LayerRef : BaseRef {};
 // Тип слоя или ссылка на именованный cлой
 /// \note В документации сказано ещё и про возможность установки типа, если имя слоя неуникально, в данный момент это отключено
 // TODO:
@@ -129,7 +129,7 @@ namespace Coordinates {
 
 struct BaseCoordinat {
     BaseCoordinat(double x, double y)
-        : x{x}, y{y} { }
+        : x{x}, y{y} {}
 
     Xml::Attr<double, NoOpt> x, y;
     operator QPointF() const { return {x, y}; }
@@ -155,7 +155,7 @@ struct BaseCoordinat {
 // using Stretch = Xml::Named<BaseCoordinat, "Stretch">;
 
 #define ELEMENT_COORD(NAME)                         \
-    struct NAME {                                   \
+    struct NAME {                                 \
         Xml::Attr<double, NoOpt> x, y;              \
         operator QPointF() const { return {x, y}; } \
         QPointF toPoint() const { return *this; }   \
@@ -183,7 +183,7 @@ using namespace Coordinates;
 
 namespace Segments {
 // Интерфейс IBaseSegment создан для реализации удобного доступа к одинаковым методам разных объектов
-struct IBaseFigure { };
+struct IBaseFigure {};
 // Описание прямолинейного сегмента контура.
 struct SegmentLine /*: IBaseSegment */ {
     // Конечная точка линии, дуги.
@@ -247,7 +247,7 @@ using namespace Segments;
 namespace Figures {
 
 // Интерфейс BaseFigure создан для реализации удобного доступа к одинаковым методам разных объектов
-struct IBaseFigure { };
+struct IBaseFigure {};
 
 // Дуга, заданная центром. Обход против часовой стрелки.
 struct ArcCCW /*: IBaseFigure */ {
@@ -435,25 +435,25 @@ using namespace Figures;
 // Xml::Element empty tag always
 namespace Rules_Area {
 // Устанавливает область действия правила: все слои.
-struct AllLayers { };
+struct AllLayers {};
 // Устанавливает область действия правила: все компоненты.
-struct AllComps { };
+struct AllComps {};
 // Устанавливает область действия правила: все цепи.
-struct AllNets { };
+struct AllNets {};
 // Устанавливает область действия правила: все внутренние слои.
-struct AllLayersInner { };
+struct AllLayersInner {};
 // Устанавливает область действия правила: все внутренние сигнальные слои.
-struct AllLayersInnerSignal { };
+struct AllLayersInnerSignal {};
 // Устанавливает область действия правила: все сигнальные слои.
-struct AllLayersSignal { };
+struct AllLayersSignal {};
 // Устанавливает область действия правила: все внешние слои.
-struct AllLayersOuter { };
+struct AllLayersOuter {};
 // Устанавливает доступные типы переходных отверстий для правила: все типы.
-struct AllViastacks { };
+struct AllViastacks {};
 // Устанавливает доступные типы переходных отверстий для правила: все сквозные типы.
-struct AllViastacksThrough { };
+struct AllViastacksThrough {};
 // Устанавливает доступные типы переходных отверстий для правила: все несквозные типы.
-struct AllViastacksNotThrough { };
+struct AllViastacksNotThrough {};
 } // namespace Rules_Area
 using namespace Rules_Area;
 

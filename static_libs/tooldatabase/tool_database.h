@@ -9,7 +9,7 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  ********************************************************************************/
 #pragma once
-#include "mvector.h"
+
 #include "tool.h"
 #include <QDialog>
 
@@ -26,7 +26,7 @@ class ToolDatabase : public QDialog {
 public:
     explicit ToolDatabase(
         QWidget* parent = nullptr,
-        mvector<Tool::Type> types = mvector<Tool::Type>{Tool::Drill, Tool::EndMill, Tool::Engraver, Tool::Laser});
+        std::vector<Tool::Type> types = std::vector<Tool::Type>{Tool::Drill, Tool::EndMill, Tool::Engraver, Tool::Laser});
 
     ~ToolDatabase() override;
 
@@ -37,7 +37,7 @@ private:
     Ui::ToolDatabase* ui;
     Tool tool_;
     ToolItem* item_;
-    const mvector<Tool::Type> types_;
+    const std::vector<Tool::Type> types_;
 
 protected:
     void keyPressEvent(QKeyEvent* evt) override;

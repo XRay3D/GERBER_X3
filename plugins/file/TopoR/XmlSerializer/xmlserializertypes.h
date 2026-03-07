@@ -54,11 +54,11 @@ struct Attr /*: std::integral_constant<bool, Optional>*/ {// xml attribute
 
     explicit operator bool() const { return Optional ? value != T{} : true; };
 
-    // Attr() { } // disable std::is_aggregate_v<T>
+    // Attr() {} // disable std::is_aggregate_v<T>
     // Attr(const T& val = {})
-    //     : value{val} { }
+    //     : value{val} {}
     // Attr(T&& val)
-    //     : value{std::move(val)} { }
+    //     : value{std::move(val)} {}
     // Attr(const Attr&) = default;
     // Attr(Attr&&) = default;
 
@@ -95,20 +95,20 @@ struct Optional : std::optional<T> {
 using DontSkip = std::false_type;
 
 template <typename T, typename CanSkip = std::true_type>
-struct Array : std::vector<T> /*, std::false_type*/ { // xml inpace array of elements of type T
+struct Array : std::vector<T> /*, std::false_type*/ {// xml inpace array of elements of type T
     using vector = std::vector<T>;
     using vector::vector;
     bool canSkip() const { return CanSkip::value ? vector::empty() : false; }
 };
 
 template <typename T, typename CanSkip = std::true_type>
-struct ArrayElem : std::vector<T>, CanSkip { // xml element
+struct ArrayElem : std::vector<T>, CanSkip {// xml element
     using vector = std::vector<T>;
     using vector::vector;
     bool canSkip() const { return CanSkip::value ? vector::empty() : false; }
 };
 
-struct NullVariant { };
+struct NullVariant {};
 
 template <typename... Ts>
 struct Variant : std::variant<NullVariant, Ts...> {
@@ -156,7 +156,7 @@ template <NotHeritable T>
 struct Skip<T> {
     T val;
     Skip(T arg)
-        : val{arg} { }
+        : val{arg} {}
     auto& operator=(T arg) { return val = arg; }
     operator T&() & { return val; }
     operator const T&() const& { return val; }
@@ -168,7 +168,7 @@ template <std::size_t N>
 struct Name {
     char p[N]{};
     constexpr Name(char const (&pp)[N]) {
-        std::ranges::copy(pp, p);
+        r::copy(pp, p);
     }
     operator QString() const { return QString::fromUtf8(p, N - 1); }
 };

@@ -15,7 +15,7 @@ public:
         const QVariant& Value,
         const QString& Attr,
         int Line)
-        : itemData{QString{Name + u'(' + Type + u')'}, Value, Attr, Line} { }
+        : itemData{QString{Name + u'(' + Type + u')'}, Value, Attr, Line} {}
 
     enum {
         NameType,
@@ -24,7 +24,7 @@ public:
         FLine,
     };
 
-    TreeItem() { };
+    TreeItem() {};
     ~TreeItem();
 
     QVariant data(uint column, int role) const;

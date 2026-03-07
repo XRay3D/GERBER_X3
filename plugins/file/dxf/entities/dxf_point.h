@@ -12,8 +12,8 @@
 #include "dxf_entity.h"
 namespace Dxf {
 
-struct Point final : Entity {
-    Point(SectionParser* sp);
+struct cPoint final : Entity {
+    cPoint(SectionParser* sp);
 
     // Entity interface
 public:

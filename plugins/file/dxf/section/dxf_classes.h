@@ -19,7 +19,7 @@ struct SectionCLASSES final : SectionParser {
     SectionCLASSES(File* file, Codes::iterator from, Codes::iterator to);
     virtual ~SectionCLASSES() = default;
     // Section interface
-    void parse() override { }
+    void parse() override {}
 };
 
 } // namespace Dxf

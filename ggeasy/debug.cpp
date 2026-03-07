@@ -48,13 +48,13 @@ bool MainWindow::debug() {
         if(0) {
             QDir dir{
                 // R"(C:\Users\bakiev\Junk_Yard\SFT\CAM\CopperCAM)"
-                uR"(/home/x-ray/Nextcloud/SRC/parse_gerber_x3/doc/Gerber_File_Format_Examples 20210409/)"_s
+                uR"(~/Nextcloud/SRC/parse_gerber_x3/doc/Gerber_File_Format_Examples 20210409/)"_s
                 // "C:/Users/X-Ray/Documents/3018/CNC"
                 // "D:/Gerber Test Files/CopperCAM/"
                 // "E:/PRO/Новая папка/en.stm32f 746g-disco_gerber/gerber_B01"
-                // R"(/home/x-ray/projects/dxf/)"
-                // R"(/home/x-ray/projects/qt/AMK-310/AMK_TESTER)"
-                // R"(/home/x-ray/Загрузки/Gerber_TL-kontroler_PCB_TL-kontroler_2_2024-03-08/)"
+                // R"(~/projects/dxf/)"
+                // R"(~/projects/qt/AMK-310/AMK_TESTER)"
+                // R"(~/Загрузки/Gerber_TL-kontroler_PCB_TL-kontroler_2_2024-03-08/)"
             };
             if(!dir.exists()) break;
             for(auto&& str: dir.entryList({u"*.gbr"_s}, QDir::Files)) {
@@ -70,12 +70,16 @@ bool MainWindow::debug() {
         if(1) {
 
             for(auto&& file: {
+                    u"/home/x-ray/Nextcloud/SRC/parse_gerber_x3/doc/Gerber_File_Format_Examples 20210409/sample_macro.gbr"_s,
+                    u"/home/x-ray/Nextcloud/SRC/parse_gerber_x3/doc/Gerber_File_Format_Examples 20210409/sample_macro_X1.gbr"_s,
+                    uR"(/home/bakiev-df/Загрузки/gerber1.gbr)"_s,
                     uR"(/home/x-ray/Загрузки/gerber1.gbr)"_s,
-                    uR"(C:\Users\bakiev\Downloads\gerber1.gbr)"_s,
                     uR"(E:\YandexDisk\G2G\RefUcamco Gerber\20191107_ciaa_acc\ciaa_acc/ciaa_acc-F_Mask.gbr)"_s}) {
                 if(!QFileInfo::exists(file)) continue;
                 QTimer::singleShot(time += delay, this, [this, file] { loadFile(file); });
-                QTimer::singleShot(time += delay * 5, this, [] { App::grView().fitInView(App::grView().scene()->itemsBoundingRect()); });
+                // QTimer::singleShot(time += delay * 5, this, [] { App::grView().fitInView(App::grView().scene()->itemsBoundingRect()); });
+                QTimer::singleShot(time += delay * 5, this, [] { App::grView().zoomFit(); });
+                break;
             }
         }
 

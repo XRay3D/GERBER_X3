@@ -19,7 +19,7 @@ struct SectionTHUMBNAILIMAGE final : SectionParser {
     SectionTHUMBNAILIMAGE(File* file, Codes::iterator from, Codes::iterator to);
     virtual ~SectionTHUMBNAILIMAGE() = default;
     // Section interface
-    void parse() override { }
+    void parse() override {}
 };
 
 } // namespace Dxf

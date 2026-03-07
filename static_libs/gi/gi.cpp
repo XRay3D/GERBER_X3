@@ -99,7 +99,7 @@ void Item::setPaths(Paths paths, int) {
     redraw();
 }
 
-void Item::redraw() { }
+void Item::redraw() {}
 
 QRectF Item::boundingRect() const {
     if(App::grView().boundingRectFl())

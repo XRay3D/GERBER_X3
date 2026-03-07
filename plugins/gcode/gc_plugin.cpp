@@ -27,10 +27,10 @@ Plugin::Plugin(QObject* parent)
 // Plugin::Plugin(QObject* parent)
 //     : AbstractFilePlugin{parent} {
 //     info_ = {
-//         {        "Name",                                                 "GCode"},
-//         {     "Version",                                                   "1.1"},
+//         {      "Name",                                                 "GCode"},
+//         {   "Version",                                                   "1.1"},
 //         {"VendorAuthor",                                "X-Ray aka Bakiev Damir"},
-//         {        "Info", "GCode is a static plugin always included with GGEasy."}
+//         {      "Info", "GCode is a static plugin always included with GGEasy."}
 //     };
 // }
 

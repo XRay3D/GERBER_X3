@@ -18,13 +18,15 @@
 #include <ranges>
 #include <type_traits>
 
-namespace pfr = boost::pfr;
+namespace pfr = boost ::pfr;
+namespace r = std ::ranges;
+namespace v = std ::views;
 
 template <class T, size_t N>
 inline QDataStream& operator>>(QDataStream& s, T (&p)[N]) {
     uint32_t n;
     s >> n;
-    for(auto&& val: p | std::views::take(std::min<uint32_t>(n, N)))
+    for(auto&& val: p | v::take(std::min<uint32_t>(n, N)))
         s >> val;
     return s;
 }
@@ -96,7 +98,7 @@ inline QDataStream& operator<<(QDataStream& stream, const std::map<Key, Val, Com
     // Otherwise, value() will return the least recently inserted
     // value instead of the most recently inserted one.
 
-    for(auto& [key, val]: std::views::reverse(map))
+    for(auto& [key, val]: v::reverse(map))
         stream << key << val;
 
     return stream;
@@ -110,7 +112,7 @@ class Block final {
 
 public:
     explicit Block(QDataStream& stream)
-        : stream{stream} { }
+        : stream{stream} {}
 
     template <typename T>
         requires(pfr::detail::fields_count<T>() > 1)
@@ -160,7 +162,7 @@ class BlockRead final : QByteArray, std::tuple<Args&...> {
 
 public:
     BlockRead(Args&... args)
-        : tuple{args...} { }
+        : tuple{args...} {}
     operator QDataStream&() & { return stream; }
 
     template <typename T>
@@ -201,9 +203,9 @@ public:
 };
 
 #define SERIALIZE_POD(TYPE)                                              \
-    friend QDataStream& operator<<(QDataStream& stream, const TYPE& p) { \
+    friend QDataStream& operator<<(QDataStream& stream, const TYPE& p) {\
         return ::Block{stream}.write(p);                                 \
     }                                                                    \
-    friend QDataStream& operator>>(QDataStream& stream, TYPE& p) {       \
+    friend QDataStream& operator>>(QDataStream& stream, TYPE& p) {     \
         return ::Block{stream}.read(p);                                  \
     }

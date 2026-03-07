@@ -12,7 +12,7 @@
 #include "jc_voronoi.h"
 #include "types.h"
 
-inline size_t qHash(const Point& key, uint /*seed*/ = 0) { return qHash(QByteArray(reinterpret_cast<const char*>(&key), sizeof(Point))); }
+inline size_t qHash(const cPoint& key, uint /*seed*/ = 0) { return qHash(QByteArray(reinterpret_cast<const char*>(&key), sizeof(cPoint))); }
 
 namespace Voronoi {
 
@@ -21,17 +21,17 @@ inline size_t qHash(const VoronoiJc::Pair& tag, uint = 0) { return ::qHash(tag.f
 void VoronoiJc::jcVoronoi() {
     const auto tolerance = gcp_.params[Tolerance].toDouble();
 
-    mvector<jcv_point> points;
+    std::vector<jcv_point> points;
     points.reserve(100000);
     CleanPaths(closedSrcPaths, tolerance * 0.1 * uScale);
-    groupedPaths(GCode::Grouping::Copper);
+    groupedCurves(GCode::Grouping::Copper);
     int32_t id = 0;
-    auto condei = [&points, tolerance, &id](Point tmp, Point point) { // split long segments
+    auto condei = [&points, tolerance, &id](cPoint tmp, cPoint point) {// split long segments
         QLineF line{~tmp, ~point};
         if(line.length() > tolerance) {
             for(size_t i = 1, total = static_cast<int>(line.length() / tolerance); i < total; ++i) {
                 line.setLength(i * tolerance);
-                Point pt{~line.p2()};
+                cPoint pt{~line.p2()};
                 points.push_back({static_cast<jcv_real>(pt.x), static_cast<jcv_real>(pt.y), id});
             }
         }
@@ -39,8 +39,8 @@ void VoronoiJc::jcVoronoi() {
 
     for(const Paths& paths: groupedPss) {
         for(const Path& path: paths) {
-            Point tmp(path.front());
-            for(const Point& point: path) {
+            cPoint tmp(path.front());
+            for(const cPoint& point: path) {
                 condei(tmp, point);
                 points.push_back({static_cast<jcv_real>(point.x), static_cast<jcv_real>(point.y), id});
                 tmp = point;
@@ -51,8 +51,8 @@ void VoronoiJc::jcVoronoi() {
     }
 
     for(const Path& path: openSrcPaths) {
-        Point tmp(path.front());
-        for(const Point& point: path) {
+        cPoint tmp(path.front());
+        for(const cPoint& point: path) {
             condei(tmp, point);
             points.push_back({static_cast<jcv_real>(point.x), static_cast<jcv_real>(point.y), id});
             tmp = point;
@@ -69,15 +69,15 @@ void VoronoiJc::jcVoronoi() {
     std::map<int, Pairs> edges;
     Pairs frame;
     {
-        const /*Point::Type*/ int32_t fo = gcp_.params[FrameOffset].toDouble() * uScale;
+        const /*cPoint::Type*/ int32_t fo = gcp_.params[FrameOffset].toDouble() * uScale;
         jcv_rect bounding_box = {
             { static_cast<jcv_real>(r.left - fo),    static_cast<jcv_real>(r.top - fo)},
             {static_cast<jcv_real>(r.right + fo), static_cast<jcv_real>(r.bottom + fo)}
         };
         jcv_diagram diagram;
         jcv_diagragenerate_(points.size(), points.data(), &bounding_box, nullptr, &diagram);
-        auto toPoint = [](const jcv_edge* edge, int num) -> const Point {
-            return {static_cast</*Point::Type*/ int32_t>(edge->pos[num].x), static_cast</*Point::Type*/ int32_t>(edge->pos[num].y)};
+        auto toPoint = [](const jcv_edge* edge, int num) -> const cPoint {
+            return {static_cast</*cPoint::Type*/ int32_t>(edge->pos[num].x), static_cast</*cPoint::Type*/ int32_t>(edge->pos[num].y)};
         };
         const jcv_site* sites = jcv_diagraget_sites_(&diagram);
         for(int i = 0; i < diagram.numsites; i++) {
@@ -107,14 +107,14 @@ void VoronoiJc::jcVoronoi() {
 Paths VoronoiJc::toPath(const Pairs& pairs) {
     msg = QObject::tr("Merge Segments");
 
-    mvector<Pair> pairsVec;
+    std::vector<Pair> pairsVec;
     pairsVec.reserve(pairs.size());
     for(auto&& pair: pairs)
         pairsVec.push_back(pair);
 
-    std::ranges::sort(pairsVec, {}, [](const Pair& a) { return (a.first.y + a.second.y) / 2; });
+    r::sort(pairsVec, {}, [](const Pair& a) { return (a.first.y + a.second.y) / 2; });
 
-    mvector<OrdPath> holder(pairsVec.size() * 2);
+    std::vector<OrdPath> holder(pairsVec.size() * 2);
     QList<OrdPath*> merge;
     OrdPath* it = holder.data();
     for(auto&& [p1, p2, id]: pairsVec) {
@@ -172,7 +172,7 @@ Paths VoronoiJc::toPath(const Pairs& pairs) {
                 path -= i--;
         }
     };
-    std::ranges::for_each(paths, clean);
+    r::for_each(paths, clean);
 
     return paths;
 }

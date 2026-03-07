@@ -108,6 +108,7 @@ void Drill::changeColor() {
 }
 
 void Drill::create() {
+
     shape_ = QPainterPath{};
 
     if(!path_.size()) {
@@ -121,10 +122,12 @@ void Drill::create() {
         //        path_ = shape_.toFillPolygon();
     } else {
         boundingRect_ = shape_.boundingRect();
+#if 0 // FIXME
         for(auto&& path: Inflate(Paths{path_}, diameter_ * uScale, JoinType::Round, EndType::Round, uScale)) {
             path.push_back(path.front());
             shape_.addPolygon(~path);
         }
+#endif
     }
 
     boundingRect_ = shape_.boundingRect();

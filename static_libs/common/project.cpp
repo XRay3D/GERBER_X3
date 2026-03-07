@@ -82,7 +82,7 @@ QDataStream& operator>>(QDataStream& stream, Shapes::AbstractShape*& shape) {
             shape = App::shapePlugin(type)->createShape({std::nan("read"), std::nan("read")});
             stream >> *shape;
             shape->name() = name;
-        } else { // skip shape data
+        } else {// skip shape data
             QByteArray data;
             stream >> data;
             qDebug() << type << name << data;
@@ -343,17 +343,17 @@ void Project::setModified(bool fl) { isModified_ = fl; }
 
 QRectF Project::getBoundingRect() {
     QMutexLocker locker(&mutex);
-    Point topLeft(std::numeric_limits</*Point::Type*/ int32_t>::max(), std::numeric_limits</*Point::Type*/ int32_t>::max());
-    Point botRight(std::numeric_limits</*Point::Type*/ int32_t>::min(), std::numeric_limits</*Point::Type*/ int32_t>::min());
+    cPoint topLeft(std::numeric_limits</*cPoint::Type*/ int32_t>::max(), std::numeric_limits</*cPoint::Type*/ int32_t>::max());
+    cPoint botRight(std::numeric_limits</*cPoint::Type*/ int32_t>::min(), std::numeric_limits</*cPoint::Type*/ int32_t>::min());
     for(const auto& [id, filePtr]: files_) {
         if(filePtr && filePtr->itemGroup()->isVisible()) {
             for(const Gi::Item* const item: *filePtr->itemGroup()) {
                 for(const Path& path: item->paths()) {
-                    for(const Point& pt: path) {
-                        topLeft.x = std::min(pt.x, topLeft.x);
-                        topLeft.y = std::min(pt.y, topLeft.y);
-                        botRight.x = std::max(pt.x, botRight.x);
-                        botRight.y = std::max(pt.y, botRight.y);
+                    for(const cPoint& pt: path) {
+                        topLeft.X = std::min(pt.X, topLeft.X);
+                        topLeft.Y = std::min(pt.Y, topLeft.Y);
+                        botRight.X = std::max(pt.X, botRight.X);
+                        botRight.Y = std::max(pt.Y, botRight.Y);
                     }
                 }
             }
@@ -397,9 +397,9 @@ bool Project::reload(int32_t id, AbstractFile* file) {
     return false;
 }
 
-mvector<AbstractFile*> Project::files(uint32_t type) {
+std::vector<AbstractFile*> Project::files(uint32_t type) {
     QMutexLocker locker(&mutex);
-    mvector<AbstractFile*> rfiles;
+    std::vector<AbstractFile*> rfiles;
     rfiles.reserve(files_.size());
     for(const auto& [id, sp]: files_)
         if(sp && sp->type() == type)
@@ -408,9 +408,9 @@ mvector<AbstractFile*> Project::files(uint32_t type) {
     return rfiles;
 }
 
-mvector<AbstractFile*> Project::files(const mvector<uint32_t>& types) {
+std::vector<AbstractFile*> Project::files(const std::vector<uint32_t>& types) {
     QMutexLocker locker(&mutex);
-    mvector<AbstractFile*> rfiles;
+    std::vector<AbstractFile*> rfiles;
     rfiles.reserve(files_.size());
     for(auto type: types) {
         for(const auto& [id, sp]: files_)

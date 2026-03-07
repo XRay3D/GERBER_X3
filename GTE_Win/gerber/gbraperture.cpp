@@ -19,7 +19,7 @@ AbstractAperture::AbstractAperture(const Format* format)
     : m_format(format) {
 }
 
-AbstractAperture::~AbstractAperture() { }
+AbstractAperture::~AbstractAperture() {}
 
 double AbstractAperture::drillDiameter() const {
     return m_drillDiam;
@@ -282,7 +282,7 @@ void ApMacro::draw() {
     try {
         for(int i = 0; i < m_modifiers.size(); ++i) {
             QString var(m_modifiers[i]);
-            if(var.at(0) == '0') { // Skip Comment
+            if(var.at(0) == '0') {// Skip Comment
                 qDebug() << "Macro comment:" << var;
                 continue;
             }

@@ -3,6 +3,7 @@
 #include <QDebug>
 #include <QMetaEnum>
 #include <QString>
+#include <algorithm>
 #include <chrono>
 #include <concepts>
 #include <qglobal.h>
@@ -13,6 +14,19 @@
 
 using namespace std::literals;
 using namespace Qt::Literals;
+namespace r = std ::ranges;
+namespace v = std ::views;
+
+template <typename T, typename U>
+inline std::size_t indexOf(const std::vector<T>& v, const U& value) {
+    if constexpr(requires { &T::get; }) { // NOTE smartpointers
+        auto it = r::find(v, value, &T::get);
+        return it != v.end() ? r::distance(v.begin(), it) : static_cast<std::size_t>(-1);
+    } else {
+        auto it = r::find(v, value);
+        return it != v.end() ? r::distance(v.begin(), it) : static_cast<std::size_t>(-1);
+    }
+}
 
 template <typename... Ts>
 struct Overload : Ts... {
@@ -262,13 +276,13 @@ struct String {
 
     constexpr String(char16_t const (&str)[Size]) {
         N = Size;
-        std::ranges::copy(str, data);
+        r::copy(str, data);
     };
 
     constexpr String(char const (&str)[Size]) {
         auto utf8{utf8toUtf16(str)};
         N = utf8.size();
-        std::ranges::copy(utf8, data);
+        r::copy(utf8, data);
     };
 
     constexpr auto staticData() const { return staticData(std::make_index_sequence<Size>{}); };
@@ -305,9 +319,9 @@ using namespace Qt::Literals;
 
 using namespace std::literals;
 template <class Ty>
-inline constexpr bool isEnum = false;
+inline constexpr bool isEnum{};
 template <class Ty>
-inline constexpr bool isBitField = false;
+inline constexpr bool isBitField{};
 namespace Impl {
 template <class Ty>
 inline constexpr Ty Max = Ty{};
@@ -335,7 +349,7 @@ consteval auto toNum(sv str) {
     return str.starts_with('-') ? -val : val;
 };
 consteval size_t enumSize(sv enums) {
-    return std::ranges::count(enums, ',') + !enums.ends_with(',');
+    return r::count(enums, ',') + !enums.ends_with(',');
 }
 template <size_t N, class E>
 consteval auto tokenize(sv base) {
@@ -343,8 +357,8 @@ consteval auto tokenize(sv base) {
     std::array<std::pair<sv, E>, N> tokens;
     std::underlying_type_t<E> val{};
     sv name;
-    for(auto&& word: std::ranges::views::split(base, ", "sv)) {
-        for(int i{}; auto&& tok: std::ranges::views::split(word, "="sv)) {
+    for(auto&& word: r::views::split(base, ", "sv)) {
+        for(int i{}; auto&& tok: r::views::split(word, "="sv)) {
             sv token{tok.begin(), tok.end()};
             if(i++ == 0)
                 name = trim(token);
@@ -375,34 +389,33 @@ consteval bool isBitField(std::array<std::pair<sv, E>, N> tokens) {
     inline constexpr auto Impl::Tokens<E> = Impl::tokenize<Impl::Max<E>, E>(#__VA_ARGS__); \
     template <>                                                                            \
     inline constexpr auto isBitField<E> = false; // RImpl::isBitField(Impl::Tokens<E>);
-inline std::string arr;                          //[100] {};
+
+inline std::string arr; //[100] {};
 template <class E>
     requires isEnum<E>
 constexpr Impl::sv enumToString(E e) {
-    auto it = std::ranges::find(Impl::Tokens<E>, e, &std::pair<Impl::sv, E>::second);
-    if(it != Impl::Tokens<E>.end())
-        return it->first;
+    auto it = r::find(Impl::Tokens<E>, e, &std::pair<Impl::sv, E>::second);
+    if(it != Impl::Tokens<E>.end()) return it->first;
     if constexpr(isBitField<E>) {
         std::string arr;
         std::back_insert_iterator bi(arr);
         using U = std::underlying_type_t<E>;
         for(auto&& [name, val]: Impl::Tokens<E>) {
             if(U(val) & U(e)) {
-                if(arr.size())
-                    arr += ", ";
+                if(arr.size()) arr += ", ";
                 arr += name;
             }
         }
-        return ::arr = "{ " + arr + " }";
+        return ::arr = "{" + arr + " }";
     }
     return {};
 }
 template <class E>
     requires isEnum<E>
 constexpr E stringToEnum(Impl::sv str) {
-    auto it = std::ranges::find(Impl::Tokens<E>, str, &std::pair<Impl::sv, E>::first);
-    return it == Impl::Tokens<E>.end() ? static_cast<E>(
-                                             std::numeric_limits<std::underlying_type_t<E>>::min())
-                                       : it->second;
+    auto it = r::find(Impl::Tokens<E>, str, &std::pair<Impl::sv, E>::first);
+    return it == Impl::Tokens<E>.end()
+        ? static_cast<E>(std::numeric_limits<std::underlying_type_t<E>>::min())
+        : it->second;
 }
 #endif

@@ -29,7 +29,7 @@ struct Layers {
          * Здесь находятся функции для работы с элементами класса Layer. *
          * Они не являются частью формата TopoR PCB.                     *
          * ***************************************************************/
-        // Layer() { }
+        // Layer() {}
         // Layer(const QString& name, LayerType type, Bool compsOutline, double thickness) {
         //     name_ = name;
         //     type_ = type;

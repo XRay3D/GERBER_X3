@@ -20,11 +20,11 @@ Group::~Group() {
 }
 
 void Group::push_back(Item* item) {
-    item->id_ = mvector::size() ? mvector::back()->id_ + 1 : 0;
+    item->id_ = size() ? back()->id_ + 1 : 0;
     item->setToolTip((item->toolTip().isEmpty() ? QString() : item->toolTip() + u'\n') + u"ID(%1): %2"_s.arg(item->type()).arg(item->id_));
     item->setVisible(visible_);
     item->itemGroup = this;
-    mvector::push_back(item);
+    emplace_back(item);
 }
 
 void Group::setVisible(bool visible) {
@@ -35,9 +35,9 @@ void Group::setVisible(bool visible) {
     }
 }
 
-void Group::setSelected(const mvector<int>& ids) {
+void Group::setSelected(const std::vector<int>& ids) {
     for(Item* item: *this)
-        item->setSelected(ids.contains(item->id()));
+        item->setSelected(r::contains(ids, item->id()));
 }
 
 void Group::addToScene(QGraphicsScene* scene) {
