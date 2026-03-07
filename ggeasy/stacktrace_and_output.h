@@ -149,7 +149,7 @@ inline void stacktraceAndOutput() {
         // "%{type} "
         // "%{file}:%{line} %{function} "
         "%{if-category}%{category}%{endif}%{message} "
-        "\x1b[38;2;64;64;64m <- %{function} <- %{file} : %{line}\x1b[0m"));
+        "\x1b[38;2;64;64;64m <- %{function} <- %{file}:%{line}\x1b[0m"));
 
     // QApplication::setStyle(QStyleFactory::create("Windows 11"));
     signal(SIGABRT, death_signal);

@@ -6,15 +6,15 @@ namespace Xml {
 
 Serializer::Serializer(const QString& name)
     : fileName{name} {
-    item->itemData[TreeItem::NameType] = "Name (Type)";
-    item->itemData[TreeItem::Value] = "Value";
-    item->itemData[TreeItem::IsAttr] = "IsAttr";
-    item->itemData[TreeItem::FLine] = "Line #";
+    item->itemData[TreeItem::NameType] = u"Name (Type)"_s;
+    item->itemData[TreeItem::Value] = u"Value"_s;
+    item->itemData[TreeItem::IsAttr] = u"IsAttr"_s;
+    item->itemData[TreeItem::FLine] = u"Line #"_s;
 
     load();
     return;
 
-    QFile file{"in.fst"};
+    QFile file{u"in.fst"_s};
     qWarning() << file.fileName();
     if(!file.open(QIODevice::WriteOnly)) {
         qWarning() << file.errorString();
@@ -22,10 +22,10 @@ Serializer::Serializer(const QString& name)
     }
 
     QString text = doc.toString(4);
-    text.replace("<![CDATA[", "");
-    text.replace("]]>", "");
-    text.replace("&#xd;", "\x0D");
-    text.replace("&#xa;", "\x0A");
+    text.replace(u"<![CDATA["_s, u""_s);
+    text.replace(u"]]>"_s, u""_s);
+    text.replace(u"&#xd;"_s, u"\x0D"_s);
+    text.replace(u"&#xa;"_s, u"\x0A"_s);
     file.write(text.toUtf8());
 }
 
@@ -53,13 +53,13 @@ bool Serializer::load() {
 }
 
 QString Serializer::toString() const {
-    QDomNode xmlNode = outDoc.createProcessingInstruction("xml", R"(version='1.0' encoding='UTF-8')");
+    QDomNode xmlNode = outDoc.createProcessingInstruction(u"xml"_s, uR"(version='1.0' encoding='UTF-8')"_s);
     outDoc.insertBefore(xmlNode, outDoc.firstChild());
     QString text = outDoc.toString(4);
-    text.replace("<![CDATA[", "");
-    text.replace("]]>", "");
-    text.replace("&#xd;", "\x0D");
-    text.replace("&#xa;", "\x0A");
+    text.replace(u"<![CDATA["_s, u""_s);
+    text.replace(u"]]>"_s, u""_s);
+    text.replace(u"&#xd;"_s, u"\x0D"_s);
+    text.replace(u"&#xa;"_s, u"\x0A"_s);
     return text;
 }
 
@@ -78,13 +78,13 @@ void Serializer::save(const QString& dir) {
 }
 
 void Serializer::debugNode() const {
-    QDomDocument outDoc{""};
+    QDomDocument outDoc{};
     outDoc.insertBefore(node.cloneNode(), outDoc.firstChild());
     QString text = outDoc.toString(4);
-    text.replace("<![CDATA[", "");
-    text.replace("]]>", "");
-    text.replace("&#xd;", "\x0D");
-    text.replace("&#xa;", "\x0A");
+    text.replace(u"<![CDATA["_s, u""_s);
+    text.replace(u"]]>"_s, u""_s);
+    text.replace(u"&#xd;"_s, u"\x0D"_s);
+    text.replace(u"&#xa;"_s, u"\x0A"_s);
     qInfo() << node.lineNumber() << '\n'
             << text.toUtf8().data();
 }

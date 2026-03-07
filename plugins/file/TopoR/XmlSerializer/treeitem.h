@@ -5,6 +5,8 @@
 #include <QVector>
 #include <array>
 
+using namespace Qt::Literals;
+
 class TreeItem {
 public:
     explicit TreeItem(
@@ -13,7 +15,7 @@ public:
         const QVariant& Value,
         const QString& Attr,
         int Line)
-        : itemData{QString{Name % "(" % Type % ")"}, Value, Attr, Line} { }
+        : itemData{QString{Name + u'(' + Type + u')'}, Value, Attr, Line} { }
 
     enum {
         NameType,

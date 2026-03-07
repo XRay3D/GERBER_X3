@@ -49,7 +49,7 @@ public:
     void write(QDataStream& stream [[maybe_unused]]) const override { }
     void read(QDataStream& stream [[maybe_unused]]) override { }
     void initFrom(AbstractFile* file [[maybe_unused]]) override { qWarning(__FUNCTION__); }
-    QIcon icon() const override { return QIcon::fromTheme("crosshairs"); }
+    QIcon icon() const override { return QIcon::fromTheme(u"crosshairs"_s); }
     uint32_t type() const override { return GC_DBG_FILE; }
     void createGi() override {
         Gi::Item* item = new Gi::GcPath{pocketPaths_, this};

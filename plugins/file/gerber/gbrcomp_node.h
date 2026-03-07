@@ -24,7 +24,7 @@ class sNode {
     sNode(const sNode&) = delete;
 
 public:
-    sNode(const QString& name);
+    sNode(const QString& name = {});
     sNode(const Component& component);
     virtual ~sNode();
 

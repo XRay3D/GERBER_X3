@@ -16,7 +16,7 @@ cmake_minimum_required(VERSION 3.30.0 FATAL_ERROR)
 project(GERBER_X3 VERSION 0.9.1)
 
 # set(CMAKE_CXX_MODULE_STD ON)
-set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD 26)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
@@ -29,25 +29,30 @@ set_property(GLOBAL PROPERTY CXX_STANDARD 23)
 set_property(GLOBAL PROPERTY INTERPROCEDURAL_OPTIMIZATION TRUE)
 
 add_definitions(
-  -DQT_MESSAGELOGCONTEXT # qDebug()
-  -DQT_DISABLE_DEPRECATED_BEFORE=0x060800
-  -DQT_NO_CAST_TO_ASCII=1 # ERORR QByteArray &appendToByteArray(QByteArray &a,
-  # const QStringBuilder < A, B>& b, QChar)
-)
+  -DQT_NO_CAST_TO_ASCII
+  -DQT_NO_CAST_FROM_ASCII
+  -DQT_NO_URL_CAST_FROM_STRING
+  -DQT_NO_CAST_FROM_BYTEARRAY
+  -DQT_USE_QSTRINGBUILDER
+  # -DQT_NO_KEYWORDS QT_NO_SIGNALS_SLOTS_KEYWORDS
+  -DQT_USE_FAST_OPERATOR_PLUS
+  -DQT_DISABLE_DEPRECATED_BEFORE=0x070000)
 
-# add_compile_options(# $ < IF : $OR < $ < CXX_COMPILER_ID : Clang>, $ <
-# CXX_COMPILER_ID : GNU>, -fPIC - Wpedantic # - Wall - Wextra - Wconversion -
-# Werror> # $ < IF : $ < AND : $ < CXX_COMPILER_ID : Clang>, $ < CXX_COMPILER_ID
-# : GNU>>, -fPIC # - Wpedantic - Wall - Wextra - Wconversion - Werror> $ < $ <
-# AND : $ < CXX_COMPILER_ID : GNU>, $ < CXX_COMPILER_ID : Clang>> : -fPIC -
-# Wpedantic - Wall - Wextra - Wconversion - Werror> # $ < $ < AND : $ <
-# CXX_COMPILER_ID : MSVC>, $ < CONFIG : Debug>> : / Od> # $ < $ < AND : $ <
-# CXX_COMPILER_ID : MSVC>, $ < CONFIG : Release>> : / O2>)) #
-# target_compile_options(my_target PRIVATE $ < $ < AND : $ < CXX_COMPILER_ID : #
-# GNU>, $ < CONFIG : Debug>> : -Og> $ < $ < AND : $ < CXX_COMPILER_ID : GNU>, $
-# #<CONFIG : Release>> : - O2> $<$<AND : $<CXX_COMPILER_ID : MSVC>, $<# CONFIG :
-# Debug>> : / Od> $ < $ < AND : $ < CXX_COMPILER_ID : MSVC>, $ < CONFIG # :
-# Release>> : / O2>)
+link_libraries(stdc++exp)
+
+set(FreeCAD ${CMAKE_CURRENT_LIST_DIR}/third_party/FreeCAD)
+
+if(NOT EXISTS ${FreeCAD})
+  execute_process(COMMAND ${CMAKE_CURRENT_LIST_DIR}/libarea.sh
+                          ${CMAKE_CURRENT_LIST_DIR}/third_party)
+endif()
+
+file(GLOB_RECURSE SRC ${FreeCAD}/src/Mod/CAM/libarea/*.cpp)
+list(FILTER SRC EXCLUDE REGEX "[Pp]y.+|.+Dxf.+")
+add_library(FreeCAD_Area STATIC ${SRC})
+target_include_directories(
+  FreeCAD_Area PUBLIC ${FreeCAD}/src/Mod/CAM/libarea
+                      ${FreeCAD}/src/Mod/CAM/libarea/kurve)
 
 # FIND BOOST
 find_package(Boost)

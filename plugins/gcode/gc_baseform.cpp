@@ -86,7 +86,7 @@ public:
         case Qt::DisplayRole:
             if(index.column() == 0) {
                 auto pos{items[index.row()]->boundingRect().center()};
-                return QString("X = %1\nY = %2").arg(pos.x()).arg(pos.y());
+                return u"X = %1\nY = %2"_s.arg(pos.x()).arg(pos.y());
             }
             return items[index.row()]->area();
         case Qt::UserRole:
@@ -177,11 +177,11 @@ BaseForm::BaseForm(Plugin* plugin, Creator* tpc, QWidget* parent)
         leName->setObjectName("leName");
 
         pbClose = new QPushButton{tr("Close"), ctrWidget};
-        pbClose->setIcon(QIcon::fromTheme("window-close"));
+        pbClose->setIcon(QIcon::fromTheme(u"window-close"_s));
         pbClose->setObjectName("pbClose");
 
         pbCreate = new QPushButton{tr("Create"), ctrWidget};
-        pbCreate->setIcon(QIcon::fromTheme("document-export"));
+        pbCreate->setIcon(QIcon::fromTheme(u"document-export"_s));
         pbCreate->setObjectName("pbCreate");
         connect(pbCreate, &QPushButton::clicked, this, &BaseForm::computePaths);
 
@@ -298,7 +298,7 @@ void BaseForm::fileHandler(File* file) {
         return;
     }
 
-    file->setFileName(fileName_ + "_" + file->name());
+    file->setFileName(fileName_ + u'_' + file->name());
     file->setSide(boardSide);
     if(fileId > -1) {
         exit(-123456);

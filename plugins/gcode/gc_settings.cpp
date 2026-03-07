@@ -14,7 +14,7 @@
 
 GCode::Tab::Tab(QWidget* parent)
     : AbstractFileSettings{parent} {
-    setWindowTitle("G-Code");
+    setWindowTitle(u"G-Code"_s);
     setObjectName(u"tabGCode"_s);
 
     tabWidget = new QTabWidget{this};

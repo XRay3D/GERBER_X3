@@ -17,6 +17,8 @@ class QWidget;
 class QIcon;
 class QDataStream;
 
+using namespace Qt::Literals;
+
 class Tool {
     friend QDataStream& operator<<(QDataStream& stream, const Tool& tool);
     friend QDataStream& operator>>(QDataStream& stream, Tool& tool);

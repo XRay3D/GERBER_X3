@@ -17,6 +17,8 @@
 #include <map>
 #include <memory>
 
+using namespace Qt::Literals;
+
 /*
 
 Каждый атрибут состоит из имени атрибута и необязательного значения атрибута:

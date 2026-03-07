@@ -73,7 +73,7 @@ struct Serializer {
 
 private:
     QString fileName;
-    QDomDocument doc{"mydocument"};
+    QDomDocument doc{u"mydocument"_s};
     TreeItem* const item{new TreeItem};
 
     bool load();
@@ -114,10 +114,10 @@ private:
             node = node.firstChildElement(fieldName);
             str = node.toElement().text();
             node = node.parentNode();
-            if(dbgTree) dbgTree->addItem(new TreeItem{fieldName, "QString", str, "", node.lineNumber()});
+            if(dbgTree) dbgTree->addItem(new TreeItem{fieldName, u"QString"_s, str, {}, node.lineNumber()});
         } else if(node.isAttr()) {
             str = node.nodeValue();
-            if(dbgTree) dbgTree->addItem(new TreeItem{node.toAttr().name(), "QString", str, "Attr", node.parentNode().lineNumber()});
+            if(dbgTree) dbgTree->addItem(new TreeItem{node.toAttr().name(), u"QString"_s, str, u"Attr"_s, node.parentNode().lineNumber()});
         }
         return str.size();
     }
@@ -177,13 +177,13 @@ private:
                 if(dbgTree) dbgTree->addItem(new TreeItem{node.toAttr().name(), TypeName<T>, value, "Attr", node.parentNode().lineNumber()});
             }
         }
-        value.replace(' ', '_'); // NOTE workaround for enumerations with spaces
+        value.replace(u' ', u'_'); // NOTE workaround for enumerations with spaces
         e = stringToEnum<T>(value.toStdString());
         return value.size();
     }
     template <Enums T> bool write(const T& e) const { // enum`ы
         auto str = QString::fromStdString(std::string{enumToString(e)});
-        str.replace('_', ' '); // NOTE workaround for enumerations with spaces
+        str.replace(u'_', u' '); // NOTE workaround for enumerations with spaces
         if(!str.size()) return false;
         if(isAttribute) {
             outNode.toElement().setAttribute(fieldName, str);
@@ -321,7 +321,7 @@ private:
         vector.resize((index.second - index.first) + 1);
 
         bool ok{true};
-        if(dbgTree) dbgTree->itemData[TreeItem::IsAttr] = "Array";
+        if(dbgTree) dbgTree->itemData[TreeItem::IsAttr] = u"Array"_s;
         for(auto&& var: vector) {
             isArray.set(); // = true;
             node = childNodes.at(index.first++);
@@ -363,7 +363,7 @@ private:
         if constexpr(pfr::tuple_size_v<T>)
             pfr::for_each_field_with_name(str, [this, &ok](auto name, auto&& field, auto index) {
                 fieldName = QString::fromUtf8(name.data());
-                if(fieldName.endsWith('_')) fieldName.resize(fieldName.size() - 1);
+                if(fieldName.endsWith(u'_')) fieldName.resize(fieldName.size() - 1);
                 fieldIndex = index;
                 auto copy = node;
                 ok += read(field);
@@ -389,7 +389,7 @@ private:
         int ok{};
         pfr::for_each_field_with_name(str, [this, &ok](auto name, auto&& field, auto index) {
             fieldName = QString::fromUtf8(name.data());
-            if(fieldName.endsWith('_')) fieldName.resize(fieldName.size() - 1);
+            if(fieldName.endsWith(u'_')) fieldName.resize(fieldName.size() - 1);
             fieldIndex = index;
             auto copy = outNode;
             ok += write(field);
@@ -404,5 +404,5 @@ private:
 } // namespace Xml
 
 inline Xml::Serializer operator""_xml(const char* name, size_t /*len*/) {
-    return Xml::Serializer{name};
+    return Xml::Serializer{QString::fromUtf8(name)};
 }

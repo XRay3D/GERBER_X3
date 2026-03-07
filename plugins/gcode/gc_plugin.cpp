@@ -35,7 +35,7 @@ Plugin::Plugin(QObject* parent)
 // }
 
 QAction* Plugin::addAction(QMenu* menu, QToolBar* toolbar) {
-    auto action = toolbar->addAction(icon(), info()["Name"].toString());
+    auto action = toolbar->addAction(icon(), info()[u"Name"_s].toString());
     connect(action, &QAction::toggled, [=, this](bool checked) {
         if(checked && canToShow())
             emit setDockWidget(createForm());
@@ -48,11 +48,11 @@ QAction* Plugin::addAction(QMenu* menu, QToolBar* toolbar) {
 }
 ///////////////////
 void Plugin::createMainMenu(QMenu& menu, FileTree::View* tv) {
-    menu.addAction(QIcon::fromTheme("edit-delete"), tr("&Delete All Toolpaths"), [tv] {
-        if(QMessageBox::question(tv, "", tr("Really?"), QMessageBox::Yes, QMessageBox::No) == QMessageBox::Yes)
+    menu.addAction(QIcon::fromTheme(u"edit-delete"_s), tr("&Delete All Toolpaths"), [tv] {
+        if(QMessageBox::question(tv, {}, tr("Really?"), QMessageBox::Yes, QMessageBox::No) == QMessageBox::Yes)
             tv->closeFiles();
     });
-    menu.addAction(QIcon::fromTheme("document-save-all"), tr("&Save Selected Tool Paths..."),
+    menu.addAction(QIcon::fromTheme(u"document-save-all"_s), tr("&Save Selected Tool Paths..."),
         tv, &FileTree::View::saveSelectedGCodeFiles);
 }
 

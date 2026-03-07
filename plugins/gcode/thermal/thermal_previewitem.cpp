@@ -126,7 +126,7 @@ void AbstractThermPrGi::changeColor() {
 void AbstractThermPrGi::contextMenuEvent(QGraphicsSceneContextMenuEvent* event) {
     QMenu menu;
     if(node_->isChecked())
-        menu.addAction(QIcon::fromTheme("list-remove"), QObject::tr("Exclude from the calculation"), [this] {
+        menu.addAction(QIcon::fromTheme(u"list-remove"_s), QObject::tr("Exclude from the calculation"), [this] {
             for(auto item: thpi)
                 if((item == this || item->isSelected()) && item->node_->isChecked()) {
                     item->node_->disable();
@@ -135,7 +135,7 @@ void AbstractThermPrGi::contextMenuEvent(QGraphicsSceneContextMenuEvent* event) 
                 }
         });
     else
-        menu.addAction(QIcon::fromTheme("list-add"), QObject::tr("Include in the calculation"), [this] {
+        menu.addAction(QIcon::fromTheme(u"list-add"_s), QObject::tr("Include in the calculation"), [this] {
             for(auto item: thpi)
                 if((item == this || item->isSelected()) && !item->node_->isChecked()) {
                     item->node_->enable();

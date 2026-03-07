@@ -70,14 +70,14 @@ int main(int argc, char* argv[]) {
     // в linux/unix разделяемая память не освобождается при аварийном завершении приложения,
     // поэтому необходимо избавиться от данного мусора
     {
-        QSharedMemory nixFixSharedMemory{"AppSettings"};
+        QSharedMemory nixFixSharedMemory{u"AppSettings"_s};
         if(nixFixSharedMemory.attach())
             nixFixSharedMemory.detach();
     }
 #endif
-    QApplication::setApplicationName("GGEasy");
-    QApplication::setOrganizationName(VER_COMPANYNAME_STR);
-    QApplication::setApplicationVersion(VER_PRODUCTVERSION_STR);
+    QApplication::setApplicationName(u"GGEasy"_s);
+    QApplication::setOrganizationName(QString::fromUtf8(VER_COMPANYNAME_STR));
+    QApplication::setApplicationVersion(QString::fromUtf8(VER_PRODUCTVERSION_STR));
 
 #if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
     QTextCodec::setCodecForLocale(QTextCodec::codecForName("UTF-8"));
@@ -100,17 +100,17 @@ int main(int argc, char* argv[]) {
     //    QGLFormat::setDefaultFormat(glf);
 
     if constexpr(0) {
-        QSystemSemaphore semaphore("GGEasySemaphore", 1); // создаём семафор
-        semaphore.acquire();                              // Поднимаем семафор, запрещая другим экземплярам работать с разделяемой памятью
+        QSystemSemaphore semaphore{u"GGEasySemaphore"_s, 1}; // создаём семафор
+        semaphore.acquire();                                 // Поднимаем семафор, запрещая другим экземплярам работать с разделяемой памятью
 #ifdef linux
         // в linux/unix разделяемая память не освобождается при аварийном завершении приложения,
         // поэтому необходимо избавиться от данного мусора
-        QSharedMemory nix_fix_shared_memory("GGEasyMemory");
+        QSharedMemory nix_fix_shared_memory{u"GGEasyMemory"_s};
         if(nix_fix_shared_memory.attach())
             nix_fix_shared_memory.detach();
 #endif
         // MainWindow* mainWin = nullptr;
-        QSharedMemory sharedMemory("GGEasyMemory"); // Создаём экземпляр разделяемой памяти
+        QSharedMemory sharedMemory{u"GGEasyMemory"_s}; // Создаём экземпляр разделяемой памяти
         auto instance = [&sharedMemory]() -> MainWindow*& { return *static_cast<MainWindow**>(sharedMemory.data()); };
         bool is_running = false;    // переменную для проверки ууже запущенного приложения
         if(sharedMemory.attach()) { // пытаемся присоединить экземпляр разделяемой памяти к уже существующему сегменту
@@ -121,7 +121,7 @@ int main(int argc, char* argv[]) {
         }
         semaphore.release(); // Опускаем семафор
         QCommandLineParser parser;
-        parser.addPositionalArgument("url", "Url of file to open");
+        parser.addPositionalArgument(u"url"_s, u"Url of file to open"_s);
         parser.process(app);
         if(is_running) {
             system("pause");
@@ -165,9 +165,9 @@ int main(int argc, char* argv[]) {
     */
 #ifdef __unix__
 #ifdef QT_DEBUG
-    const QString suffix("*.so");
+    const QString suffix{u"*.so"_s};
 #else
-    const QString suffix("*.so");
+    const QString suffix{u"*.so"_s};
 #endif
 #elif _WIN32
     const auto suffix = u"*.dll"_s;
@@ -178,23 +178,23 @@ int main(int argc, char* argv[]) {
     std::vector<std::unique_ptr<QPluginLoader>> loaders;
 
     // load plugins
-    QDir dir(QApplication::applicationDirPath() + "/plugins");
+    QDir dir(QApplication::applicationDirPath() + u"/plugins"_s);
     if(dir.exists()) { // Поиск всех файлов в папке "plugins"
         QStringList listFiles(dir.entryList(QStringList(suffix), QDir::Files));
         for(const auto& str: listFiles) { // Проход по всем файлам
             App::splashScreen().showMessage(QObject::tr("Load plugin %1\n\n\n").arg(str), Qt::AlignBottom | Qt::AlignHCenter, Qt::white);
-            loaders.emplace_back(std::make_unique<QPluginLoader>(dir.absolutePath() + "/" + str));
+            loaders.emplace_back(std::make_unique<QPluginLoader>(dir.absolutePath() + u'/' + str));
             if(auto* pobj = loaders.back()->instance(); pobj) { // Загрузка плагина
                 if(auto* gCode = qobject_cast<GCode::Plugin*>(pobj); gCode) {
-                    gCode->setInfo(loaders.back()->metaData().value("MetaData").toObject());
+                    gCode->setInfo(loaders.back()->metaData().value(u"MetaData").toObject());
                     App::gCodePlugins().try_emplace(gCode->type(), gCode);
                     continue;
                 } else if(auto* file = qobject_cast<AbstractFilePlugin*>(pobj); file) {
-                    file->setInfo(loaders.back()->metaData().value("MetaData").toObject());
+                    file->setInfo(loaders.back()->metaData().value(u"MetaData").toObject());
                     App::filePlugins().try_emplace(file->type(), file);
                     continue;
                 } else if(auto* shape = qobject_cast<Shapes::Plugin*>(pobj); shape) {
-                    shape->setInfo(loaders.back()->metaData().value("MetaData").toObject());
+                    shape->setInfo(loaders.back()->metaData().value(u"MetaData").toObject());
                     App::shapePlugins().try_emplace(shape->type(), shape);
                     continue;
                 }
@@ -209,7 +209,7 @@ int main(int argc, char* argv[]) {
     SettingsDialog().accept();
 
     QCommandLineParser parser;
-    parser.addPositionalArgument("url", "Url of file to open");
+    parser.addPositionalArgument(u"url"_s, u"Url of file to open"_s);
     parser.process(app);
 
     for(const QString& fileName: parser.positionalArguments())

@@ -29,7 +29,7 @@ constexpr QRectF ARC_RECT{-3, -3, 6, 6};
 bool updateRect() {
     QRectF rect(App::grView().getSelectedBoundingRect());
     if(rect.isEmpty()) {
-        if(QMessageBox::question(nullptr, "",
+        if(QMessageBox::question(nullptr, {},
                QObject::tr("There are no selected items to define the border.\n"
                            "The old border will be used."),
                QMessageBox::No, QMessageBox::Yes)
@@ -186,7 +186,7 @@ void Marker::contextMenuEvent(QGraphicsSceneContextMenuEvent* event) {
     action->setCheckable(true);
     action->setChecked(!(flags() & QGraphicsItem::ItemIsMovable));
     menu.addSeparator();
-    action = menu.addAction(QIcon::fromTheme("configure-shortcuts"), QObject::tr("&Settings"), [] {
+    action = menu.addAction(QIcon::fromTheme(u"configure-shortcuts"_s), QObject::tr("&Settings"), [] {
         SettingsDialog(nullptr, SettingsDialog::Utils).exec();
     });
     menu.exec(event->screenPos());
@@ -321,7 +321,7 @@ void Pin::mousePressEvent(QGraphicsSceneMouseEvent* event) {
 void Pin::contextMenuEvent(QGraphicsSceneContextMenuEvent* event) {
     QMenu menu;
 
-    auto action = menu.addAction(QIcon::fromTheme("drill-path"), tr("&Create path for Pins"), [] {
+    auto action = menu.addAction(QIcon::fromTheme(u"drill-path"_s), tr("&Create path for Pins"), [] {
         ToolDatabase tdb(App::grViewPtr(), {Tool::Drill, Tool::EndMill});
         if(tdb.exec()) {
             Tool tool(tdb.tool());
@@ -342,7 +342,7 @@ void Pin::contextMenuEvent(QGraphicsSceneContextMenuEvent* event) {
             bool ok;
             double depth = QInputDialog::getDouble(
                 nullptr,                            // parent
-                "",                                 // title
+                {},                                 // title
                 tr("Set Depth"),                    // label
                 settings.value("depth").toDouble(), // value
                 0,                                  // minValue
@@ -381,7 +381,7 @@ void Pin::contextMenuEvent(QGraphicsSceneContextMenuEvent* event) {
     action->setChecked(App::project().pinUsed(index_));
 
     menu.addSeparator();
-    action = menu.addAction(QIcon::fromTheme("configure-shortcuts"), QObject::tr("&Settings"), [] {
+    action = menu.addAction(QIcon::fromTheme(u"configure-shortcuts"_s), QObject::tr("&Settings"), [] {
         SettingsDialog(nullptr, SettingsDialog::Utils).exec();
     });
     menu.exec(event->screenPos());

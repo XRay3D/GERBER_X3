@@ -13,6 +13,7 @@
 #include <optional>
 
 class QJSEngine;
+using namespace Qt::Literals;
 
 class DoubleSpinBox : public QDoubleSpinBox {
     //    Q_OBJECT

@@ -24,6 +24,8 @@
 // #include <st acktrace>
 #include <boost/stacktrace.hpp>
 
+#include <stacktrace>
+
 /*
 .WHL Aperture Wheel File.PLC Silk Screen Component side
 .CMP Copper Component side        .STC Solder Stop mask Component side
@@ -82,7 +84,7 @@ void Parser::parseLines(const QString& gerberLines, const QString& fileName) {
         file->lines() = cleanAndFormatFile(gerberLines);
         file->graphicObjects_.reserve(file->lines().size());
         if(file->lines().empty())
-            emit afp->fileError("", file->shortName() + "\n" + "Incorrect File!");
+            emit afp->fileError({}, file->shortName() + u"\nIncorrect File!");
 
         emit afp->fileProgress(file->shortName(), static_cast<int>(file->lines().size()), 0);
 
@@ -134,7 +136,7 @@ void Parser::parseLines(const QString& gerberLines, const QString& fileName) {
             }
 
             // Line didn`t match any pattern. Warn user.
-            qWarning() << QString("Line ignored (%1): '" + gerberLine + "'").arg(lineNum_);
+            qWarning() << u"Line ignored (%1): '%2'"_s.arg(lineNum_).arg(gerberLine);
 
         } // End of file parsing
 
@@ -148,8 +150,8 @@ void Parser::parseLines(const QString& gerberLines, const QString& fileName) {
         } else {
 
             if((attFile.function_ && attFile.function_->side_() == Attr::AbstrFileFunc::Side::Bot)
-                || file->shortName().contains("bot", Qt::CaseInsensitive)
-                || (file->shortName().contains(".gb", Qt::CaseInsensitive) && !file->shortName().endsWith(".gbr", Qt::CaseInsensitive)))
+                || file->shortName().contains(u"bot", Qt::CaseInsensitive)
+                || (file->shortName().contains(u".gb", Qt::CaseInsensitive) && !file->shortName().endsWith(u".gbr", Qt::CaseInsensitive)))
                 file->setSide(Bottom);
 
             if(attFile.function_ && attFile.function_->function == Attr::File::Profile)
@@ -169,11 +171,12 @@ void Parser::parseLines(const QString& gerberLines, const QString& fileName) {
         // ss << std::stacktrace::current();
         qWarning() << ss.str().c_str();
         qWarning() << "exeption:" << e.what();
-        emit afp->fileError(file->shortName(), e.what());
+        qCritical().noquote() << std::format("{}", std::stacktrace::current());
+        emit afp->fileError(file->shortName(), QString::fromUtf8(e.what()));
         emit afp->fileProgress(file->shortName(), 1, 1);
         delete file;
     } catch(...) {
-        QString errStr(QString("%1: %2").arg(errno).arg(strerror(errno)));
+        QString errStr(u"%1: %2"_s.arg(errno).arg(strerror(errno)));
         qWarning() << "exeption ...:" << errStr;
         emit afp->fileError(file->shortName(), errStr);
         emit afp->fileProgress(file->shortName(), 1, 1);
@@ -199,17 +202,17 @@ mvector<QString> Parser::cleanAndFormatFile(QString data) {
         switch(state) {
         case Macro:
             lastLine.push_back(val);
-            if(lastLine.endsWith('%')) {
+            if(lastLine.endsWith(u'%')) {
                 gerberLines << lastLine;
                 state = Data;
             }
             break;
         case Param:
             lastLine.push_back(val);
-            if(lastLine.endsWith('%')) {
-                for(QString& tmpline: lastLine.remove('%').split('*'))
+            if(lastLine.endsWith(u'%')) {
+                for(QString& tmpline: lastLine.remove(u'%').split(u'*'))
                     if(!tmpline.isEmpty())
-                        gerberLines << ('%' + tmpline + "*%");
+                        gerberLines << (u'%' + tmpline + u"*%");
                 state = Data;
             }
             break;
@@ -221,16 +224,16 @@ mvector<QString> Parser::cleanAndFormatFile(QString data) {
     auto lastLineClose = [&gerberLines](State state, QString& val) -> void {
         switch(state) {
         case Macro:
-            if(!val.endsWith('%'))
-                val.push_back('%');
-            if(!val.endsWith("*%"))
-                val.insert(val.length() - 2, '*');
+            if(!val.endsWith(u'%'))
+                val.push_back(u'%');
+            if(!val.endsWith(u"*%"))
+                val.insert(val.length() - 2, u'*');
             gerberLines << val;
             break;
         case Param:
-            for(QString& tmpline: val.remove('%').split('*'))
+            for(QString& tmpline: val.remove(u'%').split(u'*'))
                 if(!tmpline.isEmpty())
-                    gerberLines << ('%' + tmpline + "*%");
+                    gerberLines << (u'%' + tmpline + u"*%");
             break;
         case Data:
             break;
@@ -239,41 +242,41 @@ mvector<QString> Parser::cleanAndFormatFile(QString data) {
     };
 
     auto dataClose = [&gerberLines](const QString& val) -> void {
-        if(val.count('*') > 1) {
-            for(QString& tmpline: val.split('*'))
+        if(val.count(u'*') > 1) {
+            for(QString& tmpline: val.split(u'*'))
                 if(!tmpline.isEmpty())
-                    gerberLines << (tmpline + '*');
+                    gerberLines << (tmpline + u'*');
         } else {
             gerberLines << val;
         }
     };
-    for(QString& line: data.replace('\r', '\n').replace("\n\n", "\n").replace('\t', ' ').split('\n')) {
+    for(QString& line: data.replace(u'\r', u'\n').replace(u"\n\n"_s, u"\n"_s).replace(u'\t', u' ').split(u'\n')) {
         line = line.trimmed();
 
         if(line.isEmpty())
             continue;
-        if(line == '*')
+        if(line == u'*')
             continue;
 
-        if(line.startsWith('%') && line.endsWith('%') && line.size() > 1) {
+        if(line.startsWith(u'%') && line.endsWith(u'%') && line.size() > 1) {
             lastLineClose(state, lastLine);
-            if(line.startsWith("%AM"))
+            if(line.startsWith(u"%AM"))
                 lastLineClose(Macro, line);
             else
                 lastLineClose(Param, line);
             state = Data;
             continue;
-        } else if(line.startsWith("%AM")) {
+        } else if(line.startsWith(u"%AM")) {
             lastLineClose(state, lastLine);
             state = Macro;
             lastLine = line;
             continue;
-        } else if(line.startsWith('%')) {
+        } else if(line.startsWith(u'%')) {
             lastLineClose(state, lastLine);
             state = Param;
             lastLine = line;
             continue;
-        } else if(line.endsWith('*') && line.length() > 1) {
+        } else if(line.endsWith(u'*') && line.length() > 1) {
             switch(state) {
             case Macro:
             case Param:
@@ -325,28 +328,28 @@ bool Parser::parseNumber(QString Str, /*Point::Type*/ int32_t& val, FormatDir di
         const auto integer = dir == FormatDir::X ? format.xInteger : format.yInteger;
         const auto maxLen = integer + decimal;
 
-        if(Str.indexOf("+") == 0) {
+        if(Str.indexOf(u'+') == 0) {
             Str.remove(0, 1);
             sign = 1;
         }
 
-        if(Str.indexOf("-") == 0) {
+        if(Str.indexOf(u'-') == 0) {
             Str.remove(0, 1);
             sign = -1;
         }
 
-        if(Str.count('.'))
-            Str.setNum(Str.split('.').first().toInt() + ("0." + Str.split('.').last()).toDouble());
+        if(Str.count(u'.'))
+            Str.setNum(Str.split(u'.').first().toInt() + QString{u"0." + Str.split(u'.').last()}.toDouble());
 
         while(Str.length() < maxLen) {
             switch(format.zeroOmisMode) {
             case OmitLeadingZeros:
-                Str = QByteArray(maxLen - Str.length(), '0') + Str;
+                Str = QString(maxLen - Str.length(), u'0') + Str;
                 // Str = "0" + Str;
                 break;
 #ifdef DEPRECATED
             case OmitTrailingZeros:
-                Str += QByteArray(maxLen - Str.length(), '0');
+                Str += QString(maxLen - Str.length(), u'0');
                 // Str += "0";
                 break;
 #endif
@@ -377,7 +380,7 @@ void Parser::addPath() {
         switch(abSrIdStack_.top().workingType) {
         case WorkingType::Normal: {
             auto& go = file->graphicObjects_.emplace_back(GrObject(goId_++, state_, createPolygon(), file, GrObject::Type(type), std::move(path_)));
-            go.name = QString("D%1|Polygon").arg(state_.aperture()).toUtf8();
+            go.name = u"D%1|Polygon"_s.arg(state_.aperture());
         } break;
         case WorkingType::StepRepeat:
             stepRepeat_.storage.append(GrObject(goId_++, state_, createPolygon(), file, GrObject::Type(type), std::move(path_)));
@@ -393,7 +396,7 @@ void Parser::addPath() {
         switch(abSrIdStack_.top().workingType) {
         case WorkingType::Normal: {
             auto& go = file->graphicObjects_.emplace_back(GrObject(goId_++, state_, createLine(), file, GrObject::Type(type), std::move(path_)));
-            go.name = QString("D%1|PolyLine").arg(state_.aperture()).toUtf8();
+            go.name = u"D%1|PolyLine"_s.arg(state_.aperture());
         } break;
         case WorkingType::StepRepeat:
             stepRepeat_.storage.append(GrObject(stepRepeat_.storage.size(), state_, createLine(), file, GrObject::Type(type), std::move(path_)));
@@ -413,7 +416,7 @@ void Parser::addFlash() {
     if(!file->apertures_.contains(state_.aperture()) && file->apertures_[state_.aperture()].get() == nullptr) {
         QString str;
         for(const auto& [ap, apPtr]: file->apertures_)
-            str += QString::number(ap) + ", ";
+            str += QString::number(ap) + u", ";
         throw Exception{GbrObj::tr("Aperture %1 not found! Available %2").arg(state_.aperture()).arg(str)};
     }
 
@@ -453,7 +456,7 @@ void Parser::addFlash() {
     case WorkingType::Normal: {
         auto& go = file->graphicObjects_.emplace_back(GrObject(goId_++,
             state_, std::move(paths), file, GrObject::Type(type)));
-        go.name = QString("D%1|%2").arg(state_.aperture()).arg(ap->name()).toUtf8();
+        go.name = u"D%1|%2"_s.arg(state_.aperture()).arg(ap->name());
         go.pos = state_.curPos();
     } break;
     case WorkingType::StepRepeat:
@@ -536,7 +539,7 @@ Paths Parser::createLine() {
     if(!file->apertures_.contains(state_.aperture())) {
         QString str;
         for(const auto& [ap, apPtr]: file->apertures_)
-            str += QString::number(ap) + ", ";
+            str += QString::number(ap) + u", ";
         throw Exception{GbrObj::tr("Aperture %1 not found! Available %2").arg(state_.aperture()).arg(str)};
     }
 
@@ -561,8 +564,7 @@ Paths Parser::createLine() {
             ReversePaths(solution);
     } else {
         double size = file->apertures_[state_.aperture()]->size() * uScale * state_.scaling();
-        if(qFuzzyIsNull(size))
-            return {};
+        if(qFuzzyIsNull(size)) return {};
 
         std::ranges::for_each(path_, &SetZs);
         // for(auto& pt: path_) SetZ(pt);
@@ -616,7 +618,7 @@ bool Parser::parseAperture(const QString& gLine) {
     static constexpr ctll::fixed_string ptrnAperture{R"(^%ADD(\d\d+)([a-zA-Z_$\.][a-zA-Z0-9_$\.\-]*),?(.*)\*%$)"};
     if(auto [whole, apId, apType, paramList_] = ctre::match<ptrnAperture>(data); whole) {
         int aperture{CtreCapTo(apId)};
-        auto paramList{CtreCapTo(paramList_).toString().split('X')};
+        auto paramList{CtreCapTo(paramList_).toString().split(u'X')};
         double hole{}, rotation{};
         auto& apertures = file->apertures_;
         if(apType.size() == 1) {
@@ -649,8 +651,8 @@ bool Parser::parseAperture(const QString& gLine) {
         } else {
             VarMap macroCoeff;
             for(int i = 0; i < paramList.size(); ++i)
-                macroCoeff.emplace(QString("$%1").arg(i + 1), toDouble(paramList[i], false, false));
-            apertures.try_emplace(aperture, std::make_shared<ApMacro>(CtreCapTo(apType).operator QString(), apertureMacro_[CtreCapTo(apType)].split('*'), macroCoeff, file));
+                macroCoeff.emplace(u"$%1"_s.arg(i + 1), toDouble(paramList[i], false, false));
+            apertures.try_emplace(aperture, std::make_shared<ApMacro>(CtreCapTo(apType).operator QString(), apertureMacro_[CtreCapTo(apType)].split(u'*'), macroCoeff, file));
         }
         if(attAper.function_)
             aperFunctionMap[aperture] = attAper;
@@ -667,7 +669,7 @@ bool Parser::parseApertureBlock(const QString& gLine) {
         file->apertures_.try_emplace(abSrIdStack_.top().apertureBlockId, std::make_shared<ApBlock>(file));
         return true;
     }
-    if(gLine == "%AB*%") {
+    if(gLine == u"%AB*%"_sv) {
         addPath();
         abSrIdStack_.pop();
         return true;
@@ -684,9 +686,9 @@ bool Parser::parseTransformations(const QString& gLine) {
     };
     static const QVector<char> slTransformations{'P', 'M', 'R', 'S'};
     static const QVector<char> slLevelPolarity{'D', 'C'};
-    static const QVector<QString> slLoadMirroring{"N", "X", "Y", "XY"};
+    static const QStringList slLoadMirroring{u"N"_s, u"X"_s, u"Y"_s, u"XY"_s};
     if(auto [whole, tr, val] = ctre::match<R"(^%L([PMRS])(.+)\*%$)">(std::u16string_view{gLine}); whole) {
-        const char trType = tr.data()[0];
+        const char16_t trType = tr.data()[0];
         switch(slTransformations.indexOf(trType)) {
         case trPolarity:
             addPath();
@@ -793,14 +795,14 @@ bool Parser::parseAttributes(const QString& gLine) {
         QString cap[]{CtreCapTo(whole), CtreCapTo(c1), CtreCapTo(c2), CtreCapTo(c3)};
         switch(Attr::Command::value(cap[1])) {
         case Attr::Command::TF:
-            attFile.parse(cap[3].split(','));
+            attFile.parse(cap[3].split(u','));
             break;
         case Attr::Command::TA:
-            attAper.parse(cap[3].split(','));
+            attAper.parse(cap[3].split(u','));
             break;
             //            break;
             //            {
-            //                QStringList sl(matchAttr.cap(3).split(','));
+            //                QStringList sl(matchAttr.cap(3).split(u','));
             //                int index = Attr::Aperture::value(sl.first());
             //                switch (index) {
             //                case Attr::Aperture::AperFunction:
@@ -824,9 +826,9 @@ bool Parser::parseAttributes(const QString& gLine) {
             //                //apertureAttributesStrings.append(matchAttr.cap(2));
             //            }
         case Attr::Command::TO: {
-            for(int i = cap[3].indexOf('"'); i > -1; i = cap[3].indexOf('"'))
+            for(int i = cap[3].indexOf(u'"'); i > -1; i = cap[3].indexOf(u'"'))
                 cap[3].remove(i, 1);
-            auto sl(cap[3].split(',')); // remove symbol "
+            auto sl(cap[3].split(u',')); // remove symbol "
             switch(int index = Comp::Component::value1(sl.first()); index) {
             case Comp::Component::N: // The CAD net name of a conducting object, e.g. Clk13.
                 break;
@@ -887,7 +889,7 @@ bool Parser::parseAttributes(const QString& gLine) {
 bool Parser::parseCircularInterpolation(const QString& gLine) {
     // G02/G03 - Circular interpolation
     // 2-clockwise, 3-counterclockwise
-    if(!(gLine.startsWith('G') || gLine.startsWith('X') || gLine.startsWith('Y')))
+    if(!(gLine.startsWith(u'G') || gLine.startsWith(u'X') || gLine.startsWith(u'Y')))
         return false;
 
     auto data{std::u16string_view{gLine}};
@@ -923,7 +925,7 @@ bool Parser::parseCircularInterpolation(const QString& gLine) {
         break;
     default:
         if(state_.interpolation() != ClockwiseCircular && state_.interpolation() != CounterClockwiseCircular) {
-            qWarning() << QString("Found arc without circular interpolation mode defined. (%1)").arg(lineNum_);
+            qWarning() << u"Found arc without circular interpolation mode defined. (%1)"_s.arg(lineNum_);
             qWarning() << QString(gLine);
             state_.setCurPos({x, y});
             state_.setGCode(G01);
@@ -933,7 +935,7 @@ bool Parser::parseCircularInterpolation(const QString& gLine) {
     }
 
     if(state_.quadrant() == Undef) {
-        qWarning() << QString("Found arc without preceding quadrant specification G74 or G75. (%1)").arg(lineNum_);
+        qWarning() << u"Found arc without preceding quadrant specification G74 or G75. (%1)"_s.arg(lineNum_);
         qWarning() << QString(gLine);
         return true;
     }
@@ -948,7 +950,7 @@ bool Parser::parseCircularInterpolation(const QString& gLine) {
         return true;
     case D03: // Flash should not happen here
         state_.setCurPos({x, y});
-        qWarning() << QString("Trying to flash within arc. (%1)").arg(lineNum_);
+        qWarning() << u"Trying to flash within arc. (%1)"_s.arg(lineNum_);
         return true;
     }
 
@@ -1016,7 +1018,7 @@ bool Parser::parseCircularInterpolation(const QString& gLine) {
         state_.setCurPos({x, y});
         path_.emplace_back(state_.curPos());
         SetZs(path_.back());
-        qWarning() << QString("Invalid arc in line %1.").arg(lineNum_) << gLine;
+        qWarning() << u"Invalid arc in line %1."_s.arg(lineNum_) << gLine;
     }
 
     if(arcPath.size() && path_.size() && path_.back() == arcPath.front())
@@ -1043,8 +1045,8 @@ bool Parser::parseFormat(const QString& gLine) {
     // TODO: This is ignoring most of the format-> Implement the rest.
 
     auto data{std::u16string_view{gLine}};
-    static const QVector<QChar> zeroOmissionModeList{'L', 'T'};
-    static const QVector<QChar> coordinateValuesNotationList{'A', 'I'};
+    static const QVector<QChar> zeroOmissionModeList{u'L', u'T'};
+    static const QVector<QChar> coordinateValuesNotationList{u'A', u'I'};
     static constexpr ctll::fixed_string ptrnFormat{R"(^%FS([LT]?)([AI]?)X(\d)(\d)Y(\d)(\d)\*%$)"};
     if(auto [whole, c1, c2, c3, c4, c5, c6] = ctre::match<ptrnFormat>(data); whole) {
         switch(zeroOmissionModeList.indexOf(c1.data()[0])) {
@@ -1080,16 +1082,16 @@ bool Parser::parseFormat(const QString& gLine) {
 
         int intVal = format.xInteger;
         if(intVal < 0 || intVal > 8)
-            throw Exception{"Modifiers '" % gLine % "' XY is out of bounds"};
+            throw Exception{u"Modifiers '" + gLine + u"' XY is out of bounds"};
         intVal = format.xDecimal;
         if(intVal < 0 || intVal > 8)
-            throw Exception{"Modifiers '" % gLine % "' XY is out of bounds"};
+            throw Exception{u"Modifiers '" + gLine + u"' XY is out of bounds"};
         intVal = format.yInteger;
         if(intVal < 0 || intVal > 8)
-            throw Exception{"Modifiers '" % gLine % "' XY is out of bounds"};
+            throw Exception{u"Modifiers '" + gLine + u"' XY is out of bounds"};
         intVal = format.yDecimal;
         if(intVal < 0 || intVal > 8)
-            throw Exception{"Modifiers '" % gLine % "' XY is out of bounds"};
+            throw Exception{u"Modifiers '" + gLine + u"' XY is out of bounds"};
         return true;
     }
     return false;
@@ -1174,7 +1176,7 @@ bool Parser::parseGCode(const QString& gLine) {
 
 bool Parser::parseImagePolarity(const QString& gLine) {
     auto data{std::u16string_view{gLine}};
-    static const mvector<QString> slImagePolarity{"POS", "NEG"};
+    static const mvector<QString> slImagePolarity{u"POS"_s, u"NEG"_s};
     static constexpr ctll::fixed_string ptrnImagePolarity{R"(^%IP(POS|NEG)\*%$)"};
     if(auto [whole, c1] = ctre::match<ptrnImagePolarity>(data); whole) {
         switch(slImagePolarity.indexOf(CtreCapTo(c1))) {
@@ -1271,7 +1273,7 @@ bool Parser::parseUnitMode(const QString& gLine) {
     // Mode (IN/MM)
     // Example: %MOIN*%
     auto data{std::u16string_view{gLine}};
-    static const QVector<QString> slUnitType{"IN", "MM"};
+    static const QStringList slUnitType{u"IN"_s, u"MM"_s};
     static constexpr ctll::fixed_string ptrnUnitMode{R"(^%MO(IN|MM)\*%$)"};
     if(auto [whole, c1] = ctre::match<ptrnUnitMode>(data); whole) {
         switch(slUnitType.indexOf(QString{CtreCapTo(c1)})) {

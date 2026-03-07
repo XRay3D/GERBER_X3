@@ -8,7 +8,7 @@ QString ComponentsOnBoard::AddComponent(QString name, units units, const QString
     if(Components.empty()) return {};
 
     while(ComponentIndexOf(name) >= 0) // проверка на уникальность имени и добавление суффикса
-        name += "_";
+        name += u'_';
 
     double x{}, y{}; // координаты нового компонента
 
@@ -72,7 +72,7 @@ int ComponentsOnBoard::RenameComponent(const QString& oldName, const QString& ne
 }
 
 QString ComponentsOnBoard::UniqueId() {
-    char ABC[]{"ABCDEFGHIJKLMNOPQRSTUVWXYZ"};
+    char16_t ABC[]{u"ABCDEFGHIJKLMNOPQRSTUVWXYZ"};
     QString uniqueId;
     while(uniqueId.size() < 8)
         uniqueId += ABC[rand() % 26];

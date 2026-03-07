@@ -201,7 +201,7 @@ Result MathParser::processFunction(sv func, const Result& r) {
         cos,
         tan
     };
-    switch(Func(QString("sin,cos,tan").split(',').indexOf(toString(func)))) {
+    switch(Func(u"sin,cos,tan"_s.split(u',').indexOf(toString(func)))) {
     case Func::sin:
         return Result(sin(r.acc), r.rest);
     case Func::cos:
@@ -471,7 +471,7 @@ Result MathParser::plusMinus(QStringView s) // throws Exception
         QChar sign = current.rest.at(0);
         QStringView next = current.rest.mid(1);
         if(next.empty())
-            throw QString("next.empty()");
+            throw u"next.empty()"_s;
         current = mulDiv(next);
         if(sign == '+')
             acc += current.acc;
@@ -500,7 +500,7 @@ Result MathParser::functionVariable(QStringView s) // throws Exception
     QStringView f;
     int i = 0;
     int sign = +1;
-    if(s.startsWith('-')) {
+    if(s.startsWith(u'-')) {
         sign = -1;
         s = s.mid(1); // s.remove(0, 1);
     }
@@ -526,7 +526,7 @@ Result MathParser::functionVariable(QStringView s) // throws Exception
 Result MathParser::mulDiv(QStringView s) // throws Exception
 {
     if(s.empty())
-        throw QString("mulDiv s.empty()");
+        throw u"mulDiv s.empty()"_s;
     Result current = bracket(s);
 
     double acc = current.acc;
@@ -540,7 +540,7 @@ Result MathParser::mulDiv(QStringView s) // throws Exception
 
         QStringView next = current.rest.mid(1);
         if(next.empty())
-            throw QString("next.empty()");
+            throw u"next.empty()"_s;
         Result right = bracket(next);
 
         if(sign == '*')
@@ -600,7 +600,7 @@ Result MathParser::processFunction(QStringView func, Result r) {
     //        cos,
     //        tan
     //    };
-    //    switch (Func(QString("sin,cos,tan").split(',').indexOf(func))) {
+    //    switch (Func(u"sin,cos,tan"_s.split(u',').indexOf(func))) {
     //    case Func::sin:
     //        return Result {sin(r.acc), r.rest};
     //    case Func::cos:

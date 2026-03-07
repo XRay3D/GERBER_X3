@@ -74,7 +74,7 @@ PropertiesForm::PropertiesForm(QWidget* parent)
         if(ui->dsbxClearence->value() == 0.0) ui->dsbxClearence->flicker();
     });
 
-    ui->pbOk->setIcon(QIcon::fromTheme("dialog-ok-apply"));
+    ui->pbOk->setIcon(QIcon::fromTheme(u"dialog-ok-apply"_s));
 
     if(parent != nullptr)
         setWindowTitle(ui->label->text());

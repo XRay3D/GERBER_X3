@@ -88,10 +88,10 @@ GraphicsView::GraphicsView(QWidget* parent)
     ::setCursor(vRuler);
 
     // add items to grid layout
-    QPushButton* corner = new QPushButton{App::settings().isBanana() ? "I" : "M", this};
+    QPushButton* corner = new QPushButton{App::settings().isBanana() ? u"I"_s : u"M"_s, this};
     connect(corner, &QPushButton::clicked, this, [corner, this](bool fl) {
-        corner->setText(fl ? "I" : "M");
-        corner->setToolTip(fl ? "Banana" : "Metric");
+        corner->setText(fl ? u"I"_s : u"M"_s);
+        corner->setToolTip(fl ? u"Banana"_s : u"Metric"_s);
         App::settings().setBanana(fl);
         scene()->update();
         hRuler->update();
@@ -254,17 +254,17 @@ void GraphicsView::setOpenGL(bool useOpenGL) {
         setViewport(new QWidget{this});
     }
 
-    setStyleSheet("QGraphicsView { background: "
-        % App::settings().guiColor(GuiColors::Background).name(QColor::HexRgb)
-        % " }");
+    setStyleSheet(u"QGraphicsView { background: "
+        + App::settings().guiColor(GuiColors::Background).name(QColor::HexRgb)
+        + u" }");
 
     // } while(false);
     ::setCursor(viewport());
     gridLayout->addWidget(viewport(), 0, 1);
 
-    setStyleSheet("QGraphicsView { background: "
-        % App::settings().guiColor(GuiColors::Background).name(QColor::HexRgb)
-        % " }");
+    setStyleSheet(u"QGraphicsView { background: "
+        + App::settings().guiColor(GuiColors::Background).name(QColor::HexRgb)
+        + u" }");
 }
 
 double GraphicsView::gridStep() const {
@@ -310,7 +310,7 @@ template <class T>
 void GraphicsView::animate(QObject* target, const QByteArray& propertyName, T begin, T end) {
     auto* animation = new QPropertyAnimation{target, propertyName};
     connect(animation, &QPropertyAnimation::finished, [propertyName, end, this] {
-        setProperty(propertyName, end);
+        setProperty(propertyName.data(), end);
         updateRuler();
         point = mapToScene(viewport()->mapFromGlobal(QCursor::pos()));
         scene()->update();
@@ -760,8 +760,8 @@ void GraphicsView::drawForeground(QPainter* painter, const QRectF& rect) {
         const double k = 100 /*px*/ / getScale();
         painter->setPen({Qt::red, penWidth});
         QLineF lines[2]{
-            {point.x() - k,     point.y(), point.x() + k,     point.y()},
-            {    point.x(), point.y() - k,     point.x(), point.y() + k}
+            {point.x() - k, point.y(),     point.x() + k, point.y()    },
+            {point.x(),     point.y() - k, point.x(),     point.y() + k}
         };
         painter->drawLines(lines, 2);
     }
@@ -773,8 +773,8 @@ void GraphicsView::drawForeground(QPainter* painter, const QRectF& rect) {
         color.setRed(255);
         painter->setPen({color, penWidth});
         QLineF lines[2]{
-            {          0, rect.top(),            0, rect.bottom()},
-            {rect.left(),          0, rect.right(),             0}
+            {0,           rect.top(), 0,            rect.bottom()},
+            {rect.left(), 0,          rect.right(), 0            }
         };
         painter->drawLines(lines, 2);
     }

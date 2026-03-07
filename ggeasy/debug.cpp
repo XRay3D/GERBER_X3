@@ -47,7 +47,8 @@ bool MainWindow::debug() {
 
         if(0) {
             QDir dir{
-                R"(C:\Users\bakiev\Junk_Yard\SFT\CAM\CopperCAM)"
+                // R"(C:\Users\bakiev\Junk_Yard\SFT\CAM\CopperCAM)"
+                uR"(/home/x-ray/Nextcloud/SRC/parse_gerber_x3/doc/Gerber_File_Format_Examples 20210409/)"_s
                 // "C:/Users/X-Ray/Documents/3018/CNC"
                 // "D:/Gerber Test Files/CopperCAM/"
                 // "E:/PRO/Новая папка/en.stm32f 746g-disco_gerber/gerber_B01"
@@ -56,8 +57,8 @@ bool MainWindow::debug() {
                 // R"(/home/x-ray/Загрузки/Gerber_TL-kontroler_PCB_TL-kontroler_2_2024-03-08/)"
             };
             if(!dir.exists()) break;
-            for(auto&& str: dir.entryList({"*.gbr"}, QDir::Files)) {
-                str = dir.path() % '/' % str;
+            for(auto&& str: dir.entryList({u"*.gbr"_s}, QDir::Files)) {
+                str = dir.path() + u'/' + str;
                 QTimer::singleShot(time += delay, [this, str] { loadFile(str); });
                 break;
             }
@@ -66,12 +67,12 @@ bool MainWindow::debug() {
         // file:///C:/Users/X-Ray/YandexDisk/Табуретка2/Фрагмент3_1.dxf
         // file:///C:/Users/X-Ray/YandexDisk/Табуретка2/Фрагмент3_2.dxf
 
-        if(0) {
+        if(1) {
 
-            for(auto* file: {
-                    R"(/home/x-ray/Загрузки/gerber1.gbr)",
-                    R"(C:\Users\bakiev\Downloads\gerber1.gbr)",
-                    R"(E:\YandexDisk\G2G\RefUcamco Gerber\20191107_ciaa_acc\ciaa_acc/ciaa_acc-F_Mask.gbr)"}) {
+            for(auto&& file: {
+                    uR"(/home/x-ray/Загрузки/gerber1.gbr)"_s,
+                    uR"(C:\Users\bakiev\Downloads\gerber1.gbr)"_s,
+                    uR"(E:\YandexDisk\G2G\RefUcamco Gerber\20191107_ciaa_acc\ciaa_acc/ciaa_acc-F_Mask.gbr)"_s}) {
                 if(!QFileInfo::exists(file)) continue;
                 QTimer::singleShot(time += delay, this, [this, file] { loadFile(file); });
                 QTimer::singleShot(time += delay * 5, this, [] { App::grView().fitInView(App::grView().scene()->itemsBoundingRect()); });
@@ -155,7 +156,7 @@ bool MainWindow::debug() {
             */
 
             for(auto* action: actionGroup.actions())
-                if(action->text() == "Text")
+                if(action->text() == u"Text")
                     QTimer::singleShot(time += delay, this, [action] { action->toggle(); });
             QTimer::singleShot(time += delay, this, [this] { selectAll(); });
         }

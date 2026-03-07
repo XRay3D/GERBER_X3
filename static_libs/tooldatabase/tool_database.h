@@ -13,6 +13,8 @@
 #include "tool.h"
 #include <QDialog>
 
+using namespace Qt::Literals;
+
 namespace Ui {
 class ToolDatabase;
 }
