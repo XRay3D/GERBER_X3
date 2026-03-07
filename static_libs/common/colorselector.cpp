@@ -33,7 +33,7 @@ class PushButton : public QPushButton {
 
 public:
     PushButton(QColor& color, QWidget* parent = nullptr)
-        : QPushButton("", parent)
+        : QPushButton({}, parent)
         , color_(color) {
         connect(this, &QPushButton::clicked, this, &PushButton::selectColor);
         //        setText("ARGB " + color_.name(QColor::HexArgb).toUpper());

@@ -258,7 +258,7 @@ DxfGo LwPolyline::toGo() const {
     } else {
         go.type = DxfGo::Type(DxfGo::FlDrawn | DxfGo::PolyLine);
     }
-    go.name = "id|LwPolyline";
+    go.name = u"id|LwPolyline"_s;
     return go;
 }
 

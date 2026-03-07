@@ -12,6 +12,7 @@
 #include <variant>
 
 using namespace std::literals;
+using namespace Qt::Literals;
 
 template <typename... Ts>
 struct Overload : Ts... {

@@ -127,7 +127,7 @@ void Ruler::dropEvent(QDropEvent* event) {
         //        QPoint position = event->pos();
         //        QPoint hotSpot;
 
-        //        QByteArrayList hotSpotPos = mime->data(hotSpotMimeDataKey()).split(' ');
+        //        QByteArrayList hotSpotPos = mime->data(hotSpotMimeDataKey()).split(u' ');
         //        if (hotSpotPos.size() == 2) {
         //            hotSpot.setX(hotSpotPos.first().toInt());
         //            hotSpot.setY(hotSpotPos.last().toInt());
@@ -289,7 +289,7 @@ void Ruler::DrawFromOriginTo(QPainter* painter, const QRectF& rect,
             auto number{QString::number(startTickNo * K)};
 
             if(startTickNo) [[likely]]
-                number = ((isHorzRuler ^ (step > 0.0)) ? "-" : "+") + number;
+                number = ((isHorzRuler ^ (step > 0.0)) ? u'-' : u'+') + number;
 
             QRectF textRect{QFontMetricsF{font()}.boundingRect(number)};
             textRect.setWidth(textRect.width() + 1);

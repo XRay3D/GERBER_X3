@@ -60,14 +60,14 @@ AbstractFile* Plugin::parseFile(const QString& fileName, uint32_t type_) {
         bool ok;
         auto code(strCode.toInt(&ok));
         if(!ok)
-            throw Exception{QString("Unknown code: raw str %1, line %2!").arg(strCode).arg(line)};
+            throw Exception{u"Unknown code: raw str %1, line %2!"_s.arg(strCode).arg(line)};
         // Value
         QString strValue(in.readLine());
         file_->lines().push_back(strValue);
         int multi = 0;
-        while(strValue.endsWith("\\P")) {
+        while(strValue.endsWith(u"\\P")) {
             file_->lines().emplace_back(in.readLine());
-            strValue.append("\n" + file_->lines().back());
+            strValue.append(u'\n' + file_->lines().back());
             ++multi;
         }
         codes.emplace_back(code, strValue, line);
@@ -120,7 +120,7 @@ AbstractFile* Plugin::parseFile(const QString& fileName, uint32_t type_) {
                     // dxfFile()->sections_[type] = new SectionTHUMBNAILIMAGE{dxfFile(), from, to};
                     continue;
                 default:
-                    throw Exception{QString("Unknowh Section!")};
+                    throw Exception{u"Unknowh Section!"_s};
                 }
             }
         }
@@ -134,13 +134,13 @@ AbstractFile* Plugin::parseFile(const QString& fileName, uint32_t type_) {
     } catch(const std::exception& e) {
         qWarning() << "exeption:" << e.what();
         // emit fileProgress(file_->shortName(), 1, 1);
-        emit fileError(file_->shortName(), "Unknown Error! " + QString(e.what()));
+        emit fileError(file_->shortName(), u"Unknown Error! " + QString::fromUtf8(e.what()));
         delete file_;
         return nullptr;
     } catch(...) {
         qWarning() << "exeption:" << errno;
         // emit fileProgress(file_->shortName(), 1, 1);
-        emit fileError(file_->shortName(), "Unknown Error! " + QString::number(errno));
+        emit fileError(file_->shortName(), u"Unknown Error! " + QString::number(errno));
         delete file_;
         return nullptr;
     }
@@ -149,7 +149,7 @@ AbstractFile* Plugin::parseFile(const QString& fileName, uint32_t type_) {
 
 bool Plugin::thisIsIt(const QString& fileName) {
 
-    if(fileName.endsWith(".dxf", Qt::CaseInsensitive))
+    if(fileName.endsWith(u".dxf", Qt::CaseInsensitive))
         return true;
 
     QFile file(fileName);
@@ -165,11 +165,11 @@ bool Plugin::thisIsIt(const QString& fileName) {
         }
         if(line.toInt() != 0)
             break;
-        if(line = in.readLine(); line != "SECTION")
+        if(line = in.readLine(); line != u"SECTION")
             break;
         if(line = in.readLine(); line.toInt() != 2)
             break;
-        if(line = in.readLine(); line != "HEADER")
+        if(line = in.readLine(); line != u"HEADER")
             break;
         return true;
     } while(false);
@@ -180,11 +180,11 @@ uint32_t Plugin::type() const { return DXF; }
 
 AbstractFile* Plugin::loadFile(QDataStream& stream) const { return File::load<File>(stream); }
 
-QIcon Plugin::icon() const { return decoration(Qt::lightGray, 'D'); }
+QIcon Plugin::icon() const { return decoration(Qt::lightGray, u'D'); }
 
 AbstractFileSettings* Plugin::createSettingsTab(QWidget* parent) {
     auto settingsTab = new SettingsTab{parent};
-    settingsTab->setWindowTitle("DXF");
+    settingsTab->setWindowTitle(u"DXF"_s);
     return settingsTab;
 }
 

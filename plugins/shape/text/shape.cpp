@@ -229,7 +229,7 @@ void Shape::ok() { saveIData(); }
 
 QString Shape::name() const { return QObject::tr("Text"); }
 
-QIcon Shape::icon() const { return QIcon::fromTheme("draw-text"); }
+QIcon Shape::icon() const { return QIcon::fromTheme(u"draw-text"_s); }
 
 } // namespace ShTxt
 

@@ -39,7 +39,7 @@ AbstractFile* Parser::parseFile(const QString& fileName) try {
     QString line;
     while(in.readLineInto(&line)) {
         file->lines().push_back(line);
-        if(line == "%") continue;
+        if(line == u"%") continue;
         if(parseComment(line)) continue;
         if(parseFormat(line)) continue;
         if(parseTCode(line)) continue;
@@ -59,18 +59,18 @@ AbstractFile* Parser::parseFile(const QString& fileName) try {
     return file;
 } catch(const std::exception& ex) {
     qCritical() << "exeption S:" << errno;
-    emit filePlugin->fileError(QFileInfo{fileName}.fileName(), ex.what());
+    emit filePlugin->fileError(QFileInfo{fileName}.fileName(), QString::fromUtf8(ex.what()));
     delete file;
     return file = nullptr;
 } catch(...) {
     qCritical() << "exeption S:" << errno;
-    emit filePlugin->fileError(QFileInfo{fileName}.fileName(), "Unknown Error!");
+    emit filePlugin->fileError(QFileInfo{fileName}.fileName(), u"Unknown Error!"_s);
     delete file;
     return file = nullptr;
 }
 
 bool Parser::parseComment(QString line) {
-    if(line.startsWith(';')) {
+    if(line.startsWith(u';')) {
         line = line.toUpper();
         if(auto [match, comment] = ctre::match<R"(^;(.*)$)">(std::u16string_view{line}); match) { // regexComment
 
@@ -102,7 +102,7 @@ bool Parser::parseComment(QString line) {
 }
 
 bool Parser::parseGCode(const QString& line) {
-    if(line.startsWith('G')) {
+    if(line.startsWith(u'G')) {
         static constexpr ctll::fixed_string regex{R"(^G([0]?[0-9]{2}).*$)"};
         if(auto [whole, c1] = ctre::match<regex>(std::u16string_view{line}); whole) {
             switch(CtreCapTo(c1).toInt()) {
@@ -141,7 +141,7 @@ bool Parser::parseGCode(const QString& line) {
 }
 
 bool Parser::parseMCode(const QString& line) {
-    if(line.startsWith('M')) {
+    if(line.startsWith(u'M')) {
         static constexpr ctll::fixed_string regex{R"(^M([0]?[0-9]{2})$)"};
 
         if(auto [whole, c1] = ctre::match<regex>(std::u16string_view{line}); whole) {
@@ -191,7 +191,7 @@ bool Parser::parseMCode(const QString& line) {
             }
             return true;
         }
-        if(line == "%" && state_.mCode == M48) {
+        if(line == u"%" && state_.mCode == M48) {
             state_.mCode = M95;
             return true;
         }
@@ -201,7 +201,7 @@ bool Parser::parseMCode(const QString& line) {
 }
 
 bool Parser::parseTCode(const QString& line) {
-    if(line.startsWith('T')) {
+    if(line.startsWith(u'T')) {
 
         static constexpr ctll::fixed_string regex(R"(^T(\d+))"
                                                   R"((?:([CFS])(\d*\.?\d+))?)"
@@ -348,8 +348,8 @@ bool Parser::parseRepeat(const QString& line) {
 }
 
 bool Parser::parseFormat(const QString& line) {
-    static const QVector<QString> unitMode({u"INCH"_s, u"METRIC"_s});
-    static const QVector<QString> zeroMode({u"LZ"_s, u"TZ"_s});
+    static const QStringList unitMode({u"INCH"_s, u"METRIC"_s});
+    static const QStringList zeroMode({u"LZ"_s, u"TZ"_s});
     if(auto [whole, C1, CL2] = ctre::match<R"(^(METRIC|INCH).?(LZ|TZ)?$)">(std::u16string_view{line}); whole) {
         if(C1)
             switch(unitMode.indexOf(CtreCapTo(C1))) {
@@ -388,13 +388,13 @@ bool Parser::parseNumber(QStringView str, double& val) {
     bool flag = false;
     int sign = +1;
     if(!str.isEmpty()) {
-        if(str.contains('.')) {
+        if(str.contains(u'.')) {
             val = str.toDouble();
         } else {
-            if(str.startsWith('+')) {
+            if(str.startsWith(u'+')) {
                 str.slice(1);
                 sign = +1;
-            } else if(str.startsWith('-')) {
+            } else if(str.startsWith(u'-')) {
                 str.slice(1);
                 sign = -1;
             }
@@ -402,10 +402,10 @@ bool Parser::parseNumber(QStringView str, double& val) {
             if(str.length() < file->format_.integer + file->format_.decimal) {
                 switch(file->format_.zeroMode) {
                 case LeadingZeros:
-                    strVal = str % QString{file->format_.integer + file->format_.decimal - str.length(), '0'};
+                    strVal = str % QString{file->format_.integer + file->format_.decimal - str.length(), u'0'};
                     break;
                 case TrailingZeros:
-                    strVal = QString{file->format_.integer + file->format_.decimal - str.length(), '0'} % str;
+                    strVal = QString{file->format_.integer + file->format_.decimal - str.length(), u'0'} % str;
                     break;
                 }
             }
@@ -478,14 +478,14 @@ double Parser::parseNumber(QString Str, const State& state) {
     double val = 0.0;
     int sign = +1;
     if(!Str.isEmpty()) {
-        if(Str.contains('.')) {
+        if(Str.contains(u'.')) {
             val = Str.toDouble();
         } else {
 
-            if(Str.startsWith('+')) {
+            if(Str.startsWith(u'+')) {
                 Str.remove(0, 1);
                 sign = +1;
-            } else if(Str.startsWith('-')) {
+            } else if(Str.startsWith(u'-')) {
                 Str.remove(0, 1);
                 sign = -1;
             }
@@ -493,10 +493,10 @@ double Parser::parseNumber(QString Str, const State& state) {
             if(Str.length() < state.format->integer + state.format->decimal) {
                 switch(state.format->zeroMode) {
                 case LeadingZeros:
-                    Str = Str + QString(state.format->integer + state.format->decimal - Str.length(), '0');
+                    Str = Str + QString(state.format->integer + state.format->decimal - Str.length(), u'0');
                     break;
                 case TrailingZeros:
-                    Str = QString(state.format->integer + state.format->decimal - Str.length(), '0') + Str;
+                    Str = QString(state.format->integer + state.format->decimal - Str.length(), u'0') + Str;
                     break;
                 }
             }

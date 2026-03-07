@@ -21,7 +21,7 @@ SyntaxHighlighter::SyntaxHighlighter(QTextDocument* parent)
 void SyntaxHighlighter::highlightBlock(const QString& text) {
     static QTextCharFormat myClassFormat;
 
-    if(text.startsWith("%") && text.endsWith("*%")) {
+    if(text.startsWith(u'%') && text.endsWith(u"*%")) {
         myClassFormat.setForeground(QColor(0x80, 0x80, 0x00));
         setFormat(0, text.size(), myClassFormat);
         return;

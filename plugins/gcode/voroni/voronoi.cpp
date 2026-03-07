@@ -59,7 +59,7 @@ void Creator::create() {
             for(auto&& p: copy)
                 returnPss.emplace_back(Paths{p});
         }
-        dbgPaths(returnPs, "создание пермычек");
+        dbgPaths(returnPs, u"создание пермычек"_s);
         { // создание заливки.
             Clipper2Lib::ClipperOffset offset(uScale);
             offset.AddPaths(openSrcPaths, JoinType::Round, EndType::Polygon);

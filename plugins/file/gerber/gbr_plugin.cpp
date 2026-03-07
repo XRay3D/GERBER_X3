@@ -87,7 +87,7 @@ bool Plugin::thisIsIt(const QString& fileName) {
 
 AbstractFile* Plugin::loadFile(QDataStream& stream) const { return File::load<File>(stream); }
 
-QIcon Plugin::icon() const { return decoration(Qt::lightGray, 'G'); }
+QIcon Plugin::icon() const { return decoration(Qt::lightGray, u'G'); }
 
 AbstractFileSettings* Plugin::createSettingsTab(QWidget* parent) {
     class Tab : public AbstractFileSettings, Settings {
@@ -188,7 +188,7 @@ AbstractFileSettings* Plugin::createSettingsTab(QWidget* parent) {
         }
     };
     auto tab = new Tab{parent};
-    tab->setWindowTitle("Gerber X3");
+    tab->setWindowTitle(u"Gerber X3"_s);
     return tab;
 }
 

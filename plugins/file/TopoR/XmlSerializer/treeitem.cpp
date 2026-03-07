@@ -11,7 +11,7 @@ QVariant TreeItem::data(uint column, int role) const {
     if(column >= itemData.size()) return {};
     if(role == Qt::DisplayRole || role == Qt::EditRole)
         return itemData.at(column);
-    if(role == Qt::BackgroundRole && itemData.at(column).toString().startsWith('#')) {
+    if(role == Qt::BackgroundRole && itemData.at(column).toString().startsWith(u'#')) {
         return QColor::fromString(itemData.at(column).toString());
     }
     return {};

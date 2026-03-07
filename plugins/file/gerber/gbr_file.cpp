@@ -29,12 +29,12 @@ QDebug operator<<(QDebug debug, const State& state) {
     debug.nospace() << "State("
                     << "D0" << state.dCode() << ", "
                     << "G0" << state.gCode() << ", "
-                    << u"Positive|Negative"_s.split('|').at(state.imgPolarity()) << ", "
-                    << u"Linear|ClockwiseCircular|CounterClockwiseCircular"_s.split('|').at(state.interpolation() - 1) << ", "
-                    << u"Aperture|Line|Region"_s.split('|').at(state.type()) << ", "
-                    << u"Undef|Single|Multi"_s.split('|').at(state.quadrant()) << ", "
-                    << u"Off|On"_s.split('|').at(state.region()) << ", "
-                    << u"NoMirroring|X_Mirroring|Y_Mirroring|XY_Mirroring"_s.split('|').at(state.mirroring()) << ", "
+                    << u"Positive|Negative"_s.split(u'|').at(state.imgPolarity()) << ", "
+                    << u"Linear|ClockwiseCircular|CounterClockwiseCircular"_s.split(u'|').at(state.interpolation() - 1) << ", "
+                    << u"Aperture|Line|Region"_s.split(u'|').at(state.type()) << ", "
+                    << u"Undef|Single|Multi"_s.split(u'|').at(state.quadrant()) << ", "
+                    << u"Off|On"_s.split(u'|').at(state.region()) << ", "
+                    << u"NoMirroring|X_Mirroring|Y_Mirroring|XY_Mirroring"_s.split(u'|').at(state.mirroring()) << ", "
                     << u"aperture"_s << state.aperture() << ", "
                     << state.curPos() << ", "
                     << u"scaling"_s << state.scaling() << ", "
@@ -279,9 +279,9 @@ FileTree::Node* File::node() {
 QIcon File::icon() const {
     switch(itemsType_) {
     case File::ApPaths:
-        return decoration(color_, 'A');
+        return decoration(color_, u'A');
     case File::Components:
-        return decoration(color_, 'C');
+        return decoration(color_, u'C');
     default:
         return decoration(color_);
     }

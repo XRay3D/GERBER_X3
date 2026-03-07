@@ -40,6 +40,7 @@ ToolDatabase::ToolDatabase(QWidget* parent, mvector<Tool::Type> types)
             tool_ = item->tool();
         ui->buttonBox->button(QDialogButtonBox::Ok)->setEnabled((item->isTool() && types_.contains(item->tool().type())) || types_.empty());
         ui->toolEdit->setItem(item);
+        QIcon::fromTheme(u"edit-copy"_s);
     });
 
     connect(ui->treeView, &ToolTreeView::doubleClicked, [this](const QModelIndex& index) {
@@ -54,10 +55,10 @@ ToolDatabase::ToolDatabase(QWidget* parent, mvector<Tool::Type> types)
         }
     });
 
-    ui->pbCopy->setIcon(QIcon::fromTheme("edit-copy"));
-    ui->pbDelete->setIcon(QIcon::fromTheme("edit-delete"));
-    ui->pbNew->setIcon(QIcon::fromTheme("list-add"));
-    ui->pbNewGroup->setIcon(QIcon::fromTheme("folder-add"));
+    ui->pbCopy->setIcon(QIcon::fromTheme(u"edit-copy"_s));
+    ui->pbDelete->setIcon(QIcon::fromTheme(u"edit-delete"_s));
+    ui->pbNew->setIcon(QIcon::fromTheme(u"list-add"_s));
+    ui->pbNewGroup->setIcon(QIcon::fromTheme(u"folder-add"_s));
 
     ui->treeView->header()->setSectionResizeMode(QHeaderView::ResizeToContents);
     ui->treeView->header()->setSectionResizeMode(0, QHeaderView::Stretch);

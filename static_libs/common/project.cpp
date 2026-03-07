@@ -34,11 +34,11 @@ QDataStream& operator<<(QDataStream& stream, const std::shared_ptr<AbstractFile>
         uint32_t type = file->type();
         stream << type;
         if(App::gCodePlugins().contains(type))
-            stream << App::gCodePlugin(type)->info()["Name"].toString();
+            stream << App::gCodePlugin(type)->info()[u"Name"_sv].toString();
         else if(App::filePlugins().contains(type))
-            stream << App::filePlugin(type)->info()["Name"].toString();
+            stream << App::filePlugin(type)->info()[u"Name"_sv].toString();
         else
-            stream << QString("QString");
+            stream << u"QString"_s;
         stream << *file;
     }
     return stream;
@@ -126,7 +126,7 @@ Project::Project(QObject* parent)
         const int32_t id = files_[contains(path)]->id();
         if(id > -1
             && QFileInfo::exists(path)
-            && QMessageBox::question(nullptr, "", tr("External file \"%1\" has changed.\nReload it into the project?").arg(QFileInfo(path).fileName()),
+            && QMessageBox::question(nullptr, {}, tr("External file \"%1\" has changed.\nReload it into the project?").arg(QFileInfo(path).fileName()),
                    QMessageBox::Ok, QMessageBox::Cancel)
                 == QMessageBox::Ok) {
             reloadFile_ = true;
@@ -523,7 +523,7 @@ QString Project::name() { return fileName_; }
 void Project::setName(const QString& name) {
     setUntitled(name.isEmpty());
     if(isUntitled_)
-        fileName_ = QObject::tr("Untitled") + ".g2g";
+        fileName_ = QObject::tr("Untitled") + u".g2g";
     else
         fileName_ = name;
 }
@@ -537,7 +537,7 @@ bool Project::pinsPlacedMessage() {
 
     if(isPinsPlaced_ == false) {
         QMessageBox msgbx(QMessageBox::Information,
-            "",
+            {},
             QObject::tr("Board dimensions may have changed.\n"
                         "It is advisable to perform automatic placement of the pins\n"
                         "by selecting the necessary work items.\n\n"
@@ -545,7 +545,7 @@ bool Project::pinsPlacedMessage() {
             QMessageBox::Yes | QMessageBox::No, nullptr);
         {
             auto label(msgbx.findChild<QLabel*>());
-            label->setPixmap(QIcon::fromTheme("snap-nodes-cusp").pixmap(label->size()));
+            label->setPixmap(QIcon::fromTheme(u"snap-nodes-cusp"_s).pixmap(label->size()));
         }
         return msgbx.exec() == QMessageBox::No;
     }

@@ -62,7 +62,7 @@ Form::Form(GCode::Plugin* plugin, QWidget* parent)
     updateButtonIconSize();
 
     if(0) {
-        chbx = new QCheckBox{"", ui->treeView};
+        chbx = new QCheckBox{{}, ui->treeView};
         chbx->setMinimumHeight(ui->treeView->header()->height() - 4);
         chbx->setEnabled(false);
         auto lay = new QGridLayout{ui->treeView->header()};
@@ -183,7 +183,7 @@ void Form::updateThermalGi() {
     int count = std::accumulate(thPaths.begin(), thPaths.end(),
         0, [](int i, auto& val) { return i + int(val.second.size()); });
 
-    QProgressDialog pd("create th", "", 0, count, this);
+    QProgressDialog pd(u"create th"_s, {}, 0, count, this);
     pd.setCancelButton(nullptr);
     count = 0;
     { // create Preview Items
@@ -198,7 +198,7 @@ void Form::updateThermalGi() {
                 auto tprItem = items_.emplace_back(std::make_shared<PreviewItem>(paths, pos, tool));
                 tprItem->setVisible(true);
                 tprItem->setOpacity(1.0);
-                node->append(new Node{drawIcon(paths), "", par, pos, tprItem.get(), model});
+                node->append(new Node{drawIcon(paths), {}, par, pos, tprItem.get(), model});
             }
             qApp->processEvents();
             pd.setValue(++count);

@@ -20,6 +20,8 @@
 #include <numbers>
 #include <ranges>
 
+using namespace Qt::Literals;
+
 enum {
     IconSize = 24
 };

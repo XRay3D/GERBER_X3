@@ -118,9 +118,9 @@ class App {
     ToolHolder toolHolder_;
     double dashOffset_{};
 
-    QSharedMemory sharedMemory{"AppSettings"};
+    QSharedMemory sharedMemory{u"AppSettings"_s};
 
-    const bool isDebug_{QCoreApplication::applicationDirPath().contains("GERBER_X3/bin")};
+    const bool isDebug_{QCoreApplication::applicationDirPath().contains(u"GERBER_X3/bin"_s)};
 
     bool drawPdf_{};
 

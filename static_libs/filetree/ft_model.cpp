@@ -26,7 +26,7 @@ using TreeItem = Node;
 
 Model::Model(QObject* parent)
     : QAbstractItemModel{parent}
-    , rootItem(new FolderNode{"rootItem"})
+    , rootItem(new FolderNode{u"rootItem"_s})
     , mimeType(u"application/GCodeItem"_s) {
     App::setFileModel(this);
 }
@@ -81,7 +81,7 @@ void Model::addFile(AbstractFile* file) {
             QModelIndex index = createIndex(0, 0, rootItem);
             int rowCount = rootItem->childCount();
             beginInsertRows(index, rowCount, rowCount);
-            itemFolder = new FolderNode{"GCode Debug", static_cast<int32_t>(type)};
+            itemFolder = new FolderNode{u"GCode Debug"_s, static_cast<int32_t>(type)};
             rootItem->addChild(itemFolder);
             endInsertRows();
         }
@@ -223,7 +223,7 @@ QVariant Model::headerData(int section, Qt::Orientation orientation, int role) c
         case 2:
             return tr("Type");
         default:
-            return QString("");
+            return QString{};
         }
     return {};
 }

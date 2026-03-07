@@ -24,7 +24,7 @@ namespace Gerber::Comp {
 
 sModel::sModel(int fileId, QObject* parent)
     : QAbstractItemModel{parent}
-    , rootItem(new sNode{""}) {
+    , rootItem(new sNode{}) {
     //    auto file = App::project().file<File>(fileId);
     //    for (auto item : *file->itemGroup(File::Components))
     //        scene->addRect(item->boundingRect(), Qt::NoPen, file->color());
@@ -134,7 +134,7 @@ QVariant sModel::headerData(int section, Qt::Orientation orientation, int role) 
         case 7: /* <decimal> Height, in the unit of the file. */
             return GbrObj::tr("Height");
         default:
-            return QString("");
+            return QString{};
         }
     return {};
 }
