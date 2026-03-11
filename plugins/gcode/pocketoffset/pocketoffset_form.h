@@ -50,7 +50,7 @@ protected:
 
     // FormsUtil interface
 protected:
-    void computePaths() override;
+    void computeCurves() override;
     void updateName() override;
 
 public:
@@ -65,7 +65,7 @@ class Plugin final : public GCode::Plugin {
 
 public:
     // GCode::Plugin interface
-    QIcon icon() const override { return QIcon::fromTheme(u"pocket-path"_s); }
+    QIcon icon() const override { return QIcon::fromTheme(u"pocket-curve"_s); }
     QKeySequence keySequence() const override { return {u"Ctrl+Shift+P"_s}; }
     QWidget* createForm() override { return &form; };
     uint32_t type() const override { return POCKET_OFFSET; }

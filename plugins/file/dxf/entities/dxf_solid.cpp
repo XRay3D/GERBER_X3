@@ -108,8 +108,8 @@ DxfGo Solid::toGo() const {
     } else {
         throw Exception{DxfObj::tr("Unsupported type Solid: corners %1!").arg(corners)};
     }
-    Path path{~poly};
-    ReversePath(path);
+    Curve path{~poly};
+    ReverseCurve(path);
     DxfGo go{id, path, {path}}; // return {id, path, {path}};
     return go;
 }

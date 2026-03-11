@@ -40,7 +40,7 @@ public:
     enum ItemsType {
         NullType = -1,
         Normal,
-        ApPaths,
+        ApCurves,
         Components,
     };
     // AbstractFile interface
@@ -63,7 +63,7 @@ private:
     QList<Comp::Component> components_;
     std::vector<GrObject> graphicObjects_;
     ApertureMap apertures_;
-    // void grouping(PolyTree& node, Pathss* pathss);
+    // void grouping(PolyTree& node, Curvess* pathss);
     Format format_;
     Group group_{};
     // Layer layer = Copper;

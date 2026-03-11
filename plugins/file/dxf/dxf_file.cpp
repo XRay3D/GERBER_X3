@@ -35,9 +35,9 @@ File::File()
     : AbstractFile() {
     itemsType_ = int(ItemsType::Normal);
     layerTypes_ = {
-        {int(ItemsType::Normal), DxfObj::tr("Normal"), DxfObj::tr("Displays paths with pen width and fill.")   },
-        {int(ItemsType::Paths),  DxfObj::tr("Paths"),  DxfObj::tr("Displays paths without pen width.")         },
-        {int(ItemsType::Both),   DxfObj::tr("Both"),   DxfObj::tr("Displays paths without and with pen width.")},
+        {int(ItemsType::Normal), DxfObj::tr("Normal"), DxfObj::tr("Displays curves with pen width and fill.")   },
+        {int(ItemsType::Curves),  DxfObj::tr("Curves"),  DxfObj::tr("Displays curves without pen width.")         },
+        {int(ItemsType::Both),   DxfObj::tr("Both"),   DxfObj::tr("Displays curves without and with pen width.")},
     };
 }
 
@@ -56,20 +56,20 @@ void File::setItemType(int type) {
 
 int File::itemsType() const { return itemsType_; }
 
-Pathss& File::groupedCurves(File::Group group, bool fl) {
+Curvess& File::groupedCurves(File::Group group, bool fl) {
     if(groupedCurves_.empty()) {
         PolyTree polyTree;
         Clipper clipper;
         clipper.AddSubject(mergedCurves());
         Rect r(GetBounds(mergedCurves()));
         int k = /*uScale*/ 1;
-        Path outer = {
+        Curve outer = {
             cPoint(r.left - k, r.bottom + k),
             cPoint(r.right + k, r.bottom + k),
             cPoint(r.right + k, r.top - k),
             cPoint(r.left - k, r.top - k)};
         if(fl)
-            ReversePath(outer);
+            ReverseCurve(outer);
         clipper.AddSubject({outer});
         clipper.Execute(ClipType::Union, FillRule::NonZero, polyTree);
         grouping(polyTree, group);
@@ -78,18 +78,18 @@ Pathss& File::groupedCurves(File::Group group, bool fl) {
 }
 
 void File::grouping(PolyTree& node, File::Group group) {
-    Path path;
-    Paths paths;
+    Curve path;
+    Curves curves;
     switch(group) {
     case CutoffGroup:
         if(!node.IsHole()) {
             path = node.Polygon();
-            paths.push_back(path);
+            curves.push_back(path);
             for(size_t i = 0; i < node.Count(); ++i) {
                 path = node[i]->Polygon();
-                paths.push_back(path);
+                curves.push_back(path);
             }
-            groupedCurves_.push_back(paths);
+            groupedCurves_.push_back(curves);
         }
         for(size_t i = 0; i < node.Count(); ++i)
             grouping(*node[i], group);
@@ -97,12 +97,12 @@ void File::grouping(PolyTree& node, File::Group group) {
     case CopperGroup:
         if(node.IsHole()) {
             path = node.Polygon();
-            paths.push_back(path);
+            curves.push_back(path);
             for(size_t i = 0; i < node.Count(); ++i) {
                 path = node[i]->Polygon();
-                paths.push_back(path);
+                curves.push_back(path);
             }
-            groupedCurves_.push_back(paths);
+            groupedCurves_.push_back(curves);
         }
         for(size_t i = 0; i < node.Count(); ++i)
             grouping(*node[i], group);
@@ -137,8 +137,8 @@ void File::createGi() {
             go.file_ = this;
 
     Gi::Group* igNorm = itemGroups_.back();
-    Gi::Group* igPath = new Gi::Group;
-    itemGroups_.push_back(igPath);
+    Gi::Group* igCurve = new Gi::Group;
+    itemGroups_.push_back(igCurve);
 
     int i = 0;
 
@@ -146,7 +146,7 @@ void File::createGi() {
         if(layer->graphicObjects_.size()) {
             if(i++) {
                 itemGroups_.push_back(igNorm = new Gi::Group);
-                itemGroups_.push_back(igPath = new Gi::Group);
+                itemGroups_.push_back(igCurve = new Gi::Group);
             }
 
             Clipper clipper; // Clipper
@@ -156,36 +156,36 @@ void File::createGi() {
                     clipper.AddSubject(go.fill);
 
                 if(go.path.size() > 1) {
-                    auto gItem = new Gi::DataPath{go.path, this};
+                    auto gItem = new Gi::DataCurve{go.path, this};
                     if(go.entity()) {
                         //                        gItem->setToolTip(QString("Line %1\n%2")
                         //                                              .arg(go.entity()->data[0].line())
                         //                                              .arg(go.entity()->name()));
                         gItem->setToolTip(go.entity()->name());
                     }
-                    gItem->setPenColorPtr(&layer->colorPath_);
-                    igPath->push_back(gItem);
+                    gItem->setPenColorPtr(&layer->colorCurve_);
+                    igCurve->push_back(gItem);
                 }
             }
 
             if(empty) {
                 clipper.Execute(ClipType::Union, FillRule::NonZero, mergedCurves_);
                 layer->groupedCurves_ = std::move(groupedCurves());
-                for(auto& paths: layer->groupedCurves_)
-                    CleanPaths(paths, uScale * 0.0005);
+                for(auto& curves: layer->groupedCurves_)
+                    CleanCurves(curves, uScale * 0.0005);
                 mergedCurves_.clear();
             }
 
-            for(Paths& paths: layer->groupedCurves_) {
-                auto gItem = new Gi::DataFill{paths, this};
+            for(Curves& curves: layer->groupedCurves_) {
+                auto gItem = new Gi::DataFill{curves, this};
                 gItem->setColorPtr(&layer->colorNorm_);
                 igNorm->push_back(gItem);
             }
 
             igNorm->shrink_to_fit();
-            igPath->shrink_to_fit();
+            igCurve->shrink_to_fit();
             layer->itemGroupNorm = igNorm;
-            layer->itemGroupPath = igPath;
+            layer->itemGroupCurve = igCurve;
 
             if(layer->itemsType_ == ItemsType::Null) {
                 layer->setItemsType(ItemsType::Both);
@@ -262,7 +262,7 @@ std::vector<GraphicObject> File::getDataForGC(std::span<Criteria> criterias, GCT
     //         for (int ctr {}; auto&& [name, layer] : dxfFile->layers()) {
     //             for (auto&& go : layer->graphicObjects())
     //                 if (auto circle = (const Circle*)go.entity(); go.entity()->type() == Entity::CIRCLE)
-    //                     retData[{ctr, circle->radius * 2, false, name + ": CIRCLE"}].posOrPath.emplace_back(t.map(circle->centerPoint));
+    //                     retData[{ctr, circle->radius * 2, false, name + ": CIRCLE"}].posOrCurve.emplace_back(t.map(circle->centerPoint));
     //             ctr++;
     //         }
     //         return retData;
@@ -308,6 +308,6 @@ void File::read(QDataStream& stream) {
     stream >> entities_;
 }
 
-Paths File::merge() const { return mergedCurves_; }
+Curves File::merge() const { return mergedCurves_; }
 
 } // namespace Dxf

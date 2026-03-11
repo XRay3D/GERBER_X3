@@ -363,7 +363,7 @@ void GraphicsView::drawRuller(QPainter* painter, const QRectF& rect_) const {
     painter->setBrush(QColor(127, 127, 127, 100));
     painter->drawRect(rect);
 #endif
-    auto drawCross = [&crossLength, painter](QPointF pt) {// draw cross
+    auto drawCross = [&crossLength, painter](QPointF pt) { // draw cross
         painter->drawLine(QLineF{
             {pt.x(), pt.y() - crossLength},
             {pt.x(), pt.y() + crossLength}
@@ -462,14 +462,15 @@ void GraphicsView::GiToShapeEvent(QMouseEvent* event, QGraphicsItem* item) {
         double distance = 0;
         center = item->boundingRect().center();
 
-        for(const auto& paths: ditem->getPaths()) {
-            for(const auto& path: paths) {
-                QPointF point{path.X * dScale, path.Y * dScale};
+        for(const auto& curves: ditem->getCurves().m_curves) {
+            for(const auto& curve: curves.m_vertices) {
+                Point point = curve.m_p;
                 distance = std::max(distance,
-                    std::sqrt(std::pow(point.x() - center.x(), 2)
-                        + std::pow(point.y() - center.y(), 2)));
-                maxX = std::max(maxX, point.x());
-                maxY = std::max(maxY, point.y());
+                    std::sqrt(
+                        std::pow(point.x - center.x(), 2)
+                        + std::pow(point.y - center.y(), 2)));
+                maxX = std::max(maxX, point.x);
+                maxY = std::max(maxY, point.y);
             }
         }
 
@@ -513,8 +514,13 @@ void GraphicsView::dragMoveEvent(QDragMoveEvent* event) {
 void GraphicsView::dropEvent(QDropEvent* event) {
     qDebug(__FUNCTION__);
     auto mimeData{event->mimeData()};
-    for(QUrl& var: mimeData->urls())
-        emit fileDroped(var.path().remove(0, 1));
+    for(QUrl& var: mimeData->urls()) {
+        emit fileDroped(var.path()
+#ifdef Q_OS_WIN
+                .remove(0, 1)
+#endif
+        );
+    }
 
     if(mimeData->hasFormat(Ruler::MimeType) && event->source() != this)
         scene()->addItem(new Gi::Guide{
@@ -614,7 +620,7 @@ void GraphicsView::mousePressEvent(QMouseEvent* event) {
 
         if(auto item{scene()->itemAt(mapToScene(event->position().toPoint()), transform())};
             0 && item
-            && item->type() == QGraphicsPixmapItem::Type) {// NOTE  возможно DD для направляющих не сделаю.
+            && item->type() == QGraphicsPixmapItem::Type) { // NOTE  возможно DD для направляющих не сделаю.
             QMimeData* mimeData = new QMimeData;
             mimeData->setText(Ruler::MimeType);
             mimeData->setData(Ruler::MimeType,
@@ -629,7 +635,7 @@ void GraphicsView::mousePressEvent(QMouseEvent* event) {
             drag->setPixmap(pixmapIcon);
             drag->setHotSpot(pixmapIcon.rect().center());
             Qt::DropAction dropAction = drag->exec(); // Qt::CopyAction | Qt::MoveAction, Qt::CopyAction);
-            if(dropAction == Qt::MoveAction) {}
+            if(dropAction == Qt::MoveAction) { }
         }
     }
 }
@@ -756,7 +762,7 @@ void GraphicsView::drawForeground(QPainter* painter, const QRectF& rect) {
         painter->drawLines(lines[i].data(), lines[i].size());
     }
 
-    {// draw mouse cross
+    { // draw mouse cross
         const double k = 100 /*px*/ / getScale();
         painter->setPen({Qt::red, penWidth});
         QLineF lines[2]{
@@ -829,11 +835,11 @@ void GraphicsView::drawForeground(QPainter* painter, const QRectF& rect) {
         vec.clear();
     double tmp{};
     for(auto [x, colorIndex]: gridLinesX) {
-        tmp = x * dScale;
+        tmp = x;
         lines[colorIndex].emplace_back(tmp, rect.top(), tmp, rect.bottom());
     }
     for(auto [y, colorIndex]: gridLinesY) {
-        tmp = y * dScale;
+        tmp = y;
         lines[colorIndex].emplace_back(rect.left(), tmp, rect.right(), tmp);
     }
     const double penWidth = 1.0 / getScale();

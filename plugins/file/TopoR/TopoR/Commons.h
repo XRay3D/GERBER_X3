@@ -2,10 +2,10 @@
 
 #include "Enums.h"
 #include "xmlserializertypes.h"
-#include <QPainterPath>
+#include <QPainterCurve>
 
 class QGraphicsItem;
-class QPainterPath;
+class QPainterCurve;
 
 /* Мною, Константином aka KilkennyCat, 05 июля 2020 года создано сиё
  * на основе "Описание формата TopoR PCB версия 1.2.0 Апрель 2017 г.".
@@ -188,9 +188,9 @@ struct IBaseFigure {};
 struct SegmentLine /*: IBaseSegment */ {
     // Конечная точка линии, дуги.
     End end;
-    void drawTo(QPainterPath& path) const;
-    QPainterPath toPPath() const;
-    operator QPainterPath() const { return toPPath(); }
+    void drawTo(QPainterCurve& path) const;
+    QPainterCurve toPCurve() const;
+    operator QPainterCurve() const { return toPCurve(); }
 };
 
 // Описание дугообразного сегмента контура.
@@ -200,9 +200,9 @@ struct SegmentArcCCW /*: SegmentLine */ {
     End end;
     // Центр круга (окружности), овала.
     Center center;
-    void drawTo(QPainterPath& path) const;
-    QPainterPath toPPath() const;
-    operator QPainterPath() const { return toPPath(); }
+    void drawTo(QPainterCurve& path) const;
+    QPainterCurve toPCurve() const;
+    operator QPainterCurve() const { return toPCurve(); }
 };
 
 // Описание дугообразного сегмента контура.
@@ -212,9 +212,9 @@ struct SegmentArcCW /*: SegmentArcCCW */ {
     End end;
     // Центр круга (окружности), овала. SegmentArcCCW
     Center center;
-    void drawTo(QPainterPath& path) const;
-    QPainterPath toPPath() const;
-    operator QPainterPath() const { return toPPath(); }
+    void drawTo(QPainterCurve& path) const;
+    QPainterCurve toPCurve() const;
+    operator QPainterCurve() const { return toPCurve(); }
 };
 
 // Описание дугообразного сегмента контура.
@@ -224,9 +224,9 @@ struct SegmentArcByAngle /*: SegmentLine */ {
     End end;
     // Задаёт угол в градусах c точностью до тысячных долей.
     Xml::Attr<double> angle;
-    void drawTo(QPainterPath& path) const;
-    QPainterPath toPPath() const;
-    operator QPainterPath() const { return toPPath(); }
+    void drawTo(QPainterCurve& path) const;
+    QPainterCurve toPCurve() const;
+    operator QPainterCurve() const { return toPCurve(); }
 };
 
 // Описание дугообразного сегмента контура.
@@ -236,9 +236,9 @@ struct SegmentArcByMiddle /*: SegmentLine */ {
     End end;
     // Конечная точка линии, дуги.
     Middle middle;
-    void drawTo(QPainterPath& path) const;
-    QPainterPath toPPath() const;
-    operator QPainterPath() const { return toPPath(); }
+    void drawTo(QPainterCurve& path) const;
+    QPainterCurve toPCurve() const;
+    operator QPainterCurve() const { return toPCurve(); }
 };
 
 } // namespace Segments
@@ -257,9 +257,9 @@ struct ArcCCW /*: IBaseFigure */ {
     Start start;
     // Конечная точка линии, дуги.
     End end;
-    void drawTo(QPainterPath& path) const;
-    QPainterPath toPPath() const;
-    operator QPainterPath() const { return toPPath(); }
+    void drawTo(QPainterCurve& path) const;
+    QPainterCurve toPCurve() const;
+    operator QPainterCurve() const { return toPCurve(); }
 };
 
 // Дуга, заданная центром. Обход по часовой стрелке.
@@ -270,9 +270,9 @@ struct ArcCW /*: ArcCCW */ {
     Start start;
     // Конечная точка линии, дуги. ArcCCW
     End end;
-    void drawTo(QPainterPath& path) const;
-    QPainterPath toPPath() const;
-    operator QPainterPath() const { return toPPath(); }
+    void drawTo(QPainterCurve& path) const;
+    QPainterCurve toPCurve() const;
+    operator QPainterCurve() const { return toPCurve(); }
 };
 
 // Дуга, заданная углом. Отрицательный угол означает обход по часовой стрелке.
@@ -283,9 +283,9 @@ struct ArcByAngle /*: IBaseFigure */ {
     Start start;
     // Конечная точка линии, дуги.
     End end;
-    void drawTo(QPainterPath& path) const;
-    QPainterPath toPPath() const;
-    operator QPainterPath() const { return toPPath(); }
+    void drawTo(QPainterCurve& path) const;
+    QPainterCurve toPCurve() const;
+    operator QPainterCurve() const { return toPCurve(); }
 };
 
 // Дуга, заданная тремя точками: начало, середина и конец.
@@ -296,9 +296,9 @@ struct ArcByMiddle /*: IBaseFigure */ {
     Middle middle;
     // Конечная точка линии, дуги.
     End end;
-    void drawTo(QPainterPath& path) const;
-    QPainterPath toPPath() const;
-    operator QPainterPath() const { return toPPath(); }
+    void drawTo(QPainterCurve& path) const;
+    QPainterCurve toPCurve() const;
+    operator QPainterCurve() const { return toPCurve(); }
 };
 
 // Описание окружности (незалитого круга).
@@ -307,18 +307,18 @@ struct Circle /*: IBaseFigure */ {
     Xml::Attr<double> diameter;
     // Центр круга (окружности), овала.
     Center center;
-    void drawTo(QPainterPath& path) const;
-    QPainterPath toPPath() const;
-    operator QPainterPath() const { return toPPath(); }
+    void drawTo(QPainterCurve& path) const;
+    QPainterCurve toPCurve() const;
+    operator QPainterCurve() const { return toPCurve(); }
 };
 
 // Описание линии.
 struct Line /*: IBaseFigure */ {
     // Массив координат точек, вершин.
     Xml::Array<Dot> Dots;
-    void drawTo(QPainterPath& path) const;
-    QPainterPath toPPath() const;
-    operator QPainterPath() const { return toPPath(); }
+    void drawTo(QPainterCurve& path) const;
+    QPainterCurve toPCurve() const;
+    operator QPainterCurve() const { return toPCurve(); }
 };
 
 using Segments = Xml::Array<Xml::Variant<SegmentArcByAngle, SegmentArcByMiddle, SegmentArcCCW, SegmentArcCW, SegmentLine>>;
@@ -329,9 +329,9 @@ struct Polyline /*: IBaseFigure */ {
     Start start;
     // Сегменты.
     Segments segments;
-    void drawTo(QPainterPath& path) const;
-    QPainterPath toPPath() const;
-    operator QPainterPath() const { return toPPath(); }
+    void drawTo(QPainterCurve& path) const;
+    QPainterCurve toPCurve() const;
+    operator QPainterCurve() const { return toPCurve(); }
 };
 
 // Описание незалитого контура.
@@ -340,17 +340,17 @@ struct Contour /*: Polyline */ {
     Start start;
     // Сегменты.
     Segments segments;
-    void drawTo(QPainterPath& path) const;
-    QPainterPath toPPath() const;
-    operator QPainterPath() const { return toPPath(); }
+    void drawTo(QPainterCurve& path) const;
+    QPainterCurve toPCurve() const;
+    operator QPainterCurve() const { return toPCurve(); }
 };
 
 // Описание незалитого прямоугольника. Указываются верхняя левая и правая нижняя вершины
 struct Rect /*: Line */ {
     Xml::Array<Dot> Dots;
-    void drawTo(QPainterPath& path) const;
-    QPainterPath toPPath() const;
-    operator QPainterPath() const { return toPPath(); }
+    void drawTo(QPainterCurve& path) const;
+    QPainterCurve toPCurve() const;
+    operator QPainterCurve() const { return toPCurve(); }
 };
 
 // Описание залитого контура.
@@ -359,35 +359,35 @@ struct FilledContour /*: Polyline */ {
     Start start;
     // Сегменты.
     Segments segments;
-    void drawTo(QPainterPath& path) const;
-    QPainterPath toPPath() const;
-    operator QPainterPath() const { return toPPath(); }
+    void drawTo(QPainterCurve& path) const;
+    QPainterCurve toPCurve() const;
+    operator QPainterCurve() const { return toPCurve(); }
 };
 
 // Описание круга.// TODO: требует уточнения
 struct FilledCircle /*: Circle */ {
     Xml::Attr<double> diameter;
     Center center;
-    void drawTo(QPainterPath& path) const;
-    QPainterPath toPPath() const;
-    operator QPainterPath() const { return toPPath(); }
+    void drawTo(QPainterCurve& path) const;
+    QPainterCurve toPCurve() const;
+    operator QPainterCurve() const { return toPCurve(); }
 };
 
 // Описание залитого прямоугольника.
 struct FilledRect /*: Rect */ {
     Xml::Array<Dot> Dots;
-    void drawTo(QPainterPath& path) const;
-    QPainterPath toPPath() const;
-    operator QPainterPath() const { return toPPath(); }
+    void drawTo(QPainterCurve& path) const;
+    QPainterCurve toPCurve() const;
+    operator QPainterCurve() const { return toPCurve(); }
 };
 
 // Описание многоугольника.
 struct Polygon /*: Line */ {
     // Тег поддерживается, но является устаревшим.Следует использовать тег FilledContour.
     Xml::Array<Dot> Dots;
-    /*[[deprecated("Следует использовать тег FilledContour")]]*/ void drawTo(QPainterPath& path) const;
-    QPainterPath toPPath() const;
-    operator QPainterPath() const { return toPPath(); }
+    /*[[deprecated("Следует использовать тег FilledContour")]]*/ void drawTo(QPainterCurve& path) const;
+    QPainterCurve toPCurve() const;
+    operator QPainterCurve() const { return toPCurve(); }
 };
 
 // Описание дугообразного сегмента проводника (дуга по часовой стрелке).
@@ -399,9 +399,9 @@ struct TrackArcCW /*: IBaseFigure */ {
     End end;
     // Ссылка на змейку. Строка должна содержать идентификатор описанной змейки Serpent.
     Xml::Attr<QString> serpRef;
-    void drawTo(QPainterPath& path) const;
-    QPainterPath toPPath() const;
-    operator QPainterPath() const { return toPPath(); }
+    void drawTo(QPainterCurve& path) const;
+    QPainterCurve toPCurve() const;
+    operator QPainterCurve() const { return toPCurve(); }
 };
 
 // Описание дугообразного сегмента проводника (дуга против часовой стрелки).
@@ -412,9 +412,9 @@ struct TrackArc {
     // TrackArcCW
     End end;
     Xml::Attr<QString> serpRef;
-    void drawTo(QPainterPath& path) const;
-    QPainterPath toPPath() const;
-    operator QPainterPath() const { return toPPath(); }
+    void drawTo(QPainterCurve& path) const;
+    QPainterCurve toPCurve() const;
+    operator QPainterCurve() const { return toPCurve(); }
 };
 
 // Описание прямолинейного сегмента проводника.
@@ -424,9 +424,9 @@ struct TrackLine /*: IBaseFigure */ {
     End end;
     // Ссылка на змейку. Строка должна содержать идентификатор описанной змейки Serpent.
     Xml::Attr<QString> serpRef;
-    void drawTo(QPainterPath& path) const;
-    QPainterPath toPPath() const;
-    operator QPainterPath() const { return toPPath(); }
+    void drawTo(QPainterCurve& path) const;
+    QPainterCurve toPCurve() const;
+    operator QPainterCurve() const { return toPCurve(); }
 };
 
 } // namespace Figures

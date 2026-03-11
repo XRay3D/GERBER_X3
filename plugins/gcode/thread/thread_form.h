@@ -73,7 +73,7 @@ protected:
     void resizeEvent(QResizeEvent* event) override;
     void showEvent(QShowEvent* event) override;
     // FormsUtil interface
-    void computePaths() override;
+    void computeCurves() override;
     void updateName() override;
 
 public:
@@ -221,7 +221,7 @@ public:
 
             void readSettings(MySettings& settings) override {
                 // settings.sort = settings.getValue(cbxThreadSort, settings.sort);
-                QFile file{App::settingsPath() + "/threads.json"};
+                QFile file{App::settingsCurve() + "/threads.json"};
                 if(file.open(QFile::ReadOnly | QFile::Text)) {
                     auto array = QJsonDocument::fromJson(file.readAll()).array();
                     Settings::threads.clear();
@@ -242,7 +242,7 @@ public:
                     };
             }
             void writeSettings(MySettings& settings) override {
-                QFile file{App::settingsPath() + "/threads.json"};
+                QFile file{App::settingsCurve() + "/threads.json"};
                 if(file.open(QFile::WriteOnly | QFile::Text)) {
                     QJsonArray arr;
                     for(auto& thread: Settings::threads)

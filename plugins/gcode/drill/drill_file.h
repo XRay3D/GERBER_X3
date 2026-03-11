@@ -20,8 +20,8 @@ constexpr auto DRILLING = md5::hash32("Drilling");
 class File final : public GCode::File {
 public:
     using GCode::File::File;
-    explicit File(GCode::Params&& gcp, Pathss&& toolPathss)
-        : GCode::File(std::move(gcp), std::move(toolPathss), {}) {
+    explicit File(GCode::Params&& gcp, Curvess&& toolCurvess)
+        : GCode::File(std::move(gcp), std::move(toolCurvess), {}) {
         if(gcp_.tools.front().diameter()) {
             initSave();
             addInfo();

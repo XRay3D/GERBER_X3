@@ -1,7 +1,7 @@
 #include "Connectivity.h"
 
-#include <QGraphicsPathItem>
-#include <QPainterPath>
+#include <QGraphicsCurveItem>
+#include <QPainterCurve>
 #include <QPen>
 
 #if CONNECTIVITY
@@ -9,7 +9,7 @@
 namespace TopoR {
 
 QGraphicsItem* Connectivity::Wire::Subwire::graphicsItem(const QColor& color) const {
-    QPainterPath path;
+    QPainterCurve path;
     auto arc = [&path, this](ArcDir dir, const QPointF& center, const QPointF& stop) {
         const auto start = path.currentPosition();
         // double radius = sqrt(pow((center.x() - p1.x()), 2) + pow((center.y() - p1.y()), 2));
@@ -27,12 +27,12 @@ QGraphicsItem* Connectivity::Wire::Subwire::graphicsItem(const QColor& color) co
         // path.arcTo(
         //     -radius + center.x(), -radius + center.y(), radius * 2, radius * 2,
         //     start, angle);
-        // QPainterPath path_;
+        // QPainterCurve path_;
         // path_.moveTo(path.currentPosition());
         // path_.arcTo(
         //     -radius + center.x(), -radius + center.y(), radius * 2, radius * 2,
         //     start, angle);
-        // auto item = new QGraphicsPathItem{path_};
+        // auto item = new QGraphicsCurveItem{path_};
         // // auto item = new QGraphicsEllipseItem{-r + center.x, -r + center.y, r * 2, r * 2};
         // item->setPen({Qt::green, 0.0});
         // item->setZValue(100000);
@@ -60,12 +60,12 @@ QGraphicsItem* Connectivity::Wire::Subwire::graphicsItem(const QColor& color) co
             a1, aSpan);
 
 #if 0 // debug
-                    QPainterPath path_;
+                    QPainterCurve path_;
                     path_.moveTo(p1);
                     path_.arcTo(
                         -radius + center.x(), -radius + center.y(), radius * 2, radius * 2,
                         a1, a);
-                    auto item = new QGraphicsPathItem{path_};
+                    auto item = new QGraphicsCurveItem{path_};
                     // auto item = new QGraphicsEllipseItem{-r + center.x, -r + center.y, r * 2, r * 2};
                     item->setPen({Qt::magenta, 0.0});
                     item->setZValue(100000);
@@ -81,7 +81,7 @@ QGraphicsItem* Connectivity::Wire::Subwire::graphicsItem(const QColor& color) co
             [&path](const TrackLine& track) { path.lineTo(track.end); },
             [&arc](const TrackArc& track) { arc(CCW, track.center, track.end); },
             [&arc](const TrackArcCW& track) { arc(CW, track.center, track.end); });
-    auto item = new QGraphicsPathItem{path};
+    auto item = new QGraphicsCurveItem{path};
     item->setPen({color, width, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin});
     return item;
 }

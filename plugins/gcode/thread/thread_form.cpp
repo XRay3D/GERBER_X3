@@ -241,7 +241,7 @@ Form::~Form() {
     delete ui;
 }
 
-void Form::computePaths() {
+void Form::computeCurves() {
     //    usedItems_.clear();
     //    const auto tool {ui->toolHolder->tool()};
     //    if (!tool.isValid()) {
@@ -249,22 +249,22 @@ void Form::computePaths() {
     //        return;
     //    }
 
-    //    Paths wPaths;
-    //    Paths wRawPaths;
+    //    Curves wCurves;
+    //    Curves wRawCurves;
     //    AbstractFile const* file = nullptr;
     //    bool skip {true};
 
     //    for (auto* gi : App::grView().selectedItems<Gi::Item>()) {
     //        switch (gi->type()) {
     //        case Gi::Type::DataSolid:
-    //            wPaths.append(gi->paths());
+    //            wCurves.append(gi->curves());
     //            break;
-    //        case Gi::Type::DataPath: {
-    //            auto paths = gi->paths();
-    //            if (paths.front() == paths.back())
-    //                wPaths.append(paths);
+    //        case Gi::Type::DataCurve: {
+    //            auto curves = gi->curves();
+    //            if (curves.front() == curves.back())
+    //                wCurves.append(curves);
     //            else
-    //                wRawPaths.append(paths);
+    //                wRawCurves.append(curves);
     //        } break;
     //            //            if (!file) {
     //            //                file = gi->file();
@@ -276,19 +276,19 @@ void Form::computePaths() {
     //            //                }
     //            //            }
     //            //            if (gi->type() == Gi::Type::DataSolid)
-    //            //                wPaths.append(gi->paths());
+    //            //                wCurves.append(gi->curves());
     //            //            else
-    //            //                wRawPaths.append(gi->paths());
+    //            //                wRawCurves.append(gi->curves());
     //            //            break;
     //        case Gi::Type::ShCircle:
     //        case Gi::Type::ShRectangle:
     //        case Gi::Type::ShText:
     //        case Gi::Type::Drill:
-    //            wPaths.append(gi->paths());
+    //            wCurves.append(gi->curves());
     //            break;
     //        case Gi::Type::ShPolyLine:
     //        case Gi::Type::ShCirArc:
-    //            wRawPaths.append(gi->paths());
+    //            wRawCurves.append(gi->curves());
     //            break;
     //        default:
     //            break;
@@ -296,7 +296,7 @@ void Form::computePaths() {
     //        addUsedGi(gi);
     //    }
 
-    //    if (wRawPaths.empty() && wPaths.empty()) {
+    //    if (wRawCurves.empty() && wCurves.empty()) {
     //        QMessageBox::warning(this, tr("Warning"), tr("No selected items for working..."));
     //        return;
     //    }
@@ -312,7 +312,7 @@ void Form::computePaths() {
     //    // NOTE reserve   gcp_.params[Creator::BridgeValue2] = ui->dsbxBridgeValue->value();
 
     //    if (side == GCode::On)
-    //        gcp->params[Creator::TrimmingOpenPaths] = ui->cbxTrimming->isChecked();
+    //        gcp->params[Creator::TrimmingOpenCurves] = ui->cbxTrimming->isChecked();
     //    else
     //        gcp->params[Creator::TrimmingCorners] = ui->cbxTrimming->isChecked();
 
@@ -328,8 +328,8 @@ void Form::computePaths() {
     //        gcp->params[Creator::BridgeLen] = ui->dsbxBridgeLenght->value();
     //    }
 
-    //    gcp->closedPaths = std::move(wPaths);
-    //    gcp->openPaths = std::move(wRawPaths);
+    //    gcp->closedCurves = std::move(wCurves);
+    //    gcp->openCurves = std::move(wRawCurves);
     //    fileCount = 1;
     //    emit createToolpath(gcp);
 }

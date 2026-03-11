@@ -7,14 +7,14 @@
 
 namespace TopoR {
 
-LocalLibrary::PadCircle::operator QPainterPath() const {
-    QPainterPath path;
+LocalLibrary::PadCircle::operator QPainterCurve() const {
+    QPainterCurve path;
     path.addEllipse(QPointF{}, diameter * 0.5, diameter * 0.5);
     return path;
 }
 
-LocalLibrary::PadOval::operator QPainterPath() const {
-    QPainterPath path;
+LocalLibrary::PadOval::operator QPainterCurve() const {
+    QPainterCurve path;
 
     const QLineF line{stretch.toPoint() * -0.5, stretch.toPoint() * +0.5};
     const auto angle = line.angle();
@@ -31,8 +31,8 @@ LocalLibrary::PadOval::operator QPainterPath() const {
     return path;
 }
 
-LocalLibrary::PadRect::operator QPainterPath() const {// FIXME addRoundedRect
-    QPainterPath path;
+LocalLibrary::PadRect::operator QPainterCurve() const {// FIXME addRoundedRect
+    QPainterCurve path;
     const QRectF rect{-width * .5, -height * .5, width, height};
     if(handlingValue) {
         if(handlingValue > 0 && custom == Bool::off && handling == Handling::Rounding) {
@@ -102,8 +102,8 @@ LocalLibrary::PadPoly::operator QPolygonF() const {
     return poly;
 }
 
-LocalLibrary::PadPoly::operator QPainterPath() const {
-    QPainterPath path;
+LocalLibrary::PadPoly::operator QPainterCurve() const {
+    QPainterCurve path;
     // path.moveTo(Dots.front());
     path.addPolygon(*this);
     return path;
@@ -143,7 +143,7 @@ QGraphicsItem* LocalLibrary::Footprint::graphicsItem(const TopoR_PCB_File& file)
     for(auto&& pad: Pads) {
         if(auto padstack = file.localLibrary.getPadstack(pad.padstackRef.name); padstack)
             for(int hue{}; auto&& padShape: padstack->Pads) {
-                if(auto item = padShape.visit([](auto&& pad) { return new QGraphicsPathItem{pad}; }); item) {
+                if(auto item = padShape.visit([](auto&& pad) { return new QGraphicsCurveItem{pad}; }); item) {
                     int color = 240 / padstack->Pads.size() * hue++;
                     item->setPen({QColor::fromHsv(color, 255, 255),
                         0.0});

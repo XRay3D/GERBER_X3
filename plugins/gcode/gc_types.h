@@ -232,15 +232,15 @@ public:
     void setSide(SideOfMilling val) { params[Side] = val; }
     void setConvent(bool val) { params[Convent] = val; }
 
-    Paths closedPaths;
-    Paths openPaths;
-    Pathss supportPathss;
+    Curves closedCurves;
+    Curves openCurves;
+    Curvess supportCurvess;
 
-    //    void addPaths(Paths& val) { paths.append(val); }
-    //    void addPaths(Paths&& val) { paths.append(std::move(val)); }
-    //    void addRawPaths(Paths& val) { rawPaths.append(val); }
-    //    void addRawPaths(Paths&& val) { rawPaths.append(std::move(val)); }
-    //    void addSupportPaths(Pathss val) { supportPaths = val; }
+    //    void addCurves(Curves& val) { curves.append(val); }
+    //    void addCurves(Curves&& val) { curves.append(std::move(val)); }
+    //    void addRawCurves(Curves& val) { rawCurves.append(val); }
+    //    void addRawCurves(Curves&& val) { rawCurves.append(std::move(val)); }
+    //    void addSupportCurves(Curvess val) { supportCurves = val; }
 };
 
 class Settings {

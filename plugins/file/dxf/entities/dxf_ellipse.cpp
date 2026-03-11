@@ -38,7 +38,7 @@ Ellipse::Ellipse(SectionParser* sp)
 //         //            }
 //         //        }
 //     } else {
-//         QPainterPath path;
+//         QPainterCurve path;
 //         QLineF line(CenterPoint, EndpointOfMajorAxis);
 //         const double angle = line.angle();
 //         const double length = line.length() / 2;
@@ -57,13 +57,13 @@ Ellipse::Ellipse(SectionParser* sp)
 //        }
 //        QPointF rad(length, length * ratioOfMinorAxisToMajorAxis);
 //        path.arcTo(QRectF(-rad, +rad), -qRadiansToDegrees(startParameter), -aspan);
-//        //        auto item(new QGraphicsPathItem{path});
+//        //        auto item(new QGraphicsCurveItem{path});
 //        //        item->setPen(QPen(color(), 0.0));
 //        //        item->setBrush(Qt::NoBrush);
 //        //        item->setRotation(angle);
 //        //        item->setPos(CenterPoint);
 //        //        path.arcTo(QRectF(CenterPoint - rad, CenterPoint + rad), -qRadiansToDegrees(startParameter), -aspan);
-//        //        attachToLayer(scene->addPath(path, QPen(color(), 0.0), Qt::NoBrush));
+//        //        attachToLayer(scene->addCurve(path, QPen(color(), 0.0), Qt::NoBrush));
 //        //        scene->addItem(item);
 //        //        attachToLayer(item);
 //        auto item = scene->addEllipse(QRectF(-rad, +rad), QPen(color(), 0.0), Qt::NoBrush);

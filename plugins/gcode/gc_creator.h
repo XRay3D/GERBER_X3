@@ -27,15 +27,17 @@ namespace rviews = r::views;
 // class Error;
 // }
 
-void dbgPaths(Paths ps, const QString& fileName, QColor color = Qt::red, bool closed = false, const Tool& tool = {0.});
-void dbgPaths(Curves cs, const QString& fileName, QColor color = Qt::red, bool closed = false, const Tool& tool = {0.});
+void dbgCurves(Curves cs, const QString& fileName, QColor color = Qt::red, bool closed = false, const Tool& tool = {0.});
 
-inline void dbgPaths(Pathss pss, const QString& fileName, QColor color = Qt::red, bool closed = false, const Tool& tool = {0.}) {
+inline void dbgCurves(Curvess pss, const QString& fileName, QColor color = Qt::red, bool closed = false, const Tool& tool = {0.}) {
     if(pss.empty())
         return;
-    for(auto&& paths: pss | v::drop(1))
-        pss.front().insert(pss.front().end(), paths.begin(), paths.end());
-    dbgPaths(pss.front(), fileName, color, closed, tool);
+    for(auto&& curves: pss | v::drop(1))
+        pss.front().m_curves.insert(
+            pss.front().m_curves.end(),
+            curves.m_curves.begin(),
+            curves.m_curves.end());
+    dbgCurves(pss.front(), fileName, color, closed, tool);
 }
 
 namespace GCode {
@@ -48,17 +50,17 @@ class Creator : public QObject, public ProgressCancel {
 public:
     Creator();
     void reset();
-    //    Creator(const Paths& workingPaths, const bool convent, SideOfMilling side);
+    //    Creator(const Curves& workingCurves, const bool convent, SideOfMilling side);
     ~Creator() override;
 
     File* file() const;
 
     std::pair<int, int> getProgress();
-
-    Pathss& groupedCurves(Grouping group, /*cPoint::Type*/ int32_t offset = uScale, bool skipFrame = {});
+#if 0 // FIXME
+    Curvess& groupedCurves(Grouping group, /*Point::Type*/ int32_t offset = uScale, bool skipFrame = {});
     void grouping(Grouping group, PolyTree& node);
-
-    Path boundOfPaths(const Paths& paths, /*cPoint::Type*/ int32_t k) const;
+#endif
+    Curve boundOfCurves(const Curves& curves, /*Point::Type*/ int32_t k) const;
 
     void createGc(Params* gcp);
 
@@ -75,7 +77,7 @@ public:
     bool checkMillingFl{};
 
 private:
-    void addRawPaths(Paths&& paths);
+    void addRawCurves(Curves&& curves);
 
     Params getGcp() const;
     void setGcp(const Params& gcp_);
@@ -88,17 +90,17 @@ signals:
 protected:
     bool checkMilling(SideOfMilling side);
 
-    void stacking(Paths& paths);
+    void stacking(Curves& curves);
 
     /////////////////////////////////////////////////
     /// \brief склеивает пути при совпадении конечных точек
-    /// \param paths - пути
+    /// \param curves - пути
     /// \param maxDist - максимальное расстояние между конечными точками
-    // void mergePaths(Paths& paths, const double maxDist = 0.0);
-
+    // void mergeCurves(Curves& curves, const double maxDist = 0.0);
+#if 0 // FIXME
     void markPolyTreeDByNesting(PolyTree& polynode);
     void sortPolyTreeByNesting(PolyTree& polynode);
-
+#endif
     std::unordered_map<void*, int> nesting;
 
     virtual void create() { }             /* = 0; */
@@ -111,16 +113,16 @@ protected:
     //    static inline int //PROG progressVal_;
 
     File* file_ = nullptr;
-    Paths closedSrcPaths;
-    Paths openSrcPaths;
-    Paths returnPs;
-    Pathss returnPss;
-    Pathss supportPss;
-    Pathss groupedPss;
+    Curves closedSrcCurves;
+    Curves openSrcCurves;
+    Curves returnPs;
+    Curvess returnPss;
+    Curvess supportPss;
+    Curvess groupedPss;
 
     double toolDiameter{};
     double dOffset{};
-    /*cPoint::Type*/ int32_t stepOver{};
+    /*Point::Type*/ int32_t stepOver{};
     Params gcp_;
 
     void isContinueCalc();

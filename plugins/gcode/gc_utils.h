@@ -35,7 +35,7 @@
 //    void setToolType(int val) { toolType_ = val; }
 
 //    static QString getLastDir();
-//    static void setLastDir(QString dirPath);
+//    static void setLastDir(QString dirCurve);
 
 // private:
 //     double feedRate_ = 0.0;
@@ -63,7 +63,7 @@
 //        Size
 //    };
 
-//    Paths g0path_;
+//    Curves g0path_;
 
 //    static inline QString lastDir;
 //    static inline bool redirected;
@@ -85,11 +85,11 @@
 //        return "G1";
 //    }
 
-//    QStringList savePath(const QPolygonF& path, double spindleSpeed) {
+//    QStringList saveCurve(const QPolygonF& curve, double spindleSpeed) {
 //        QStringList lines;
-//        lines.reserve(path.size());
+//        lines.reserve(curve.size());
 //        bool skip = true;
-//        for (const QPointF& point : path) {
+//        for (const QPointF& point : curve) {
 //            if (skip)
 //                skip = false;
 //            else

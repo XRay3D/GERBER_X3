@@ -10,7 +10,7 @@
  *******************************************************************************/
 #include "dxf_line.h"
 
-#include <QPainterPath>
+#include <QPainterCurve>
 
 namespace Dxf {
 
@@ -81,12 +81,12 @@ DxfGo Line::toGo() const {
         p.append(endPoint);
     }
 
-    Paths paths;
+    Curves curves;
     //    ClipperOffset offset;
-    //    offset.AddPath(p, JoinType::Round, EndType::Round);
-    //    paths = offset.Execute(thickness * uScale);
+    //    offset.AddCurve(p, JoinType::Round, EndType::Round);
+    //    curves = offset.Execute(thickness * uScale);
 
-    DxfGo go{id, ~p, paths}; // FIXME return {id, p, paths};
+    DxfGo go{id, ~p, curves}; // FIXME return {id, p, curves};
     return go;
 }
 

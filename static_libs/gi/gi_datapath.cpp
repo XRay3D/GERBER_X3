@@ -22,38 +22,38 @@
 
 namespace Gi {
 #if 0 // FIXME??
-DataPath::DataPath(const Path& path, AbstractFile* file)
+DataCurve::DataCurve(const Curve& curve, AbstractFile* file)
     : Item{file} {
-    shape_.addPolygon(~path);
+    shape_.addPolygon(~curve);
     updateSelection();
     setAcceptHoverEvents(true);
     setFlag(ItemIsSelectable, true);
     setSelected(false);
 }
 
-DataPath::DataPath(const Paths& paths, AbstractFile* file)
+DataCurve::DataCurve(const Curves& curves, AbstractFile* file)
     : Item{file} {
-    for(auto&& path: paths)
-        shape_.addPolygon(~path);
+    for(auto&& curve: curves)
+        shape_.addPolygon(~curve);
     updateSelection();
     setAcceptHoverEvents(true);
     setFlag(ItemIsSelectable, true);
     setSelected(false);
 }
 #endif
-void DataPath::updateSelection() const {
+void DataCurve::updateSelection() const {
 #if 0 // FIXME
     if(const double scale = scaleFactor(); !qFuzzyCompare(scale_, scale)) {
         scale_ = scale;
         selectionShape_ = {}; // reset QPainterPath
                               // ClipperOffset offset;
-                              // offset.AddPath(Path{~shape_.toSubpathPolygons().front()}, JoinType::Square, EndType::Square);
+                              // offset.AddCurve(Curve{~shape_.toSubpathPolygons().front()}, JoinType::Square, EndType::Square);
                               // auto tmpPpath{offset.Execute(5 * uScale * scale_)};
 
         constexpr auto width{5}; // screen pixels
         auto tmpPpath = Inflate({~shape_.toSubpathPolygons().front()}, width * uScale * scale_, JoinType::Miter, EndType::Square);
-        for(auto&& path: tmpPpath)
-            selectionShape_.addPolygon(~path);
+        for(auto&& curve: tmpPpath)
+            selectionShape_.addPolygon(~curve);
         boundingRect_ = selectionShape_.boundingRect();
     }
 #else
@@ -61,46 +61,46 @@ void DataPath::updateSelection() const {
 #endif
 }
 
-DataPath::DataPath(const Curve& path, AbstractFile* file): Item{file} {
-    shape_ = toPath(path);
+DataCurve::DataCurve(const Curve& curve, AbstractFile* file): Item{file} {
+    shape_ = toPPath(curve);
 
-    // shape_.addPolygon(~path);
+    // shape_.addPolygon(~curve);
     updateSelection();
     setAcceptHoverEvents(true);
     setFlag(ItemIsSelectable, true);
     setSelected(false);
 }
-QPainterPath DataPath::shape() const { return selectionShape_; }
+QPainterPath DataCurve::shape() const { return selectionShape_; }
 
-QVariant DataPath::itemChange(QGraphicsItem::GraphicsItemChange change, const QVariant& value) {
+QVariant DataCurve::itemChange(QGraphicsItem::GraphicsItemChange change, const QVariant& value) {
     if(change == ItemVisibleChange && value.toBool()) {
         updateSelection();
     } else if(change == ItemSelectedChange && App::settings().animSelection()) {
         if(value.toBool()) {
             updateSelection();
-            //  FIXME          timer.connect(&timer, &QTimer::timeout, this, &DataPath::redraw);
+            //  FIXME          timer.connect(&timer, &QTimer::timeout, this, &DataCurve::redraw);
         } else {
-            //   FIXME         timer.disconnect(&timer, &QTimer::timeout, this, &DataPath::redraw);
+            //   FIXME         timer.disconnect(&timer, &QTimer::timeout, this, &DataCurve::redraw);
             update();
         }
     }
     return value;
 }
 
-int DataPath::type() const { return Type::DataPath; }
+int DataCurve::type() const { return Type::DataCurve; }
 
-void DataPath::hoverEnterEvent(QGraphicsSceneHoverEvent* event) {
+void DataCurve::hoverEnterEvent(QGraphicsSceneHoverEvent* event) {
     QGraphicsItem::hoverEnterEvent(event);
     updateSelection();
 }
 
-void DataPath::mouseReleaseEvent(QGraphicsSceneMouseEvent* event) {
+void DataCurve::mouseReleaseEvent(QGraphicsSceneMouseEvent* event) {
     Item::mouseReleaseEvent(event);
 
     // using v::filter;
     // using v::transform;
     // auto constexpr filter = v::filter([](auto* item) {
-    //     return item->type() == int(Type::DataPath);
+    //     return item->type() == int(Type::DataCurve);
     // });
 
     // auto constexpr transform = v::transform([](auto* item) {
@@ -109,24 +109,24 @@ void DataPath::mouseReleaseEvent(QGraphicsSceneMouseEvent* event) {
 
     const auto glue = App::project().glue() /** uScale*/;
 
-    // std::map<void*, Path> set;
+    // std::map<void*, Curve> set;
     std::set<void*> set;
     std::function<void(Item*)> selector = [&](Item* item) {
         const auto& collidingItems = *itemGroup;
         //  auto collidingItems = scene()->collidingItems(item, Qt::/*IntersectsItemBoundingRect*/ IntersectsItemBoundingRect/*IntersectsItemShape*/);
-        auto pathFrom = item->paths().front();
+        auto pathFrom = item->curves().m_curves.front();
         for(auto* item: collidingItems /*| filter | transform*/) {
-            auto pathTo = item->paths().front();
+            auto pathTo = item->curves().m_curves.front();
             // if(/*itemGroup->contains(item) &&*/ !set.contains(item)) {
             if(set.insert(item).second) {
-                // auto [i, _] = set.emplace(item, Path{pathTo.front(), pathTo.back()});
+                // auto [i, _] = set.emplace(item, Curve{pathTo.front(), pathTo.back()});
 #if 0 // FIXME
 
                 const double dists[]{
-                    distTo(pathFrom.back(), pathTo.back()) * dScale,
-                    distTo(pathFrom.back(), pathTo.front()) * dScale,
-                    distTo(pathFrom.front(), pathTo.back()) * dScale,
-                    distTo(pathFrom.front(), pathTo.front()) * dScale,
+                    distTo(pathFrom.back(), pathTo.back()) ,
+                    distTo(pathFrom.back(), pathTo.front()) ,
+                    distTo(pathFrom.front(), pathTo.back()) ,
+                    distTo(pathFrom.front(), pathTo.front()) ,
                 };
 
                 const double min = r::min(dists);
@@ -143,7 +143,7 @@ void DataPath::mouseReleaseEvent(QGraphicsSceneMouseEvent* event) {
         selector(this);
 }
 
-void DataPath::paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* /*widget*/) {
+void DataCurve::paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* /*widget*/) {
     if(pnColorPrt_)
         pen_.setColor(*pnColorPrt_);
     if(colorPtr_)

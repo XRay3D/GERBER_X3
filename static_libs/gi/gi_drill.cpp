@@ -17,10 +17,10 @@
 
 namespace Gi {
 
-Drill::Drill(const Path& path, double diameter, AbstractFile* file, int toolId)
+Drill::Drill(const Curve& curve, double diameter, AbstractFile* file, int toolId)
     : Item{file}
     , diameter_{diameter}
-    , path_{path}
+    , path_{curve}
     , toolId_{toolId} {
     setAcceptHoverEvents(true);
     setFlag(ItemIsSelectable, true);
@@ -47,7 +47,7 @@ void Drill::paint(QPainter* painter, const QStyleOptionGraphicsItem*, QWidget*) 
     painter->strokePath(shape_, pen_);
 }
 
-bool Drill::isSlot() { return path_.size() > 1; }
+bool Drill::isSlot() { return path_.m_vertices.size() > 1; }
 
 void Drill::setDiameter(double diameter) {
     if(diameter_ == diameter)
@@ -58,17 +58,21 @@ void Drill::setDiameter(double diameter) {
     update();
 }
 
-void Drill::update(const Path& path, double diameter) {
+void Drill::update(const Curve& curve, double diameter) {
     diameter_ = diameter;
-    path_ = path;
+    path_ = curve;
     create();
     update();
 }
 
-Paths Drill::paths(int /*alternate*/) const {
-    auto path{shape_.toFillPolygon(QTransform::fromScale(100, 100))};
-    path = QTransform::fromScale(0.01, 0.01).map(path);
-    return {~transform().map(path)};
+Curves Drill::curves(int /*alternate*/) const {
+#if 0 // FIXME
+    auto curve{shape_.toFillPolygon(QTransform::fromScale(100, 100))};
+    curve = QTransform::fromScale(0.01, 0.01).map(curve);
+    return {.m_curves{TransformCurve(curve, transform())}};
+#else
+    return {};
+#endif
 }
 
 void Drill::changeColor() {
@@ -111,21 +115,21 @@ void Drill::create() {
 
     shape_ = QPainterPath{};
 
-    if(!path_.size()) {
+    if(!path_.m_vertices.size()) {
         return;
-    } else if(path_.size() == 1) {
-        //        path_ = CirclePath(double(diameter_ ? diameter_ * uScale : uScale), path_.front());
-        //        ReversePath(path_);
+    } else if(path_.m_vertices.size() == 1) {
+        //        path_ = CircleCurve(double(diameter_ ? diameter_ * uScale : uScale), path_.front());
+        //        ReverseCurve(path_);
         //        path_.push_back(path_.front());
         // shape_.addPolygon(path_);
-        shape_.addEllipse(~path_.front(), diameter_ * 0.5, diameter_ * 0.5);
+        shape_.addEllipse(!path_.m_vertices.front().m_c, diameter_ * 0.5, diameter_ * 0.5);
         //        path_ = shape_.toFillPolygon();
     } else {
         boundingRect_ = shape_.boundingRect();
 #if 0 // FIXME
-        for(auto&& path: Inflate(Paths{path_}, diameter_ * uScale, JoinType::Round, EndType::Round, uScale)) {
-            path.push_back(path.front());
-            shape_.addPolygon(~path);
+        for(auto&& curve: Inflate(Curves{path_}, diameter_ * uScale, JoinType::Round, EndType::Round, uScale)) {
+            curve.push_back(curve.front());
+            shape_.addPolygon(~curve);
         }
 #endif
     }

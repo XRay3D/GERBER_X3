@@ -43,13 +43,13 @@ protected:
 private:
     void createRaster(const Tool& tool, const double depth, const double angle, const int prPass);
     void createRasterAccLaser(const Tool& tool, const double depth, const double angle, const int prPass);
-    void addAcc(Paths& src, const /*cPoint::Type*/ int32_t accDistance);
+    void addAcc(Curves& src, const /*cPoint::Type*/ int32_t accDistance);
 
-    Paths calcScanLines(const Paths& src, const Path& frame);
-    Paths calcFrames(const Paths& src, const Path& frame);
-    Path calcZigzag(const Paths& src);
+    Curves calcScanLines(const Curves& src, const Curve& frame);
+    Curves calcFrames(const Curves& src, const Curve& frame);
+    Curve calcZigzag(const Curves& src);
 
-    Paths merge(const Paths& scanLines, const Paths& frames);
+    Curves merge(const Curves& scanLines, const Curves& frames);
 
     Rect rect;
 };
@@ -58,7 +58,7 @@ class File final : public GCode::File {
 
 public:
     explicit File();
-    explicit File(GCode::Params&& gcp, Pathss&& toolPathss, Paths&& pocketPaths);
+    explicit File(GCode::Params&& gcp, Curvess&& toolCurvess, Curves&& pocketCurves);
     QIcon icon() const override { return QIcon::fromTheme(u"raster-path"_s); }
     uint32_t type() const override { return POCKET_RASTER; }
     void createGi() override;

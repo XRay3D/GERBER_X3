@@ -37,39 +37,39 @@ void Creator::createProfile(const Tool& tool, const double depth) {
         const double dOffset = ((gcp_.side() == GCode::Outer) ? +toolDiameter : -toolDiameter) /** 0.5*/ * uScale;
 
         if(gcp_.side() == GCode::On) {
-            if(gcp_.params[TrimmingOpenPaths].toBool())
-                trimmingOpenPaths(openSrcPaths);
-            returnPs = std::move(closedSrcPaths);
+            if(gcp_.params[TrimmingOpenCurves].toBool())
+                trimmingOpenCurves(openSrcCurves);
+            returnPs = std::move(closedSrcCurves);
         } else {
-            if(closedSrcPaths.size()) {
+            if(closedSrcCurves.size()) {
                 // ClipperOffset offset;
-                // for(Paths& paths: groupedCurves(GCode::Grouping::Copper))
-                //     offset.AddPaths(paths, JT::Round, ET::Polygon);
+                // for(Curves& curves: groupedCurves(GCode::Grouping::Copper))
+                //     offset.AddCurves(curves, JT::Round, ET::Polygon);
                 // returnPs = offset.Execute(dOffset);
                 auto it = v::join(groupedCurves(GCode::Grouping::Copper));
-                returnPs = Inflate(Paths{it.begin(), it.end()}, dOffset, JT::Round, ET::Polygon);
+                returnPs = Inflate(Curves{it.begin(), it.end()}, dOffset, JT::Round, ET::Polygon);
             }
-            if(openSrcPaths.size()) {
+            if(openSrcCurves.size()) {
                 // ClipperOffset offset;
-                // offset.AddPaths(openSrcPaths, JT::Round, ET::Round);
-                // openSrcPaths = offset.Execute(dOffset);
-                openSrcPaths = Inflate(openSrcPaths, dOffset, JT::Round, ET::Round);
-                if(!openSrcPaths.empty())
-                    returnPs += openSrcPaths;
+                // offset.AddCurves(openSrcCurves, JT::Round, ET::Round);
+                // openSrcCurves = offset.Execute(dOffset);
+                openSrcCurves = Inflate(openSrcCurves, dOffset, JT::Round, ET::Round);
+                if(!openSrcCurves.empty())
+                    returnPs += openSrcCurves;
             }
         }
 
-        if(returnPs.empty() && openSrcPaths.empty())
+        if(returnPs.empty() && openSrcCurves.empty())
             break;
 
         reorder();
 
-        if(gcp_.side() == GCode::On && openSrcPaths.size()) {
-            returnPss.reserve(returnPss.size() + openSrcPaths.size());
-            mergePaths(openSrcPaths);
-            sortBeginEnd(openSrcPaths, ~(App::home().pos() + App::zero().pos()));
-            for(auto&& path: openSrcPaths)
-                returnPss.push_back({std::move(path)});
+        if(gcp_.side() == GCode::On && openSrcCurves.size()) {
+            returnPss.reserve(returnPss.size() + openSrcCurves.size());
+            mergeCurves(openSrcCurves);
+            sortBeginEnd(openSrcCurves, ~(App::home().pos() + App::zero().pos()));
+            for(auto&& curve: openSrcCurves)
+                returnPss.push_back({std::move(curve)});
         }
 
         makeBridges();
@@ -88,38 +88,38 @@ void Creator::createProfile(const Tool& tool, const double depth) {
     emit fileReady(nullptr);
 }
 
-void Creator::trimmingOpenPaths(Paths& paths) {
+void Creator::trimmingOpenCurves(Curves& curves) {
     const double dOffset = toolDiameter * uScale * 0.5;
-    for(size_t i = 0; i < paths.size(); ++i) {
-        auto& p = paths[i];
+    for(size_t i = 0; i < curves.size(); ++i) {
+        auto& p = curves[i];
         if(p.size() == 2) {
             double l = distTo(p.front(), p.back());
             if(l <= toolDiameter * uScale) {
-                paths -= i--;
+                curves -= i--;
                 continue;
             }
             QLineF b{~p.front(), ~p.back()};
             QLineF e{~p.back(), ~p.front()};
             b.setLength(b.length() - toolDiameter * 0.5);
             e.setLength(e.length() - toolDiameter * 0.5);
-            p = Path{~b.p2(), ~e.p2()};
+            p = Curve{~b.p2(), ~e.p2()};
         } else if(double l = Perimeter(p); l <= toolDiameter * uScale) {
-            paths -= i--;
+            curves -= i--;
             continue;
         } else {
-            Paths ps;
+            Curves ps;
             {
                 // ClipperOffset offset;
-                // offset.AddPath();
+                // offset.AddCurve();
                 // ps = offset.Execute(dOffset + 100);
                 ps = Inflate({p}, dOffset + 100, JT::Miter, ET::Butt);
 
                 // offset.Clear();
-                // offset.AddPath(ps.front(), JT::Miter, ET::Polygon);
+                // offset.AddCurve(ps.front(), JT::Miter, ET::Polygon);
                 // ps = offset.Execute(-dOffset);
                 ps = Inflate({ps.front()}, -dOffset, JT::Miter, ET::Polygon);
                 if(ps.empty()) {
-                    paths -= i--;
+                    curves -= i--;
                     continue;
                 }
             }
@@ -127,7 +127,7 @@ void Creator::trimmingOpenPaths(Paths& paths) {
                 Clipper clipper;
                 clipper.AddOpenSubject({p});
                 clipper.AddClip(ps);
-                clipper.Execute(ClipType::Intersection, FillRule::Positive, ps, ps); // FIXME open paths ???
+                clipper.Execute(ClipType::Intersection, FillRule::Positive, ps, ps); // FIXME open curves ???
                 p = ps.front();
             }
         }
@@ -142,51 +142,51 @@ void Creator::cornerTrimming() {
     const double trimAngle = gcp_.convent() ? -45.0 : +45;
 
 #if _ITERATOR_DEBUG_LEVEL == /*0*/ 100 // FIXME
-    auto insert = [=](auto& path, auto cornerPrev, auto&& corner, auto cornerNext) {
+    auto insert = [=](auto& curve, auto cornerPrev, auto&& corner, auto cornerNext) {
         QLineF l1{~*cornerPrev, ~*corner};
         QLineF l2{~*corner, ~*cornerNext};
         if(abs(l1.angleTo(l2) - testAngle) < 1.e-3                     // Angle is 90
             && sqareSide <= l1.length() && sqareSide <= l2.length()) {// Dog bone fit in
             l2.setAngle(l1.angle() + trimAngle), l2.setLength(trimDepth);
-            auto it = std::find(path.begin(), path.end(), *corner);
-            path.insert(it, {l2.p1(), l2.p2()});
+            auto it = std::find(curve.begin(), curve.end(), *corner);
+            curve.insert(it, {l2.p1(), l2.p2()});
             std::advance(corner, 2);
         }
     };
 
-    auto paths = v::join(returnPss);
+    auto curves = v::join(returnPss);
 
-    std::for_each(std::execution::par_unseq, std::begin(paths), std::end(paths), [insert](Path& path) {
-        path.reserve(path.size() * 3);
-        for(auto corner = std::next(path.begin()); corner < std::prev(path.end()); ++corner)
-            insert(path, std::prev(corner), corner, std::next(corner));
-        if(path.front() == path.back()) // for trimming between the beginning and the end of the path
-            insert(path, std::prev(path.end(), 2), std::prev(path.end()), std::next(path.begin()));
-        path.shrink_to_fit();
+    std::for_each(std::execution::par_unseq, std::begin(curves), std::end(curves), [insert](Curve& curve) {
+        curve.reserve(curve.size() * 3);
+        for(auto corner = std::next(curve.begin()); corner < std::prev(curve.end()); ++corner)
+            insert(curve, std::prev(corner), corner, std::next(corner));
+        if(curve.front() == curve.back()) // for trimming between the beginning and the end of the curve
+            insert(curve, std::prev(curve.end(), 2), std::prev(curve.end()), std::next(curve.begin()));
+        curve.shrink_to_fit();
     });
 #else
-    auto insert = [=](Path& path, auto cornerPrev, auto&& corner, auto cornerNext) {
+    auto insert = [=](Curve& curve, auto cornerPrev, auto&& corner, auto cornerNext) {
         QLineF l1{~*cornerPrev, ~*corner};
         QLineF l2{~*corner, ~*cornerNext};
         if(abs(l1.angleTo(l2) - testAngle) < 1.e-3                     // Angle is 90
             && sqareSide <= l1.length() && sqareSide <= l2.length()) {// Dog bone fit in
             l2.setAngle(l1.angle() + trimAngle), l2.setLength(trimDepth);
             auto tmp = {~l2.p1(), ~l2.p2()};
-            auto it = path.begin() + std::distance(path.data(), corner);
-            path.insert(it, tmp.begin(), tmp.end());
+            auto it = curve.begin() + std::distance(curve.data(), corner);
+            curve.insert(it, tmp.begin(), tmp.end());
             std::advance(corner, 2);
         }
     };
 
-    auto paths = v::join(returnPss);
+    auto curves = v::join(returnPss);
 
-    std::for_each(std::execution::par_unseq, std::begin(paths), std::end(paths), [insert](Path& path) {
-        path.reserve(path.size() * 3);
-        for(cPoint* corner = std::next(path.data()); corner < std::prev(path.data() + path.size()); ++corner)
-            insert(path, std::prev(corner), corner, std::next(corner));
-        if(path.front() == path.back()) // for trimming between the beginning and the end of the path
-            insert(path, &path.back() - 1, &path.back(), &path.front() + 1);
-        path.shrink_to_fit();
+    std::for_each(std::execution::par_unseq, std::begin(curves), std::end(curves), [insert](Curve& curve) {
+        curve.reserve(curve.size() * 3);
+        for(Point* corner = std::next(curve.data()); corner < std::prev(curve.data() + curve.size()); ++corner)
+            insert(curve, std::prev(corner), corner, std::next(corner));
+        if(curve.front() == curve.back()) // for trimming between the beginning and the end of the curve
+            insert(curve, &curve.back() - 1, &curve.back(), &curve.front() + 1);
+        curve.shrink_to_fit();
     });
 #endif
 }
@@ -196,44 +196,44 @@ void Creator::makeBridges() {
     if(bridgeItems.empty())
         return;
 
-    std::for_each(std::execution::par_unseq, returnPss.begin(), returnPss.end(), [&bridgeItems, this](Paths& rPaths) -> void {
+    std::for_each(std::execution::par_unseq, returnPss.begin(), returnPss.end(), [&bridgeItems, this](Curves& rCurves) -> void {
         // find Bridges
-        auto biStack = bridgeItems | rviews::filter([&rPaths](Gi::Bridge* bi) { return bi->test(rPaths.front()); });
+        auto biStack = bridgeItems | rviews::filter([&rCurves](Gi::Bridge* bi) { return bi->test(rCurves.front()); });
         if(ranges::empty(biStack)) return;
-        auto isPositive1 = CL2::IsPositive(rPaths.front());
+        auto isPositive1 = CL2::IsPositive(rCurves.front());
 
         // create frame
-        Paths frame = Inflate(rPaths, toolDiameter * uScale * 0.1, JT::Miter, ET::Butt, uScale);
-        Paths clip;
+        Curves frame = Inflate(rCurves, toolDiameter * uScale * 0.1, JT::Miter, ET::Butt, uScale);
+        Curves clip;
         for(Gi::Bridge* bip: biStack)
-            clip += bip->paths();
+            clip += bip->curves();
 
         frame = CL2::Intersect(frame, clip, FR::Positive);
 
-        // cut toolPath
+        // cut toolCurve
         Clipper clipper;
-        clipper.AddOpenSubject(rPaths);
+        clipper.AddOpenSubject(rCurves);
         clipper.AddClip(frame);
         PolyTree polytree;
-        clipper.Execute(CT::Difference, FR::Positive, frame, rPaths);
+        clipper.Execute(CT::Difference, FR::Positive, frame, rCurves);
 
-        if(rPaths.empty())
+        if(rCurves.empty())
             return;
 
-        mergePaths(rPaths);
-        sortBeginEnd(rPaths, ~(App::home().pos() + App::zero().pos()));
+        mergeCurves(rCurves);
+        sortBeginEnd(rCurves, ~(App::home().pos() + App::zero().pos()));
 
-        auto IsPositive = [](Paths paths) {
-            for(auto&& path: paths | v::drop(1))
-                paths.front() += std::move(path); // NOTE  move?
-            return CL2::IsPositive(paths.front());
+        auto IsPositive = [](Curves curves) {
+            for(auto&& curve: curves | v::drop(1))
+                curves.front() += std::move(curve); // NOTE  move?
+            return CL2::IsPositive(curves.front());
         };
 
-        if(isPositive1 ^ IsPositive(rPaths)) // Вернуть исходное направление пути
-            ReversePaths(rPaths), ranges::reverse(rPaths);
+        if(isPositive1 ^ IsPositive(rCurves)) // Вернуть исходное направление пути
+            ReverseCurves(rCurves), ranges::reverse(rCurves);
     });
 
-    std::erase_if(returnPss, [](auto&& paths) { return paths.empty(); });
+    std::erase_if(returnPss, [](auto&& curves) { return curves.empty(); });
 }
 
 void Creator::reorder() {
@@ -245,7 +245,7 @@ void Creator::reorder() {
         clipper.AddSubject(returnPs);
         Rect r(GetBounds(returnPs));
         int k = uScale;
-        Path outer = {
+        Curve outer = {
             { r.left - k, r.bottom + k},
             {r.right + k, r.bottom + k},
             {r.right + k,    r.top - k},
@@ -256,22 +256,22 @@ void Creator::reorder() {
         returnPs.clear();
     }
 
-    polyTreeToPaths(polyTree, returnPs);
+    polyTreeToCurves(polyTree, returnPs);
 
     std::reverse(returnPs.begin(), returnPs.end());
 
     if((gcp_.side() == GCode::Inner) ^ gcp_.convent())
-        ReversePaths(returnPs);
+        ReverseCurves(returnPs);
 
     returnPss.reserve(returnPs.size());
 
-    for(auto&& path: returnPs) {
-        path.push_back(path.front());
-        returnPss.push_back({path});
+    for(auto&& curve: returnPs) {
+        curve.push_back(curve.front());
+        returnPss.push_back({curve});
     }
 }
 
-void Creator::reduceDistance(cPoint& from, Path& to) {
+void Creator::reduceDistance(Point& from, Curve& to) {
     double d = std::numeric_limits<double>::max();
     int ctr2 = 0, idx = 0;
     for(auto pt2: to) {
@@ -285,7 +285,7 @@ void Creator::reduceDistance(cPoint& from, Path& to) {
     from = to.back();
 }
 
-void Creator::polyTreeToPaths(PolyTree& polytree, Paths& rpaths) {
+void Creator::polyTreeToCurves(PolyTree& polytree, Curves& rpaths) {
     rpaths.clear();
 
     //    auto Total = [i = 0](this auto&& total, PolyTree& polytree) mutable {
@@ -293,14 +293,14 @@ void Creator::polyTreeToPaths(PolyTree& polytree, Paths& rpaths) {
     //    };
     //    rpaths.reserve(Total(polytree));
 
-    std::function<void(PolyTree&, Creator::NodeType)> addPolyNodeToPaths;
+    std::function<void(PolyTree&, Creator::NodeType)> addPolyNodeToCurves;
 
     if(!settings.sort) {// Grouping by nesting
 
         markPolyTreeDByNesting(polytree);
 
-        std::map<int, Paths> pathsMap;
-        addPolyNodeToPaths = [&addPolyNodeToPaths, &pathsMap, this](PolyTree& polynode, Creator::NodeType nodetype) {
+        std::map<int, Curves> pathsMap;
+        addPolyNodeToCurves = [&addPolyNodeToCurves, &pathsMap, this](PolyTree& polynode, Creator::NodeType nodetype) {
             bool match = true;
             if(nodetype == ntClosed)
                 match = true; // NOTE ! polynode.IsOpen();
@@ -311,23 +311,23 @@ void Creator::polyTreeToPaths(PolyTree& polytree, Paths& rpaths) {
                 pathsMap[nesting[&polynode]].emplace_back(std::move(polynode.Polygon()));
 
             for(auto&& node: polynode)
-                addPolyNodeToPaths(*node, nodetype);
+                addPolyNodeToCurves(*node, nodetype);
         };
-        addPolyNodeToPaths(polytree, ntClosed /*ntAny*/);
+        addPolyNodeToCurves(polytree, ntClosed /*ntAny*/);
 
         pathsMap.extract(pathsMap.begin());
 
-        for(auto& [nest, paths]: pathsMap) {
-            qDebug() << "nest" << nest << paths.size();
-            if(paths.size() > 1)
-                sortB(paths, ~(App::home().pos() + App::zero().pos()));
-            rpaths += std::move(paths); // NOTE move?
+        for(auto& [nest, curves]: pathsMap) {
+            qDebug() << "nest" << nest << curves.size();
+            if(curves.size() > 1)
+                sortB(curves, ~(App::home().pos() + App::zero().pos()));
+            rpaths += std::move(curves); // NOTE move?
         }
     } else {// Grouping by nesting depth
         sortPolyTreeByNesting(polytree);
-        cPoint from = ~App::settings().mkrZeroOffset();
-        std::function<void(PolyTree&, Creator::NodeType)> addPolyNodeToPaths =
-            [&addPolyNodeToPaths, &rpaths, &from, this](PolyTree& polynode, Creator::NodeType nodetype) {
+        Point from = ~App::settings().mkrZeroOffset();
+        std::function<void(PolyTree&, Creator::NodeType)> addPolyNodeToCurves =
+            [&addPolyNodeToCurves, &rpaths, &from, this](PolyTree& polynode, Creator::NodeType nodetype) {
                 bool match = true;
                 if(nodetype == ntClosed)
                     match = true; // NOTE ! polynode.IsOpen();
@@ -335,9 +335,9 @@ void Creator::polyTreeToPaths(PolyTree& polytree, Paths& rpaths) {
                     return;
 
                 if(!polynode.Polygon().empty() && match && nesting[std::addressof(polynode)] > 2) {
-                    auto path{polynode.Polygon()};
-                    reduceDistance(from, path);
-                    rpaths.emplace_back(std::move(path));
+                    auto curve{polynode.Polygon()};
+                    reduceDistance(from, curve);
+                    rpaths.emplace_back(std::move(curve));
                 }
 
                 //                std::map<int, std::vector<PolyTree*>, std::greater<>> map;
@@ -349,10 +349,10 @@ void Creator::polyTreeToPaths(PolyTree& polytree, Paths& rpaths) {
                 //                        polynode.Childs[--i] = node;
                 //                }
                 for(auto&& node: rwPolyTree(polynode))
-                    addPolyNodeToPaths(*node, nodetype);
+                    addPolyNodeToCurves(*node, nodetype);
             };
 
-        addPolyNodeToPaths(polytree, ntClosed /*ntAny*/);
+        addPolyNodeToCurves(polytree, ntClosed /*ntAny*/);
     }
 }
 ////////////////////////////////////////////////////////
@@ -360,8 +360,8 @@ void Creator::polyTreeToPaths(PolyTree& polytree, Paths& rpaths) {
 File::File()
     : GCode::File() {}
 
-File::File(GCode::Params&& gcp, Pathss&& toolPathss)
-    : GCode::File(std::move(gcp), std::move(toolPathss)) {
+File::File(GCode::Params&& gcp, Curvess&& toolCurvess)
+    : GCode::File(std::move(gcp), std::move(toolCurvess)) {
     if(gcp_.tools.front().diameter()) {
         initSave();
         addInfo();
@@ -391,21 +391,21 @@ void File::genGcodeAndTile() {
 void File::createGi() {
 
     Gi::Item* item;
-    for(const Paths& paths: toolPathss_) {
-        item = new Gi::GcPath{paths, this};
+    for(const Curves& curves: toolCurvess_) {
+        item = new Gi::GcPath{curves, this};
         item->setPen(QPen(Qt::black, gcp_.getToolDiameter(), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         item->setPenColorPtr(&App::settings().guiColor(GuiColors::CutArea));
         itemGroup()->push_back(item);
     }
 
-    for(size_t i{}; const Paths& paths: toolPathss_) {
-        item = new Gi::GcPath{toolPathss_[i], this};
-        item->setPenColorPtr(&App::settings().guiColor(GuiColors::ToolPath));
+    for(size_t i{}; const Curves& curves: toolCurvess_) {
+        item = new Gi::GcPath{toolCurvess_[i], this};
+        item->setPenColorPtr(&App::settings().guiColor(GuiColors::ToolCurve));
         itemGroup()->push_back(item);
-        for(size_t j = 0; j < paths.size() - 1; ++j)
-            g0path_.push_back({paths[j].back(), paths[j + 1].front()});
-        if(i < toolPathss_.size() - 1)
-            g0path_.push_back({toolPathss_[i].back().back(), toolPathss_[++i].front().front()});
+        for(size_t j = 0; j < curves.size() - 1; ++j)
+            g0path_.push_back({curves[j].back(), curves[j + 1].front()});
+        if(i < toolCurvess_.size() - 1)
+            g0path_.push_back({toolCurvess_[i].back().back(), toolCurvess_[++i].front().front()});
     }
 
     item = new Gi::GcPath{g0path_};
@@ -416,19 +416,18 @@ void File::createGi() {
     itemGroup()->setVisible(true);
 }
 #else
-void Creator::create() {}
-void Creator::createProfile(const Tool& tool, const double depth) {}
-void Creator::trimmingOpenPaths(Paths& paths) {}
-void Creator::cornerTrimming() {}
-void Creator::makeBridges() {}
-void Creator::reorder() {}
-void Creator::reduceDistance(cPoint& from, Path& to) {}
-void Creator::polyTreeToPaths(PolyTree& polytree, Paths& rpaths) {}
+void Creator::create() { }
+void Creator::createProfile(const Tool& tool, const double depth) { }
+void Creator::trimmingOpenCurves(Curves& curves) { }
+void Creator::cornerTrimming() { }
+void Creator::makeBridges() { }
+void Creator::reorder() { }
+void Creator::reduceDistance(Point& from, Curve& to) { }
 
-File::File() {}
-File::File(GCode::Params&& gcp, Pathss&& toolPathss) {}
-void File::genGcodeAndTile() {}
-void File::createGi() {}
+File::File() { }
+File::File(GCode::Params&& gcp, Curvess&& toolCurvess) { }
+void File::genGcodeAndTile() { }
+void File::createGi() { }
 
 #endif
 

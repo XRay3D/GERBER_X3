@@ -42,21 +42,21 @@ AbstractPreview::AbstractPreview()
 void AbstractPreview::paint(QPainter* painter, const QStyleOptionGraphicsItem*, QWidget*) {
     painter->setPen({bodyColor_, 0.0});
     painter->setBrush(bodyColor_);
-    painter->drawPath(sourcePath_);
+    painter->drawPath(sourceCurve_);
     // draw tool
     if(toolId() > -1) {
         painter->setPen(QPen(pathColor_, 2 * App::grView().scaleFactor()));
         painter->setBrush(Qt::NoBrush);
-        if(toolPath_.isEmpty())
-            painter->drawPath(App::toolHolder().tool(toolId()).path(pos()));
+        if(toolCurve_.isEmpty())
+            painter->drawPath(App::toolHolder().tool(toolId()).curve(pos()));
         else
-            painter->drawPath(toolPath_);
+            painter->drawPath(toolCurve_);
     }
 }
 
-QRectF AbstractPreview::boundingRect() const { return sourcePath_.boundingRect(); }
+QRectF AbstractPreview::boundingRect() const { return sourceCurve_.boundingRect(); }
 
-QPainterPath AbstractPreview::shape() const { return sourcePath_; }
+QPainterPath AbstractPreview::shape() const { return sourceCurve_; }
 
 int AbstractPreview::type() const { return int(Type::Preview); }
 

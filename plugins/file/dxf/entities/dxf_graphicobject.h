@@ -28,7 +28,7 @@ class DxfGo final : public ::GraphicObject {
     friend QDataStream& operator>>(QDataStream& stream, DxfGo& go);
 
     int entityId_{};
-    //    Path path_;
+    //    Curve path_;
     File* file_ = nullptr;
     double rotationAngle_{};
     double scaleX_{1.0};
@@ -37,7 +37,7 @@ class DxfGo final : public ::GraphicObject {
 
 public:
     DxfGo() = default;
-    DxfGo(int entityId, const Path& path, const Paths& paths);
+    DxfGo(int entityId, const Curve& path, const Curves& curves);
 
     void setRotation(double rotationAngle);
     double rotationAngle() const;
@@ -55,25 +55,25 @@ public:
 
     // GraphicObject interface
 
-    //    const Path& path() const /*override*/;
-    //    const Paths& paths() const /*override*/;
+    //    const Curve& path() const /*override*/;
+    //    const Curves& curves() const /*override*/;
 
-    //    Path line() const /*override*/;
-    //    Path lineW() const /*override*/;
-    //    Path polyLine() const /*override*/;
-    //    Paths polyLineW() const /*override*/;
-    //    Path elipse() const /*override*/;
-    //    Paths elipseW() const /*override*/;
-    //    Path arc() const /*override*/;
-    //    Path arcW() const /*override*/;
-    //    Path polygon() const /*override*/;
-    //    Paths polygonWholes() const /*override*/;
-    //    Path hole() const /*override*/;
-    //    Paths holes() const /*override*/;
+    //    Curve line() const /*override*/;
+    //    Curve lineW() const /*override*/;
+    //    Curve polyLine() const /*override*/;
+    //    Curves polyLineW() const /*override*/;
+    //    Curve elipse() const /*override*/;
+    //    Curves elipseW() const /*override*/;
+    //    Curve arc() const /*override*/;
+    //    Curve arcW() const /*override*/;
+    //    Curve polygon() const /*override*/;
+    //    Curves polygonWholes() const /*override*/;
+    //    Curve hole() const /*override*/;
+    //    Curves holes() const /*override*/;
     //    bool positive() const /*override*/;
     //    bool closed() const /*override*/;
-    //    Path& rPath() /*override*/;
-    //    Paths& rPaths() /*override*/;
+    //    Curve& rCurve() /*override*/;
+    //    Curves& rCurves() /*override*/;
 };
 
 } // namespace Dxf

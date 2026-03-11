@@ -21,12 +21,12 @@ class AbstractPreview : public QGraphicsObject {
     Q_OBJECT
 
     Q_PROPERTY(QColor bodyColor READ bodyColor WRITE setBodyColor NOTIFY colorChanged FINAL)
-    Q_PROPERTY(QColor pathColor READ pathColor WRITE setPathColor NOTIFY colorChanged FINAL)
+    Q_PROPERTY(QColor pathColor READ pathColor WRITE setCurveColor NOTIFY colorChanged FINAL)
 
     QColor bodyColor() { return bodyColor_; }
     void setBodyColor(const QColor& c) { bodyColor_ = c, colorChanged(); }
     QColor pathColor() { return pathColor_; }
-    void setPathColor(const QColor& c) { pathColor_ = c, colorChanged(); }
+    void setCurveColor(const QColor& c) { pathColor_ = c, colorChanged(); }
 
     QParallelAnimationGroup propAnimGr;
     QPropertyAnimation propAnimBr;
@@ -50,14 +50,14 @@ public:
     virtual int toolId() const = 0;
 
     virtual void updateTool() = 0;
-    virtual Paths paths() const = 0;
+    virtual Curves curves() const = 0;
     virtual bool fit(double depth) const = 0;
 
     void changeColor();
 
 protected:
-    QPainterPath sourcePath_;
-    QPainterPath toolPath_;
+    QPainterPath sourceCurve_;
+    QPainterPath toolCurve_;
 
     bool used{};
     double sourceDiameter_{};

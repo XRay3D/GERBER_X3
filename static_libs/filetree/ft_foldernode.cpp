@@ -79,7 +79,7 @@ void FolderNode::menu(QMenu& /*menu*/, View* /*tv*/) {}
 /// \param id
 ///
 ItemNode::ItemNode(Gi::Item* item)
-    : FileTree::Node{PathGroup}
+    : FileTree::Node{CurveGroup}
     , item{item} {}
 
 ItemNode::~ItemNode() {}
@@ -90,7 +90,7 @@ QVariant ItemNode::data(const QModelIndex& index, int role) const {
         case Qt::DisplayRole:
             return u"name"_s;
         case Qt::DecorationRole:
-            return drawIcon(item->paths(), item->color());
+            return drawIcon(item->curves(), item->color());
         default:
             break;
         }

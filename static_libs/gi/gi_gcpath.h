@@ -19,13 +19,13 @@ namespace Gi {
 
 class GcPath : public Item {
 public:
-    GcPath(const Path& path, AbstractFile* file = nullptr);
-    GcPath(const Paths& paths, AbstractFile* file = nullptr);
+    GcPath(const CCurve& curve, AbstractFile* file = nullptr);
+    GcPath(const Curves& curves, AbstractFile* file = nullptr);
     ~GcPath() override = default;
     QRectF boundingRect() const override;
     void paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* widget) override;
     int type() const override;
-    Paths paths(int alternate = {}) const override;
+    Curves curves(int alternate = {}) const override;
 
 private:
     [[maybe_unused]] AbstractFile* gcFile_;

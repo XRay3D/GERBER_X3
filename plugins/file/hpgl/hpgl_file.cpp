@@ -30,8 +30,8 @@ File::File()
     : AbstractFile() {
     m_itemsType = int(ItemsType::Normal);
     m_layerTypes = {
-        {int(ItemsType::Normal), DxfObj::tr("Normal"), DxfObj::tr("Displays paths with pen width and fill.")},
-        { int(ItemsType::Paths),  DxfObj::tr("Paths"),       DxfObj::tr("Displays paths without pen width.")},
+        {int(ItemsType::Normal), DxfObj::tr("Normal"), DxfObj::tr("Displays curves with pen width and fill.")},
+        { int(ItemsType::Curves),  DxfObj::tr("Curves"),       DxfObj::tr("Displays curves without pen width.")},
     };
 }
 
@@ -44,40 +44,40 @@ void File::setItemType(int type) {
 
 int File::itemsType() const { return m_itemsType; }
 
-Pathss& File::groupedCurves(File::Group group, bool fl) {
+Curvess& File::groupedCurves(File::Group group, bool fl) {
     if(m_groupedCurves.empty()) {
         PolyTree polyTree;
         Clipper clipper;
-        clipper.AddPaths(mergedCurves(), ptSubject, true);
+        clipper.AddCurves(mergedCurves(), ptSubject, true);
         IntRect r(clipper.GetBounds());
         int k = /*uScale*/ 1;
-        Path outer = {
+        Curve outer = {
             IntPoint(r.left - k, r.bottom + k),
             IntPoint(r.right + k, r.bottom + k),
             IntPoint(r.right + k, r.top - k),
             IntPoint(r.left - k, r.top - k)};
         if(fl)
-            ReversePath(outer);
-        clipper.AddPath(outer, ptSubject, true);
+            ReverseCurve(outer);
+        clipper.AddCurve(outer, ptSubject, true);
         clipper.Execute(ctUnion, polyTree, pftNonZero);
         grouping(polyTree.GetFirst(), &m_groupedCurves, group);
     }
     return m_groupedCurves;
 }
 
-void File::grouping(PolyNode* node, Pathss* pathss, File::Group group) {
-    Path path;
-    Paths paths;
+void File::grouping(PolyNode* node, Curvess* pathss, File::Group group) {
+    Curve path;
+    Curves curves;
     switch(group) {
     case CutoffGroup:
         if(!node->IsHole()) {
             path = node->Contour;
-            paths.push_back(path);
+            curves.push_back(path);
             for(size_t i = 0; i < node->ChildCount(); ++i) {
                 path = node->Childs[i]->Contour;
-                paths.push_back(path);
+                curves.push_back(path);
             }
-            pathss->push_back(paths);
+            pathss->push_back(curves);
         }
         for(size_t i = 0; i < node->ChildCount(); ++i)
             grouping(node->Childs[i], pathss, group);
@@ -85,12 +85,12 @@ void File::grouping(PolyNode* node, Pathss* pathss, File::Group group) {
     case CopperGroup:
         if(node->IsHole()) {
             path = node->Contour;
-            paths.push_back(path);
+            curves.push_back(path);
             for(size_t i = 0; i < node->ChildCount(); ++i) {
                 path = node->Childs[i]->Contour;
-                paths.push_back(path);
+                curves.push_back(path);
             }
-            pathss->push_back(paths);
+            pathss->push_back(curves);
         }
         for(size_t i = 0; i < node->ChildCount(); ++i)
             grouping(node->Childs[i], pathss, group);
@@ -111,8 +111,8 @@ FileType File::type() const { return FileType::Hpgl; }
 
 void File::createGi() {
     //    ItemGroup* igNorm = itemGroups_.back();
-    //    ItemGroup* igPath = new ItemGroup;
-    //    itemGroups_.push_back(igPath);
+    //    ItemGroup* igCurve = new ItemGroup;
+    //    itemGroups_.push_back(igCurve);
 
     //    int i = 0;
 
@@ -120,46 +120,46 @@ void File::createGi() {
     //        if (layer->m_graphicObjects.size()) {
     //            if (i++) {
     //                itemGroups_.push_back(igNorm = new ItemGroup);
-    //                itemGroups_.push_back(igPath = new ItemGroup);
+    //                itemGroups_.push_back(igCurve = new ItemGroup);
     //            }
 
     //            Clipper clipper; // Clipper
 
     //            for (auto& go : layer->m_graphicObjects) {
-    //                if (layer->m_groupedCurves.empty() && go.paths().size())
-    //                    clipper.AddPaths(go.paths(), ptSubject, true); // Clipper
+    //                if (layer->m_groupedCurves.empty() && go.curves().size())
+    //                    clipper.AddCurves(go.curves(), ptSubject, true); // Clipper
 
     //                if (go.path().size() > 1) {
-    //                    auto gItem = new Gi::DataPath(go.path(), this);
+    //                    auto gItem = new Gi::DataCurve(go.path(), this);
     //                    if (go.entity()) {
     //                        gItem->setToolTip(QString("Line %1\n%2")
     //                                              .arg(go.entity()->data[0].line())
     //                                              .arg(go.entity()->name()));
     //                    }
-    //                    gItem->setPenColorPtr(&layer->m_colorPath);
-    //                    igPath->push_back(gItem);
+    //                    gItem->setPenColorPtr(&layer->m_colorCurve);
+    //                    igCurve->push_back(gItem);
     //                }
     //            }
 
     //            if (layer->m_groupedCurves.empty()) {
     //                clipper.Execute(ctUnion, m_mergedCurves, pftNonZero); // Clipper
-    //                //                dbgPaths(m_mergedCurves, "m_mergedCurves", true);
+    //                //                dbgCurves(m_mergedCurves, "m_mergedCurves", true);
     //                layer->m_groupedCurves = std::move(groupedCurves());
-    //                for (auto& paths : layer->m_groupedCurves)
-    //                    CleanPolygons(paths, uScale * 0.0005);
+    //                for (auto& curves : layer->m_groupedCurves)
+    //                    CleanPolygons(curves, uScale * 0.0005);
     //                m_mergedCurves.clear();
     //            }
 
-    //            for (Paths& paths : layer->m_groupedCurves) {
-    //                auto gItem = new Gi::DataSolid(paths, this);
+    //            for (Curves& curves : layer->m_groupedCurves) {
+    //                auto gItem = new Gi::DataSolid(curves, this);
     //                gItem->setColorPtr(&layer->m_colorNorm);
     //                igNorm->push_back(gItem);
     //            }
 
     //            igNorm->shrink_to_fit();
-    //            igPath->shrink_to_fit();
+    //            igCurve->shrink_to_fit();
     //            layer->itemGroupNorm = igNorm;
-    //            layer->itemGroupPath = igPath;
+    //            layer->itemGroupCurve = igCurve;
 
     //            if (layer->m_itemsType == ItemsType::Null) {
     //                layer->setItemsType(ItemsType::Normal);
@@ -228,5 +228,5 @@ void File::read(QDataStream& stream) {
     //    stream >> m_layersVisible;
 }
 
-Paths File::merge() const { return m_mergedCurves; }
+Curves File::merge() const { return m_mergedCurves; }
 } // namespace Hpgl

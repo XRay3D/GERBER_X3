@@ -58,9 +58,9 @@ protected:
         //        p.setCompositionMode(QPainter::CompositionMode_Xor);
         //        p.setPen(Qt::NoPen);
         //        p.setBrush(Qt::black);
-        //        QPainterPath path;
-        //        path.addText(rect().bottomLeft(), font() /*Qt::AlignCenter*/, text());
-        //        p.drawPolygon(path.toFillPolygon());
+        //        QPainterPath curve;
+        //        curve.addText(rect().bottomLeft(), font() /*Qt::AlignCenter*/, text());
+        //        p.drawPolygon(curve.toFillPolygon());
         p.setPen(Qt::black);
         p.drawText(rect(), Qt::AlignCenter, text());
     }

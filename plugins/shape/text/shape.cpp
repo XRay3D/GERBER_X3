@@ -34,12 +34,12 @@ Shape::Shape(Shapes::Plugin* plugin, QPointF pt1)
 }
 
 void Shape::redraw() {
-    QPainterPath painterPath;
+    QPainterCurve painterCurve;
 
     iData.font.setPixelSize(1000);
 
-    painterPath.addText({}, iData.font, iData.text);
-    auto bRect = painterPath.boundingRect();
+    painterCurve.addText({}, iData.font, iData.text);
+    auto bRect = painterCurve.boundingRect();
 
     QFontMetrics fm{iData.font};
     const double capHeight = fm.capHeight();
@@ -77,11 +77,11 @@ void Shape::redraw() {
     {
         // text to polygons
         shape_.clear();
-        for(auto& polygon: painterPath.toSubpathPolygons())
+        for(auto& polygon: painterCurve.toSubpathPolygons())
             shape_.addPolygon(polygon);
-        painterPath.clear();
+        painterCurve.clear();
         for(auto& polygon: shape_.toSubpathPolygons(transform)) // transform polygons with matrix
-            painterPath.addPolygon(polygon);
+            painterCurve.addPolygon(polygon);
     }
 
     // reverse
@@ -93,7 +93,7 @@ void Shape::redraw() {
     shape_.clear();
 
     Clipper clipper;
-    clipper.AddClip(~painterPath.toSubpathPolygons(transform));
+    clipper.AddClip(~painterCurve.toSubpathPolygons(transform));
     clipper.Execute(ClipType::Union, FillRule::NonZero, paths_);
     for(auto& sp: paths_) {
         sp.emplace_back(sp.front());

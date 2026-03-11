@@ -10,10 +10,6 @@
  ********************************************************************************/
 #pragma once
 
-// #include "cancelation.h"
-#include "clipper.hpp"
-
-// #include "clipper.hpp"
 #include <Area.h>
 #include <Curve.h>
 
@@ -45,31 +41,6 @@ enum {
 
 //------------------------------------------------------------------------------
 
-using Path = ClipperLib::Path;
-using Paths = ClipperLib::Paths;
-using PolyTree = ClipperLib::PolyTree;
-using Pathss = std::vector<Paths>;
-
-using cPoint = ClipperLib::IntPoint;
-
-//------------------------------------------------------------------------------
-
-template <typename T> concept Arithmetic = std::is_arithmetic_v<T>;
-inline cPoint& operator*=(cPoint& pt, Arithmetic auto v) {
-    return pt.X *= v, pt.Y *= v, pt;
-}
-
-static constexpr auto uScale{100'000};
-static constexpr auto dScale{1. / uScale};
-
-inline constexpr cPoint operator~(const QPointF& pt) noexcept {
-    return {static_cast<ClipperLib::cInt>(pt.x() * uScale), static_cast<ClipperLib::cInt>(pt.y() * uScale)};
-}
-
-inline constexpr QPointF operator~(const cPoint& pt) noexcept {
-    return {static_cast<double>(pt.X) * dScale, static_cast<double>(pt.Y) * dScale};
-}
-
 inline constexpr QPointF operator!(const Point& pt) noexcept {
     return reinterpret_cast<const QPointF&>(pt);
 }
@@ -85,6 +56,34 @@ struct Caster {
     operator To() const { return static_cast<const To>(val); }
 };
 
+//------------------------------------------------------------------------------
+#if 0
+
+QDataStream& operator<<(QDataStream& stream, const Point& pt);
+QDataStream& operator>>(QDataStream& stream, Point& pt);
+inline QDebug operator<<(QDebug d, const Point& p) {
+    return d << "Point(" << p.X << ", " << p.Y << ")";
+}
+
+template <typename T> concept Arithmetic = std::is_arithmetic_v<T>;
+inline Point& operator*=(Point& pt, Arithmetic auto v) {
+    return pt.X *= v, pt.Y *= v, pt;
+}
+
+using Curve = ClipperLib::Curve;
+using Curves = ClipperLib::Curves;
+using PolyTree = ClipperLib::PolyTree;
+using Curvess = std::vector<Curves>;
+
+using Point = ClipperLib::IntPoint;
+
+inline constexpr Point operator~(const QPointF& pt) noexcept {
+    return {static_cast<ClipperLib::cInt>(pt.x() * uScale), static_cast<ClipperLib::cInt>(pt.y() * uScale)};
+}
+
+inline constexpr QPointF operator~(const Point& pt) noexcept {
+    return {static_cast<double>(pt.X) , static_cast<double>(pt.Y) };
+}
 #define TRANSFORM(FROM, TO)                                           \
     inline TO operator~(const FROM& val) {                            \
         auto it = v::transform(val, [](auto&& val) { return ~val; }); \
@@ -94,16 +93,44 @@ struct Caster {
         return ret;                                                   \
     }
 
-TRANSFORM(QPolygonF, Path)
-TRANSFORM(Path, QPolygonF)
+TRANSFORM(QPolygonF, Curve)
+TRANSFORM(Curve, QPolygonF)
 
-TRANSFORM(QList<QPolygonF>, Paths)
-TRANSFORM(Paths, QList<QPolygonF>)
+TRANSFORM(QList<QPolygonF>, Curves)
+TRANSFORM(Curves, QList<QPolygonF>)
 
 #undef TRANSFORM
 
-//------------------------------------------------------------------------------
+inline Curve RectangleCurve([[maybe_unused]] double width,
+    [[maybe_unused]] double height,
+    [[maybe_unused]] const Point& center) { return qWarning("TODO"), Curve{}; }
+inline Curve& TranslateCurve([[maybe_unused]] Curve& curve,
+    [[maybe_unused]] const auto& pos) { return qWarning("TODO"), curve; }
+inline Curves& TranslateCurves([[maybe_unused]] Curves& curve,
+    [[maybe_unused]] const auto& pos) { return qWarning("TODO"), curve; }
+inline double Perimeter([[maybe_unused]] const Curve& curve) { return qWarning("TODO"), 0; }
+inline void RotateCurve([[maybe_unused]] Curve& polygon,
+    [[maybe_unused]] double angle,
+    [[maybe_unused]] const Point& center) { qWarning("TODO"); }
 
+inline Curve CircleCurve([[maybe_unused]] double diametr,
+    [[maybe_unused]] const Point& center = {}) { return qWarning("TODO"), Curve{}; }
+inline void RotateCurve([[maybe_unused]] Curve& polygon,
+    [[maybe_unused]] double angle,
+    [[maybe_unused]] const Point& center = {}) { qWarning("TODO"); }
+
+inline QDataStream& operator<<(QDataStream& stream, const Point& pt) {
+    return stream << pt.X << pt.Y;
+}
+
+inline QDataStream& operator>>(QDataStream& stream, Point& pt) {
+    return stream >> pt.X >> pt.Y;
+}
+
+#endif
+
+//------------------------------------------------------------------------------
+#if 0
 struct Curve : CCurve {
     using CCurve::CCurve;
 
@@ -145,7 +172,8 @@ struct Curve : CCurve {
         return m_vertices.append_range(std::forward<Range>(range));
     }
 };
-
+#endif
+using Curve = CCurve;
 using Curves = CArea;
 using Curvess = std::list<CArea>;
 
@@ -217,26 +245,20 @@ inline CVertex operator*=(CVertex vx, double val) noexcept { return vx.m_c * val
 
 //------------------------------------------------------------------------------
 
-QDataStream& operator<<(QDataStream& stream, const cPoint& pt);
-QDataStream& operator>>(QDataStream& stream, cPoint& pt);
-inline QDebug operator<<(QDebug d, const cPoint& p) {
-    return d << "cPoint(" << p.X << ", " << p.Y << ")";
-}
-
 //------------------------------------------------------------------------------
 
-QIcon drawIcon(const Paths& paths, QColor color = Qt::black);
+QIcon drawIcon(const Curves& curves, QColor color = Qt::black);
 QIcon drawDrillIcon(QColor color = Qt::black);
 //------------------------------------------------------------------------------
 
-QPainterPath toPath(const CCurve& curve);
-QPainterPath toPath(const Curves& curves);
+QPainterPath toPPath(const CCurve& curve, std::optional<QTransform> tr = {});
+QPainterPath toPPath(const Curves& curves);
 
 void print(const Curve& curve);
 
-constexpr double angleTo(const Point& pt1, const Point& pt2) noexcept {
+constexpr double Angle(const Point& pt1, const Point& pt2) {
     const Point d = pt2 - pt1;
-    const double theta = atan2(-d.y, d.x) * 360.0 / (pi * 2);
+    const double theta = atan2(-d.y, d.x) * 360.0 / (2 * pi);
     const double theta_normalized = theta < 0 ? theta + 360 : theta;
     if(qFuzzyCompare(theta_normalized, double(360)))
         return 0.0;
@@ -246,15 +268,15 @@ constexpr double angleTo(const Point& pt1, const Point& pt2) noexcept {
 
 //------------------------------------------------------------------------------
 
-inline Curve CircleCurve(double diametr, const Point& center = {}) {
-    Curve curve;
+inline CCurve CircleCurve(double diametr, const Point& center = {}) {
+    CCurve curve;
     Point pt = center;
     pt.x -= diametr / 2;
-    curve.emplace_back(ccw, pt, center);
+    curve.m_vertices.emplace_back(ccw, pt, center);
     pt.x += diametr;
-    curve.emplace_back(ccw, pt, center);
+    curve.m_vertices.emplace_back(ccw, pt, center);
     pt.x -= diametr;
-    curve.emplace_back(ccw, pt, center);
+    curve.m_vertices.emplace_back(ccw, pt, center);
     return curve;
 }
 
@@ -262,67 +284,28 @@ inline Curve RectangleCurve(double width, double height, const Point& center = {
     const double halfWidth = width * 0.5;
     const double halfHeight = height * 0.5;
     Curve curve{
-        Point{-halfWidth + center.x, +halfHeight + center.y},
-        Point{-halfWidth + center.x, -halfHeight + center.y},
-        Point{+halfWidth + center.x, -halfHeight + center.y},
-        Point{+halfWidth + center.x, +halfHeight + center.y},
-        Point{-halfWidth + center.x, +halfHeight + center.y},
+        {
+         Point{-halfWidth + center.x, +halfHeight + center.y},
+         Point{-halfWidth + center.x, -halfHeight + center.y},
+         Point{+halfWidth + center.x, -halfHeight + center.y},
+         Point{+halfWidth + center.x, +halfHeight + center.y},
+         Point{-halfWidth + center.x, +halfHeight + center.y},
+         }
     };
     return curve;
 }
 
 //------------------------------------------------------------------------------
+CCurve& TransformCurve(CCurve& curve, const QTransform& tr);
 
-inline Curves& ReverseCurves(Curves& paths) {
-    r::for_each(paths.m_curves, &CCurve::Reverse);
-    return paths;
-}
+Curves& ReverseCurves(Curves& curves);
 
-inline CCurve& TranslateCurve(CCurve& curve, const Point& pos = {}) {
-    if(!qFuzzyIsNull(pos.length()))
-        for(auto& pt: curve.m_vertices) {
-            pt.m_c += pos;
-            pt.m_p += pos;
-        }
-    return curve;
-}
+CCurve& TranslateCurve(CCurve& curve, const Point& pos = {});
 
-inline void RotateCurve(CCurve& polygon, double angle, const Point& center = {}) {
-    const bool fl = polygon.GetArea() < 0;
-
-    auto rot = [center, angle](Point& pt) {
-        pt.Rotate(qDegreesToRadians(angle));
-        pt += center;
-    };
-
-    for(auto&& pt: polygon.m_vertices) {
-        if(pt.m_type) (rot(pt.m_c));
-        rot(pt.m_p);
-    }
-
-    if(fl != (polygon.GetArea() < 0))
-        polygon.Reverse();
-}
+void RotateCurve(CCurve& curve, double angle, const Point& center = {});
 
 //------------------------------------------------------------------------------
 
-inline Path RectanglePath([[maybe_unused]] double width,
-    [[maybe_unused]] double height,
-    [[maybe_unused]] const cPoint& center) { return qWarning("TODO"), Path{}; }
-inline Path& TranslatePath([[maybe_unused]] Path& path,
-    [[maybe_unused]] const auto& pos) { return qWarning("TODO"), path; }
-inline Paths& TranslatePaths([[maybe_unused]] Paths& path,
-    [[maybe_unused]] const auto& pos) { return qWarning("TODO"), path; }
-inline double Perimeter([[maybe_unused]] const Path& path) { return qWarning("TODO"), 0; }
-inline void RotatePath([[maybe_unused]] Path& polygon,
-    [[maybe_unused]] double angle,
-    [[maybe_unused]] const Point& center) { qWarning("TODO"); }
-
-inline Path CirclePath([[maybe_unused]] double diametr,
-    [[maybe_unused]] const cPoint& center = {}) { return qWarning("TODO"), Path{}; }
-inline void RotatePath([[maybe_unused]] Path& polygon,
-    [[maybe_unused]] double angle,
-    [[maybe_unused]] const cPoint& center = {}) { qWarning("TODO"); }
 #if 0
 
 namespace CL2 = ClipperLib;
@@ -331,11 +314,11 @@ namespace CL2 = ClipperLib;
 using Clipper = ClipperLib::Clipper;
 // using ClipperOffset = ClipperLib::ClipperOffset;
 
-using cPoint = ClipperLib::IntPoint;
+using Point = ClipperLib::IntPoint;
 
-using Path = ClipperLib::Path64;
-using Paths = ClipperLib::Paths;
-using Pathss = std::vector<Paths>;
+using Curve = ClipperLib::Curve64;
+using Curves = ClipperLib::Curves;
+using Curvess = std::vector<Curves>;
 
 using PolyTree = ClipperLib::PolyTree;
 using Rect = ClipperLib::IntRect;
@@ -343,7 +326,7 @@ using Rect = ClipperLib::IntRect;
 // func
 using ClipperLib::Area;
 using ClipperLib::GetBounds;
-using ClipperLib::InflatePaths;
+using ClipperLib::InflateCurves;
 using ClipperLib::PointInPolygon;
 
 // enum
@@ -351,94 +334,94 @@ using ClipperLib::ClipType;
 using ClipperLib::EndType;
 using ClipperLib::FillRule;
 using ClipperLib::JoinType;
-using ClipperLib::PathType;
+using ClipperLib::CurveType;
 using ClipperLib::PointInPolygonResult;
 
 using CT = ClipperLib::ClipType;
 using ET = ClipperLib::EndType;
 using FR = ClipperLib::FillRule;
 using JT = ClipperLib::JoinType;
-using PT = ClipperLib::PathType;
+using PT = ClipperLib::CurveType;
 using PIPResult = ClipperLib::PointInPolygonResult;
 
-Q_DECLARE_METATYPE(cPoint)
+Q_DECLARE_METATYPE(Point)
 
-void TestPaths(const Paths& paths);
+void TestCurves(const Curves& curves);
 
-cPoint GetZ(const cPoint& dst);
-void SetZ(cPoint& dst, const cPoint& center);
-void SetZf(cPoint& dst, const cPoint& center);
-void SetZs(cPoint& dst);
+Point GetZ(const Point& dst);
+void SetZ(Point& dst, const Point& center);
+void SetZf(Point& dst, const Point& center);
+void SetZs(Point& dst);
 
-double Perimeter(const Path& path);
+double Perimeter(const Curve& curve);
 
-Path CirclePath(double diametr, const cPoint& center = cPoint{});
+Curve CircleCurve(double diametr, const Point& center = Point{});
 
-Path RectanglePath(double width, double height, const cPoint& center = cPoint{});
+Curve RectangleCurve(double width, double height, const Point& center = Point{});
 
-void RotatePath(Path& polygon, double angle, const cPoint& center = cPoint{});
+void RotateCurve(Curve& polygon, double angle, const Point& center = Point{});
 
-Path& TranslatePath(Path& path, const cPoint& pos);
-Paths& TranslatePaths(Paths& path, const cPoint& pos);
+Curve& TranslateCurve(Curve& curve, const Point& pos);
+Curves& TranslateCurves(Curves& curve, const Point& pos);
 
-void mergeSegments(Paths& paths, double glue = 0.0);
+void mergeSegments(Curves& curves, double glue = 0.0);
 
 /////////////////////////////////////////////////
 /// \brief склеивает пути при совпадении конечных точек
-/// \param paths - пути
+/// \param curves - пути
 /// \param maxDist - максимальное расстояние между конечными точками
-void mergePaths(Paths& paths, const double dist = 0.0);
+void mergeCurves(Curves& curves, const double dist = 0.0);
 
 
 
-Paths& normalize(Paths& paths);
+Curves& normalize(Curves& curves);
 
 inline constexpr auto skipFront = v::drop(1);
 inline constexpr auto reverse = v::reverse;
 
 //------------------------------------------------------------------------------
 
-inline Paths Inflate(const Paths& paths, double delta, JoinType jt, EndType et, double miterLimit = 2.0, double arcTolerance = 0.0) {
-    return InflatePaths(paths, delta * 0.5, jt, et, miterLimit, arcTolerance);
+inline Curves Inflate(const Curves& curves, double delta, JoinType jt, EndType et, double miterLimit = 2.0, double arcTolerance = 0.0) {
+    return InflateCurves(curves, delta * 0.5, jt, et, miterLimit, arcTolerance);
 };
 
-inline Paths InflateRoundPolygon(const Paths& paths, double delta, double miterLimit = 2.0, double arcTolerance = 0.0) {
-    return InflatePaths(paths, delta * 0.5, JoinType::Round, EndType::Polygon, miterLimit, arcTolerance);
+inline Curves InflateRoundPolygon(const Curves& curves, double delta, double miterLimit = 2.0, double arcTolerance = 0.0) {
+    return InflateCurves(curves, delta * 0.5, JoinType::Round, EndType::Polygon, miterLimit, arcTolerance);
 };
 
-inline Paths InflateMiterPolygon(const Paths& paths, double delta, double miterLimit = 2.0, double arcTolerance = 0.0) {
-    return InflatePaths(paths, delta * 0.5, JoinType::Miter, EndType::Polygon, miterLimit, arcTolerance);
+inline Curves InflateMiterPolygon(const Curves& curves, double delta, double miterLimit = 2.0, double arcTolerance = 0.0) {
+    return InflateCurves(curves, delta * 0.5, JoinType::Miter, EndType::Polygon, miterLimit, arcTolerance);
 };
 
 template <typename T>
-inline void CleanPaths(ClipperLib::Path<T>& path, double k) {
-    path = ClipperLib::RamerDouglasPeucker(path, k);
+inline void CleanCurves(ClipperLib::Curve<T>& curve, double k) {
+    curve = ClipperLib::RamerDouglasPeucker(curve, k);
 }
 
 template <typename T>
-inline void CleanPaths(ClipperLib::Paths<T>& paths, double k) {
-    paths = ClipperLib::RamerDouglasPeucker(paths, k);
+inline void CleanCurves(ClipperLib::Curves<T>& curves, double k) {
+    curves = ClipperLib::RamerDouglasPeucker(curves, k);
 }
 
 //------------------------------------------------------------------------------
 
 template <typename T>
-inline ClipperLib::Path<T>& ReversePath(ClipperLib::Path<T>& path) {
-    std::reverse(path.begin(), path.end());
-    return path;
+inline ClipperLib::Curve<T>& ReverseCurve(ClipperLib::Curve<T>& curve) {
+    std::reverse(curve.begin(), curve.end());
+    return curve;
 }
 //------------------------------------------------------------------------------
 
 template <typename T>
-inline ClipperLib::Paths<T>& ReversePaths(ClipperLib::Paths<T>& paths) {
-    std::for_each(paths.begin(), paths.end(), ReversePath<T>);
-    return paths;
+inline ClipperLib::Curves<T>& ReverseCurves(ClipperLib::Curves<T>& curves) {
+    std::for_each(curves.begin(), curves.end(), ReverseCurve<T>);
+    return curves;
 }
 
-QDataStream& operator<<(QDataStream& stream, const cPoint& pt);
-QDataStream& operator>>(QDataStream& stream, cPoint& pt);
-inline QDebug operator<<(QDebug d, const cPoint& p) {
-    return d << "cPoint(" << p.x << ", " << p.y << ")";
+QDataStream& operator<<(QDataStream& stream, const Point& pt);
+QDataStream& operator>>(QDataStream& stream, Point& pt);
+inline QDebug operator<<(QDebug d, const Point& p) {
+    return d << "Point(" << p.x << ", " << p.y << ")";
 }
 
 //----Container helpers----------------------------------------------------------------
@@ -497,20 +480,20 @@ auto operator-=(Container auto& c, size_t index) {
 //------------------------------------------------------------------------------
 
 // template <typename T>
-// inline ClipperLib::Rect<T> GetBounds(const ClipperLib::Paths<T>& paths) {
+// inline ClipperLib::Rect<T> GetBounds(const ClipperLib::Curves<T>& curves) {
 //     ClipperLib::Rect<T> rect;
 
-//    if (paths.size() == 0 || paths.front().size() == 0)
+//    if (curves.size() == 0 || curves.front().size() == 0)
 //        return rect;
 
-//    auto pt {paths.front().front()};
+//    auto pt {curves.front().front()};
 //    rect.bottom = pt.y;
 //    rect.top = pt.y;
 //    rect.left = pt.x;
 //    rect.right = pt.x;
 
-//    for (auto&& path : paths) {
-//        for (auto&& pt : path) {
+//    for (auto&& curve : curves) {
+//        for (auto&& pt : curve) {
 //            rect.bottom = std::max(rect.bottom, pt.y);
 //            rect.top = std::min(rect.top, pt.y);
 //            rect.left = std::min(rect.left, pt.x);
@@ -522,21 +505,21 @@ auto operator-=(Container auto& c, size_t index) {
 
 //------------------------------------------------------------------------------
 
-inline void SimplifyPolygon(const Path& /*in_poly*/, Paths& /*out_polys*/, ClipperLib::FillRule /*fillType*/ = ClipperLib::FillRule::EvenOdd) {
+inline void SimplifyPolygon(const Curve& /*in_poly*/, Curves& /*out_polys*/, ClipperLib::FillRule /*fillType*/ = ClipperLib::FillRule::EvenOdd) {
     //    Clipper c;
     //    c.StrictlySimple(true);
-    //    c.AddPath(in_poly, PathType::Subject, true);
+    //    c.AddCurve(in_poly, CurveType::Subject, true);
     //    c.Execute(ClipType::Union, out_polys, fillType, fillType);
 }
 
-inline void SimplifyPolygons(const Paths& /*in_polys*/, Paths& /*out_polys*/, ClipperLib::FillRule /*fillType*/ = ClipperLib::FillRule::EvenOdd) {
+inline void SimplifyPolygons(const Curves& /*in_polys*/, Curves& /*out_polys*/, ClipperLib::FillRule /*fillType*/ = ClipperLib::FillRule::EvenOdd) {
     //    Clipper c;
     //    c.StrictlySimple(true);
-    //    c.AddPaths(in_polys, PathType::Subject, true);
+    //    c.AddCurves(in_polys, CurveType::Subject, true);
     //    c.Execute(ClipType::Union, out_polys, fillType, fillType);
 }
 
-inline void SimplifyPolygons(Paths& polys, ClipperLib::FillRule fillType = ClipperLib::FillRule::EvenOdd) {
+inline void SimplifyPolygons(Curves& polys, ClipperLib::FillRule fillType = ClipperLib::FillRule::EvenOdd) {
     SimplifyPolygons(polys, polys, fillType);
 }
 
@@ -558,16 +541,16 @@ struct LineABC {
     double lenght() const { return sqrt(a * a + b * b); }
 };
 
-void reductionOfDistance(Path& path, cPoint point = cPoint{});
+void reductionOfDistance(Curve& curve, Point point = Point{});
 
-inline bool pointOnPolygon(const QLineF& l2, const Path& path, cPoint* ret) {
-    const size_t cnt = path.size();
+inline bool pointOnPolygon(const QLineF& l2, const Curve& curve, Point* ret) {
+    const size_t cnt = curve.size();
     if(cnt < 2)
         return false;
     QPointF p;
     for(size_t i = 0; i < cnt; ++i) {
-        const cPoint& pt1 = path[(i + 1) % cnt];
-        const cPoint& pt2 = path[i];
+        const Point& pt1 = curve[(i + 1) % cnt];
+        const Point& pt2 = curve[i];
         QLineF l1(~pt1, ~pt2);
         if(QLineF::BoundedIntersection == l1.intersects(l2, &p)) {
             if(ret)
@@ -578,7 +561,7 @@ inline bool pointOnPolygon(const QLineF& l2, const Path& path, cPoint* ret) {
     return false;
 }
 
-inline /*constexpr*/ double angleTo(const cPoint& pt1, const cPoint& pt2) noexcept {
+inline /*constexpr*/ double Angle(const Point& pt1, const Point& pt2) noexcept {
     const double dx = static_cast<double>(pt2.x - pt1.x);
     const double dy = static_cast<double>(pt2.y - pt1.y);
     const double theta = atan2(-dy, dx) * 360.0 / (pi * 2);
@@ -589,7 +572,7 @@ inline /*constexpr*/ double angleTo(const cPoint& pt1, const cPoint& pt2) noexce
         return theta_normalized;
 }
 
-inline /*constexpr*/ double angleRadTo(const cPoint& pt1, const cPoint& pt2) noexcept {
+inline /*constexpr*/ double angleRadTo(const Point& pt1, const Point& pt2) noexcept {
     const double dx = static_cast<double>(pt2.x - pt1.x);
     const double dy = static_cast<double>(pt2.y - pt1.y);
     const double theta = atan2(-dy, dx);
@@ -601,13 +584,13 @@ inline /*constexpr*/ double angleRadTo(const cPoint& pt1, const cPoint& pt2) noe
         return theta_normalized;
 }
 
-inline /*constexpr*/ double distTo(const cPoint& pt1, const cPoint& pt2) noexcept {
+inline /*constexpr*/ double distTo(const Point& pt1, const Point& pt2) noexcept {
     double x_ = static_cast<double>(pt2.x - pt1.x);
     double y_ = static_cast<double>(pt2.y - pt1.y);
     return sqrt(x_ * x_ + y_ * y_);
 }
 
-inline constexpr double distToSq(const cPoint& pt1, const cPoint& pt2) noexcept {
+inline constexpr double distToSq(const Point& pt1, const Point& pt2) noexcept {
     double x_ = static_cast<double>(pt2.x - pt1.x);
     double y_ = static_cast<double>(pt2.y - pt1.y);
     return (x_ * x_ + y_ * y_);
@@ -617,24 +600,24 @@ inline auto rwPolyTree(PolyTree& polyTree) {
     auto itB = polyTree.begin();
     auto itE = polyTree.end();
     return std::span{
-        *std::bit_cast<CL2::PolyPath64List::iterator*>(&itB),
-        *std::bit_cast<CL2::PolyPath64List::iterator*>(&itE),
-        // *reinterpret_cast<CL2::PolyPath64List::iterator*>(&itB), // FIXME очень грязный хак
-        // *reinterpret_cast<CL2::PolyPath64List::iterator*>(&itE), // FIXME очень грязный хак
+        *std::bit_cast<CL2::PolyCurve64List::iterator*>(&itB),
+        *std::bit_cast<CL2::PolyCurve64List::iterator*>(&itE),
+        // *reinterpret_cast<CL2::PolyCurve64List::iterator*>(&itB), // FIXME очень грязный хак
+        // *reinterpret_cast<CL2::PolyCurve64List::iterator*>(&itE), // FIXME очень грязный хак
     };
 }
 
-Path arc(const cPoint& center, double radius, double start, double stop, int interpolation);
-Path arc(cPoint p1, cPoint p2, cPoint center, int interpolation);
+Curve arc(const Point& center, double radius, double start, double stop, int interpolation);
+Curve arc(Point p1, Point p2, Point center, int interpolation);
 
 void markPolyTreeDByNesting(PolyTree& polynode);
 void sortPolyTreeByNesting(PolyTree& polynode);
-Pathss stacking(Paths& paths);
+Curvess stacking(Curves& curves);
 
-Path boundOfPaths(const Paths& paths, /*cPoint::Type*/ int32_t k);
+Curve boundOfCurves(const Curves& curves, /*Point::Type*/ int32_t k);
 
-Paths& sortB(Paths& src, cPoint startPt);
-Paths& sortBeginEnd(Paths& src, cPoint startPt);
-Pathss& sortB(Pathss& src, cPoint startPt);
-Pathss& sortBeginEnd(Pathss& src, cPoint startPt);
+Curves& sortB(Curves& src, Point startPt);
+Curves& sortBeginEnd(Curves& src, Point startPt);
+Curvess& sortB(Curvess& src, Point startPt);
+Curvess& sortBeginEnd(Curvess& src, Point startPt);
 #endif

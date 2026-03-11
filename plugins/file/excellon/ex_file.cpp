@@ -56,7 +56,7 @@ void File::setFormat(const Format& value) {
     for(Hole& hole: *this) {
         hole.state.updatePos();
         hole.item->update(hole.state.path.size() ? ~hole.state.path
-                                                 : Path{~hole.state.pos},
+                                                 : Curve{~hole.state.pos},
             hole.state.currentToolDiameter());
     }
 }
@@ -75,9 +75,9 @@ Tools File::tools() const {
     return tools;
 }
 
-Paths Excellon::File::merge() const {
+Curves Excellon::File::merge() const {
     for(Gi::Item* item: *itemGroups_.back())
-        mergedCurves_ += item->paths();
+        mergedCurves_ += item->curves();
     return mergedCurves_;
 }
 
@@ -102,7 +102,7 @@ void File::createGi() {
     for(Hole& hole: *this)
         itemGroup()->push_back(hole.item = new Gi::Drill{
                                    hole.state.path.size() ? ~hole.state.path
-                                                          : Path{~hole.state.pos},
+                                                          : Curve{~hole.state.pos},
                                    hole.state.currentToolDiameter(),
                                    this,
                                    hole.state.toolId});
@@ -129,7 +129,7 @@ std::vector<GraphicObject> File::getDataForGC(std::span<Criteria> /*criterias*/,
         if(bool slot = hole.state.path.size(); !slot) {
             go.pos = ~hole.state.pos;
             go.path.emplace_back(go.pos = ~hole.state.pos);
-            go.fill.emplace_back(CirclePath(diam * uScale, go.pos));
+            go.fill.emplace_back(CircleCurve(diam * uScale, go.pos));
         } else {
             go.path = ~hole.state.path;
             // go.pos = go.path.front();
@@ -142,9 +142,9 @@ std::vector<GraphicObject> File::getDataForGC(std::span<Criteria> /*criterias*/,
         retData.emplace_back(go * transform_);
 
         //        if (bool slot = hole.state.path.size(); slot)
-        //            retData[{hole.state.toolId, tools()[hole.state.toolId], slot, name}].posOrPath.emplace_back(t.map(hole.state.path));
+        //            retData[{hole.state.toolId, tools()[hole.state.toolId], slot, name}].posOrCurve.emplace_back(t.map(hole.state.path));
         //        else
-        //            retData[{hole.state.toolId, tools()[hole.state.toolId], slot, name}].posOrPath.emplace_back(t.map(hole.state.pos));
+        //            retData[{hole.state.toolId, tools()[hole.state.toolId], slot, name}].posOrCurve.emplace_back(t.map(hole.state.pos));
     }
     return retData;
 }

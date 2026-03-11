@@ -72,8 +72,8 @@ void Shape::redraw() {
     };
 
     if(Area(paths_.front()) < 0)
-        ReversePath(paths_.front());
-    shape_ = QPainterPath();
+        ReverseCurve(paths_.front());
+    shape_ = QPainterCurve();
     shape_.addPolygon(~paths_.front());
 
     assert(handles.size() == PtCount);

@@ -66,7 +66,7 @@ void PolyLine::parse(CodeData& code) {
 Entity::Type PolyLine::type() const { return Type::POLYLINE; }
 
 DxfGo PolyLine::toGo() const {
-    QPainterPath path;
+    QPainterCurve path;
     auto addSeg = [&path](const Vertex& source, const Vertex& target) {
         if(path.isEmpty())
             path.moveTo(source);
@@ -99,7 +99,7 @@ DxfGo PolyLine::toGo() const {
 
     QTransform m;
     m.scale(u, u);
-    QPainterPath path2;
+    QPainterCurve path2;
     for(auto& poly: path.toSubpathPolygons(m))
         path2.addPolygon(poly);
     QTransform m2;

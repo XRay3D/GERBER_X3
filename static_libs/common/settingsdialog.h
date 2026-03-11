@@ -35,7 +35,7 @@ public:
     void readSettingsDialog();
     void saveSettingsDialog();
     /////////////////////
-    static void translator(QApplication* app, const QString& path);
+    static void translator(QApplication* app, const QString& curve);
     enum {
         Ui,
         Utils,

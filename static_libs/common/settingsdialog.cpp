@@ -31,7 +31,7 @@ const QColor defaultColor[GuiColors::Count]{
     QColor(gridColor, gridColor, gridColor, 200), // Grid10
     QColor(),                                     // Hole
     QColor(0, 255, 0, 120),                       // Home
-    QColor(Qt::black),                            // ToolPath
+    QColor(Qt::black),                            // ToolCurve
     QColor(255, 0, 0, 120),                       // Zero
     QColor(Qt::red)                               // G0
 };
@@ -45,7 +45,7 @@ const QString colorName[GuiColors::Count]{
     QObject::tr("Grid 1.0"),
     QObject::tr("Hole"),
     QObject::tr("Home"),
-    QObject::tr("ToolPath"),
+    QObject::tr("ToolCurve"),
     QObject::tr("Zero"),
     QObject::tr("G0"),
 };
@@ -156,7 +156,7 @@ SettingsDialog::SettingsDialog(QWidget* parent, int tab)
         button->setIcon(QIcon::fromTheme(u"folder"_s));
         button->setMinimumWidth(QFontMetrics(font()).boundingRect(button->text()).width() + 32);
         ui.buttonBox->addButton(button, QDialogButtonBox::ResetRole);
-        connect(button, &QPushButton::clicked, [] { QDesktopServices::openUrl(QUrl(App::settingsPath(), QUrl::TolerantMode)); });
+        connect(button, &QPushButton::clicked, [] { QDesktopServices::openUrl(QUrl(App::settingsCurve(), QUrl::TolerantMode)); });
     }
 
     ui.buttonBox->button(QDialogButtonBox::Ok)->setIcon(QIcon::fromTheme(u"dialog-ok-apply"_s));
@@ -288,10 +288,10 @@ void SettingsDialog::saveSettingsDialog() {
     settings.endGroup();
 }
 
-void SettingsDialog::translator(QApplication* app, const QString& path) {
-    if(QFile::exists(path)) {
+void SettingsDialog::translator(QApplication* app, const QString& curve) {
+    if(QFile::exists(curve)) {
         QTranslator* pTranslator = new QTranslator{qApp};
-        if(pTranslator->load(path))
+        if(pTranslator->load(curve))
             app->installTranslator(pTranslator);
         else
             delete pTranslator;
@@ -644,7 +644,7 @@ void SettingsDialog::Ui::retranslateUi(QDialog* SettingsDialog) {
     chbxOpenGl->setText(QCoreApplication::translate("SettingsDialog", "Open GL", nullptr));
     chbxAntialiasing->setText(QCoreApplication::translate("SettingsDialog", "Anti aliasing", nullptr));
     chbxSmoothScSh->setText(QCoreApplication::translate("SettingsDialog", "Smooth scaling / shearing", nullptr));
-    chbxAnimSelection->setText(QCoreApplication::translate("SettingsDialog", "Animated selection for paths", nullptr));
+    chbxAnimSelection->setText(QCoreApplication::translate("SettingsDialog", "Animated selection for curves", nullptr));
     gbxColor->setTitle(QCoreApplication::translate("SettingsDialog", "Colors", nullptr));
     tabwMain->setTabText(tabwMain->indexOf(tabGui), QCoreApplication::translate("SettingsDialog", "UI", nullptr));
     groupBox_5->setTitle(QCoreApplication::translate("SettingsDialog", "Auto-placement for pins and markers", nullptr));

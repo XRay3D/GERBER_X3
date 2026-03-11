@@ -44,9 +44,9 @@ File::File()
 
 File::~File() {}
 
-Paths File::merge() const {
+Curves File::merge() const {
     for(Gi::Item* item: *itemGroups_.back())
-        mergedCurves_.append(item->paths());
+        mergedCurves_.append(item->curves());
     return mergedCurves_;
 }
 

@@ -17,7 +17,7 @@ class MainWindow;
 
 namespace Gi {
 
-class DataPath : public Item {
+class DataCurve : public Item {
     mutable QPainterPath selectionShape_;
     mutable double scale_ = std::numeric_limits<double>::max();
     void updateSelection() const;
@@ -27,9 +27,9 @@ class DataPath : public Item {
     friend class ::MainWindow;
 
 public:
-    // DataPath(const Path& path, AbstractFile* file);
-    // DataPath(const Paths& path, AbstractFile* file);
-    DataPath(const Curve &path, AbstractFile* file);
+    // DataCurve(const Curve& curve, AbstractFile* file);
+    // DataCurve(const Curves& curve, AbstractFile* file);
+    DataCurve(const Curve &curve, AbstractFile* file);
 
 protected:
     // QGraphicsItem interface

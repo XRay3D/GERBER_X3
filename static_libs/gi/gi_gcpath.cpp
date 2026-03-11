@@ -14,12 +14,13 @@
 
 namespace Gi {
 
-GcPath::GcPath(const Path& path, AbstractFile* file)
-    : GcPath{Paths{path}, file} {}
+GcPath::GcPath(const CCurve &curve, AbstractFile* file)
+    : GcPath{Curves{{curve}}, file} { }
 
-GcPath::GcPath(const Paths& paths, AbstractFile* file)
+GcPath::GcPath(const Curves& curves, AbstractFile* file)
     : gcFile_{file} {
-    for(const Path& path: paths) shape_.addPolygon(~path);
+    for(const auto& curve: curves.m_curves)
+        shape_.addPath(toPPath(curve));
     double k;
     // if(gcFile_)
     //     k = 0; // FIXME gcFile_->gcp_.getToolDiameter() * 0.5;
@@ -48,9 +49,9 @@ void GcPath::paint(QPainter* painter, const QStyleOptionGraphicsItem* /*option*/
     painter->strokePath(shape_, pen);
 }
 
-int GcPath::type() const { return Type::Path_; }
+int GcPath::type() const { return Type::Curve_; }
 
-Paths GcPath::paths(int) const { return {} /*paths_*/; }
+Curves GcPath::curves(int) const { return {} /*paths_*/; }
 
 void GcPath::updateArrows() {
     if(sc_ == scaleFactor()) return;
@@ -58,8 +59,8 @@ void GcPath::updateArrows() {
     arrows_.clear();
 
     const double length = std::clamp(30 * scaleFactor(), 0.0, 0.5);
-    for(const QPolygonF& path: shape_.toSubpathPolygons()) {
-        for(auto&& r: r::slide_view(path, 2)) {
+    for(const QPolygonF& curve: shape_.toSubpathPolygons()) {
+        for(auto&& r: r::slide_view(curve, 2)) {
             QLineF line{r.back(), r.front()};
             if(line.length() < length) continue;
             const double angle = line.angle();

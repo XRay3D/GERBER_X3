@@ -22,17 +22,17 @@ public:
     ~Bridge() override { moveBrPtr = nullptr; }
 
     // QGraphicsItem interface
-    QRectF boundingRect() const override { return pPath.boundingRect(); }
-    QPainterPath shape() const override { return pPath; }
+    QRectF boundingRect() const override { return pCurve.boundingRect(); }
+    QPainterPath shape() const override { return pCurve; }
     void paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* widget) override;
     int type() const override;
     // Item interface
-    Paths paths(int alternate = {}) const override;
+    Curves curves(int alternate = {}) const override;
     void changeColor() override {}
 
     bool ok() const;
     void update();
-    bool test(const Path& path);
+    bool test(const Curve& curve);
     QPointF snapedPos(const QPointF& pos);
 
     static inline Bridge* moveBrPtr;           // NOTE приватизировать в будущем??
@@ -47,11 +47,11 @@ protected:
 
 private:
     QLineF testLine() const;
-    cPoint intersectPoint;
+    Point intersectPoint;
 
     double angle_{};
 
-    QPainterPath pPath;
+    QPainterPath pCurve;
     QPainterPath cutoff;
 
     QPointF lastPos;

@@ -50,12 +50,12 @@ void Creator::createRaster(const Tool& tool, const double depth, const double an
     dOffset = toolDiameter / 2;
     stepOver = tool.stepover() * uScale;
 
-    Paths profilePaths;
-    Paths fillPaths;
+    Curves profileCurves;
+    Curves fillCurves;
 
-    for(Paths src: groupedPss) {
+    for(Curves src: groupedPss) {
         //        ClipperOffset offset(uScale);
-        //        offset.AddPaths(src, JT::Round, ET::Polygon);
+        //        offset.AddCurves(src, JT::Round, ET::Polygon);
         //        src = offset.Execute(-dOffset);
 
         src = Inflate(src, -dOffset, JT::Round, ET::Polygon, uScale);
@@ -63,31 +63,31 @@ void Creator::createRaster(const Tool& tool, const double depth, const double an
         for(auto& path: src)
             path.push_back(path.front());
         if(prPass)
-            profilePaths += src;
+            profileCurves += src;
 
         if(src.size()) {
             for(auto& path: src)
-                RotatePath(path, angle);
+                RotateCurve(path, angle);
             auto zigzag{calcZigzag(src)};
             auto scanLines{calcScanLines(src, zigzag)};
             auto frames{calcFrames(src, zigzag)};
             if(scanLines.size() && frames.size()) {
                 auto merged{merge(scanLines, frames)};
                 for(auto& path: merged)
-                    RotatePath(path, -angle);
+                    RotateCurve(path, -angle);
                 returnPs += std::move(merged);
             }
         }
     }
 
-    mergePaths(returnPs);
+    mergeCurves(returnPs);
 
     sortB(returnPs, ~(App::home().pos() + App::zero().pos()));
-    if(!profilePaths.empty() && prPass) {
-        sortB(profilePaths, ~(App::home().pos() + App::zero().pos()));
+    if(!profileCurves.empty() && prPass) {
+        sortB(profileCurves, ~(App::home().pos() + App::zero().pos()));
         if(gcp_.convent())
-            ReversePaths(profilePaths);
-        for(Path& path: profilePaths)
+            ReverseCurves(profileCurves);
+        for(Curve& path: profileCurves)
             path.push_back(path.front());
     }
 
@@ -96,27 +96,27 @@ void Creator::createRaster(const Tool& tool, const double depth, const double an
         returnPss.prepend(returnPs);
         break;
     case First:
-        if(!profilePaths.empty())
-            returnPss.prepend(profilePaths);
+        if(!profileCurves.empty())
+            returnPss.prepend(profileCurves);
         returnPss.prepend(returnPs);
         break;
     case Last:
         returnPss.prepend(returnPs);
-        if(!profilePaths.empty())
-            returnPss.push_back(profilePaths);
+        if(!profileCurves.empty())
+            returnPss.push_back(profileCurves);
         break;
     default:
         break;
     }
 
-    for(auto&& paths: returnPss)
-        std::erase_if(paths, [](auto&& path) { return path.size() < 2; });
-    std::erase_if(returnPss, [](auto&& paths) { return paths.empty(); });
+    for(auto&& curves: returnPss)
+        std::erase_if(curves, [](auto&& path) { return path.size() < 2; });
+    std::erase_if(returnPss, [](auto&& curves) { return curves.empty(); });
 
     if(returnPss.empty()) {
         emit fileReady(nullptr);
     } else {
-        file_ = new File{std::move(gcp_), std::move(returnPss), std::move(fillPaths)};
+        file_ = new File{std::move(gcp_), std::move(returnPss), std::move(fillCurves)};
         file_->setFileName(tool.nameEnc());
         emit fileReady(file_);
     }
@@ -143,46 +143,46 @@ void Creator::createRasterAccLaser(const Tool& tool, const double depth, const d
         return;
     }
 
-    Paths profilePaths;
+    Curves profileCurves;
 
     {// create exposure frames
       // ClipperOffset o;
       // for(auto& p: groupedPss)
-      //     o.AddPaths(p, JT::Round, ET::Polygon);
-      // profilePaths = o.Execute(-tool.diameter() * uScale);
+      //     o.AddCurves(p, JT::Round, ET::Polygon);
+      // profileCurves = o.Execute(-tool.diameter() * uScale);
         // auto it = v::join(groupedPss);
-        profilePaths = Inflate(join(groupedPss), -tool.diameter() * uScale, JT::Round, ET::Polygon);
+        profileCurves = Inflate(join(groupedPss), -tool.diameter() * uScale, JT::Round, ET::Polygon);
     }
     auto pss = v::join(groupedPss);
-    profilePaths = Inflate(Paths{pss.begin(), pss.end()}, -dOffset, JT::Round, ET::Polygon, uScale);
+    profileCurves = Inflate(Curves{pss.begin(), pss.end()}, -dOffset, JT::Round, ET::Polygon, uScale);
 
     // get bounds of frames
-    rect = GetBounds(profilePaths);
+    rect = GetBounds(profileCurves);
 
     const cPoint center{rect.left + (rect.right - rect.left) / 2, rect.top + (rect.bottom - rect.top) / 2};
 
-    Paths laserPath(profilePaths);
+    Curves laserCurve(profileCurves);
 
-    if(!qFuzzyIsNull(angle)) {// Rotate Paths
-        for(Path& path: laserPath)
-            RotatePath(path, angle, center);
+    if(!qFuzzyIsNull(angle)) {// Rotate Curves
+        for(Curve& path: laserCurve)
+            RotateCurve(path, angle, center);
         // get bounds of frames if angle > 0.0
-        rect = GetBounds(laserPath);
+        rect = GetBounds(laserCurve);
     }
 
     rect.left -= uScale;
     rect.right += uScale;
 
-    Path zPath;
+    Curve zCurve;
     {// create "snake"
         auto y = rect.top;
         while(y < rect.bottom) {
-            zPath += Path{
+            zCurve += Curve{
                 cPoint{ rect.left, y},
                 cPoint{rect.right, y},
             };
             y += stepOver;
-            zPath += Path{
+            zCurve += Curve{
                 cPoint{rect.right, y},
                 cPoint{ rect.left, y},
             };
@@ -192,31 +192,31 @@ void Creator::createRasterAccLaser(const Tool& tool, const double depth, const d
 
     {//  calculate
         Clipper c;
-        c.AddOpenSubject({zPath});
-        c.AddClip(laserPath);
-        c.Execute(ClipType::Intersection, FillRule::NonZero, laserPath, laserPath); // laser on
-        addAcc(laserPath, gcp_.params[AccDistance].toDouble() * uScale);            // add laser off paths
+        c.AddOpenSubject({zCurve});
+        c.AddClip(laserCurve);
+        c.Execute(ClipType::Intersection, FillRule::NonZero, laserCurve, laserCurve); // laser on
+        addAcc(laserCurve, gcp_.params[AccDistance].toDouble() * uScale);            // add laser off curves
     }
 
-    if(!qFuzzyIsNull(angle)) // Rotate Paths
-        for(Path& path: laserPath)
-            RotatePath(path, -angle, center);
+    if(!qFuzzyIsNull(angle)) // Rotate Curves
+        for(Curve& path: laserCurve)
+            RotateCurve(path, -angle, center);
 
-    returnPss.push_back(laserPath);
+    returnPss.push_back(laserCurve);
 
-    if(!profilePaths.empty() && prPass != NoProfilePass) {
-        for(auto& p: profilePaths)
+    if(!profileCurves.empty() && prPass != NoProfilePass) {
+        for(auto& p: profileCurves)
             p.push_back(p.front());
-        returnPss.push_back(sortB(profilePaths, ~(App::home().pos() + App::zero().pos())));
+        returnPss.push_back(sortB(profileCurves, ~(App::home().pos() + App::zero().pos())));
     }
 
     if(returnPss.empty()) {
         emit fileReady(nullptr);
     } else {
 
-        std::erase_if(returnPss, [](auto& paths) { return paths.empty(); });
-        for(auto& paths: returnPss)
-            std::erase_if(paths, [](auto& path) { return path.empty(); });
+        std::erase_if(returnPss, [](auto& curves) { return curves.empty(); });
+        for(auto& curves: returnPss)
+            std::erase_if(curves, [](auto& path) { return path.empty(); });
 
         file_ = new File{std::move(gcp_), std::move(returnPss), {}};
         file_->setFileName(tool.nameEnc());
@@ -224,18 +224,18 @@ void Creator::createRasterAccLaser(const Tool& tool, const double depth, const d
     }
 }
 
-void Creator::addAcc(Paths& src, const /*cPoint::Type*/ int32_t accDistance) {
+void Creator::addAcc(Curves& src, const /*cPoint::Type*/ int32_t accDistance) {
 
-    Paths pPath;
-    pPath.reserve(src.size() * 2 + 1);
+    Curves pCurve;
+    pCurve.reserve(src.size() * 2 + 1);
 #ifndef __GNUC__
-    std::sort(std::execution::par, src.begin(), src.end(), [](const Path& p1, const Path& p2) -> bool { return p1.front().y > p2.front().y; });
+    std::sort(std::execution::par, src.begin(), src.end(), [](const Curve& p1, const Curve& p2) -> bool { return p1.front().y > p2.front().y; });
 #else
-    std::sort(src.begin(), src.end(), [](const Path& p1, const Path& p2) -> bool { return p1.front().y > p2.front().y; });
+    std::sort(src.begin(), src.end(), [](const Curve& p1, const Curve& p2) -> bool { return p1.front().y > p2.front().y; });
 #endif
     bool reverse{};
 
-    auto format = [&reverse](Path& src) -> Path& {
+    auto format = [&reverse](Curve& src) -> Curve& {
         if(reverse)
             std::sort(src.begin(), src.end(), [](const cPoint& p1, const cPoint& p2) -> bool { return p1.x > p2.x; });
         else
@@ -243,89 +243,89 @@ void Creator::addAcc(Paths& src, const /*cPoint::Type*/ int32_t accDistance) {
         return src;
     };
 
-    auto adder = [&reverse, &pPath, accDistance](Paths& paths) {
-        std::sort(paths.begin(), paths.end(), [reverse](const Path& p1, const Path& p2) -> bool {
+    auto adder = [&reverse, &pCurve, accDistance](Curves& curves) {
+        std::sort(curves.begin(), curves.end(), [reverse](const Curve& p1, const Curve& p2) -> bool {
             if(reverse)
                 return p1.front().x > p2.front().x;
             else
                 return p1.front().x < p2.front().x;
         });
-        if(pPath.size()) {// acc
-            Path acc;
+        if(pCurve.size()) {// acc
+            Curve acc;
             {
-                const Path& path = pPath.back();
+                const Curve& path = pCurve.back();
                 if(path.front().x < path.back().x) // acc
-                    acc += Path{
+                    acc += Curve{
                         path.back(), {path.back().x + accDistance, path.front().y}
                     };
                 else
-                    acc += Path{
+                    acc += Curve{
                         path.back(), {path.back().x - accDistance, path.front().y}
                     };
             }
             {
-                const Path& path = paths.front();
+                const Curve& path = curves.front();
                 if(path.front().x > path.back().x) // acc
-                    acc += Path{
+                    acc += Curve{
                         {path.front().x + accDistance, path.front().y},
                         path.front()
                     };
                 else
-                    acc += Path{
+                    acc += Curve{
                         {path.front().x - accDistance, path.front().y},
                         path.front()
                     };
             }
-            pPath.push_back(acc);
+            pCurve.push_back(acc);
         } else {// acc first
-            pPath.emplace_back(Path{
-                {paths.front().front().x - accDistance, paths.front().front().y},
-                paths.front().front()
+            pCurve.emplace_back(Curve{
+                {curves.front().front().x - accDistance, curves.front().front().y},
+                curves.front().front()
             });
         }
-        for(size_t j = 0; j < paths.size(); ++j) {
+        for(size_t j = 0; j < curves.size(); ++j) {
             if(j) // acc
-                pPath.emplace_back(Path{paths[j - 1].back(), paths[j].front()});
-            pPath.push_back(paths[j]);
+                pCurve.emplace_back(Curve{curves[j - 1].back(), curves[j].front()});
+            pCurve.push_back(curves[j]);
         }
     };
 
     {//  calculate
         /*cPoint::Type*/ int32_t yLast = src.front().front().y;
-        Paths paths;
+        Curves curves;
 
         for(size_t i = 0; i < src.size(); ++i) {
 
             if(yLast != src[i].front().y) {
-                adder(paths);
+                adder(curves);
                 reverse = !reverse;
                 yLast = src[i].front().y;
-                paths = Paths{format(src[i])};
+                curves = Curves{format(src[i])};
             } else {
-                paths.push_back(format(src[i]));
+                curves.push_back(format(src[i]));
             }
         }
 
-        adder(paths);
+        adder(curves);
     }
 
     {// acc last
-        Path& path = pPath.back();
+        Curve& path = pCurve.back();
         if(path.front().x < path.back().x)
-            pPath.emplace_back(Path{
+            pCurve.emplace_back(Curve{
                 path.back(), {path.back().x + accDistance, path.front().y}
             });
         else
-            pPath.emplace_back(Path{
+            pCurve.emplace_back(Curve{
                 path.back(), {path.back().x - accDistance, path.front().y}
             });
     }
 
-    src = std::move(pPath);
+    src = std::move(pCurve);
 }
 
-Paths Creator::calcScanLines(const Paths& src, const Path& frame) {
-    Paths scanLines;
+Curves Creator::calcScanLines(const Curves& src, const Curve& frame) {
+    Curves scanLines;
 
     Clipper clipper;
     clipper.AddClip(src);
@@ -333,12 +333,12 @@ Paths Creator::calcScanLines(const Paths& src, const Path& frame) {
     clipper.Execute(ClipType::Intersection, FillRule::Positive, scanLines, scanLines); // FillRule::Positive
     if(!scanLines.size())
         return scanLines;
-    std::sort(scanLines.begin(), scanLines.end(), [](const Path& l, const Path& r) { return l.front().y < r.front().y; }); // vertical sort
+    std::sort(scanLines.begin(), scanLines.end(), [](const Curve& l, const Curve& r) { return l.front().y < r.front().y; }); // vertical sort
     /*cPoint::Type*/ int32_t start = scanLines.front().front().y;
     bool fl = {};
     for(size_t i{}, last{}; i < scanLines.size(); ++i) {
         if(auto y = scanLines[i].front().y; y != start || i - 1 == scanLines.size()) {
-            std::sort(scanLines.begin() + last, scanLines.begin() + i, [&fl](const Path& l, const Path& r) {// horizontal sort
+            std::sort(scanLines.begin() + last, scanLines.begin() + i, [&fl](const Curve& l, const Curve& r) {// horizontal sort
                 return fl ? l.front().x < r.front().x : l.front().x > r.front().x;
             });
             for(size_t k = last; k < i; ++k) // fix direction
@@ -352,28 +352,28 @@ Paths Creator::calcScanLines(const Paths& src, const Path& frame) {
     return scanLines;
 }
 
-Paths Creator::calcFrames(const Paths& src, const Path& frame) {
-    Paths frames;
+Curves Creator::calcFrames(const Curves& src, const Curve& frame) {
+    Curves frames;
     {
-        Paths tmp;
+        Curves tmp;
         Clipper clipper;
         clipper.AddOpenSubject(src);
         clipper.AddClip({frame});
         clipper.Execute(ClipType::Intersection, FillRule::Positive, tmp, tmp); // FillRule::Positive
-        // dbgPaths(tmp, "ClipType::Intersection");
+        // dbgCurves(tmp, "ClipType::Intersection");
         frames += std::move(tmp);
         clipper.Execute(ClipType::Difference, FillRule::Positive, tmp, tmp); // FillRule::Positive
-        // dbgPaths(tmp, "ClipType::Difference");
+        // dbgCurves(tmp, "ClipType::Difference");
         frames += std::move(tmp);
-        std::sort(frames.begin(), frames.end(), [](const Path& l, const Path& r) { return l.front().y < r.front().y; }); // vertical sort
+        std::sort(frames.begin(), frames.end(), [](const Curve& l, const Curve& r) { return l.front().y < r.front().y; }); // vertical sort
         for(auto& path: frames)
             if(path.front().y > path.back().y)
-                ReversePath(path); // fix vertical direction
+                ReverseCurve(path); // fix vertical direction
     }
     return frames;
 }
 
-Path Creator::calcZigzag(const Paths& src) {
+Curve Creator::calcZigzag(const Curves& src) {
     Clipper clipper;
     clipper.AddClip(src);
     Rect rect(GetBounds(src));
@@ -382,7 +382,7 @@ Path Creator::calcZigzag(const Paths& src) {
     rect.bottom += o;
     rect.left -= uScale;
     rect.right += uScale;
-    Path zigzag;
+    Curve zigzag;
     auto start = rect.top;
     bool fl{};
 
@@ -401,14 +401,14 @@ Path Creator::calcZigzag(const Paths& src) {
     return zigzag;
 }
 
-Paths Creator::merge(const Paths& scanLines, const Paths& frames) {
-    Paths merged;
+Curves Creator::merge(const Curves& scanLines, const Curves& frames) {
+    Curves merged;
     merged.reserve(scanLines.size() / 10);
-    std::list<Path> bList;
+    std::vector<Curve> bList;
     for(auto&& path: scanLines)
         bList.emplace_back(std::move(path));
 
-    std::list<Path> fList;
+    std::vector<Curve> fList;
     for(auto&& path: frames)
         fList.emplace_back(std::move(path));
 
@@ -454,8 +454,8 @@ Paths Creator::merge(const Paths& scanLines, const Paths& frames) {
 File::File()
     : GCode::File() {}
 
-File::File(GCode::Params&& gcp, Pathss&& toolPathss, Paths&& pocketPaths)
-    : GCode::File(std::move(gcp), std::move(toolPathss), std::move(pocketPaths)) {
+File::File(GCode::Params&& gcp, Curvess&& toolCurvess, Curves&& pocketCurves)
+    : GCode::File(std::move(gcp), std::move(toolCurvess), std::move(pocketCurves)) {
     if(gcp_.tools.front().diameter()) {
         initSave();
         addInfo();

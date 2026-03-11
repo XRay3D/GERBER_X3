@@ -65,7 +65,7 @@ void Hatch::parse(CodeData& code) {
             break;
         case AssociativityFlag: // 71
             break;
-        case NumberOfBoundaryPaths: // 91
+        case NumberOfBoundaryCurves: // 91
             break;
         case HatchStyle: // 75
             break;
@@ -87,7 +87,7 @@ void Hatch::parse(CodeData& code) {
             break;
         case OffsetVector: // 11
             break;
-        case NumberOfDegenerateBoundaryPaths: // 99
+        case NumberOfDegenerateBoundaryCurves: // 99
             break;
             //        case SeedPointX: // 10
             //            break;
@@ -112,8 +112,8 @@ void Hatch::parse(CodeData& code) {
         case String: // 470
             break;
             // посипроение контура
-        case PathTypeFlag:                         // 92
-            pathTypeFlags.emplace_back(int(code)); // PathTypeFlags
+        case CurveTypeFlag:                         // 92
+            pathTypeFlags.emplace_back(int(code)); // CurveTypeFlags
             edges.resize(pathTypeFlags.size());
             break;
         case NumberOfEdges: // 93
@@ -209,15 +209,15 @@ void Hatch::parse(CodeData& code) {
 Entity::Type Hatch::type() const { return Type::HATCH; }
 
 DxfGo Hatch::toGo() const {
-    Paths paths(edges.size());
+    Curves curves(edges.size());
     for(size_t i = 0; i < edges.size(); ++i)
         for(auto edge: edges[i])
-            paths[i] += ~edge->toPolygon();
+            curves[i] += ~edge->toPolygon();
     Clipper clipper;
-    clipper.AddOpenSubject(paths); // FIXME AddSubject???
-    clipper.Execute(ClipType::Union, FillRule::EvenOdd, paths);
-    // dbgPaths(paths, referencesToSourceBoundaryObject.front(), true);
-    return {id, {} /*edges.size() == 1 ? paths[0] : Path()*/, paths};
+    clipper.AddOpenSubject(curves); // FIXME AddSubject???
+    clipper.Execute(ClipType::Union, FillRule::EvenOdd, curves);
+    // dbgCurves(curves, referencesToSourceBoundaryObject.front(), true);
+    return {id, {} /*edges.size() == 1 ? curves[0] : Curve()*/, curves};
 }
 
 void Hatch::write(QDataStream& stream) const {

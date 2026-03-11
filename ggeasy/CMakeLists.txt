@@ -17,8 +17,8 @@ project(
 
 # if(ANDROID) set(ANDROID_PACKAGE_SOURCE_DIR
 # "${CMAKE_CURRENT_SOURCE_DIR}/android") if(ANDROID_ABI STREQUAL "armeabi-v7a")
-# set(ANDROID_EXTRA_LIBS ${CMAKE_CURRENT_SOURCE_DIR} / path / to / libcrypto.so
-# ${CMAKE_CURRENT_SOURCE_DIR } / path / to / libssl.so) endif() endif()
+# set(ANDROID_EXTRA_LIBS ${CMAKE_CURRENT_SOURCE_DIR} / curve / to / libcrypto.so
+# ${CMAKE_CURRENT_SOURCE_DIR } / curve / to / libssl.so) endif() endif()
 
 # set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${OUTPUT_DIRECTORY})
 # set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${OUTPUT_DIRECTORY})

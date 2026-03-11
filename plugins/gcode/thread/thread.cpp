@@ -31,35 +31,35 @@ void Creator::createThread(const Tool& tool, const double depth) {
         //        const double dOffset = ((gcp_.side() == GCode::Outer) ? +toolDiameter : -toolDiameter) * 0.5 * uScale;
 
         //        if(gcp_.side() == GCode::On) {
-        //            if(gcp_.params[TrimmingOpenPaths].toBool())
-        //                trimmingOpenPaths(openSrcPaths);
-        //            returnPs = std::move(closedSrcPaths);
+        //            if(gcp_.params[TrimmingOpenCurves].toBool())
+        //                trimmingOpenCurves(openSrcCurves);
+        //            returnPs = std::move(closedSrcCurves);
         //        } else {
-        //            if(closedSrcPaths.size()) {
+        //            if(closedSrcCurves.size()) {
         //                ClipperOffset offset;
-        //                for(Paths& paths: groupedCurves(GCode::Grouping::Copper))
-        //                    offset.AddPaths(paths, JoinType::Round, EndType::Polygon);
+        //                for(Curves& curves: groupedCurves(GCode::Grouping::Copper))
+        //                    offset.AddCurves(curves, JoinType::Round, EndType::Polygon);
         //                returnPs = offset.Execute(dOffset);
         //            }
-        //            if(openSrcPaths.size()) {
+        //            if(openSrcCurves.size()) {
         //                ClipperOffset offset;
-        //                offset.AddPaths(openSrcPaths, JoinType::Round, EndType::Round);
-        //                openSrcPaths = offset.Execute(dOffset);
-        //                if(!openSrcPaths.empty())
-        //                    returnPs.append(openSrcPaths);
+        //                offset.AddCurves(openSrcCurves, JoinType::Round, EndType::Round);
+        //                openSrcCurves = offset.Execute(dOffset);
+        //                if(!openSrcCurves.empty())
+        //                    returnPs.append(openSrcCurves);
         //            }
         //        }
 
-        //        if(returnPs.empty() && openSrcPaths.empty())
+        //        if(returnPs.empty() && openSrcCurves.empty())
         //            break;
 
         //        reorder();
 
-        //        if(gcp_.side() == GCode::On && openSrcPaths.size()) {
-        //            returnPss.reserve(returnPss.size() + openSrcPaths.size());
-        //            mergePaths(openSrcPaths);
-        //            sortBeginEnd(openSrcPaths);
-        //            for(auto&& path: openSrcPaths)
+        //        if(gcp_.side() == GCode::On && openSrcCurves.size()) {
+        //            returnPss.reserve(returnPss.size() + openSrcCurves.size());
+        //            mergeCurves(openSrcCurves);
+        //            sortBeginEnd(openSrcCurves);
+        //            for(auto&& path: openSrcCurves)
         //                returnPss.push_back({std::move(path)});
         //        }
 
@@ -84,8 +84,8 @@ void Creator::createThread(const Tool& tool, const double depth) {
 File::File()
     : GCode::File() {}
 
-File::File(GCode::Params&& gcp, Pathss&& toolPathss)
-    : GCode::File(std::move(gcp), std::move(toolPathss)) {
+File::File(GCode::Params&& gcp, Curvess&& toolCurvess)
+    : GCode::File(std::move(gcp), std::move(toolCurvess)) {
     if(gcp_.tools.front().diameter()) {
         initSave();
         addInfo();
@@ -115,24 +115,24 @@ void File::genGcodeAndTile() {
 void File::createGi() {
 
     Gi::Item* item;
-    for(const Paths& paths: toolPathss_) {
-        item = new Gi::GcPath{paths, this};
+    for(const Curves& curves: toolCurvess_) {
+        item = new Gi::GcCurve{curves, this};
         item->setPen(QPen(Qt::black, gcp_.getToolDiameter(), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         item->setPenColorPtr(&App::settings().guiColor(GuiColors::CutArea));
         itemGroup()->push_back(item);
     }
 
-    for(size_t i{}; const Paths& paths: toolPathss_) {
-        item = new Gi::GcPath{toolPathss_[i], this};
-        item->setPenColorPtr(&App::settings().guiColor(GuiColors::ToolPath));
+    for(size_t i{}; const Curves& curves: toolCurvess_) {
+        item = new Gi::GcCurve{toolCurvess_[i], this};
+        item->setPenColorPtr(&App::settings().guiColor(GuiColors::ToolCurve));
         itemGroup()->push_back(item);
-        for(size_t j = 0; j < paths.size() - 1; ++j)
-            g0path_.push_back({paths[j].back(), paths[j + 1].front()});
-        if(i < toolPathss_.size() - 1)
-            g0path_.push_back({toolPathss_[i].back().back(), toolPathss_[++i].front().front()});
+        for(size_t j = 0; j < curves.size() - 1; ++j)
+            g0path_.push_back({curves[j].back(), curves[j + 1].front()});
+        if(i < toolCurvess_.size() - 1)
+            g0path_.push_back({toolCurvess_[i].back().back(), toolCurvess_[++i].front().front()});
     }
 
-    item = new Gi::GcPath{g0path_};
+    item = new Gi::GcCurve{g0path_};
     //    item->setPen(QPen(Qt::black, 0.0)); //, Qt::DotLine, Qt::FlatCap, Qt::MiterJoin));
     item->setPenColorPtr(&App::settings().guiColor(GuiColors::G0));
     itemGroup()->push_back(item);

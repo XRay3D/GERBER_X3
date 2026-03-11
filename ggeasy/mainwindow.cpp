@@ -34,7 +34,7 @@
 #include <QPrinter>
 // #include <QtWidgets>
 
-// static auto PointConverter = QMetaType::registerConverter(&cPoint::toString); NOTE
+// static auto PointConverter = QMetaType::registerConverter(&Point::toString); NOTE
 
 inline constexpr auto G_CODE_PROPERTIES = md5::hash32("GCodeProperties");
 
@@ -144,7 +144,7 @@ void MainWindow::init() {
 
     toolpathActions[G_CODE_PROPERTIES]->triggered();
 
-    debug();
+    debug(); // NOTE
 }
 
 QMenu* MainWindow::createPopupMenu() {
@@ -192,7 +192,7 @@ void MainWindow::messageHandler(QtMsgType type, const QStringList& context, cons
 
 void MainWindow::loadFile(const QString& fileName) {
     if(!QFileInfo::exists(fileName)) return;
-    lastPath = QFileInfo(fileName).absolutePath();
+    lastFilePath = QFileInfo(fileName).absolutePath();
     if(fileName.endsWith(u".g2g")) {
         if(closeProject()) {
             project_->open(fileName);
@@ -269,7 +269,7 @@ void MainWindow::open() {
     QStringList files(QFileDialog::getOpenFileNames(
         this,
         tr("Open File"),
-        lastPath,
+        lastFilePath,
         tr("Any (*.*);;Gerber/Excellon (*.gbr *.exc *.drl);;Project (*.g2g)")));
     if(files.isEmpty())
         return;
@@ -352,7 +352,7 @@ void MainWindow::printDialog() {
 }
 
 void MainWindow::renderPdf() {
-    QString curFile = QFileDialog::getSaveFileName(nullptr, tr("Save PDF file"), lastPath, tr("File(*.pdf)"));
+    QString curFile = QFileDialog::getSaveFileName(nullptr, tr("Save PDF file"), lastFilePath, tr("File(*.pdf)"));
     if(curFile.isEmpty())
         return;
 
@@ -393,7 +393,7 @@ void MainWindow::loadSettings() {
     settings.beginGroup("MainWindow");
     restoreGeometry(settings.value("geometry", QByteArray()).toByteArray());
     restoreState(settings.value("state", QByteArray()).toByteArray());
-    lastPath = settings.value("lastPath").toString();
+    lastFilePath = settings.value("lastFilePath").toString();
 
     for(auto toolBar: findChildren<QToolBar*>()) {
         settings.beginReadArray(toolBar->objectName());
@@ -416,7 +416,7 @@ void MainWindow::saveSettings() {
     settings.beginGroup("MainWindow");
     settings.setValue("geometry", saveGeometry());
     settings.setValue("state", saveState());
-    settings.setValue("lastPath", lastPath);
+    settings.setValue("lastFilePath", lastFilePath);
     settings.setValue("project", project_->name());
     // toolBar actions visible
     for(auto toolBar: findChildren<QToolBar*>()) {
@@ -454,7 +454,7 @@ void MainWindow::createActions() {
     dockWidget_ = new QDockWidget{this};
     dockWidget_->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
     // dockWidget_->setFeatures(QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable);
-    dockWidget_->setObjectName(u"dwCreatePath"_s);
+    dockWidget_->setObjectName(u"dwCreateCurve"_s);
     dockWidget_->installEventFilter(this);
     addDockWidget(Qt::RightDockWidgetArea, dockWidget_);
 
@@ -471,7 +471,7 @@ void MainWindow::createActions() {
     // serviceMenu
     createActionsService();
     // toolpathToolBar
-    createActionsToolPath();
+    createActionsToolCurve();
     // grafica
     createActionsShape();
     // helpMenu
@@ -525,10 +525,10 @@ void MainWindow::createActionsFile() {
     fileMenu->addSeparator();
     fileToolBar->addSeparator();
 
-    // Save Selected Tool Paths
-    action = fileMenu->addAction(QIcon::fromTheme(u"document-save-all"_s), tr("&Save Selected Tool Paths..."), this, &MainWindow::saveSelectedGCodeFiles);
+    // Save Selected Tool Curves
+    action = fileMenu->addAction(QIcon::fromTheme(u"document-save-all"_s), tr("&Save Selected Tool Curves..."), this, &MainWindow::saveSelectedGCodeFiles);
     action->setStatusTip(tr("Save selected toolpaths"));
-    fileToolBar->addAction(QIcon::fromTheme(u"document-save-all"_s), tr("&Save Selected Tool Paths..."), this, &MainWindow::saveSelectedGCodeFiles);
+    fileToolBar->addAction(QIcon::fromTheme(u"document-save-all"_s), tr("&Save Selected Tool Curves..."), this, &MainWindow::saveSelectedGCodeFiles);
 
     // Export PDF
     action = fileMenu->addAction(QIcon::fromTheme(u"acrobat"_s), tr("&Export PDF..."), this, &MainWindow::renderPdf);
@@ -704,11 +704,11 @@ void MainWindow::createActionsZoom() {
     vievMenu->addAction(action);
 }
 
-void MainWindow::createActionsToolPath() {
+void MainWindow::createActionsToolCurve() {
     if(!App::gCodePlugins().size())
         return;
 
-    QMenu* menu = menuBar()->addMenu(tr("&Paths"));
+    QMenu* menu = menuBar()->addMenu(tr("&Curves"));
 
     toolpathToolBar = addToolBar(tr("Toolpath"));
     toolpathToolBar->setObjectName(u"toolpathToolBar"_s);
@@ -772,41 +772,41 @@ void MainWindow::createActionsShape() {
         qDebug("На переделке");
 
         auto selectedItems(App::grView().selectedItems());
-        Paths clipPaths;
+        Curves clipCurves;
         for(QGraphicsItem* clipItem: selectedItems)
             if(clipItem->type() >= Gi::Type::ShCircle)
-                clipPaths += static_cast<Gi::Item*>(clipItem)->paths();
+                clipCurves += static_cast<Gi::Item*>(clipItem)->curves();
 
         QList<Gi::Item*> rmi;
         for(QGraphicsItem* item: selectedItems) {
             if(item->type() == Gi::Type::DataSolid) {
                 auto gitem = static_cast<Gi::DataFill*>(item);
                 Clipper clipper;
-                clipper.AddSubject(gitem->paths());
-                clipper.AddClip(clipPaths);
-                Paths paths;
-                clipper.Execute(type, FillRule::EvenOdd, paths /*FillRule::Positive*/);
-                if(paths.empty()) {
+                clipper.AddSubject(gitem->curves());
+                clipper.AddClip(clipCurves);
+                Curves curves;
+                clipper.Execute(type, FillRule::EvenOdd, curves /*FillRule::Positive*/);
+                if(curves.empty()) {
                     rmi.push_back(gitem);
                 } else {
-                    ReversePaths(paths); // NOTE ??
-                    gitem->setPaths(paths);
+                    ReverseCurves(curves); // NOTE ??
+                    gitem->setCurves(curves);
                 }
             }
         }
         for(Gi::Item* item: rmi)
             delete item->file()->itemGroup()->takeAt(item);
     };
-    toolBar->addAction(QIcon::fromTheme(u"path-union"_s), tr("Union"), [executor] { executor(ClipType::Union); });
-    toolBar->addAction(QIcon::fromTheme(u"path-difference"_s), tr("Difference"), [executor] { executor(ClipType::Difference); });
-    toolBar->addAction(QIcon::fromTheme(u"path-exclusion"_s), tr("Exclusion"), [executor] { executor(ClipType::Xor); });
-    toolBar->addAction(QIcon::fromTheme(u"path-intersection"_s), tr("Intersection"), [executor] { executor(ClipType::Intersection); });
+    toolBar->addAction(QIcon::fromTheme(u"curve-union"_s), tr("Union"), [executor] { executor(ClipType::Union); });
+    toolBar->addAction(QIcon::fromTheme(u"curve-difference"_s), tr("Difference"), [executor] { executor(ClipType::Difference); });
+    toolBar->addAction(QIcon::fromTheme(u"curve-exclusion"_s), tr("Exclusion"), [executor] { executor(ClipType::Xor); });
+    toolBar->addAction(QIcon::fromTheme(u"curve-intersection"_s), tr("Intersection"), [executor] { executor(ClipType::Intersection); });
 
     toolBar->addSeparator();
 
     toolBar->addAction(QIcon::fromTheme(u""_s), tr("Create Group"), this, [] {
-        Paths p{CirclePath(100 * uScale, {100 * uScale, 100 * uScale})};
-        App::project().addItem(new Gi::DataPath{p, nullptr});
+        Curves p{CircleCurve(100 * uScale, {100 * uScale, 100 * uScale})};
+        App::project().addItem(new Gi::DataCurve{p, nullptr});
     });
 #endif
 }
@@ -1017,7 +1017,7 @@ void MainWindow::closeEvent(QCloseEvent* event) {
     saveSettings();
 
     if(App::isDebug() || maybeSave()) {
-        resetToolPathsActions();
+        resetToolCurvesActions();
         delete dockWidget_;
         App::fileModel().closeProject();
         event->accept();
@@ -1059,7 +1059,7 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
         }
     }
     if(watched == dockWidget_ && event->type() == QEvent::Close)
-        resetToolPathsActions();
+        resetToolCurvesActions();
     return QMainWindow::eventFilter(watched, event);
 }
 

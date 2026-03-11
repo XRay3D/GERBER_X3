@@ -47,8 +47,8 @@ private:
         CopperGroup,
         CutoffGroup,
     };
-    Pathss& groupedCurves(Group group = CopperGroup, bool fl = false);
-    void grouping(PolyNode* node, Pathss* pathss, Group group);
+    Curvess& groupedCurves(Group group = CopperGroup, bool fl = false);
+    void grouping(PolyNode* node, Curvess* pathss, Group group);
 
     // AbstractFile interface
 public:
@@ -62,7 +62,7 @@ public:
 protected:
     void write(QDataStream& stream) const override;
     void read(QDataStream& stream) override;
-    Paths merge() const override;
+    Curves merge() const override;
 };
 
 } // namespace Hpgl

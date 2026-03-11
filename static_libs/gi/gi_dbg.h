@@ -19,16 +19,14 @@ class Debug : public Item {
     Debug(const QColor& color, double width);
 
 public:
-    Debug(const Paths& paths, const QColor& color = Qt::white, double width = {});
-    Debug(const Path& path, const QColor& color = Qt::white, double width = {});
-    Debug(const Curve& curve, const QColor& color = Qt::white, double width = {});
-    Debug(const Curves& curve, const QColor& color = Qt::white, double width = {});
-    Debug(const QPainterPath& path, const QColor& color = Qt::white, double width = {});
+    Debug(const Curves& curves, const QColor& color = Qt::white, double width = {});
+    Debug(const CCurve& curve, const QColor& color = Qt::white, double width = {});
+    Debug(const QPainterPath& curve, const QColor& color = Qt::white, double width = {});
     ~Debug() override = default;
     QRectF boundingRect() const override;
     void paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* widget) override;
     int type() const override;
-    Paths paths(int alternate = {}) const override;
+    Curves curves(int alternate = {}) const override;
 
 private:
     QPainterPath arrows_;
@@ -36,7 +34,7 @@ private:
     void updateArrows();
 
 protected:
-    void changeColor() override {}
+    void changeColor() override { }
 };
 
 } // namespace Gi

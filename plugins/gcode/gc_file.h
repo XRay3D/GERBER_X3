@@ -24,8 +24,7 @@ class File : public AbstractFile {
     //    friend class ::Project;
 
 public:
-    File(Params&& gcp, Pathss&& toolPathss, Paths&& pocketPaths = {});
-    File(Params&& gcp, Curvess&& toolPathss, Curves&& pocketPaths = {});
+    File(Params&& gcp, Curvess&& toolCurvess, Curves&& pocketCurves = {});
     File();
     //    GCodeType gtype() const;
 
@@ -44,7 +43,7 @@ public:
     void setToolType(int val);
 
     static QString getLastDir();
-    static void setLastDir(QString dirPath);
+    static void setLastDir(QString dirCurve);
 
     bool save(const QString& name);
 
@@ -67,18 +66,17 @@ private:
     int toolType_{};
 
 protected:
-    void startPath(const QPointF& point);
-    void endPath();
+    void startCurve(const QPointF& point);
+    void endCurve();
 
-    std::vector<QList<QPolygonF>> normalizedPathss(const QPointF& offset);
+    std::vector<QList<QPolygonF>> normalizedCurvess(const QPointF& offset);
 
-    QList<QPolygonF> normalizedPaths(const QPointF& offset, const Paths& paths_);
+    QList<QPolygonF> normalizedCurves(const QPointF& offset, const Curves& paths_);
 
     ////////////////////////////////////////
-    Paths pocketPaths_;   /////
-    Pathss toolPathss_;   /////
-    Curves pocketCurves_; /////
-    Curvess toolCurvess_; /////
+    Curves pocketCurves_;
+    Curvess toolCurvess_;
+
     std::vector<QSharedPointer<QColor>> debugColor;
 
     Params gcp_; ////
@@ -100,7 +98,7 @@ protected:
         Size
     };
 
-    Paths g0path_;
+    Curves g0path_;
     double z_{};
 
     static inline QString lastDir;
@@ -113,7 +111,7 @@ protected:
     QString lastValues[6];
     Code gCode_ = GNull;
 
-    QStringList savePath(const QPolygonF& path, double spindleSpeed, double depth = {});
+    QStringList saveCurve(const QPolygonF& curve, double spindleSpeed, double depth = {});
 
     QString formated(const QStringList& data);
 

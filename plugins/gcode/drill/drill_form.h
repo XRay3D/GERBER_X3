@@ -22,11 +22,11 @@ class QCheckBox;
 
 namespace Drilling {
 
-// using PosOrPath = std::variant<const QPointF, const QPolygonF>;
+// using PosOrCurve = std::variant<const QPointF, const QPolygonF>;
 // using Key = std::tuple<int, double, bool, QString>;
 // struct Val {
-//     std::vector<PosOrPath> posOrPath;
-//     Paths draw;
+//     std::vector<PosOrCurve> posOrCurve;
+//     Curves draw;
 // };
 // using Preview = std::map<Key, Val>;
 
@@ -71,7 +71,7 @@ private:
 
 protected:
     // FormsUtil interface
-    void computePaths() override;
+    void computeCurves() override;
     void updateName() override;
     // QWidget interface
     void showEvent(QShowEvent* event) override {

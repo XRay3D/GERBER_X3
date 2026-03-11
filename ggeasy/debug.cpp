@@ -68,13 +68,16 @@ bool MainWindow::debug() {
         // file:///C:/Users/X-Ray/YandexDisk/Табуретка2/Фрагмент3_2.dxf
 
         if(1) {
+            QTimer::singleShot(time += delay, this, [this] {
+                QSettings settings;
+                const QStringList siles = recentFiles.readRecentFiles(settings);
+                loadFile(siles.front());
+            });
+            QTimer::singleShot(time += delay * 5, this, [] { App::grView().zoomFit(); });
+        }
 
-            for(auto&& file: {
-                    u"/home/x-ray/Nextcloud/SRC/parse_gerber_x3/doc/Gerber_File_Format_Examples 20210409/sample_macro.gbr"_s,
-                    u"/home/x-ray/Nextcloud/SRC/parse_gerber_x3/doc/Gerber_File_Format_Examples 20210409/sample_macro_X1.gbr"_s,
-                    uR"(/home/bakiev-df/Загрузки/gerber1.gbr)"_s,
-                    uR"(/home/x-ray/Загрузки/gerber1.gbr)"_s,
-                    uR"(E:\YandexDisk\G2G\RefUcamco Gerber\20191107_ciaa_acc\ciaa_acc/ciaa_acc-F_Mask.gbr)"_s}) {
+        if(0) {
+            for(auto&& file: {u""_s}) {
                 if(!QFileInfo::exists(file)) continue;
                 QTimer::singleShot(time += delay, this, [this, file] { loadFile(file); });
                 // QTimer::singleShot(time += delay * 5, this, [] { App::grView().fitInView(App::grView().scene()->itemsBoundingRect()); });

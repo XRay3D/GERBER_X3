@@ -47,7 +47,7 @@ void Block::parseHeader(CodeData& code) {
         case BasePointY: basePoint.ry() = code; break;
         case BasePointZ: break;
         case BlockName_2: blockName = code.string(); break;
-        case XrefPathName: xrefPathName = code.string(); break;
+        case XrefCurveName: xrefCurveName = code.string(); break;
         case BlockDescription: blockDescription = code.string(); break;
         }
         code = sp->nextCode();

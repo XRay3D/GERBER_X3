@@ -86,13 +86,13 @@ int main(int argc, char* argv[]) {
     [[maybe_unused]] App appSingleton;
     [[maybe_unused]] GCode::Settings gcSingleton;
     App::setGcSettings(&gcSingleton);
-    App::settingsPath() = QStandardPaths::standardLocations(QStandardPaths::AppDataLocation).front();
+    App::settingsCurve() = QStandardPaths::standardLocations(QStandardPaths::AppDataLocation).front();
     App::toolHolder().readTools();
 
-    if(QDir dir(App::settingsPath()); !dir.exists())
-        dir.mkpath(App::settingsPath());
+    if(QDir dir(App::settingsCurve()); !dir.exists())
+        dir.mkpath(App::settingsCurve());
     QSettings::setDefaultFormat(QSettings::IniFormat);
-    // QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, "");
+    // QSettings::setCurve(QSettings::IniFormat, QSettings::UserScope, "");
 
     //  WTF ??? QGLFormat glf = QGLFormat::defaultFormat();
     //    glf.setSampleBuffers(true);
