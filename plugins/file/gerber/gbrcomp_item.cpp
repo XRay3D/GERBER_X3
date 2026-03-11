@@ -98,16 +98,16 @@ void Item::paint(QPainter* painter, const QStyleOptionGraphicsItem* /*option*/, 
             painter->drawLine(pos + QPointF{+size, +size}, pos - QPointF{+size, +size});
             painter->drawLine(pos + QPointF{-size, +size}, pos - QPointF{-size, +size});
         }
-        for(const auto& [path, pos]: pathPins) {
+        for(const auto& [curve, pos]: pathPins) {
             painter->save();
             painter->translate(pos);
             painter->scale(scale_, -scale_);
             painter->setPen(QPen(Qt::black, 4.0, Qt::SolidLine, Qt::SquareCap, Qt::MiterJoin));
             painter->setBrush(Qt::NoBrush);
-            painter->drawPath(path);
+            painter->drawPath(curve);
             painter->setPen(Qt::NoPen);
             painter->setBrush(Qt::white);
-            painter->drawPath(path);
+            painter->drawPath(curve);
             painter->restore();
         }
     }
@@ -127,6 +127,6 @@ void Item::paint(QPainter* painter, const QStyleOptionGraphicsItem* /*option*/, 
                 scale_);
 }
 
-Paths Item::paths(int) const { return {}; }
+Curves Item::curves(int) const { return {}; }
 
 } // namespace Gerber::Comp

@@ -75,7 +75,7 @@ point_type retrieve_point(std::vector<segment_type>& segment_data_, const cell_t
     return category == boost::polygon::SOURCE_CATEGORY_SEGMENT_START_POINT ? low(segment_data_[index]) : high(segment_data_[index]);
 }
 
-Path sample_curved_edge(std::vector<segment_type>& segment_data_, const edge_type& edge) {
+Curve sample_curved_edge(std::vector<segment_type>& segment_data_, const edge_type& edge) {
     std::vector sampled_edge{
         point_type{edge.vertex0()->x(), edge.vertex0()->y()},
         point_type{edge.vertex1()->x(), edge.vertex1()->y()}
@@ -86,7 +86,7 @@ Path sample_curved_edge(std::vector<segment_type>& segment_data_, const edge_typ
     segment_type segment = edge.cell()->contains_point() ? retrieve_segment(segment_data_, *edge.twin()->cell()) : retrieve_segment(segment_data_, *edge.cell());
     boost::polygon::voronoi_visual_utils<coordinate_type>::discretize(point, segment, max_dist, &sampled_edge);
 
-    Path path;
+    Curve path;
     path.reserve(sampled_edge.size());
     for (const auto& p: sampled_edge)
         path.emplace_back(static_cast</*cPoint::Type*/ int32_t>(p.x()), static_cast</*cPoint::Type*/ int32_t>(p.y()));
@@ -108,7 +108,7 @@ void VoronoiBoost::boostVoronoi() {
 
     size_t max{};
 
-    for (const Path& path: v::join(groupedPss))
+    for (const Curve& path: v::join(groupedPss))
         max += path.size();
 
     max *= 1.5;
@@ -119,9 +119,9 @@ void VoronoiBoost::boostVoronoi() {
     std::vector<int> vecId;
     srcSegments.reserve(max);
 
-    for (const Paths& paths: groupedPss) {
+    for (const Curves& curves: groupedPss) {
         ++id;
-        for (const Path& path: paths) {
+        for (const Curve& path: curves) {
             for (size_t i = 0; i < path.size(); ++i) {
                 incCurrent();
                 throwIfCancel();
@@ -169,7 +169,7 @@ void VoronoiBoost::boostVoronoi() {
     //    const /*cPoint::Type*/int32_t kx = (maxX - minX) * 2;
     //    const /*cPoint::Type*/int32_t ky = (maxY - minY) * 2;
 
-    Paths segments;
+    Curves segments;
     {
         voronoi_diagram<double> vd;
         construct_voronoi(srcSegments.begin(), srcSegments.end(), &vd);
@@ -183,7 +183,7 @@ void VoronoiBoost::boostVoronoi() {
         //            cell.color(srcSegments[cell.source_index()].id);
         //        }
 
-        std::set<Path> set;
+        std::set<Curve> set;
 
         for (auto& edge: vd.edges()) {
             auto v0 = edge.vertex0();
@@ -199,12 +199,12 @@ void VoronoiBoost::boostVoronoi() {
                 cPoint p0{static_cast</*cPoint::Type*/ int32_t>(v0->x()), static_cast</*cPoint::Type*/ int32_t>(v0->y())};
                 cPoint p1{static_cast</*cPoint::Type*/ int32_t>(v1->x()), static_cast</*cPoint::Type*/ int32_t>(v1->y())};
                 if (color1 != color2 && color1 && color2) {
-                    if (set.emplace(Path{p0, p1}).second && set.emplace(Path{p1, p0}).second) {
+                    if (set.emplace(Curve{p0, p1}).second && set.emplace(Curve{p1, p0}).second) {
                         if (edge.is_curved() && distTo(p0, p1) < tolerance) {
                             segments.emplace_back(sample_curved_edge(srcSegments, edge));
-                            // segments.emplace_back(Path { p0, p1 });
+                            // segments.emplace_back(Curve { p0, p1 });
                         } else {
-                            segments.emplace_back(Path{p0, p1});
+                            segments.emplace_back(Curve{p0, p1});
                         }
                     }
                 }
@@ -214,7 +214,7 @@ void VoronoiBoost::boostVoronoi() {
     mergeSegments(segments, 0.005 * uScale);
 
     const /*cPoint::Type*/ int32_t fo = gcp_.params[FrameOffset].toDouble() * uScale;
-    Path frame{
+    Curve frame{
         {minX - fo, minY - fo},
         {minX - fo, maxY + fo},
         {maxX + fo, maxY + fo},
@@ -228,8 +228,8 @@ void VoronoiBoost::boostVoronoi() {
         clipper.Execute(ClipType::Intersection, FillRule::NonZero, segments, segments);
     }
 
-    //    dbgPaths(segments, "segments");
-    auto clean = [kAngle = 2.0](Path& path) {
+    //    dbgCurves(segments, "segments");
+    auto clean = [kAngle = 2.0](Curve& path) {
         for (size_t i = 1; i < path.size() - 1; ++i) {
             const double a1 = angleTo(path[i - 1],path[i + 0]);
             const double a2 = angleTo(path[i + 0],path[i + 1]);

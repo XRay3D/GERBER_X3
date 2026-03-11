@@ -39,7 +39,7 @@ private:
 
     // FormsUtil interface
 protected:
-    void computePaths() override;
+    void computeCurves() override;
     void updateName() override;
 
 public:

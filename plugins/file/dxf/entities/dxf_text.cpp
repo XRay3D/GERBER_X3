@@ -182,12 +182,12 @@ DxfGo Text::toGo() const {
     if(textGenerationFlag & MirroredInY)
         scaleY = -scaleY;
 
-    QPainterPath path;
+    QPainterCurve path;
     path.addText(offset, font, text);
 
     QTransform m;
     m.scale(u * scaleX, -u * scaleY);
-    QPainterPath path2;
+    QPainterCurve path2;
     for(auto& poly: path.toSubpathPolygons(m))
         path2.addPolygon(poly);
     QTransform m2;

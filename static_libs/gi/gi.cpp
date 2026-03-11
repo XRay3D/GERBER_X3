@@ -82,9 +82,13 @@ void Item::setPenColorPtr(const QColor* penColor) {
     colorChanged();
 }
 
-Paths Item::paths(int) const { return ~shape_.toSubpathPolygons(transform()); }
+Curves Item::curves(int) const {
+    return
+        // FIXME ~shape_.toSubpathPolygons(transform());
+        {};
+}
 
-void Item::setPaths(Paths paths, int) {
+void Item::setCurves(Curves curves, int) {
     auto t{transform()};
     auto a{qRadiansToDegrees(asin(t.m12()))};
     t = t.rotateRadians(-t.m12());
@@ -94,12 +98,15 @@ void Item::setPaths(Paths paths, int) {
     t = {};
     t.translate(-x, -y);
     t.rotate(-a);
-    for(auto&& path: ~paths)
-        shape_.addPolygon(t.map(path));
+    for(auto&& curve: curves.m_curves) {
+        // shape_.addPolygon(t.map(curve));
+        auto pPath = toPPath(curve);
+        shape_.addPath(toPPath(curve));
+    }
     redraw();
 }
 
-void Item::redraw() {}
+void Item::redraw() { }
 
 QRectF Item::boundingRect() const {
     if(App::grView().boundingRectFl())

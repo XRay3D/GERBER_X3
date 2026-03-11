@@ -72,43 +72,43 @@ const GraphicObjects& Layer::graphicObjects() const { return graphicObjects_; }
 void Layer::addGraphicObject(DxfGo&& go) { graphicObjects_.emplace_back(go); }
 
 QColor Layer::color() const {
-    return itemsType_ == ItemsType::Normal ? colorNorm_ : colorPath_;
+    return itemsType_ == ItemsType::Normal ? colorNorm_ : colorCurve_;
 }
 
 void Layer::setColor(const QColor& color) {
     colorNorm_ = color;
     colorNorm_.setAlpha(150);
-    colorPath_ = color;
+    colorCurve_ = color;
 }
 
 bool Layer::isVisible() const { return visible_; }
 
 void Layer::setVisible(bool visible) {
     visible_ = visible;
-    if(itemGroupNorm && itemGroupPath) {
+    if(itemGroupNorm && itemGroupCurve) {
         switch(itemsType_) {
         case ItemsType::Null:
         case ItemsType::Normal:
             itemGroupNorm->setVisible(visible_);
-            itemGroupPath->setVisible(false);
+            itemGroupCurve->setVisible(false);
             break;
-        case ItemsType::Paths:
+        case ItemsType::Curves:
             itemGroupNorm->setVisible(false);
-            itemGroupPath->setVisible(visible_);
+            itemGroupCurve->setVisible(visible_);
             break;
         case ItemsType::Both:
             itemGroupNorm->setVisible(visible_);
-            itemGroupPath->setVisible(visible_);
+            itemGroupCurve->setVisible(visible_);
             break;
         }
     }
 }
 
 Gi::Group* Layer::itemGroup() const {
-    return itemsType_ == ItemsType::Paths ? itemGroupPath : itemGroupNorm;
+    return itemsType_ == ItemsType::Curves ? itemGroupCurve : itemGroupNorm;
 }
 
-bool Layer::isEmpty() const { return !(itemGroupNorm && itemGroupPath); }
+bool Layer::isEmpty() const { return !(itemGroupNorm && itemGroupCurve); }
 
 ItemsType Layer::itemsType() const { return itemsType_; }
 
@@ -116,24 +116,24 @@ void Layer::setItemsType(ItemsType itemsType) {
     if(itemsType_ == itemsType)
         return;
     itemsType_ = itemsType;
-    if(itemGroupNorm && itemGroupPath) {
+    if(itemGroupNorm && itemGroupCurve) {
         if(itemGroupNorm->empty())
-            itemsType_ = ItemsType::Paths;
-        else if(itemGroupPath->empty())
+            itemsType_ = ItemsType::Curves;
+        else if(itemGroupCurve->empty())
             itemsType_ = ItemsType::Normal;
         switch(itemsType_) {
         case ItemsType::Null:
         case ItemsType::Normal:
             itemGroupNorm->setVisible(visible_);
-            itemGroupPath->setVisible(false);
+            itemGroupCurve->setVisible(false);
             break;
-        case ItemsType::Paths:
+        case ItemsType::Curves:
             itemGroupNorm->setVisible(false);
-            itemGroupPath->setVisible(visible_);
+            itemGroupCurve->setVisible(visible_);
             break;
         case ItemsType::Both:
             itemGroupNorm->setVisible(visible_);
-            itemGroupPath->setVisible(visible_);
+            itemGroupCurve->setVisible(visible_);
             break;
         }
     }

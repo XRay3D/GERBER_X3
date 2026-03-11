@@ -43,14 +43,14 @@ Form::Form(GCode::Plugin* plugin, QWidget* parent)
     lastMin = settings.getValue(ui->dsbxAreaMin);
     settings.getValue(ui->chbxIgnoreCopper);
     settings.getValue(ui->chbxAperture, true);
-    settings.getValue(ui->chbxPath);
+    settings.getValue(ui->chbxCurve);
     settings.getValue(ui->chbxPour);
     settings.endGroup();
     setWindowTitle(tr("Thermal Insulation Toolpath"));
 
     connect(leName, &QLineEdit::textChanged, this, &Form::onNameTextChanged);
     connect(ui->chbxAperture, &QCheckBox::toggled, this, &Form::updateThermalGi);
-    connect(ui->chbxPath, &QCheckBox::toggled, this, &Form::updateThermalGi);
+    connect(ui->chbxCurve, &QCheckBox::toggled, this, &Form::updateThermalGi);
     connect(ui->chbxPour, &QCheckBox::toggled, this, &Form::updateThermalGi);
     connect(ui->toolHolder, &ToolSelectorForm::updateName, this, &Form::updateName);
     connect(ui->treeView, &QTreeView::clicked, ui->treeView, qOverload<const QModelIndex&>(&QTreeView::edit));
@@ -96,7 +96,7 @@ Form::~Form() {
     settings.setValue(ui->dsbxAreaMin);
     settings.setValue(ui->chbxIgnoreCopper);
     settings.setValue(ui->chbxAperture);
-    settings.setValue(ui->chbxPath);
+    settings.setValue(ui->chbxCurve);
     settings.setValue(ui->chbxPour);
     settings.endGroup();
     delete ui;
@@ -123,7 +123,7 @@ void Form::updateFiles() {
 
 void Form::onNameTextChanged(const QString& arg1) { fileName_ = arg1; }
 
-void Form::computePaths() {
+void Form::computeCurves() {
     qDebug(__FUNCTION__);
     if(!tool.isValid()) {
         tool.errorMessageBox(this);
@@ -134,9 +134,9 @@ void Form::computePaths() {
 
     for(auto& item: items_) {
         if(item->isValid()) {
-            gpc->closedPaths += item->paths();
-            if(Paths bridge = item->bridge(); bridge.size())
-                gpc->supportPathss.emplace_back(item->bridge());
+            gpc->closedCurves += item->curves();
+            if(Curves bridge = item->bridge(); bridge.size())
+                gpc->supportCurvess.emplace_back(item->bridge());
         }
     }
 
@@ -176,11 +176,11 @@ void Form::updateThermalGi() {
     boardSide = file->side();
 
     updateCriterias();
-    thPaths.clear();
+    thCurves.clear();
     for(auto&& var: file->getDataForGC(criterias, GCType::Profile))
-        thPaths[var.name].emplace_back(var.fill, var.pos);
+        thCurves[var.name].emplace_back(var.fill, var.pos);
 
-    int count = std::accumulate(thPaths.begin(), thPaths.end(),
+    int count = std::accumulate(thCurves.begin(), thCurves.end(),
         0, [](int i, auto& val) { return i + int(val.second.size()); });
 
     QProgressDialog pd(u"create th"_s, {}, 0, count, this);
@@ -190,15 +190,15 @@ void Form::updateThermalGi() {
         QColor color{App::settings().theme() > LightRed ? Qt::white : Qt::black};
 
         items_.clear();
-        for(const auto& [keyId, valVec]: thPaths) {
+        for(const auto& [keyId, valVec]: thCurves) {
             if(valVec.empty())
                 continue;
             auto node = model->appendRow(drawIcon(valVec.front().first, color), keyId, par);
-            for(const auto& [paths, pos]: valVec) {
-                auto tprItem = items_.emplace_back(std::make_shared<PreviewItem>(paths, pos, tool));
+            for(const auto& [curves, pos]: valVec) {
+                auto tprItem = items_.emplace_back(std::make_shared<PreviewItem>(curves, pos, tool));
                 tprItem->setVisible(true);
                 tprItem->setOpacity(1.0);
-                node->append(new Node{drawIcon(paths), {}, par, pos, tprItem.get(), model});
+                node->append(new Node{drawIcon(curves), {}, par, pos, tprItem.get(), model});
             }
             qApp->processEvents();
             pd.setValue(++count);
@@ -250,7 +250,7 @@ void Form::updateCriterias() {
         criterias.emplace_back(
             std::vector{GraphicObject::FlStamp} //
         );
-    if(ui->chbxPath->isChecked())
+    if(ui->chbxCurve->isChecked())
         criterias.emplace_back(
             std::vector{GraphicObject::Line, GraphicObject::PolyLine},
             Range{ui->dsbxAreaMin->value() * uScale * uScale, ui->dsbxAreaMax->value() * uScale * uScale} //

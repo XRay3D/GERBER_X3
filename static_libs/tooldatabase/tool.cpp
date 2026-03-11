@@ -89,7 +89,7 @@ double Tool::angle() const { return angle_; }
 void Tool::setAngle(double angle) { hash_ = {}, angle_ = angle; }
 
 double Tool::diameter() const { return diameter_; }
-void Tool::setDiameter(double diameter) { hash_ = {}, diameter_ = diameter, updatePath(); }
+void Tool::setDiameter(double diameter) { hash_ = {}, diameter_ = diameter, updateCurve(); }
 
 double Tool::feedRate_mmPerSec() const { return feedRate_ / 60.0; }
 double Tool::feedRate() const { return feedRate_; }
@@ -277,9 +277,9 @@ size_t Tool::hash2() const {
     return hash2_;
 }
 
-QPainterPath Tool::path(const QPointF& pt) const { return path_.translated(pt); }
+QPainterPath Tool::curve(const QPointF& pt) const { return path_.translated(pt); }
 
-void Tool::updatePath(double depth) {
+void Tool::updateCurve(double depth) {
     const double diameter = getDiameter(depth);
     const double lineKoeff = diameter * 0.7;
     path_ = QPainterPath();
@@ -296,10 +296,10 @@ void Tool::updatePath(double depth) {
 void ToolHolder::readTools() {
     QJsonDocument loadDoc;
 
-    QFile file(App::settingsPath() + u"/tools.json"_s);
+    QFile file(App::settingsCurve() + u"/tools.json"_s);
 
     if(!file.exists())
-        file.setFileName(qApp->applicationDirPath() + u"/tools.json"); // fallback path
+        file.setFileName(qApp->applicationDirPath() + u"/tools.json"); // fallback curve
     if(file.exists() && file.open(QIODevice::ReadOnly))
         loadDoc = QJsonDocument::fromJson(file.readAll());
     else {
@@ -316,7 +316,7 @@ void ToolHolder::readTools(const QJsonObject& json) {
         QJsonObject toolObject = toolArray[treeIndex].toObject();
         tool.read(toolObject);
         tool.setId(toolObject[u"id"_s].toInt());
-        tool.updatePath();
+        tool.updateCurve();
         tools_.try_emplace(tool.id(), tool);
     }
 }

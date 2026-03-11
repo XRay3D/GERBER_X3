@@ -15,7 +15,7 @@
 #include <QGraphicsEllipseItem>
 
 #include <QPainter>
-#include <QPainterPath>
+#include <QPainterCurve>
 #include <QPolygonF>
 #include <QtMath>
 #include <qglobal.h>
@@ -93,7 +93,7 @@ double blend(QVector<double>& uVec, double u, int k, int d) {
     return b;
 }
 
-void drawBSplineCurve(const Spline& poly, QPainterPath& path) {
+void drawBSplineCurve(const Spline& poly, QPainterCurve& path) {
 
     int n, d;
     d = poly.degreeOfTheSplineCurve; // Enter degree of curve:

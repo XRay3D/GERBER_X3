@@ -57,7 +57,7 @@ class AbstractShape : public Gi::Item, public ::FileTree::Node {
 
     friend QDataStream& operator<<(QDataStream& stream, const AbstractShape& shape);
     friend QDataStream& operator>>(QDataStream& stream, AbstractShape& shape);
-    QPainterPath pPathHandle;
+    QPainterPath pCurveHandle;
 
 public:
     AbstractShape(Plugin* plugin);
@@ -69,7 +69,7 @@ public:
     QPainterPath shape() const final;
 
     // Gi::Item interface
-    Paths paths(int alternate = {}) const override;
+    Curves curves(int alternate = {}) const override;
     void changeColor() override;
     void redraw() override;
 
@@ -99,7 +99,7 @@ protected:
     QPointF curHandlePos;
     mutable double hSize{1};
 
-    Paths paths_;
+    Curves paths_;
     std::unordered_map<AbstractShape*, std::vector<QPointF>> hInitPos; // групповое перемещение
     QPointF initPos;                                               // групповое перемещение
 

@@ -44435,7 +44435,7 @@
       "falseAlarm": false,
       "favorite": false,
       "level": 1,
-      "message": "Instantiation of mvector < Paths >: The body of the 'for' statement should be enclosed in braces.",
+      "message": "Instantiation of mvector < Curves >: The body of the 'for' statement should be enclosed in braces.",
       "positions": [
         {
           "column": 1,
@@ -44462,7 +44462,7 @@
       "falseAlarm": false,
       "favorite": false,
       "level": 1,
-      "message": "Instantiation of mvector < Paths >: The body of the 'for' statement should be enclosed in braces.",
+      "message": "Instantiation of mvector < Curves >: The body of the 'for' statement should be enclosed in braces.",
       "positions": [
         {
           "column": 1,
@@ -378991,7 +378991,7 @@
       "falseAlarm": false,
       "favorite": false,
       "level": 1,
-      "message": "Instantiation of mvector < pair < Paths, cPoint > >: The body of the 'for' statement should be enclosed in braces.",
+      "message": "Instantiation of mvector < pair < Curves, cPoint > >: The body of the 'for' statement should be enclosed in braces.",
       "positions": [
         {
           "column": 1,
@@ -379018,7 +379018,7 @@
       "falseAlarm": false,
       "favorite": false,
       "level": 1,
-      "message": "Instantiation of mvector < pair < Paths, cPoint > >: The body of the 'for' statement should be enclosed in braces.",
+      "message": "Instantiation of mvector < pair < Curves, cPoint > >: The body of the 'for' statement should be enclosed in braces.",
       "positions": [
         {
           "column": 1,

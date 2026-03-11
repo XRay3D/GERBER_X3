@@ -28,24 +28,24 @@ void Creator::createThermal(AbstractFile* file, const Tool& tool, const double d
     toolDiameter = tool.getDiameter(depth);
     const double dOffset = toolDiameter * uScale * 0.5;
 
-    dbgPaths(closedSrcPaths, u"closedSrcPaths"_s);
+    dbgCurves(closedSrcCurves, u"closedSrcCurves"_s);
 
     {   // create tool path
         {// execute offset
             // ClipperOffset offset;
-            // offset.AddPaths(closedSrcPaths, JoinType::Round, EndType::Polygon);
+            // offset.AddCurves(closedSrcCurves, JoinType::Round, EndType::Polygon);
             // returnPs = offset.Execute(dOffset);
-            returnPs = InflateRoundPolygon(closedSrcPaths, dOffset * 2);
+            returnPs = InflateRoundPolygon(closedSrcCurves, dOffset * 2);
         }
-        dbgPaths(returnPs, u"returnPs"_s);
+        dbgCurves(returnPs, u"returnPs"_s);
 
         // fix direction
         if(gcp_.side() == GCode::Outer && !gcp_.convent())
-            ReversePaths(returnPs);
+            ReverseCurves(returnPs);
         else if(gcp_.side() == GCode::Inner && gcp_.convent())
-            ReversePaths(returnPs);
+            ReverseCurves(returnPs);
 
-        for(Path& path: returnPs)
+        for(Curve& path: returnPs)
             path.push_back(path.front());
 
         if(returnPs.empty()) {
@@ -54,43 +54,43 @@ void Creator::createThermal(AbstractFile* file, const Tool& tool, const double d
         }
     }
 
-    Paths framePaths;
+    Curves frameCurves;
     {// create frame
         const auto graphicObjects(file->graphicObjects());
         Clipper clipper;
         {
             Clipper2Lib::ClipperOffset offset;
             for(auto go: graphicObjects | v::filter([](auto* go) { return go->positive(); }))
-                offset.AddPaths(go->fill /*polyLineW()*/, JoinType::Round, EndType::Polygon);
-            offset.Execute(dOffset - 0.005 * uScale, framePaths); // FIXME
-            clipper.AddSubject(framePaths);
+                offset.AddCurves(go->fill /*polyLineW()*/, JoinType::Round, EndType::Polygon);
+            offset.Execute(dOffset - 0.005 * uScale, frameCurves); // FIXME
+            clipper.AddSubject(frameCurves);
         }
         if(!gcp_.params[IgnoreCopper].toInt()) {
             Clipper2Lib::ClipperOffset offset;
             for(auto go: graphicObjects) {
                 //                if (go->closed()) {
                 //                    if (go->positive())
-                offset.AddPaths(go->fill /*polygonWholes()*/, JoinType::Round, EndType::Polygon);
+                offset.AddCurves(go->fill /*polygonWholes()*/, JoinType::Round, EndType::Polygon);
                 //                    else {
-                //                        Paths paths(go->polygonWholes());
-                //                        ReversePaths(paths);
-                //                        offset.AddPaths(paths, JoinType::Miter, EndType::Polygon);
+                //                        Curves curves(go->polygonWholes());
+                //                        ReverseCurves(curves);
+                //                        offset.AddCurves(curves, JoinType::Miter, EndType::Polygon);
                 //                    }
                 //                }
             }
-            offset.Execute(dOffset - 0.005 * uScale, framePaths); // FIXME
-            clipper.AddClip(framePaths);
+            offset.Execute(dOffset - 0.005 * uScale, frameCurves); // FIXME
+            clipper.AddClip(frameCurves);
         }
-        for(const Paths& paths: supportPss)
-            clipper.AddClip(paths);
-        clipper.Execute(ClipType::Union, FillRule::EvenOdd, framePaths);
+        for(const Curves& curves: supportPss)
+            clipper.AddClip(curves);
+        clipper.Execute(ClipType::Union, FillRule::EvenOdd, frameCurves);
     }
 
     {// Execute
         Clipper clipper;
         clipper.AddOpenSubject(returnPs);
-        clipper.AddClip(framePaths);
-        clipper.Execute(ClipType::Difference, FillRule::Positive, framePaths, returnPs);
+        clipper.AddClip(frameCurves);
+        clipper.Execute(ClipType::Difference, FillRule::Positive, frameCurves, returnPs);
         sortBeginEnd(returnPs, ~(App::home().pos() + App::zero().pos()));
     }
 
@@ -112,8 +112,8 @@ void Creator::createThermal(AbstractFile* file, const Tool& tool, const double d
 File::File()
     : GCode::File() {}
 
-File::File(GCode::Params&& gcp, Pathss&& toolPathss)
-    : GCode::File(std::move(gcp), std::move(toolPathss)) {
+File::File(GCode::Params&& gcp, Curvess&& toolCurvess)
+    : GCode::File(std::move(gcp), std::move(toolCurvess)) {
     if(gcp_.tools.front().diameter()) {
         initSave();
         addInfo();

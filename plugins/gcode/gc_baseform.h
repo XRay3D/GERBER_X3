@@ -49,7 +49,7 @@ protected:
     // QObject interface
     virtual void timerEvent(QTimerEvent* event) override;
     // BaseForm interface
-    virtual void computePaths() = 0;
+    virtual void computeCurves() = 0;
     virtual void updateName() = 0;
 
     GCode::Params* getNewGcp();

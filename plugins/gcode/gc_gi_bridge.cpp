@@ -23,7 +23,7 @@
 namespace Gi {
 
 Bridge::Bridge() {
-    pPath.addEllipse(QPointF(), lenght / 2, lenght / 2);
+    pCurve.addEllipse(QPointF(), lenght / 2, lenght / 2);
     setFlags(QGraphicsItem::ItemIsMovable | QGraphicsItem::ItemSendsGeometryChanges);
     setZValue(std::numeric_limits<double>::max());
 }
@@ -31,7 +31,7 @@ Bridge::Bridge() {
 void Bridge::paint(QPainter* painter, const QStyleOptionGraphicsItem* /*option*/, QWidget* /*widget*/) {
     painter->setBrush(!ok_ ? Qt::red : Qt::green);
     painter->setPen(Qt::NoPen);
-    painter->drawPath(pPath);
+    painter->drawPath(pCurve);
 
     if(!ok_)
         return;
@@ -70,31 +70,31 @@ QPointF Bridge::snapedPos(const QPointF& pos) {
     auto filter = [](auto* item) {
         auto ty = item->type();
         // using enum Type;
-        return item->isSelected() && (ty >= Type::ShCircle || ty == Type::Drill || ty == Type::DataSolid || ty == Type::DataPath);
+        return item->isSelected() && (ty >= Type::ShCircle || ty == Type::Drill || ty == Type::DataSolid || ty == Type::DataCurve);
     };
 
     auto transform = [](auto* item) { return static_cast<Item*>(item); };
 
+#if 0 // FIXME
     for(Item* gi: col | rviews::filter(filter) | rviews::transform(transform)) {
-        auto paths = gi->paths();
-        if(gi->type() == Type::DataPath
-            && paths.size() == 1
-            && paths.front().front() == paths.front().back()
-            // && IsPositive(paths.front()) FIXME
+        auto curves = gi->curves();
+        if(gi->type() == Type::DataCurve
+            && curves.size() == 1
+            && curves.front().front() == curves.front().back()
+            // && IsPositive(curves.front()) FIXME
 
             ) // fix direction for drawing
-            ReversePath(paths.front());
-        for(Path& path: paths) {
-            for(size_t i{}, s = path.size(); i < s; ++i) {
-                QLineF tmpLine{~path[i], ~path[(i + 1) % s]};
-#if 0 // FIXME
+            ReverseCurve(curves.front());
+        for(Curve& curve: curves) {
+            for(size_t i{}, s = curve.size(); i < s; ++i) {
+                QLineF tmpLine{~curve[i], ~curve[(i + 1) % s]};
                 double tmp = LineABC(tmpLine).distance(pos);
                 if(minLenght > tmp && tmp < lenght)
                     minLenght = tmp, line = tmpLine;
-#endif
             }
         }
     }
+#endif
 
     if(!line.isNull()) {
         minLenght = line.length() - lenght / 2;
@@ -121,8 +121,8 @@ QPointF Bridge::snapedPos(const QPointF& pos) {
 }
 
 void Bridge::update() {
-    pPath = QPainterPath();
-    pPath.addEllipse(QPointF(), lenght / 2, lenght / 2);
+    pCurve = QPainterPath();
+    pCurve.addEllipse(QPointF(), lenght / 2, lenght / 2);
 
     cutoff.clear();
 
@@ -169,8 +169,8 @@ void Bridge::update() {
     QGraphicsItem::update();
 }
 
-bool Bridge::test(const Path& path) {
-    return // pointOnPolygon(testLine(), path, &intersectPoint); FIXME
+bool Bridge::test(const Curve& curve) {
+    return // pointOnPolygon(testLine(), curve, &intersectPoint); FIXME
         {};
 }
 
@@ -196,7 +196,7 @@ void Bridge::mouseReleaseEvent(QGraphicsSceneMouseEvent* event) {
 
 int Bridge::type() const { return Type::Bridge; }
 
-Paths Bridge::paths(int /*alternate*/) const { return // {CirclePath((lenght + toolDiam) * uScale, intersectPoint)} FIXME
+Curves Bridge::curves(int /*alternate*/) const { return // {CircleCurve((lenght + toolDiam) * uScale, intersectPoint)} FIXME
     {}; }
 
 } // namespace Gi

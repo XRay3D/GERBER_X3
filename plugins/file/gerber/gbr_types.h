@@ -273,15 +273,15 @@ struct GrObject : public GraphicObject {
     GrObject() = default;
     GrObject(int32_t id,
         const State& state,
-        Curves&& paths,
+        Curves&& curves,
         File* gFile,
         Type type,
-        Curve&& path = {})
+        Curve&& curve = {})
         : gFile{gFile}
         , state{state} {
         GraphicObject::id = id;
-        GraphicObject::fill = std::move(paths);
-        GraphicObject::curve = std::move(path);
+        GraphicObject::fill = std::move(curves);
+        GraphicObject::curve = std::move(curve);
         GraphicObject::type = type;
     }
 };

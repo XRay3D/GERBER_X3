@@ -29,8 +29,8 @@ inline constexpr auto PROFILE = md5::hash32("Profile");
 class File final : public GCode::File {
 public:
     explicit File();
-    explicit File(GCode::Params&& gcp, Pathss&& toolPathss);
-    QIcon icon() const override { return QIcon::fromTheme(u"profile-path"_s); }
+    explicit File(GCode::Params&& gcp, Curvess&& toolCurvess);
+    QIcon icon() const override { return QIcon::fromTheme(u"profile-curve"_s); }
     uint32_t type() const override { return PROFILE; }
     void createGi() override;
     void genGcodeAndTile() override;
@@ -45,7 +45,7 @@ public:
     enum {
         BridgeLen = GCode::Params::UserParam,
         TrimmingCorners,
-        TrimmingOpenPaths,
+        TrimmingOpenCurves,
         BridgeAlignType,
         BridgeValue,
         BridgeValue2,
@@ -53,24 +53,27 @@ public:
 
 private:
     void createProfile(const Tool& tool, const double depth);
-    void trimmingOpenPaths(Paths& paths);
+    void trimmingOpenCurves(Curves& curves);
 
-    cPoint from;
+    Point from;
 
     void cornerTrimming();
     void makeBridges();
 
     void reorder();
-    void reduceDistance(cPoint& from, Path& to);
+    void reduceDistance(Point& from, Curve& to);
     enum NodeType {
         ntAny,
         ntOpen,
         ntClosed
     };
-    void polyTreeToPaths(PolyTree& polytree, Paths& rpaths);
-    //    void addPolyNodeToPaths(PolyTree& polynode, NodeType nodetype, Paths& paths);
-    //    void closedPathsFromPolyTree(PolyTree& polytree, Paths& paths);
-    //    void openPathsFromPolyTree(const PolyTree& polytree, Paths& paths);
+#if 0 // FIXME
+    void polyTreeToCurves(PolyTree& polytree, Curves& rpaths);
+#endif
+
+    //    void addPolyNodeToCurves(PolyTree& polynode, NodeType nodetype, Curves& curves);
+    //    void closedCurvesFromPolyTree(PolyTree& polytree, Curves& curves);
+    //    void openCurvesFromPolyTree(const PolyTree& polytree, Curves& curves);
 
 protected:
     void create() override; // Creator interface

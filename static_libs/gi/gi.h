@@ -29,7 +29,7 @@ namespace Gi {
 
 namespace Type {
 enum /*class*/ Type : int {
-    DataPath = QGraphicsItem::UserType,
+    DataCurve = QGraphicsItem::UserType,
     DataSolid,
     Drill,
 
@@ -38,7 +38,7 @@ enum /*class*/ Type : int {
     MarkPin,
     MarkZero,
 
-    Path_ = QGraphicsItem::UserType + 200,
+    Curve_ = QGraphicsItem::UserType + 200,
     Bridge,
 
     Preview = QGraphicsItem::UserType + 300, // Form
@@ -93,8 +93,8 @@ public:
     void setPen(const QPen& pen);
     void setPenColorPtr(const QColor* penColor);
 
-    virtual Paths paths(int /*alternate*/ = {}) const;
-    virtual void setPaths(Paths paths, int /*alternate*/ = {});
+    virtual Curves curves(int /*alternate*/ = {}) const;
+    virtual void setCurves(Curves curves, int /*alternate*/ = {});
     virtual void redraw();
     // QGraphicsItem interface
     QRectF boundingRect() const override;

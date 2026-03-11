@@ -82,7 +82,7 @@ QDataStream& operator>>(QDataStream& stream, Shapes::AbstractShape*& shape) {
             shape = App::shapePlugin(type)->createShape({std::nan("read"), std::nan("read")});
             stream >> *shape;
             shape->name() = name;
-        } else {// skip shape data
+        } else { // skip shape data
             QByteArray data;
             stream >> data;
             qDebug() << type << name << data;
@@ -98,15 +98,15 @@ QDataStream& operator>>(QDataStream& stream, Shapes::AbstractShape*& shape) {
 
 QDataStream& operator<<(QDataStream& stream, Gi::Item* shape) {
     stream << uint32_t(shape->type());
-    stream << shape->paths();
+    stream << shape->curves();
     return stream;
 }
 
 QDataStream& operator>>(QDataStream& stream, Gi::Item*& /*shape*/) {
     uint32_t type;
-    Paths paths;
+    Curves curves;
     stream >> type;
-    stream >> paths;
+    stream >> curves;
     //    if(App::shapePlugins().contains(type)) {
     //        shape = App::shapePlugin(type)->createShape();
     //        stream >> *shape;
@@ -122,15 +122,15 @@ QDataStream& operator>>(QDataStream& stream, Gi::Item*& /*shape*/) {
 Project::Project(QObject* parent)
     : QObject{parent}
     , watcher(this) {
-    connect(&watcher, &QFileSystemWatcher::fileChanged, this, [this](const QString& path) {
-        const int32_t id = files_[contains(path)]->id();
+    connect(&watcher, &QFileSystemWatcher::fileChanged, this, [this](const QString& curve) {
+        const int32_t id = files_[contains(curve)]->id();
         if(id > -1
-            && QFileInfo::exists(path)
-            && QMessageBox::question(nullptr, {}, tr("External file \"%1\" has changed.\nReload it into the project?").arg(QFileInfo(path).fileName()),
+            && QFileInfo::exists(curve)
+            && QMessageBox::question(nullptr, {}, tr("External file \"%1\" has changed.\nReload it into the project?").arg(QFileInfo(curve).fileName()),
                    QMessageBox::Ok, QMessageBox::Cancel)
                 == QMessageBox::Ok) {
             reloadFile_ = true;
-            emit reloadFile(path, static_cast<int>(files_[id]->type()));
+            emit reloadFile(curve, static_cast<int>(files_[id]->type()));
         }
     });
 
@@ -343,23 +343,29 @@ void Project::setModified(bool fl) { isModified_ = fl; }
 
 QRectF Project::getBoundingRect() {
     QMutexLocker locker(&mutex);
-    cPoint topLeft(std::numeric_limits</*cPoint::Type*/ int32_t>::max(), std::numeric_limits</*cPoint::Type*/ int32_t>::max());
-    cPoint botRight(std::numeric_limits</*cPoint::Type*/ int32_t>::min(), std::numeric_limits</*cPoint::Type*/ int32_t>::min());
+    Point topLeft{
+        std::numeric_limits<double>::max(),
+        std::numeric_limits<double>::max(),
+    };
+    Point botRight{
+        std::numeric_limits<double>::lowest(),
+        std::numeric_limits<double>::lowest(),
+    };
     for(const auto& [id, filePtr]: files_) {
         if(filePtr && filePtr->itemGroup()->isVisible()) {
             for(const Gi::Item* const item: *filePtr->itemGroup()) {
-                for(const Path& path: item->paths()) {
-                    for(const cPoint& pt: path) {
-                        topLeft.X = std::min(pt.X, topLeft.X);
-                        topLeft.Y = std::min(pt.Y, topLeft.Y);
-                        botRight.X = std::max(pt.X, botRight.X);
-                        botRight.Y = std::max(pt.Y, botRight.Y);
+                for(const auto& curve: item->curves().m_curves) {
+                    for(const auto& [_, pt, _, _]: curve.m_vertices) {
+                        topLeft.x = std::min(pt.x, topLeft.x);
+                        topLeft.y = std::min(pt.y, topLeft.y);
+                        botRight.x = std::max(pt.x, botRight.x);
+                        botRight.y = std::max(pt.y, botRight.y);
                     }
                 }
             }
         }
     }
-    return QRectF{~topLeft, ~botRight};
+    return QRectF{!topLeft, !botRight};
 }
 
 // QString Project::fileNames() {

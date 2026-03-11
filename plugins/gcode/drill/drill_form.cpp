@@ -40,13 +40,13 @@
 
 namespace Drilling {
 
-Paths offset(const Path& path, double offset, bool fl = false) {
+Curves offset(const Curve& path, double offset, bool fl = false) {
     // ClipperOffset cpOffset;
-    // cpOffset.AddPath(path, JT::Round, fl ? ET::Round : ET::Round);
-    // Paths tmpPpaths = cpOffset.Execute(offset * uScale);
-    Paths tmpPpaths = Inflate({path}, offset * uScale, JT::Round, fl ? ET::Round : ET::Round); // FIXME fl ? ET::Round : ET::Round ??
-    for(Path& tmpPath: tmpPpaths)
-        tmpPath.push_back(tmpPath.front());
+    // cpOffset.AddCurve(path, JT::Round, fl ? ET::Round : ET::Round);
+    // Curves tmpPpaths = cpOffset.Execute(offset * uScale);
+    Curves tmpPpaths = Inflate({path}, offset * uScale, JT::Round, fl ? ET::Round : ET::Round); // FIXME fl ? ET::Round : ET::Round ??
+    for(Curve& tmpCurve: tmpPpaths)
+        tmpCurve.push_back(tmpCurve.front());
     return tmpPpaths;
 }
 
@@ -246,7 +246,7 @@ void Form::on_cbxFileCurrentIndexChanged() {
             row.isSlot = key.second;
             for(auto* go: val)
                 new Gi::Preview{
-                    (go->path.size() > 1 ? Path{go->path} : Path{go->pos}),
+                    (go->path.size() > 1 ? Curve{go->path} : Curve{go->pos}),
                     row.diameter,
                     data.back().toolId,
                     row,
@@ -443,7 +443,7 @@ void Form::zoomToSelected() {
         App::grView().zoomToSelected();
 }
 
-void Form::computePaths() {
+void Form::computeCurves() {
     auto indexes = [](const auto& range) {
         QString indexes;
         for(int32_t id: range) {
@@ -456,7 +456,7 @@ void Form::computePaths() {
 
     if(worckType == GCType::Drill) {// slots only
         struct Data {
-            Paths paths;
+            Curves curves;
             std::vector<int> toolsApertures;
         };
 
@@ -467,10 +467,10 @@ void Form::computePaths() {
                 pathsMap[row.toolId].toolsApertures.push_back(i);
                 for(auto& item: row.items) {
                     if(item->fit(dsbxDepth->value()))
-                        for(Path& path: offset(item->paths().front(), item->sourceDiameter() - App::toolHolder().tool(item->toolId()).diameter()))
-                            pathsMap[row.toolId].paths.push_back(path);
+                        for(Curve& path: offset(item->curves().front(), item->sourceDiameter() - App::toolHolder().tool(item->toolId()).diameter()))
+                            pathsMap[row.toolId].curves.push_back(path);
                     else
-                        pathsMap[row.toolId].paths.push_back(item->paths().front());
+                        pathsMap[row.toolId].curves.push_back(item->curves().front());
                 }
                 model->setCreate(i++, !pathsMap.contains(row.toolId));
             }
@@ -478,8 +478,8 @@ void Form::computePaths() {
 
         for(auto [usedToolId, _]: pathsMap) {
             (void)_;
-            if(pathsMap[usedToolId].paths.size()) {
-                // GCode::File* gcode = new GCode::File({App::toolHolder().tool{usedToolId), dsbxDepth->value(), GCType::Profile}, {pathsMap[usedToolId].paths});
+            if(pathsMap[usedToolId].curves.size()) {
+                // GCode::File* gcode = new GCode::File({App::toolHolder().tool{usedToolId), dsbxDepth->value(), GCType::Profile}, {pathsMap[usedToolId].curves});
                 // gcode->setFileName(App::toolHolder().tool(usedToolId).nameEnc() + "_T" + indexes(pathsMap[usedToolId].toolsApertures));
                 // gcode->setSide(file->side());
                 // App::project().addFile(gcode);
@@ -489,8 +489,8 @@ void Form::computePaths() {
 
     {// other
         struct Data {
-            Path drillPath;
-            Paths paths;
+            Curve drillCurve;
+            Curves curves;
             std::vector<int> toolsApertures;
         };
 
@@ -508,16 +508,16 @@ void Form::computePaths() {
                         if(App::toolHolder().tool(row.toolId).type() != Tool::Drill) {
                             switch(side) {
                             case GCode::On:
-                                pathsMap[row.toolId].paths += item->paths();
+                                pathsMap[row.toolId].curves += item->curves();
                                 created = true;
                                 break;
                             case GCode::Outer:
-                                pathsMap[row.toolId].paths += item->offset();
+                                pathsMap[row.toolId].curves += item->offset();
                                 created = true;
                                 break;
                             case GCode::Inner:
                                 // if (item->fit(dsbxDepth->value())) {
-                                pathsMap[row.toolId].paths += item->offset();
+                                pathsMap[row.toolId].curves += item->offset();
                                 created = true;
                                 // }
                                 break;
@@ -527,14 +527,14 @@ void Form::computePaths() {
                     case GCType::Pocket:
                         if(App::toolHolder().tool(row.toolId).type() != Tool::Drill) {
                             // if (App::toolHolder().tool(row.toolId).type() != Tool::Drill && item->fit(dsbxDepth->value())) {
-                            pathsMap[row.toolId].paths += item->offset();
+                            pathsMap[row.toolId].curves += item->offset();
                             created = true;
                             // }
                         }
                         break;
                     case GCType::Drill:
                         if(App::toolHolder().tool(row.toolId).type() != Tool::Engraver || App::toolHolder().tool(row.toolId).type() != Tool::Laser) {
-                            pathsMap[row.toolId].drillPath.emplace_back(~item->pos());
+                            pathsMap[row.toolId].drillCurve.emplace_back(~item->pos());
                             created = true;
                         }
                         break;
@@ -548,18 +548,18 @@ void Form::computePaths() {
         }
 
         for(auto& [toolId, val]: pathsMap) {
-            if(val.drillPath.size()) {
-                reductionOfDistance(val.drillPath, ~App::home().pos());
+            if(val.drillCurve.size()) {
+                reductionOfDistance(val.drillCurve, ~App::home().pos());
 
                 GCode::File* gcode = new File{
                     {App::toolHolder().tool(toolId), dsbxDepth->value()},
-                    {{val.drillPath}}
+                    {{val.drillCurve}}
                 };
                 gcode->setFileName(App::toolHolder().tool(toolId).nameEnc() + /*type_ +*/ indexes(val.toolsApertures));
                 gcode->setSide(file->side());
                 App::project().addFile(gcode);
             }
-            if(val.paths.size()) {
+            if(val.curves.size()) {
                 switch(worckType) {
                 case GCType::Profile: {
                     auto gcp = new GCode::Params;
@@ -567,7 +567,7 @@ void Form::computePaths() {
                     gcp->setSide(side);
                     gcp->tools = {App::toolHolder().tool(toolId)};
                     gcp->params[GCode::Params::Depth] = dsbxDepth->value();
-                    gcp->closedPaths = std::move(val.paths);
+                    gcp->closedCurves = std::move(val.curves);
                     setCreator(new Profile::Creator);
                     fileCount = 1;
                     emit createToolpath(gcp);
@@ -578,7 +578,7 @@ void Form::computePaths() {
                     gcp->setSide(GCode::Inner);
                     gcp->tools = {App::toolHolder().tool(toolId)};
                     gcp->params[GCode::Params::Depth] = dsbxDepth->value();
-                    gcp->closedPaths = std::move(val.paths);
+                    gcp->closedCurves = std::move(val.curves);
                     setCreator(new PocketOffset::Creator);
                     fileCount = 1;
                     emit createToolpath(gcp);

@@ -10,7 +10,7 @@
 
 namespace PocketOffset {
 
-// //dbgPaths(clipFrame, u"clipFrame %1"_s.arg(tIdx), Qt::red);
+// //dbgCurves(clipFrame, u"clipFrame %1"_s.arg(tIdx), Qt::red);
 #if 0 // FIXME
 
 void Creator::create() {
@@ -35,36 +35,36 @@ void Creator::createFixedSteps(const Tool& tool, const double depth, int steps) 
     dOffset = toolDiameter / 2;
     stepOver = tool.stepover() * uScale;
 
-    Paths cutAreaPaths;
+    Curves cutAreaCurves;
 
-    auto calculate = [&cutAreaPaths, steps, this](Paths&& paths) {
-        cutAreaPaths += Inflate(paths, -dOffset, JT::Round, ET::Polygon, uScale); // inner
+    auto calculate = [&cutAreaCurves, steps, this](Curves&& curves) {
+        cutAreaCurves += Inflate(curves, -dOffset, JT::Round, ET::Polygon, uScale); // inner
         int counter = steps;
         do {
             if(counter == 1)
-                cutAreaPaths += Inflate(paths, dOffset, JT::Round, ET::Polygon, uScale); // outer
-            returnPs += paths;
-            CleanPaths(paths, uScale * 0.001);
-            paths = Inflate(paths, stepOver, JT::Miter, ET::Polygon, uScale);
-        } while(paths.size() && --counter);
+                cutAreaCurves += Inflate(curves, dOffset, JT::Round, ET::Polygon, uScale); // outer
+            returnPs += curves;
+            CleanCurves(curves, uScale * 0.001);
+            curves = Inflate(curves, stepOver, JT::Miter, ET::Polygon, uScale);
+        } while(curves.size() && --counter);
     };
 
     if(gcp_.side() == GCode::Inner) {
         dOffset = -dOffset, stepOver = -stepOver;
-        for(Paths paths: groupedCurves(GCode::Grouping::Copper)) {
-            paths = Inflate(paths, dOffset, JT::Round, ET::Polygon, uScale);
-            if(paths.empty())
+        for(Curves curves: groupedCurves(GCode::Grouping::Copper)) {
+            curves = Inflate(curves, dOffset, JT::Round, ET::Polygon, uScale);
+            if(curves.empty())
                 continue;
-            // if (App::settings().gbrCleanPolygons()) CleanPaths(paths, uScale * 0.0005);
-            calculate(std::move(paths));
+            // if (App::settings().gbrCleanPolygons()) CleanCurves(curves, uScale * 0.0005);
+            calculate(std::move(curves));
         }
     } else {// Outer
-        Paths paths{Inflate(closedSrcPaths, +dOffset, JT::Round, ET::Polygon, uScale)};
-        if(paths.empty()) {
+        Curves curves{Inflate(closedSrcCurves, +dOffset, JT::Round, ET::Polygon, uScale)};
+        if(curves.empty()) {
             emit fileReady(nullptr);
             return;
         }
-        calculate(std::move(paths));
+        calculate(std::move(curves));
     }
 
     if(returnPs.empty()) {
@@ -75,7 +75,7 @@ void Creator::createFixedSteps(const Tool& tool, const double depth, int steps) 
     stacking(returnPs);
     assert(returnPss.size());
 
-    file_ = new File{std::move(gcp_), std::move(returnPss), std::move(cutAreaPaths)};
+    file_ = new File{std::move(gcp_), std::move(returnPss), std::move(cutAreaCurves)};
     file_->setFileName(tool.nameEnc());
     emit fileReady(file_);
 }
@@ -89,26 +89,26 @@ void Creator::createStdFull(const Tool& tool, const double depth) {
     toolDiameter = tool.getDiameter(depth) * uScale;
     dOffset = toolDiameter / 2;
     stepOver = tool.stepover() * uScale;
-    Paths cutAreaPaths;
+    Curves cutAreaCurves;
 
     if(gcp_.side() == GCode::Outer)
-        groupedCurves(GCode::Grouping::Cutoff, static_cast</*cPoint::Type*/ int32_t>(toolDiameter * 1.005));
+        groupedCurves(GCode::Grouping::Cutoff, static_cast</*Point::Type*/ int32_t>(toolDiameter * 1.005));
     else // Inner:
         groupedCurves(GCode::Grouping::Copper);
 
-    // dbgPaths(groupedPss, "groupedPss", Qt::red);
+    // dbgCurves(groupedPss, "groupedPss", Qt::red);
 
     setCurrent(0);
 
-    for(Paths paths: groupedPss) {
-        paths = Inflate(paths, -dOffset, JT::Round, ET::Polygon, uScale);
-        // if (App::settings().gbrCleanPolygons()) CleanPaths(paths, uScale * 0.0005);
-        cutAreaPaths += paths;
+    for(Curves curves: groupedPss) {
+        curves = Inflate(curves, -dOffset, JT::Round, ET::Polygon, uScale);
+        // if (App::settings().gbrCleanPolygons()) CleanCurves(curves, uScale * 0.0005);
+        cutAreaCurves += curves;
         do {
-            CleanPaths(paths, uScale * 0.001);
-            returnPs += paths;
-            paths = Inflate(paths, -stepOver, JT::Miter, ET::Polygon, uScale);
-        } while(paths.size());
+            CleanCurves(curves, uScale * 0.001);
+            returnPs += curves;
+            curves = Inflate(curves, -stepOver, JT::Miter, ET::Polygon, uScale);
+        } while(curves.size());
     }
 
     if(returnPs.empty()) {
@@ -120,9 +120,9 @@ void Creator::createStdFull(const Tool& tool, const double depth) {
 
     assert(returnPss.size());
 
-    cutAreaPaths = Inflate(cutAreaPaths, dOffset, JT::Round, ET::Polygon, uScale);
+    cutAreaCurves = Inflate(cutAreaCurves, dOffset, JT::Round, ET::Polygon, uScale);
 
-    file_ = new File{std::move(gcp_), std::move(returnPss), std::move(cutAreaPaths)};
+    file_ = new File{std::move(gcp_), std::move(returnPss), std::move(cutAreaCurves)};
     file_->setFileName(tool.nameEnc());
     emit fileReady(file_);
 }
@@ -134,18 +134,18 @@ void Creator::createMultiTool(const std::vector<Tool>& tools, double depth) {
     else // Inner:
         groupedCurves(GCode::Grouping::Copper);
 
-    auto removeSmall = [](Paths& paths, double dOffset) {
+    auto removeSmall = [](Curves& curves, double dOffset) {
         const auto ta = dOffset * dOffset * pi;
         const auto tp = dOffset * 4;
-        std::erase_if(paths, [ta, tp](auto& path) {
-            const auto a = abs(Area(path));
-            const auto p = Perimeter(path);
+        std::erase_if(curves, [ta, tp](auto& curve) {
+            const auto a = abs(Area(curve));
+            const auto p = Perimeter(curve);
             return a < ta && p < tp;
         });
     };
 
-    Pathss fillPaths;
-    fillPaths.resize(tools.size());
+    Curvess fillCurves;
+    fillCurves.resize(tools.size());
 
     for(size_t tIdx{}, size = tools.size(); const auto& tool: tools) {
         returnPs.clear();
@@ -153,20 +153,20 @@ void Creator::createMultiTool(const std::vector<Tool>& tools, double depth) {
         dOffset = toolDiameter / 2;
         stepOver = tool.stepover() * uScale;
 
-        Paths clipFrame; // "обтравочная" рамка
+        Curves clipFrame; // "обтравочная" рамка
         for(size_t i{}; tIdx && i <= tIdx; ++i) {
             // "обтравочная" рамка для текущего инструмента и предыдущих УП
-            Paths tmp = Inflate(fillPaths[i], -dOffset + uScale * 0.001, JT::Round, ET::Polygon, uScale);
+            Curves tmp = Inflate(fillCurves[i], -dOffset + uScale * 0.001, JT::Round, ET::Polygon, uScale);
             // объединение рамок
             clipFrame = CL2::Union(clipFrame, tmp, FR::EvenOdd);
         }
 
-        Paths cutAreaPaths;
+        Curves cutAreaCurves;
 
         {
             Timer t{"groupedPss"};
-            for([[maybe_unused]] size_t pIdx{}; const Paths& paths: groupedPss) {
-                Paths wp = Inflate(paths, -dOffset + 2, JT::Round, ET::Polygon, uScale); // + 2 <- поправка при расчёте впритык.
+            for([[maybe_unused]] size_t pIdx{}; const Curves& curves: groupedPss) {
+                Curves wp = Inflate(curves, -dOffset + 2, JT::Round, ET::Polygon, uScale); // + 2 <- поправка при расчёте впритык.
 
                 if(tIdx) // обрезка текущего пути предыдущим
                     wp = CL2::Difference(wp, clipFrame, FR::EvenOdd);
@@ -176,19 +176,19 @@ void Creator::createMultiTool(const std::vector<Tool>& tools, double depth) {
                 else if(tIdx /*+ 1 != size*/)
                     removeSmall(wp, dOffset * 2.0); // остальные
 
-                // //dbgPaths(wp, u"wp %1"_s.arg(pIdx), Qt::red);
+                // //dbgCurves(wp, u"wp %1"_s.arg(pIdx), Qt::red);
 
-                fillPaths[tIdx] += wp;
+                fillCurves[tIdx] += wp;
 
-                cutAreaPaths += wp;
+                cutAreaCurves += wp;
 
                 do {
-                    CleanPaths(wp, uScale * 0.0005); //-V1030
+                    CleanCurves(wp, uScale * 0.0005); //-V1030
                     returnPs += wp;
                     wp = Inflate(wp, -stepOver, JT::Miter, ET::Polygon, uScale);
                 } while(wp.size());
                 ++pIdx;
-            } // for (const Paths& paths : groupedPss_) {
+            } // for (const Curves& curves : groupedPss_) {
         }
 
         if(returnPs.empty()) {
@@ -197,21 +197,21 @@ void Creator::createMultiTool(const std::vector<Tool>& tools, double depth) {
         }
 
         // make a fill box for the toolpath and create a file
-        Timer t{"cutAreaPaths"};
-        // //dbgPaths(cutAreaPaths, "cutAreaPaths", Qt::green);
-        cutAreaPaths = Inflate(cutAreaPaths, dOffset, JT::Round, ET::Polygon, uScale);
+        Timer t{"cutAreaCurves"};
+        // //dbgCurves(cutAreaCurves, "cutAreaCurves", Qt::green);
+        cutAreaCurves = Inflate(cutAreaCurves, dOffset, JT::Round, ET::Polygon, uScale);
 
         stacking(returnPs);
         assert(returnPss.size());
 
         gcp_.params[GCode::Params::MultiToolIndex] = tIdx;
 
-        file_ = new File{GCode::Params{gcp_}, std::move(returnPss), std::move(cutAreaPaths)};
+        file_ = new File{GCode::Params{gcp_}, std::move(returnPss), std::move(cutAreaCurves)};
         file_->setFileName(tool.nameEnc());
         emit fileReady(file_);
 
         // make a bounding box for the next tool
-        fillPaths[tIdx] = Inflate(fillPaths[tIdx], dOffset, JT::Round, ET::Polygon, uScale);
+        fillCurves[tIdx] = Inflate(fillCurves[tIdx], dOffset, JT::Round, ET::Polygon, uScale);
         ++tIdx;
     } // for (int tIdx = 0; tIdx < tools.size(); ++tIdx) {
 }
@@ -219,8 +219,8 @@ void Creator::createMultiTool(const std::vector<Tool>& tools, double depth) {
 File::File()
     : GCode::File() {}
 
-File::File(GCode::Params&& gcp, Pathss&& toolPathss, Paths&& pocketPaths)
-    : GCode::File(std::move(gcp), std::move(toolPathss), std::move(pocketPaths)) {
+File::File(GCode::Params&& gcp, Curvess&& toolCurvess, Curves&& pocketCurves)
+    : GCode::File(std::move(gcp), std::move(toolCurvess), std::move(pocketCurves)) {
     if(gcp_.tools.front().diameter()) {
         initSave();
         addInfo();
@@ -268,7 +268,7 @@ void Creator::createFixedSteps(const Tool &tool, const double depth,
 void Creator::createStdFull(const Tool &tool, const double depth) {}
 void Creator::createMultiTool(const std::vector<Tool> &tools, double depth) {}
 File::File() {}
-File::File(GCode::Params &&gcp, Pathss &&toolPathss, Paths &&pocketPaths) {}
+File::File(GCode::Params &&gcp, Curvess &&toolCurvess, Curves &&pocketCurves) {}
 void File::genGcodeAndTile() {}
 void File::createGi() {}
 #endif

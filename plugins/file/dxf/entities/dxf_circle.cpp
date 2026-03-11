@@ -72,13 +72,13 @@ void Circle::parse(CodeData& code) {
 Entity::Type Circle::type() const { return Type::CIRCLE; }
 
 DxfGo Circle::toGo() const {
-    QPainterPath path;
+    QPainterCurve path;
     QPointF r(radius, radius);
     path.addEllipse(QRectF(centerPoint + r, centerPoint - r));
 
     QTransform m;
     m.scale(u, u);
-    QPainterPath path2;
+    QPainterCurve path2;
     for(auto& poly: path.toSubpathPolygons(m))
         path2.addPolygon(poly);
     QTransform m2;

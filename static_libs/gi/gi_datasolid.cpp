@@ -18,23 +18,10 @@
 
 namespace Gi {
 
-DataFill::DataFill(Paths& paths, AbstractFile* file)
-    : Item{file}
-    , paths_{&paths} {
-    for(Path path: paths) {
-        if(path.size() && path.back() != path.front())
-            path.push_back(path.front());
-        shape_.addPolygon(~path);
-    }
-    boundingRect_ = shape_.boundingRect();
-    setAcceptHoverEvents(true);
-    setFlag(ItemIsSelectable, true);
-}
-
 DataFill::DataFill(Curves& curves, AbstractFile* file)
     : Item{file}
     , curves{&curves} {
-    shape_ = toPath(curves);
+    shape_ = toPPath(curves);
     boundingRect_ = shape_.boundingRect();
     setAcceptHoverEvents(true);
     setFlag(ItemIsSelectable, true);
@@ -58,7 +45,7 @@ void DataFill::paint(QPainter* painter, const QStyleOptionGraphicsItem* option, 
     if(fl) {
         pen_.setWidthF(1.0 * scaleFactor());
         pen_.setColor(penColor_);
-        painter->strokePath(shape_, pen_);
+        painter->strokePath(shape_, pen_); // FIXME??
     }
 }
 
@@ -66,20 +53,20 @@ int DataFill::type() const { return Type::DataSolid; }
 
 void DataFill::redraw() {
     //    shape_ = QPainterPath();
-    //    for (Path path :  std::as_const(paths_)) {
-    //        path.push_back(path.front());
-    //        shape_.addPolygon(path);
+    //    for (Curve curve :  std::as_const(paths_)) {
+    //        curve.push_back(curve.front());
+    //        shape_.addPolygon(curve);
     //    }
     setPos({1, 1}); // костыли
     setPos({0, 0});
     // update();
 }
 
-Paths& DataFill::getPaths() {
+Curves& DataFill::getCurves() {
     return *paths_;
 }
 
-void DataFill::setPaths(Paths paths, int /*alternate*/) {
+void DataFill::setCurves(Curves curves, int /*alternate*/) {
     auto t{transform()};
     auto a{qRadiansToDegrees(asin(t.m12()))};
     t = t.rotateRadians(-t.m12());
@@ -92,9 +79,9 @@ void DataFill::setPaths(Paths paths, int /*alternate*/) {
     t.translate(-x, -y);
 
     shape_ = {};
-    for(auto&& path: paths)
-        shape_.addPolygon(t.map(~path));
-    *paths_ = std::move(paths);
+    for(auto&& curve: curves.m_curves)
+        shape_.addPath(toPPath(TransformCurve(curve, t)));
+    *paths_ = std::move(curves);
 
     redraw();
 }

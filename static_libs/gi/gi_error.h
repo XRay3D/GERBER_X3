@@ -21,9 +21,8 @@ class Error final : public QGraphicsItem {
     const double area_;
 
 public:
-    Error(const Paths& paths, double area);
-    Error(const Curves& paths, double area);
-    Error(const Curve& paths, double area);
+    Error(const Curves& curves, double area);
+    Error(const Curve& curves, double area);
     double area() const;
 
     // QGraphicsItem interface

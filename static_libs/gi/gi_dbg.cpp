@@ -26,33 +26,21 @@ Debug::Debug(const QColor& color, double width) {
     setZValue(std::numeric_limits<double>::max());
 }
 
-Debug::Debug(const Paths& paths, const QColor& color, double width)
+Debug::Debug(const CCurve &curve, const QColor& color, double width)
     : Debug{color, width} {
-    for(const Path& path: paths) shape_.addPolygon(~path);
-    boundingRect_ = shape_.boundingRect();
-}
-
-Debug::Debug(const Path& path, const QColor& color, double width)
-    : Debug{color, width} {
-    shape_.addPolygon(~path);
-    boundingRect_ = shape_.boundingRect();
-}
-
-Debug::Debug(const Curve& curve, const QColor& color, double width)
-    : Debug{color, width} {
-    shape_ = toPath(curve);
+    shape_ = toPPath(curve);
     boundingRect_ = shape_.boundingRect();
 }
 
 Debug::Debug(const Curves& curves, const QColor& color, double width)
     : Debug{color, width} {
-    shape_ = toPath(curves);
+    shape_ = toPPath(curves);
     boundingRect_ = shape_.boundingRect();
 }
 
-Debug::Debug(const QPainterPath& path, const QColor& color, double width)
+Debug::Debug(const QPainterPath& curve, const QColor& color, double width)
     : Debug{color, width} {
-    shape_ = path;
+    shape_ = curve;
     boundingRect_ = shape_.boundingRect();
 }
 
@@ -96,15 +84,15 @@ void Debug::paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWi
 
 int Debug::type() const { return Type::Debug; }
 
-Paths Debug::paths(int) const { return {} /*paths_*/; }
+Curves Debug::curves(int) const { return {} /*paths_*/; }
 
 void Debug::updateArrows() {
     sc_ = scaleFactor();
     arrows_ = QPainterPath(); //.clear();
     if(qFuzzyIsNull(pen_.widthF())) {
-        for(const QPolygonF& path: shape_.toSubpathPolygons()) {
-            for(int i = 0; i < path.size() - 1; ++i) {
-                QLineF line(path[i + 1], path[i]);
+        for(const QPolygonF& curve: shape_.toSubpathPolygons()) {
+            for(int i = 0; i < curve.size() - 1; ++i) {
+                QLineF line(curve[i + 1], curve[i]);
                 double length = 30 * scaleFactor();
                 if(line.length() < length && i)
                     continue;

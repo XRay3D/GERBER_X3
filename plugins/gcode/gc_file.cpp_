@@ -105,7 +105,7 @@ namespace GCode {
 File::File()
     : GCFile() { }
 
-File::File(const Pathss& toolPathss, GCodeParams&& gcp, const Paths& pocketPaths)
+File::File(const Pathss& toolPathss, GCodeParams&& gcp, const Curves& pocketPaths)
     : GCFile(std::move(gcp))
     , pocketPaths_(pocketPaths)
     , toolPathss_(toolPathss) {
@@ -302,7 +302,7 @@ const GCodeParams& File::gcp() const { return gcp_; }
 mvector<mvector<QPolygonF>> File::normalizedPathss(const QPointF& offset) {
     mvector<mvector<QPolygonF>> pathss;
     pathss.reserve(toolPathss_.size());
-    for(const Paths& paths: toolPathss_) {
+    for(const Curves& paths: toolPathss_) {
         pathss.emplace_back(normalizedPaths(offset, paths));
         //        pathss.push_back(toQPolygons(paths));
     }
@@ -335,7 +335,7 @@ mvector<mvector<QPolygonF>> File::normalizedPathss(const QPointF& offset) {
     return pathss;
 }
 
-mvector<QPolygonF> File::normalizedPaths(const QPointF& offset, const Paths& paths_) {
+mvector<QPolygonF> File::normalizedPaths(const QPointF& offset, const Curves& paths_) {
     mvector<QPolygonF> paths(paths_.empty() ? toolPathss_.front() : paths_);
 
     for(QPolygonF& path: paths)
@@ -528,7 +528,7 @@ void File::createGiPocket() {
     }
     g0path_.reserve(toolPathss_.size());
     size_t i = 0;
-    for(const Paths& paths: toolPathss_) {
+    for(const Curves& paths: toolPathss_) {
         int k = static_cast<int>((toolPathss_.size() > 1) ? (300.0 / (toolPathss_.size() - 1)) * i : 0);
         debugColor.emplace_back(QSharedPointer<QColor>(new QColor(QColor::fromHsv(k, 255, 255, 255))));
 
@@ -543,7 +543,7 @@ void File::createGiPocket() {
         }
 
         {
-            Paths g1path;
+            Curves g1path;
             for(size_t j = 0; j < paths.size() - 1; ++j)
                 g1path.push_back({paths[j].back(), paths[j + 1].front()});
             item = new GiGcPath(g1path);
@@ -566,14 +566,14 @@ void File::createGiPocket() {
 
 void File::createGiProfile() {
     GraphicsItem* item;
-    for(const Paths& paths: toolPathss_) {
+    for(const Curves& paths: toolPathss_) {
         item = new GiGcPath(paths, this);
         item->setPen(QPen(Qt::black, gcp_.getToolDiameter(), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         item->setPenColorPtr(&App::settings().guiColor(GuiColors::CutArea));
         itemGroup()->push_back(item);
     }
     size_t i = 0;
-    for(const Paths& paths: toolPathss_) {
+    for(const Curves& paths: toolPathss_) {
         item = new GiGcPath(toolPathss_[i], this);
         item->setPenColorPtr(&App::settings().guiColor(GuiColors::ToolPath));
         itemGroup()->push_back(item);
@@ -605,7 +605,7 @@ void File::createGiRaster() {
         item->setFlag(QGraphicsItem::ItemIsSelectable, false);
         itemGroup()->push_back(item);
     } else {
-        for(const Paths& paths: toolPathss_) {
+        for(const Curves& paths: toolPathss_) {
             item = new GiGcPath(paths, this);
             item->setPen(QPen(Qt::black, gcp_.getToolDiameter(), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
             item->setPenColorPtr(&App::settings().guiColor(GuiColors::CutArea));
@@ -613,7 +613,7 @@ void File::createGiRaster() {
         }
     }
     size_t i = 0;
-    for(const Paths& paths: toolPathss_) {
+    for(const Curves& paths: toolPathss_) {
         item = new GiGcPath(paths, this);
         item->setPenColorPtr(&App::settings().guiColor(GuiColors::ToolPath));
         itemGroup()->push_back(item);
@@ -628,7 +628,7 @@ void File::createGiRaster() {
 }
 
 void File::createGiLaser() {
-    Paths paths;
+    Curves paths;
     paths.reserve(toolPathss_.front().size() / 2 + 1);
     g0path_.reserve(paths.size());
     for(size_t i = 0; i < toolPathss_.front().size(); ++i)
@@ -711,7 +711,7 @@ void File::createGi() {
     switch(gcp_.gcType) {
     case GCode::Null: {
         GraphicsItem* item;
-        for(const Paths& paths: toolPathss_)
+        for(const Curves& paths: toolPathss_)
             for(const Path& path: paths)
                 itemGroup()->emplace_back(new GiDataPath(path, this))->setPenColorPtr(&gcp_.color);
     } break;

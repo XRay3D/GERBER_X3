@@ -28,23 +28,23 @@ protected:
 
     using Pairs = QSet<Pair>;
     using Pairss = std::vector<Pairs>;
-    struct OrdPath {
+    struct OrdCurve {
         int count = 1;
         cPoint Pt;
-        OrdPath* Next = nullptr;
-        OrdPath* Prev = nullptr;
-        OrdPath* Last = nullptr;
-        inline void push_back(OrdPath* opt) {
+        OrdCurve* Next = nullptr;
+        OrdCurve* Prev = nullptr;
+        OrdCurve* Last = nullptr;
+        inline void push_back(OrdCurve* opt) {
             ++count;
             Last->Next = opt;
             Last = opt->Prev->Last;
             opt->Prev = this;
         }
-        Path toPath() {
-            Path rp;
+        Curve toCurve() {
+            Curve rp;
             rp.reserve(count);
             rp.push_back(Pt);
-            OrdPath* next = Next;
+            OrdCurve* next = Next;
             while(next) {
                 rp.push_back(next->Pt);
                 next = next->Next;
@@ -54,7 +54,7 @@ protected:
     };
 
     void jcVoronoi();
-    Paths toPath(const Pairs& pairs);
+    Curves toCurve(const Pairs& pairs);
 };
 
 } // namespace Voronoi

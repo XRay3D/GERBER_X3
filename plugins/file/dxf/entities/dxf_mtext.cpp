@@ -186,7 +186,7 @@ DxfGo MText::toGo() const {
         }
     }();
 
-    QPainterPath path;
+    QPainterCurve path;
 
     for(int i = list.size() - 1; i >= 0; --i) {
         double x = {};
@@ -212,7 +212,7 @@ DxfGo MText::toGo() const {
     QTransform m;
     m.scale(u * scaleX, -u * scaleY);
 
-    QPainterPath path2;
+    QPainterCurve path2;
     for(auto& poly: path.toSubpathPolygons(m))
         path2.addPolygon(poly);
 

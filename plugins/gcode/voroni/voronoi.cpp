@@ -46,27 +46,27 @@ void Creator::create() {
         file_->setFileName(tool.nameEnc());
         emit fileReady(file_);
     } else {
-        Paths copy{returnPs};
+        Curves copy{returnPs};
         copy.resize(copy.size() - 1); // remove frame
         createOffset(tool, depth, width);
 
         {// создание пермычек.
             Clipper clipper;
-            clipper.AddClip(openSrcPaths);
+            clipper.AddClip(openSrcCurves);
             clipper.AddOpenSubject(copy);
             clipper.Execute(ClipType::Difference, FillRule::NonZero, copy, copy);
             sortBeginEnd(copy, ~(App::home().pos() + App::zero().pos()));
             for(auto&& p: copy)
-                returnPss.emplace_back(Paths{p});
+                returnPss.emplace_back(Curves{p});
         }
-        dbgPaths(returnPs, u"создание пермычек"_s);
+        dbgCurves(returnPs, u"создание пермычек"_s);
         {// создание заливки.
             Clipper2Lib::ClipperOffset offset(uScale);
-            offset.AddPaths(openSrcPaths, JoinType::Round, EndType::Polygon);
-            offset.AddPaths(copy, JoinType::Round, EndType::Round);
-            offset.Execute(dOffset + 10, openSrcPaths); // FIXME maybe dOffset * 0.5
+            offset.AddCurves(openSrcCurves, JoinType::Round, EndType::Polygon);
+            offset.AddCurves(copy, JoinType::Round, EndType::Round);
+            offset.Execute(dOffset + 10, openSrcCurves); // FIXME maybe dOffset * 0.5
         }
-        // erase empty paths
+        // erase empty curves
         auto begin = returnPss.begin();
         while(begin != returnPss.end())
             if(begin->empty())
@@ -74,7 +74,7 @@ void Creator::create() {
             else
                 ++begin;
 
-        file_ = new File{std::move(gcp_), std::move(returnPss), std::move(openSrcPaths)};
+        file_ = new File{std::move(gcp_), std::move(returnPss), std::move(openSrcCurves)};
         file_->setFileName(tool.nameEnc());
         emit fileReady(file_);
     }
@@ -85,19 +85,19 @@ void Creator::createOffset(const Tool& tool, double depth, const double width) {
     toolDiameter = tool.getDiameter(depth) * uScale;
     dOffset = toolDiameter / 2;
     stepOver = tool.stepover() * uScale;
-    const Path frame{returnPs.back()};
+    const Curve frame{returnPs.back()};
     // returnPs.pop_back();
     {// create offset
       // ClipperOffset offset;
-      // offset.AddPaths(returnPs, JoinType::Round /*JoinType::Miter*/, EndType::Round);
+      // offset.AddCurves(returnPs, JoinType::Round /*JoinType::Miter*/, EndType::Round);
       // returnPs = offset.Execute(width * uScale * 0.5);
         returnPs = Inflate(returnPs, width * uScale * 0.5, JoinType::Round /*JoinType::Miter*/, EndType::Round);
     }
     {// fit offset to copper
         Clipper clipper;
         clipper.AddSubject(returnPs);
-        for(const Paths& paths: groupedPss)
-            clipper.AddClip(paths);
+        for(const Curves& curves: groupedPss)
+            clipper.AddClip(curves);
         // clipper.Execute(ClipType::Difference, returnPs, FillRule::Positive, FillRule::Negative);
         clipper.Execute(ClipType::Difference, FillRule::Positive, returnPs);
     }
@@ -106,24 +106,24 @@ void Creator::createOffset(const Tool& tool, double depth, const double width) {
         clipper.AddSubject(returnPs);
         clipper.AddClip({frame});
         clipper.Execute(ClipType::Intersection, FillRule::NonZero, returnPs);
-        CleanPaths(returnPs, 0.001 * uScale);
+        CleanCurves(returnPs, 0.001 * uScale);
     }
     {// create pocket
         // ClipperOffset offset(uScale);
-        // offset.AddPaths(returnPs, JoinType::Round, EndType::Polygon);
-        // Paths tmpPaths1;
-        // tmpPaths1 = offset.Execute(-dOffset);
-        Paths tmpPaths1 = InflateRoundPolygon(returnPs, -dOffset);
-        openSrcPaths = tmpPaths1;
-        Paths tmpPaths;
+        // offset.AddCurves(returnPs, JoinType::Round, EndType::Polygon);
+        // Curves tmpCurves1;
+        // tmpCurves1 = offset.Execute(-dOffset);
+        Curves tmpCurves1 = InflateRoundPolygon(returnPs, -dOffset);
+        openSrcCurves = tmpCurves1;
+        Curves tmpCurves;
         do {
-            tmpPaths += tmpPaths1;
+            tmpCurves += tmpCurves1;
             // offset.Clear();
-            // offset.AddPaths(tmpPaths1, JoinType::Miter, EndType::Polygon);
-            // tmpPaths1 = offset.Execute(-stepOver);
-            tmpPaths1 = InflateMiterPolygon(tmpPaths1, -stepOver);
-        } while(tmpPaths1.size());
-        returnPs = tmpPaths;
+            // offset.AddCurves(tmpCurves1, JoinType::Miter, EndType::Polygon);
+            // tmpCurves1 = offset.Execute(-stepOver);
+            tmpCurves1 = InflateMiterPolygon(tmpCurves1, -stepOver);
+        } while(tmpCurves1.size());
+        returnPs = tmpCurves;
     }
     if(returnPs.empty()) {
         emit fileReady(nullptr);
@@ -138,8 +138,8 @@ void Creator::createOffset(const Tool& tool, double depth, const double width) {
 File::File()
     : GCode::File() {}
 
-File::File(GCode::Params&& gcp, Pathss&& toolPathss, Paths&& pocketPaths)
-    : GCode::File(std::move(gcp), std::move(toolPathss), std::move(pocketPaths)) {
+File::File(GCode::Params&& gcp, Curvess&& toolCurvess, Curves&& pocketCurves)
+    : GCode::File(std::move(gcp), std::move(toolCurvess), std::move(pocketCurves)) {
     if(gcp_.tools.front().diameter()) {
         initSave();
         addInfo();
@@ -156,11 +156,11 @@ void File::genGcodeAndTile() {
             const QPointF offset((rect.width() + App::project().spaceX()) * x, (rect.height() + App::project().spaceY()) * y);
 
             if(toolType() == Tool::Laser)
-                if(toolPathss_.size() > 1)
+                if(toolCurvess_.size() > 1)
                     saveLaserPocket(offset);
                 else
                     saveLaserProfile(offset);
-            else if(toolPathss_.size() > 1)
+            else if(toolCurvess_.size() > 1)
                 saveMillingPocket(offset);
             else
                 saveMillingProfile(offset);
@@ -172,9 +172,9 @@ void File::genGcodeAndTile() {
 }
 
 void File::createGi() {
-    if(toolPathss_.size() > 1) {
+    if(toolCurvess_.size() > 1) {
         Gi::Item* item;
-        item = new Gi::GcPath{toolPathss_.back().back(), this};
+        item = new Gi::GcCurve{toolCurvess_.back().back(), this};
         // item->setPen(QPen(Qt::black, gcp_.getToolDiameter(), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         // item->setPenColorPtr(&App::settings().guiColor(GuiColors::CutArea));
         itemGroup()->push_back(item);

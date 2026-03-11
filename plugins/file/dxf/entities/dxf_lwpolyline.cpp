@@ -11,12 +11,12 @@
  *******************************************************************************/
 #include "dxf_lwpolyline.h"
 
-#include <QPainterPath>
+#include <QPainterCurve>
 #include <qglobal.h>
 
-// QPainterPath construct_path(const Polygon_2& pgn)
+// QPainterCurve construct_path(const Polygon_2& pgn)
 //{
-//     QPainterPath result;
+//     QPainterCurve result;
 //     auto toQRectF = [](const CGAL::Bbox_2& bb) -> QRectF {
 //         return QRectF(
 //             bb.xmin(),
@@ -168,7 +168,7 @@ void LwPolyline::parse(CodeData& code) {
 Entity::Type LwPolyline::type() const { return Type::LWPOLYLINE; }
 
 DxfGo LwPolyline::toGo() const {
-    QPainterPath path;
+    QPainterCurve path;
 
     auto addSeg = [&path](const Segment& source, const Segment& target) {
         if(path.isEmpty())
@@ -231,7 +231,7 @@ DxfGo LwPolyline::toGo() const {
 
     QTransform m;
     m.scale(u, u);
-    QPainterPath path2;
+    QPainterCurve path2;
     for(auto& poly: path.toSubpathPolygons(m))
         path2.addPolygon(poly);
     QTransform m2;
@@ -239,14 +239,14 @@ DxfGo LwPolyline::toGo() const {
     auto p(path2.toSubpathPolygons(m2));
 
     if(p.empty())
-        return {id, {}, {}}; // return {id, ~p.value(0), paths};
+        return {id, {}, {}}; // return {id, ~p.value(0), curves};
 
     // ClipperOffset offset;
-    // offset.AddPath(Path{p.value(0)}, JT::Round, polylineFlag == Closed ? ET::Polygon : ET::Round);
-    // Paths paths{offset.Execute(constantWidth * uScale * (poly.size() == 2 && polylineFlag == Closed ? 0.5 : 1.0))};
+    // offset.AddCurve(Curve{p.value(0)}, JT::Round, polylineFlag == Closed ? ET::Polygon : ET::Round);
+    // Curves curves{offset.Execute(constantWidth * uScale * (poly.size() == 2 && polylineFlag == Closed ? 0.5 : 1.0))};
     const double offset = constantWidth * uScale * (poly.size() == 2 && polylineFlag == Closed ? 0.5 : 1.0);
-    Paths paths = Inflate({~p.front()}, offset, JT::Round, polylineFlag == Closed ? ET::Polygon : ET::Round);
-    DxfGo go{id, ~p.front(), paths}; // return {id, ~p.value(0), paths};
+    Curves curves = Inflate({~p.front()}, offset, JT::Round, polylineFlag == Closed ? ET::Polygon : ET::Round);
+    DxfGo go{id, ~p.front(), curves}; // return {id, ~p.value(0), curves};
 
     if(polylineFlag == Closed
         && poly.size() == 2

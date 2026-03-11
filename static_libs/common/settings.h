@@ -132,7 +132,7 @@ struct GuiColors {
         Grid10,
         Hole,
         Home,
-        ToolPath,
+        ToolCurve,
         Zero,
         G0,
         Count
@@ -214,7 +214,7 @@ private:
         QColor(gridColor, gridColor, gridColor, 200), // Grid10
         QColor(),                                     // Hole
         QColor(0, 255, 0, 120),                       // Home
-        QColor(Qt::white),                            // ToolPath
+        QColor(Qt::white),                            // ToolCurve
         QColor(255, 0, 0, 120),                       // Zero
         QColor(Qt::red)                               // G0
     };

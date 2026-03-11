@@ -1,21 +1,21 @@
 
 #include "pathgroupnode.h"
 
-PathGroupNode::PathGroupNode()
-    : FileTree::Node{FileTree::PathGroup} {
+CurveGroupNode::CurveGroupNode()
+    : FileTree::Node{FileTree::CurveGroup} {
 }
 
-bool PathGroupNode::setData(const QModelIndex& /*index*/, const QVariant& /*value*/, int /*role*/) {
+bool CurveGroupNode::setData(const QModelIndex& /*index*/, const QVariant& /*value*/, int /*role*/) {
     return {};
 }
 
-Qt::ItemFlags PathGroupNode::flags(const QModelIndex& /*index*/) const {
+Qt::ItemFlags CurveGroupNode::flags(const QModelIndex& /*index*/) const {
     return {};
 }
 
-QVariant PathGroupNode::data(const QModelIndex& /*index*/, int /*role*/) const {
+QVariant CurveGroupNode::data(const QModelIndex& /*index*/, int /*role*/) const {
     return {};
 }
 
-void PathGroupNode::menu(QMenu& /*menu*/, FileTree::View* /*tv*/) {
+void CurveGroupNode::menu(QMenu& /*menu*/, FileTree::View* /*tv*/) {
 }

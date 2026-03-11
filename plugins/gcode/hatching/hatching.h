@@ -20,7 +20,7 @@ constexpr auto CROSS_HATCH = md5::hash32("CrossHatch");
 class File final : public GCode::File {
 public:
     explicit File();
-    explicit File(GCode::Params&& gcp, Pathss&& toolPathss, Paths&& pocketPaths);
+    explicit File(GCode::Params&& gcp, Curvess&& toolCurvess, Curves&& pocketCurves);
     QIcon icon() const override { return QIcon::fromTheme(u"crosshatch-path"_s); }
     uint32_t type() const override { return CROSS_HATCH; }
     void createGi() override;

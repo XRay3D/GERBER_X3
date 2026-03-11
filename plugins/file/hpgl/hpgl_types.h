@@ -29,7 +29,7 @@ public:
 enum class ItemsType {
     Null = -1,
     Normal,
-    Paths,
+    Curves,
 };
 
 class Color : public QColor {
@@ -48,44 +48,44 @@ struct SectionParser;
 struct Style;
 
 class GraphicObject final : public GraphicObject {
-    Path m_path;
-    Paths m_paths;
+    Curve m_path;
+    Curves m_paths;
     // GraphicObject interface
 public:
-    Path line() const override {
+    Curve line() const override {
         return {};
     }
-    Path lineW() const override {
+    Curve lineW() const override {
         return {};
     }
-    Path polyLine() const override {
+    Curve polyLine() const override {
         return {};
     }
-    Paths polyLineW() const override {
+    Curves polyLineW() const override {
         return {};
     }
-    Path elipse() const override {
+    Curve elipse() const override {
         return {};
     }
-    Paths elipseW() const override {
+    Curves elipseW() const override {
         return {};
     }
-    Path arc() const override {
+    Curve arc() const override {
         return {};
     }
-    Path arcW() const override {
+    Curve arcW() const override {
         return {};
     }
-    Path polygon() const override {
+    Curve polygon() const override {
         return {};
     }
-    Paths polygonWholes() const override {
+    Curves polygonWholes() const override {
         return {};
     }
-    Path hole() const override {
+    Curve hole() const override {
         return {};
     }
-    Paths holes() const override {
+    Curves holes() const override {
         return {};
     }
     bool positive() const override {
@@ -94,16 +94,16 @@ public:
     bool closed() const override {
         return {};
     }
-    const Path& path() const override {
+    const Curve& path() const override {
         return m_path;
     }
-    const Paths& paths() const override {
+    const Curves& curves() const override {
         return m_paths;
     }
-    Path& rPath() override {
+    Curve& rCurve() override {
         return m_path;
     }
-    Paths& rPaths() override {
+    Curves& rCurves() override {
         return m_paths;
     }
 };

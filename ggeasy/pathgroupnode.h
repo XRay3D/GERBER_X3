@@ -12,9 +12,9 @@
 
 #include "ft_node.h"
 
-class PathGroupNode : public FileTree::Node {
+class CurveGroupNode : public FileTree::Node {
 public:
-    PathGroupNode();
+    CurveGroupNode();
 
     // Node interface
 public:

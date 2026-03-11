@@ -121,7 +121,7 @@ struct DialogSettings {
             Shift shift;
         };
         // Каталог для выходных файлов (Gerber, Drill).
-        Xml::Attr<QString> outPath;
+        Xml::Attr<QString> outCurve;
         // Настройка вывода файлов Gerber, DXF, Drill: единицы измерения.
         Xml::Attr<units, NoOpt> units_;
         // Настройка вывода чисел в файлы Gerber, Drill: количество цифр перед запятой.
@@ -187,7 +187,7 @@ struct DialogSettings {
             Xml::Attr<QString> fileName;
         };
         // Каталог для выходных файлов (Gerber, Drill).
-        Xml::Attr<QString> outPath;
+        Xml::Attr<QString> outCurve;
         // Настройка вывода файлов Gerber, DXF, Drill: единицы измерения.
         Xml::Attr<units, NoOpt> units_;
         // Настройка вывода чисел в файлы Gerber, Drill: количество цифр перед запятой.

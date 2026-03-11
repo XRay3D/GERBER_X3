@@ -100,8 +100,8 @@ public:
     size_t hash() const;
     size_t hash2() const;
 
-    QPainterPath path(const QPointF& pt = {}) const;
-    void updatePath(double depth = 0.0);
+    QPainterPath curve(const QPointF& pt = {}) const;
+    void updateCurve(double depth = 0.0);
 
 private:
     QString name_{QObject::tr("Default")};

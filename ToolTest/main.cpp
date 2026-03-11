@@ -2,7 +2,7 @@
 #include "tool_database.h"
 
 #include <QApplication>
-#include <QStandardPaths>
+#include <QStandardCurves>
 #include <QtWidgets>
 
 int main(int argc, char* argv[]) {
@@ -13,7 +13,7 @@ int main(int argc, char* argv[]) {
     //    QApplication::setApplicationVersion(VER_PRODUCTVERSION_STR);
 
     [[maybe_unused]] App appSingleton;
-    App::settingsPath() = QStandardPaths::standardLocations(QStandardPaths::AppDataLocation).front();
+    App::settingsCurve() = QStandardCurves::standardLocations(QStandardCurves::AppDataLocation).front();
 
     ToolDatabase w;
     w.show();

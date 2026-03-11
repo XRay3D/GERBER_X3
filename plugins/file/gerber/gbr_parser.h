@@ -37,9 +37,9 @@ protected:
         X,
         Y
     };
-    bool parseNumber(QStringView Str, /*cPoint::Type*/ double& val, FormatDir dir);
+    bool parseNumber(QStringView Str, /*Point::Type*/ double& val, FormatDir dir);
 
-    void addPath();
+    void addCurve();
     void addFlash();
 
     void reset();

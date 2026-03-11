@@ -92,7 +92,7 @@ protected:
 
 class LayoutFrames : public QGraphicsObject {
     Q_OBJECT
-    QPainterPath path;
+    QPainterPath curve;
     QRectF rect_;
 
 public:

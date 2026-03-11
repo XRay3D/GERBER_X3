@@ -69,7 +69,7 @@ void View::on_doubleClicked(const QModelIndex& index) {
         //            hideOther();
         //        } else if (index.parent() == model_->index(Model::DrillFiles, 0, QModelIndex())) {
         //            hideOther();
-        //        } else if (index.parent() == model_->index(Model::ToolPath, 0, QModelIndex())) {
+        //        } else if (index.parent() == model_->index(Model::ToolCurve, 0, QModelIndex())) {
         //            hideOther();
         //            {
         //                const int32_t id = menuIndex_.data(Qt::UserRole).toInt();

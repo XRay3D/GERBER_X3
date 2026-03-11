@@ -34,24 +34,24 @@ QDataStream& operator>>(QDataStream& stream, DxfGo& go) {
 
 size_t DxfGo::entityId() const { return entityId_; }
 
-DxfGo::DxfGo(int entityId, const Path& path, const Paths& paths)
+DxfGo::DxfGo(int entityId, const Curve& path, const Curves& curves)
     : entityId_{entityId} {
-    fill = paths;
+    fill = curves;
     ::GraphicObject::path = path;
 }
 
 void DxfGo::setRotation(double rotationAngle) {
     rotationAngle_ = rotationAngle;
-    RotatePath(path, rotationAngle_ /*, pos_*/);
+    RotateCurve(path, rotationAngle_ /*, pos_*/);
     for(auto& path: fill)
-        RotatePath(path, rotationAngle_ /*, pos_*/);
+        RotateCurve(path, rotationAngle_ /*, pos_*/);
 }
 
 double DxfGo::rotationAngle() const { return rotationAngle_; }
 
 void DxfGo::setScale(double scaleX, double scaleY) {
     scaleX_ = scaleX, scaleY_ = scaleY;
-    auto scale = [](Path& path, double sx, double sy, const cPoint& center = cPoint{}) {
+    auto scale = [](Curve& path, double sx, double sy, const cPoint& center = cPoint{}) {
         const bool fl = Area(path) < 0;
         for(cPoint& pt: path) {
             const double dAangle = (pi * 2) - angleRadTo(center, pt);
@@ -61,7 +61,7 @@ void DxfGo::setScale(double scaleX, double scaleY) {
             pt.y += center.y;
         }
         if(fl != (Area(path) < 0))
-            ReversePath(path);
+            ReverseCurve(path);
     };
 
     scale(path, scaleX_, scaleY_ /*, pos_*/);
@@ -77,9 +77,9 @@ double DxfGo::scaleY() const { return scaleY_; }
 
 void DxfGo::setPos(QPointF pos) {
     ::GraphicObject::pos = ~pos;
-    TranslatePath(::GraphicObject::path, ~pos);
+    TranslateCurve(::GraphicObject::path, ~pos);
     for(auto& path: fill)
-        TranslatePath(path, ::GraphicObject::pos);
+        TranslateCurve(path, ::GraphicObject::pos);
 }
 
 QPointF DxfGo::pos() const { return ~::GraphicObject::pos; }
@@ -88,40 +88,40 @@ const Entity* DxfGo::entity() const { return file_ ? file_->entities().at(entity
 
 // const File* GraphicObject::file() const { return gFile_; }
 
-// const Path& GraphicObject::path() const { return path; }
+// const Curve& GraphicObject::path() const { return path; }
 
-// const Paths& GraphicObject::paths() const { return fill; }
+// const Curves& GraphicObject::curves() const { return fill; }
 
-// Path GraphicObject::line() const { return {}; }
+// Curve GraphicObject::line() const { return {}; }
 
-// Path GraphicObject::lineW() const { return {}; }
+// Curve GraphicObject::lineW() const { return {}; }
 
-// Path GraphicObject::polyLine() const { return {}; }
+// Curve GraphicObject::polyLine() const { return {}; }
 
-// Paths GraphicObject::polyLineW() const { return {}; }
+// Curves GraphicObject::polyLineW() const { return {}; }
 
-// Path GraphicObject::elipse() const { return path; }
+// Curve GraphicObject::elipse() const { return path; }
 
-// Paths GraphicObject::elipseW() const { return fill; }
+// Curves GraphicObject::elipseW() const { return fill; }
 
-// Path GraphicObject::arc() const { return {}; }
+// Curve GraphicObject::arc() const { return {}; }
 
-// Path GraphicObject::arcW() const { return {}; }
+// Curve GraphicObject::arcW() const { return {}; }
 
-// Path GraphicObject::polygon() const { return {}; }
+// Curve GraphicObject::polygon() const { return {}; }
 
-// Paths GraphicObject::polygonWholes() const { return {}; }
+// Curves GraphicObject::polygonWholes() const { return {}; }
 
-// Path GraphicObject::hole() const { return {}; }
+// Curve GraphicObject::hole() const { return {}; }
 
-// Paths GraphicObject::holes() const { return {}; }
+// Curves GraphicObject::holes() const { return {}; }
 
 // bool GraphicObject::positive() const { return {}; }
 
 // bool GraphicObject::closed() const { return {}; }
 
-// Path& GraphicObject::rPath() { return path; }
+// Curve& GraphicObject::rCurve() { return path; }
 
-// Paths& GraphicObject::rPaths() { return fill; }
+// Curves& GraphicObject::rCurves() { return fill; }
 
 } // namespace Dxf

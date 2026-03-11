@@ -50,12 +50,12 @@ Marker::Marker(Type type)
         App::setHome(this);
         path_.arcTo(ARC_RECT, 0, 90);
         path_.arcTo(ARC_RECT, 270, -90);
-        setToolTip(QObject::tr("G-Code Home cPoint"));
+        setToolTip(QObject::tr("G-Code Home Point"));
     } else {
         App::setZero(this);
         path_.arcTo(ARC_RECT, 90, 90);
         path_.arcTo(ARC_RECT, 360, -90);
-        setToolTip(QObject::tr("G-Code Zero cPoint"));
+        setToolTip(QObject::tr("G-Code Zero Point"));
     }
     shape_.addEllipse(ARC_RECT);
     rect_ = path_.boundingRect();
@@ -215,7 +215,7 @@ Pin::Pin()
     setZValue(std::numeric_limits<double>::max() - index_);
 }
 
-Pin::~Pin() {}
+Pin::~Pin() { }
 
 QRectF Pin::boundingRect() const {
     if(App::drawPdf())
@@ -321,7 +321,7 @@ void Pin::mousePressEvent(QGraphicsSceneMouseEvent* event) {
 void Pin::contextMenuEvent(QGraphicsSceneContextMenuEvent* event) {
     QMenu menu;
 
-    auto action = menu.addAction(QIcon::fromTheme(u"drill-path"_s), tr("&Create path for Pins"), [] {
+    auto action = menu.addAction(QIcon::fromTheme(u"drill-curve"_s), tr("&Create curve for Pins"), [] {
         ToolDatabase tdb(App::grViewPtr(), {Tool::Drill, Tool::EndMill});
         if(tdb.exec()) {
             Tool tool(tdb.tool());
@@ -364,7 +364,7 @@ void Pin::contextMenuEvent(QGraphicsSceneContextMenuEvent* event) {
             GCode::Params gcp_{tool, depth};
             gcp_.params[GCode::Params::NotTile];
 
-            auto drillls = new Drilling::File{std::move(gcp_), Pathss{{~dst}}};
+            auto drillls = new Drilling::File{std::move(gcp_), Curvess{{/* ~dst FIXME */}}};
             drillls->setFileName(tr("Pin_") + tool.nameEnc());
             App::project().addFile(drillls);
         }
@@ -466,12 +466,12 @@ void LayoutFrames::paint(QPainter* painter, const QStyleOptionGraphicsItem* /*op
     pen.setJoinStyle(Qt::MiterJoin);
     painter->setPen(pen);
 
-    painter->drawPath(path);
+    painter->drawPath(curve);
     painter->restore();
 }
 
 void LayoutFrames::updateRect(bool fl) {
-    path.clear();
+    curve.clear();
     const QRectF rect = rect_ = App::project().worckRect();
 
     const int stepsY(App::project().stepsY()), stepsX(App::project().stepsX());
@@ -483,61 +483,61 @@ void LayoutFrames::updateRect(bool fl) {
     for(int x = 0; x < stepsX; ++x) {
         for(int y = 0; y < stepsY; ++y) {
             if(x || y) {
-                path.addRect(rect.translated(
+                curve.addRect(rect.translated(
                     (rect.width() + spaceX_) * x,
                     (rect.height() + spaceY_) * y));
             } else {
                 const double spaceX = qFuzzyIsNull(spaceX_) ? 2 : spaceX_ * 0.5;
                 const double spaceY = qFuzzyIsNull(spaceY_) ? 2 : spaceY_ * 0.5;
 
-                path.moveTo(rect.bottomLeft() + QPointF{-spaceX, 0});
-                path.lineTo(rect.bottomLeft());
-                path.lineTo(rect.bottomLeft() + QPointF{0, +spaceY});
+                curve.moveTo(rect.bottomLeft() + QPointF{-spaceX, 0});
+                curve.lineTo(rect.bottomLeft());
+                curve.lineTo(rect.bottomLeft() + QPointF{0, +spaceY});
 
-                path.moveTo(rect.bottomRight() + QPointF{+spaceX, 0});
-                path.lineTo(rect.bottomRight());
-                path.lineTo(rect.bottomRight() + QPointF{0, +spaceY});
+                curve.moveTo(rect.bottomRight() + QPointF{+spaceX, 0});
+                curve.lineTo(rect.bottomRight());
+                curve.lineTo(rect.bottomRight() + QPointF{0, +spaceY});
 
-                path.moveTo(rect.topLeft() + QPointF{-spaceX, 0});
-                path.lineTo(rect.topLeft());
-                path.lineTo(rect.topLeft() + QPointF{0, -spaceY});
+                curve.moveTo(rect.topLeft() + QPointF{-spaceX, 0});
+                curve.lineTo(rect.topLeft());
+                curve.lineTo(rect.topLeft() + QPointF{0, -spaceY});
 
-                path.moveTo(rect.topRight() + QPointF{+spaceX, 0});
-                path.lineTo(rect.topRight());
-                path.lineTo(rect.topRight() + QPointF{0, -spaceY});
+                curve.moveTo(rect.topRight() + QPointF{+spaceX, 0});
+                curve.lineTo(rect.topRight());
+                curve.lineTo(rect.topRight() + QPointF{0, -spaceY});
 
                 {
                     const double mid = rect.height() / 2;
                     const double len = rect.height() / 20;
 
-                    path.moveTo(rect.topLeft() + QPointF{0, mid - len});
-                    path.lineTo(rect.topLeft() + QPointF{0, mid + len});
+                    curve.moveTo(rect.topLeft() + QPointF{0, mid - len});
+                    curve.lineTo(rect.topLeft() + QPointF{0, mid + len});
 
-                    path.moveTo(rect.topRight() + QPointF{0, mid - len});
-                    path.lineTo(rect.topRight() + QPointF{0, mid + len});
+                    curve.moveTo(rect.topRight() + QPointF{0, mid - len});
+                    curve.lineTo(rect.topRight() + QPointF{0, mid + len});
 
-                    path.moveTo(rect.topLeft() + QPointF{0, mid});
-                    path.lineTo(rect.topLeft() + QPointF{-spaceX, mid});
+                    curve.moveTo(rect.topLeft() + QPointF{0, mid});
+                    curve.lineTo(rect.topLeft() + QPointF{-spaceX, mid});
 
-                    path.moveTo(rect.topRight() + QPointF{0, mid});
-                    path.lineTo(rect.topRight() + QPointF{+spaceX, mid});
+                    curve.moveTo(rect.topRight() + QPointF{0, mid});
+                    curve.lineTo(rect.topRight() + QPointF{+spaceX, mid});
                 }
 
                 {
                     const double mid = rect.width() / 2;
                     const double len = rect.width() / 20;
 
-                    path.moveTo(rect.bottomLeft() + QPointF{mid - len, 0});
-                    path.lineTo(rect.bottomLeft() + QPointF{mid + len, 0});
+                    curve.moveTo(rect.bottomLeft() + QPointF{mid - len, 0});
+                    curve.lineTo(rect.bottomLeft() + QPointF{mid + len, 0});
 
-                    path.moveTo(rect.topLeft() + QPointF{mid - len, 0});
-                    path.lineTo(rect.topLeft() + QPointF{mid + len, 0});
+                    curve.moveTo(rect.topLeft() + QPointF{mid - len, 0});
+                    curve.lineTo(rect.topLeft() + QPointF{mid + len, 0});
 
-                    path.moveTo(rect.bottomLeft() + QPointF{mid, 0});
-                    path.lineTo(rect.bottomLeft() + QPointF{mid, +spaceY});
+                    curve.moveTo(rect.bottomLeft() + QPointF{mid, 0});
+                    curve.lineTo(rect.bottomLeft() + QPointF{mid, +spaceY});
 
-                    path.moveTo(rect.topLeft() + QPointF{mid, 0});
-                    path.lineTo(rect.topLeft() + QPointF{mid, -spaceY});
+                    curve.moveTo(rect.topLeft() + QPointF{mid, 0});
+                    curve.lineTo(rect.topLeft() + QPointF{mid, -spaceY});
                 }
             }
         }

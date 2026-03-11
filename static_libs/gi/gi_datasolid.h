@@ -18,11 +18,10 @@ class File;
 namespace Gi {
 
 class DataFill final : public Item {
-    Paths* paths_;
+    Curves* paths_;
     Curves* curves;
 
 public:
-    explicit DataFill(Paths& paths, AbstractFile* file);
     explicit DataFill(Curves& curves, AbstractFile* file);
     ~DataFill() override = default;
 
@@ -31,8 +30,8 @@ public:
     int type() const override;
     // Item interface
     void redraw() override;
-    Paths& getPaths();
-    void setPaths(Paths paths, int alternate = {}) override;
+    Curves& getCurves();
+    void setCurves(Curves curves, int alternate = {}) override;
     // Item interface
     void changeColor() override;
 };

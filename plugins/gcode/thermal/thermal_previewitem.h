@@ -30,12 +30,12 @@ class AbstractThermPrGi : public QGraphicsObject {
     Q_OBJECT
 
     Q_PROPERTY(QColor bodyColor READ bodyColor WRITE setBodyColor)
-    Q_PROPERTY(QColor pathColor READ pathColor WRITE setPathColor)
+    Q_PROPERTY(QColor pathColor READ pathColor WRITE setCurveColor)
 
     QColor bodyColor() { return bodyColor_; }
     void setBodyColor(const QColor& c) { bodyColor_ = c, update(); }
     QColor pathColor() { return pathColor_; }
-    void setPathColor(const QColor& c) { pathColor_ = c, update(); }
+    void setCurveColor(const QColor& c) { pathColor_ = c, update(); }
     friend class Node;
 
     QParallelAnimationGroup agr;
@@ -53,16 +53,16 @@ public:
     // QGraphicsItem interface
     void paint(QPainter* painter, const QStyleOptionGraphicsItem* /*option*/, QWidget* /*widget*/) override;
     // QRectF boundingRect() const override;
-    QPainterPath shape() const override;
+    QPainterCurve shape() const override;
 
     //////////////////////////////////////////
     int type() const override;
 
-    Paths bridge() const { return bridge_; }
+    Curves bridge() const { return bridge_; }
     virtual bool isValid() const;
 
     virtual cPoint pos() const = 0;
-    virtual Paths paths() const = 0;
+    virtual Curves curves() const = 0;
     virtual void redraw() = 0;
 
 protected:
@@ -115,13 +115,13 @@ protected:
 
     void changeColor();
 
-    QPainterPath sourcePath;
-    QPainterPath painterPath;
+    QPainterCurve sourceCurve;
+    QPainterCurve painterCurve;
 
-    Paths bridge_;
-    Paths previewPaths;
-    Paths cashedPath;
-    Paths cashedFrame;
+    Curves bridge_;
+    Curves previewCurves;
+    Curves cashedCurve;
+    Curves cashedFrame;
 
     Node* node_{nullptr};
 
@@ -130,13 +130,13 @@ protected:
 };
 
 class PreviewItem final : public AbstractThermPrGi {
-    const Paths& paths_;
+    const Curves& paths_;
     const cPoint pos_;
 
 public:
-    PreviewItem(const Paths& paths, const cPoint pos, Tool& tool);
+    PreviewItem(const Curves& curves, const cPoint pos, Tool& tool);
     cPoint pos() const override;
-    Paths paths() const override;
+    Curves curves() const override;
     void redraw() override;
 
     // QGraphicsItem interface

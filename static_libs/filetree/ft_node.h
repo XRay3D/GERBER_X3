@@ -46,7 +46,7 @@ enum Type : int {
     File,
     SubFile,
     AbstractShape,
-    PathGroup
+    CurveGroup
 };
 
 class Node {

@@ -49,9 +49,9 @@ QStringList Recent::readRecentFiles(QSettings& settings) {
     const int count = settings.beginReadArray(recentFilesKey);
     for(int i = 0; i < count; ++i) {
         settings.setArrayIndex(i);
-        auto filePath{settings.value(fileKey()).toString()};
-        if(QFileInfo::exists(filePath))
-            result.push_back(filePath);
+        auto fileCurve{settings.value(fileKey()).toString()};
+        if(QFileInfo::exists(fileCurve))
+            result.push_back(fileCurve);
     }
     settings.endArray();
     return result;

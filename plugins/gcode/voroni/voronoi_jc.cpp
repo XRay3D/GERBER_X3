@@ -23,7 +23,7 @@ void VoronoiJc::jcVoronoi() {
 
     std::vector<jcv_point> points;
     points.reserve(100000);
-    CleanPaths(closedSrcPaths, tolerance * 0.1 * uScale);
+    CleanCurves(closedSrcCurves, tolerance * 0.1 * uScale);
     groupedCurves(GCode::Grouping::Copper);
     int32_t id = 0;
     auto condei = [&points, tolerance, &id](cPoint tmp, cPoint point) {// split long segments
@@ -37,8 +37,8 @@ void VoronoiJc::jcVoronoi() {
         }
     };
 
-    for(const Paths& paths: groupedPss) {
-        for(const Path& path: paths) {
+    for(const Curves& curves: groupedPss) {
+        for(const Curve& path: curves) {
             cPoint tmp(path.front());
             for(const cPoint& point: path) {
                 condei(tmp, point);
@@ -50,7 +50,7 @@ void VoronoiJc::jcVoronoi() {
         ++id;
     }
 
-    for(const Path& path: openSrcPaths) {
+    for(const Curve& path: openSrcCurves) {
         cPoint tmp(path.front());
         for(const cPoint& point: path) {
             condei(tmp, point);
@@ -62,10 +62,10 @@ void VoronoiJc::jcVoronoi() {
     }
 
     Clipper clipper;
-    for(const Paths& paths: groupedPss)
-        clipper.AddClip(paths);
-    clipper.AddClip(openSrcPaths);
-    const Rect r(/*GetBounds(groupedPss) +*/ GetBounds(openSrcPaths)); // FIXME
+    for(const Curves& curves: groupedPss)
+        clipper.AddClip(curves);
+    clipper.AddClip(openSrcCurves);
+    const Rect r(/*GetBounds(groupedPss) +*/ GetBounds(openSrcCurves)); // FIXME
     std::map<int, Pairs> edges;
     Pairs frame;
     {
@@ -96,15 +96,15 @@ void VoronoiJc::jcVoronoi() {
     }
 
     for(const auto& [key, edge]: edges)
-        returnPs += toPath(edge);
-    mergePaths(returnPs, 0.005 * uScale);
-    returnPs += toPath(frame);
-    for(size_t i = 0; i < returnPs.size(); ++i) // remove verry short paths
+        returnPs += toCurve(edge);
+    mergeCurves(returnPs, 0.005 * uScale);
+    returnPs += toCurve(frame);
+    for(size_t i = 0; i < returnPs.size(); ++i) // remove verry short curves
         if(returnPs[i].size() < 4 && distTo(returnPs[i].front(), returnPs[i].back()) < tolerance * 0.5 * uScale)
             returnPs -= i--;
 }
 
-Paths VoronoiJc::toPath(const Pairs& pairs) {
+Curves VoronoiJc::toCurve(const Pairs& pairs) {
     msg = QObject::tr("Merge Segments");
 
     std::vector<Pair> pairsVec;
@@ -114,19 +114,19 @@ Paths VoronoiJc::toPath(const Pairs& pairs) {
 
     r::sort(pairsVec, {}, [](const Pair& a) { return (a.first.y + a.second.y) / 2; });
 
-    std::vector<OrdPath> holder(pairsVec.size() * 2);
-    QList<OrdPath*> merge;
-    OrdPath* it = holder.data();
+    std::vector<OrdCurve> holder(pairsVec.size() * 2);
+    QList<OrdCurve*> merge;
+    OrdCurve* it = holder.data();
     for(auto&& [p1, p2, id]: pairsVec) {
         Q_UNUSED(id)
-        OrdPath* ordPath1 = it++;
-        OrdPath* ordPath2 = it++;
-        ordPath1->Pt = p1;
-        ordPath1->Next = ordPath2;
-        ordPath1->Last = ordPath2;
-        ordPath2->Pt = p2;
-        ordPath2->Prev = ordPath1;
-        merge.push_back(ordPath1);
+        OrdCurve* ordCurve1 = it++;
+        OrdCurve* ordCurve2 = it++;
+        ordCurve1->Pt = p1;
+        ordCurve1->Next = ordCurve2;
+        ordCurve1->Last = ordCurve2;
+        ordCurve2->Pt = p2;
+        ordCurve2->Prev = ordCurve1;
+        merge.push_back(ordCurve1);
     }
 
     const int max = merge.size();
@@ -149,14 +149,14 @@ Paths VoronoiJc::toPath(const Pairs& pairs) {
         }
     }
 
-    Paths paths;
-    paths.reserve(merge.size());
+    Curves curves;
+    curves.reserve(merge.size());
     for(auto&& path: merge)
-        paths.emplace_back(path->toPath());
+        curves.emplace_back(path->toCurve());
 
-    mergePaths(paths, 0.005 * uScale);
+    mergeCurves(curves, 0.005 * uScale);
 
-    auto clean = [this, kAngle = 2.0](Path& path) {
+    auto clean = [this, kAngle = 2.0](Curve& path) {
         for(size_t i = 1; i < path.size() - 2; ++i) {
             QLineF line{~path[i], ~path[i + 1]};
             if(line.length() < gcp_.params[Tolerance].toDouble()) {
@@ -172,9 +172,9 @@ Paths VoronoiJc::toPath(const Pairs& pairs) {
                 path -= i--;
         }
     };
-    r::for_each(paths, clean);
+    r::for_each(curves, clean);
 
-    return paths;
+    return curves;
 }
 
 } // namespace Voronoi

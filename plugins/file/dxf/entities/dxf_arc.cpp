@@ -97,14 +97,14 @@ DxfGo Arc::toGo() const {
             aspan -= 360;
     }
 
-    QPainterPath path;
+    QPainterCurve path;
     path.moveTo(QLineF::fromPolar(radius, -startAngle).translated(centerPoint).p2());
     QPointF rad(radius, radius);
     path.arcTo(QRectF(centerPoint - rad, centerPoint + rad), -startAngle, -aspan);
 
     QTransform m;
     m.scale(u, u);
-    QPainterPath path2;
+    QPainterCurve path2;
     for(auto& poly: path.toSubpathPolygons(m))
         path2.addPolygon(poly);
     QTransform m2;

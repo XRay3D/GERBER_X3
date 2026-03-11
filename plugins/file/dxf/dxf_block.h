@@ -53,7 +53,7 @@ struct Block {
         BasePointY = 20,        // Файл DXF: значение Y и Z базовой точки
         BasePointZ = 30,        //
         BlockName_2 = 3,        // Имя блока
-        XrefPathName = 1,       // Имя пути внешней ссылки
+        XrefCurveName = 1,       // Имя пути внешней ссылки
         BlockDescription = 4,   // Описание блока (необязательно)
     };
 
@@ -73,7 +73,7 @@ struct Block {
     QString layerName;
     QString blockDescription;
     QPointF basePoint;
-    QString xrefPathName;
+    QString xrefCurveName;
     Codes bData;
     Entities entities;
     Blocks& blocks;

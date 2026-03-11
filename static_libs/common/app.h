@@ -114,7 +114,7 @@ class App {
 
     // handles handles_;
     //    QSettings settings_;
-    QString settingsPath_;
+    QString settingsCurve_;
     ToolHolder toolHolder_;
     double dashOffset_{};
 
@@ -142,7 +142,7 @@ public:
 
     static bool isDebug() { return app->isDebug_; }
 
-    static auto& settingsPath() { return app->settingsPath_; }
+    static auto& settingsCurve() { return app->settingsCurve_; }
 
     static auto& filePlugins() { return app->filePlugins_; }
     static AbstractFilePlugin* filePlugin(uint32_t type) {

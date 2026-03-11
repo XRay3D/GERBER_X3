@@ -31,7 +31,7 @@ public:
     //    QIcon icon() const override { return decoration(Qt::lightGray, 'G'); }
     //    uint32_t type() const override { return md5::hash32("GCode"); }
     //    AbstractFileSettings* createSettingsTab(QWidget* parent) override;
-    QString folderName() const override { return tr("Tool Paths"); }
+    QString folderName() const override { return tr("Tool Curves"); }
     bool thisIsIt(const QString& /*fileName*/) override { return false; }
     void createMainMenu(QMenu& menu, FileTree::View* tv) override;
 

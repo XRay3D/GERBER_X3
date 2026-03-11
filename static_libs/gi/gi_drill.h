@@ -18,7 +18,7 @@ class Drill final : public Item {
     using Item::update;
 
 public:
-    Drill(const Path& path, double diameter, AbstractFile* file, int toolId);
+    Drill(const Curve& curve, double diameter, AbstractFile* file, int toolId);
     ~Drill() override {}
 
     // QGraphicsItem interface
@@ -26,13 +26,13 @@ public:
     int type() const override { return int(Type::Drill); }
 
     // Item interface
-    Paths paths(int alternate = {}) const override;
+    Curves curves(int alternate = {}) const override;
     void changeColor() override;
 
     bool isSlot();
     double diameter() const { return diameter_; }
     void setDiameter(double diameter);
-    void update(const Path& path, double diameter);
+    void update(const Curve& curve, double diameter);
 
     int toolId() const { return toolId_; }
     void setToolId(int newToolId) {
@@ -43,7 +43,7 @@ public:
 private:
     void create();
     double diameter_ = 0.0;
-    Path path_;
+    Curve path_;
     QPolygonF fillPolygon;
     int toolId_ = -1;
 };

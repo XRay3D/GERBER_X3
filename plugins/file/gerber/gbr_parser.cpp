@@ -169,7 +169,7 @@ void Parser::parseLines(const QString& gerberLines, const QString& fileName) {
                 file->setSide(Bottom);
 
             if(attFile.function_ && attFile.function_->function == Attr::File::Profile)
-                file->setItemType(File::ApPaths);
+                file->setItemType(File::ApCurves);
 
             file->mergedCurves();
             file->components_ = components.values();
@@ -379,8 +379,8 @@ bool Parser::parseNumber(QStringView Str, double& val, FormatDir dir) {
     return flag;
 }
 
-void Parser::addPath() {
-    if(curve.size() < 2) {
+void Parser::addCurve() {
+    if(curve.m_vertices.size() < 2) {
         resetStep();
         return;
     }
@@ -389,7 +389,7 @@ void Parser::addPath() {
 
     if(aperFunctionMap.contains(state_.aperture()) && aperFunctionMap[state_.aperture()].function_->function == Attr::Aperture::ComponentOutline)
         // components[refDes].addFootprint(~path_);
-        components[refDes].addFootprint(toPath(curve).toFillPolygon()); // FIXME??
+        components[refDes].addFootprint(toPPath(curve).toFillPolygon()); // FIXME??
 
     switch(state_.region()) {
     case On:
@@ -483,11 +483,11 @@ void Parser::addFlash() {
         ap = it->second.get();
 
     ap->setUsed();
-    Curves paths(ap->draw(state_, abSrIdStack_.top().workingType != WorkingType::ApertureBlock));
+    Curves curves(ap->draw(state_, abSrIdStack_.top().workingType != WorkingType::ApertureBlock));
     ////////////////////////////////// Draw Drill
     /////////////////////////////////////
     if(ap->withHole())
-        paths.m_curves.emplace_back(ap->drawDrill(state_));
+        curves.m_curves.emplace_back(ap->drawDrill(state_));
 
     int type = GrObject::FlStamp;
 
@@ -506,7 +506,7 @@ void Parser::addFlash() {
         auto& go = file->graphicObjects_.emplace_back(
             goId_++,
             state_,
-            std::move(paths),
+            std::move(curves),
             file,
             GrObject::Type(type));
         go.name = u"D%1|%2"_s.arg(state_.aperture()).arg(ap->name());
@@ -516,7 +516,7 @@ void Parser::addFlash() {
         stepRepeat_.storage.emplace_back(
             static_cast<int32_t>(stepRepeat_.storage.size()),
             state_,
-            std::move(paths),
+            std::move(curves),
             file,
             GrObject::Type(type));
         break;
@@ -525,7 +525,7 @@ void Parser::addFlash() {
             ->emplace_back(
                 static_cast<int32_t>(apBlock(abSrIdStack_.top().apertureBlockId)->ApBlock::V::size()),
                 state_,
-                std::move(paths),
+                std::move(curves),
                 file,
                 GrObject::Type(type));
         break;
@@ -555,7 +555,7 @@ void Parser::reset() {
     apertureMacro_.clear();
     currentGerbLine_.clear();
     goId_ = 0;
-    curve.clear();
+    curve.m_vertices.clear();
     state_ = State(file);
     stepRepeat_.reset();
     refDes.clear();
@@ -564,8 +564,8 @@ void Parser::reset() {
 
 void Parser::resetStep() {
     currentGerbLine_.clear();
-    curve.clear();
-    curve.emplace_back(state_.curPos());
+    curve.m_vertices.clear();
+    curve.m_vertices.emplace_back(state_.curPos());
 }
 
 Point Parser::parsePosition(const QString& xyStr) {
@@ -573,7 +573,7 @@ Point Parser::parsePosition(const QString& xyStr) {
     static constexpr ctll::fixed_string ptrnPosition{
         R"((?:G[01]{1,2})?(?:X([\+\-]?\d*\.?\d+))?(?:Y([\+\-]?\d*\.?\d+))?.+)"};
     if(auto [whole, x, y] = ctre::match<ptrnPosition>(data /*xyStr*/); whole) {
-        /*cPoint::Type*/ double tmp{};
+        /*Point::Type*/ double tmp{};
         if(x && parseNumber(x, tmp, FormatDir::X))
             format.coordValueNotation == AbsoluteNotation ? state_.curPos().x = tmp
                                                           : state_.curPos().x += tmp;
@@ -684,14 +684,14 @@ Curves Parser::createLine() {
 #endif
 
         // if(Settings::wireMinkowskiSum())
-        //     solution = Clipper2Lib::MinkowskiSum(CirclePath(size), path_, {});
+        //     solution = Clipper2Lib::MinkowskiSum(CircleCurve(size), path_, {});
         // else {
         //     solution = Inflate({path_}, size, JoinType::Round,
         //     EndType::Round, 2.0, uScale / 1000);
         // }
 
         //        ClipperOffset offset;
-        //        offset.AddPath(path_, JoinType::Round, EndType::Round);
+        //        offset.AddCurve(path_, JoinType::Round, EndType::Round);
         //        solution = offset.Execute(size);
         if(state_.imgPolarity() == Negative)
             ReverseCurves(solution);
@@ -793,7 +793,7 @@ bool Parser::parseApertureBlock(const QString& gLine) {
         return true;
     }
     if(gLine == u"%AB*%"_sv) {
-        addPath();
+        addCurve();
         abSrIdStack_.pop();
         return true;
     }
@@ -815,7 +815,7 @@ bool Parser::parseTransformations(const QString& gLine) {
         const char16_t trType = tr.data()[0];
         switch(slTransformations.indexOf(trType)) {
         case trPolarity:
-            addPath();
+            addCurve();
             switch(slLevelPolarity.indexOf(val.data()[0])) {
             case Positive:
                 state_.setImgPolarity(Positive);
@@ -860,8 +860,8 @@ bool Parser::parseStepRepeat(const QString& gLine) {
         stepRepeat_.reset();
         stepRepeat_.x = CtreCapTo(srx);
         stepRepeat_.y = CtreCapTo(sry);
-        stepRepeat_.i = CtreCapTo(sri), stepRepeat_.i *= uScale;
-        stepRepeat_.j = CtreCapTo(srj), stepRepeat_.j *= uScale;
+        stepRepeat_.i = CtreCapTo(sri);
+        stepRepeat_.j = CtreCapTo(srj);
         if(format.unitMode == Inches) {
             stepRepeat_.i *= 25.4;
             stepRepeat_.j *= 25.4;
@@ -882,7 +882,7 @@ bool Parser::parseStepRepeat(const QString& gLine) {
 }
 
 void Parser::closeStepRepeat() {
-    addPath();
+    addCurve();
 
     for(int y = 0; y < stepRepeat_.y; ++y) {
         for(int x = 0; x < stepRepeat_.x; ++x) {
@@ -1099,7 +1099,7 @@ bool Parser::parseCircularInterpolation(const QString& gLine) {
         break;
     case D02: // Nothing created! Pen Up.
         state_.setDCode(D01);
-        addPath();
+        addCurve();
         state_.setCurPos({x, y});
         return true;
     case D03: // Flash should not happen here
@@ -1139,25 +1139,25 @@ bool Parser::parseCircularInterpolation(const QString& gLine) {
         } else if(state_.quadrant() == Multi) {
             // return;
             state_.setCurPos({x, y});
-            curve.emplace_back(ipol, state_.curPos(), center);
+            curve.m_vertices.emplace_back(ipol, state_.curPos(), center);
             // new Gi::Debug{path_ | v::drop(path_.size() - 2), Qt::yellow};
             // new Gi::Debug{CircleCurve(0.1, center), Qt::green};
         } else {
             state_.setCurPos({x, y});
-            curve.emplace_back(ipol, state_.curPos(), center);
+            curve.m_vertices.emplace_back(ipol, state_.curPos(), center);
             // new Gi::Debug{path_ | v::drop(path_.size() - 2), Qt::white};
             // new Gi::Debug{CircleCurve(0.1, center), Qt::green};
         }
 
 #if 0 // FIXME
-        auto arcPath = arc(center, radius, start, stop, state_.interpolation());
+        auto arcCurve = arc(center, radius, start, stop, state_.interpolation());
         state_.setCurPos({x, y});
         //  Последняя точка в вычисленной дуге может иметь числовые ошибки.
         //  Точной конечной точкой является указанная (x, y). Замена.
-        if(arcPath.size()) arcPath.back() = state_.curPos();
-        else arcPath.emplace_back(state_.curPos());
-        // SetZ(arcPath.back(), center);
-        return arcPath;
+        if(arcCurve.size()) arcCurve.back() = state_.curPos();
+        else arcCurve.emplace_back(state_.curPos());
+        // SetZ(arcCurve.back(), center);
+        return arcCurve;
 #endif
     };
     bool valid{};
@@ -1202,17 +1202,17 @@ bool Parser::parseCircularInterpolation(const QString& gLine) {
             break;
         [[fallthrough]];
     default:
-        if((curve.size() && (curve.back().m_p != arcStartPos)) || curve.empty())
-            curve.emplace_back(arcStartPos);
+        if((curve.m_vertices.size() && (curve.m_vertices.back().m_p != arcStartPos)) || curve.m_vertices.empty())
+            curve.m_vertices.emplace_back(arcStartPos);
 
         // state_.setCurPos({x, y});
-        curve.emplace_back(state_.curPos());
+        curve.m_vertices.emplace_back(state_.curPos());
 
         qWarning() << u"Invalid arc in line %1."_s.arg(lineNum_) << gLine;
     }
-    // if(arcPath.size() && path_.size() && path_.back() == arcPath.front())
+    // if(arcCurve.size() && path_.size() && path_.back() == arcCurve.front())
     // path_.erase(--path_.end());
-    // path_ += std::move(arcPath); FIXME
+    // path_ += std::move(arcCurve); FIXME
 
     return true;
 }
@@ -1222,7 +1222,7 @@ bool Parser::parseEndOfFile(const QString& gLine) {
     static constexpr ctll::fixed_string ptrnEndOfFile1{R"(^M[0]?[0123]\*)"};
     static constexpr ctll::fixed_string ptrnEndOfFile2{R"(^D0?2M0?[02]\*)"};
     if(ctre::match<ptrnEndOfFile1>(data) || ctre::match<ptrnEndOfFile2>(data)) {
-        addPath();
+        addCurve();
         return true;
     }
     return false;
@@ -1311,13 +1311,13 @@ bool Parser::parseGCode(const QString& gLine) {
             state_.setGCode(G04);
             break;
         case G36:
-            addPath();
+            addCurve();
             state_.setRegion(On);
             state_.setGCode(G36);
             state_.setDCode(D02);
             break;
         case G37:
-            addPath();
+            addCurve();
             state_.setRegion(Off);
             state_.setGCode(G37);
             break;
@@ -1407,15 +1407,15 @@ bool Parser::parseLineInterpolation(const QString& gLine) {
         switch(dcode) {
         case D01: // перемещение в указанную точку x-y с открытым затвором засветки
             state_.setDCode(dcode);
-            curve.emplace_back(state_.curPos());
+            curve.m_vertices.emplace_back(state_.curPos());
             break;
         case D02: // перемещение в указанную точку x-y с закрытым затвором засветки
-            addPath();
+            addCurve();
             state_.setDCode(dcode);
             break;
         case D03: // перемещение в указанную точку x-y с закрытым затвором засветки
                   // и вспышка
-            addPath();
+            addCurve();
             state_.setDCode(dcode);
             addFlash();
             break;
@@ -1444,11 +1444,11 @@ bool Parser::parseDCode(const QString& gLine) {
             state_.setDCode(D01);
             break;
         case D02:
-            addPath();
+            addCurve();
             state_.setDCode(D02);
             break;
         case D03:
-            addPath();
+            addCurve();
             state_.setDCode(D03);
             addFlash();
             break;
@@ -1459,14 +1459,14 @@ bool Parser::parseDCode(const QString& gLine) {
     static constexpr ctll::fixed_string ptrnDCodeAperture{
         R"(^(?:G54)?D(\d+)\*$)"};
     if(auto [whole, c1] = ctre::match<ptrnDCodeAperture>(data); whole) {
-        addPath();
+        addCurve();
         state_.setAperture(CtreCapTo(c1));
         state_.setDCode(D02);
 #ifdef DEPRECATED
         qWarning("Deprecated G54");
         state_.setGCode(G54);
 #endif
-        addPath();
+        addCurve();
         return true;
     }
     return false;

@@ -316,7 +316,7 @@ public:
             dockWidget_->setWidget(dwContent);
         dockWidget_->setWindowTitle(dwContent->windowTitle());
         if(auto pbClose{dwContent->findChild<QPushButton*>("pbClose")}; pbClose)
-            connect(pbClose, &QPushButton::clicked, this, &MainWindow::resetToolPathsActions);
+            connect(pbClose, &QPushButton::clicked, this, &MainWindow::resetToolCurvesActions);
         dockWidget_->show();
     }
 
@@ -344,7 +344,7 @@ private:
     QMenu* helpMenu = nullptr;
     QMenu* serviceMenu = nullptr;
 
-    QString lastPath;
+    QString lastFilePath;
     QThread parserThread;
 
     QToolBar* fileToolBar = nullptr;
@@ -376,7 +376,7 @@ private:
     void loadSettings();
     void saveSettings();
 
-    void resetToolPathsActions() {
+    void resetToolCurvesActions() {
         if(auto widget = dockWidget_->widget(); widget) {
             dockWidget_->setWidget(new QWidget); // NOTE  заменяет виджет новым и сбрасывается предок
             widget->setParent(nullptr);          //       так как виджет лежит полем класса плагина.
@@ -396,7 +396,7 @@ private:
     void createActionsService();
     void createActionsHelp();
     void createActionsZoom();
-    void createActionsToolPath();
+    void createActionsToolCurve();
     void createActionsShape();
 
     void customContextMenuForToolBar(const QPoint& pos);

@@ -23,7 +23,7 @@
 ToolSelectorForm::ToolSelectorForm(QWidget* parent)
     : QWidget{parent}
     , counter{static_cast<int>(parent->findChildren<ToolSelectorForm*>().count())}
-    , toolFileName_{App::settingsPath() + u'/' + parent->objectName() + QString::number(counter) + u".json"} {
+    , toolFileName_{App::settingsCurve() + u'/' + parent->objectName() + QString::number(counter) + u".json"} {
     setupUi(this);
     readTool();
     label_->setStyleSheet(tool_.id() < 0 ? u"QLabel { color: red }"_s : QString{});

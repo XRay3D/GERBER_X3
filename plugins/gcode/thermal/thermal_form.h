@@ -49,7 +49,7 @@ private:
     void updateThermalGi();
 
     std::vector<std::shared_ptr<AbstractThermPrGi>> items_;
-    PreviewGiMap thPaths;
+    PreviewGiMap thCurves;
 
     Model* model = nullptr;
     void onSelectionChanged(const QItemSelection& selected, const QItemSelection& deselected);
@@ -69,7 +69,7 @@ private:
 
     // FormsUtil interface
 protected:
-    void computePaths() override;
+    void computeCurves() override;
     void updateName() override;
     // QWidget interface
     void showEvent(QShowEvent* event) override {

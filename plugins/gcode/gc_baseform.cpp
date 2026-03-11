@@ -40,9 +40,9 @@ static const int id3 = qRegisterMetaType<GCode::File*>("GCode::File*");
 
 namespace GCode {
 
-inline QIcon errorIcon(const QPainterPath& path) {
+inline QIcon errorIcon(const QPainterPath& curve) {
 
-    const QRectF rect = path.boundingRect();
+    const QRectF rect = curve.boundingRect();
 
     double scale = static_cast<double>(IconSize) / std::max(rect.width(), rect.height());
 
@@ -63,7 +63,7 @@ inline QIcon errorIcon(const QPainterPath& path) {
     //    painter.translate(tr);
     painter.translate(-kx, ky);
     painter.scale(scale, -scale);
-    painter.drawPath(path);
+    painter.drawPath(curve);
     return pixmap;
 }
 
@@ -136,7 +136,7 @@ public:
         setSelectionMode(QAbstractItemView::ExtendedSelection);
         setIconSize({IconSize, IconSize});
     }
-    virtual ~TableView() {}
+    virtual ~TableView() { }
 
     // QAbstractItemView interface
 protected slots:
@@ -167,7 +167,7 @@ BaseForm::BaseForm(Plugin* plugin, Creator* tpc, QWidget* parent)
     vLayout->addWidget(errWidget = new QWidget{this});
     vLayout->setContentsMargins(0, 0, 0, 0);
 
-    {// Creator
+    { // Creator
         content = new QWidget{ctrWidget};
 
         dsbxDepth = new DepthForm{ctrWidget};
@@ -183,7 +183,7 @@ BaseForm::BaseForm(Plugin* plugin, Creator* tpc, QWidget* parent)
         pbCreate = new QPushButton{tr("Create"), ctrWidget};
         pbCreate->setIcon(QIcon::fromTheme(u"document-export"_s));
         pbCreate->setObjectName("pbCreate");
-        connect(pbCreate, &QPushButton::clicked, this, &BaseForm::computePaths);
+        connect(pbCreate, &QPushButton::clicked, this, &BaseForm::computeCurves);
 
         auto line = [this] {
             auto line = new QFrame{ctrWidget};
@@ -211,7 +211,7 @@ BaseForm::BaseForm(Plugin* plugin, Creator* tpc, QWidget* parent)
         // clang-format on
         grid->setRowStretch(row, 1);
     }
-    {// On Error
+    { // On Error
         auto grid = new QVBoxLayout{errWidget};
         grid->addWidget(errTable = new TableView{errWidget});
         grid->addWidget(errBtnBox = new QDialogButtonBox{errWidget});
@@ -341,17 +341,17 @@ Params* BaseForm::getNewGcp() {
         auto gi = dynamic_cast<Gi::Item*>(item);
         switch (item->type()) {
         case Gi::Type::DataSolid:
-            wPaths.append(static_cast<Gi::Item*>(item)->paths());
+            wCurves.append(static_cast<Gi::Item*>(item)->curves());
             break;
-        case Gi::Type::DataPath:
+        case Gi::Type::DataCurve:
             if (testFile(gi))
                 return;
-            wRawPaths.append(static_cast<Gi::Item*>(item)->paths());
+            wRawCurves.append(static_cast<Gi::Item*>(item)->curves());
             break;
         case Gi::Type::Drill:
             if (testFile(gi))
                 return;
-            wPaths.append(static_cast<Gi::Item*>(item)->paths(1));
+            wCurves.append(static_cast<Gi::Item*>(item)->curves(1));
         default:
             break;
         }
@@ -365,14 +365,14 @@ Params* BaseForm::getNewGcp() {
         qDebug() << gi << gi->file();
         //        switch(gi->type()) {
         //        case Gi::Type::DataSolid:
-        //            gcp->closedPaths.append(gi->paths());
+        //            gcp->closedCurves.append(gi->curves());
         //            break;
-        //        case Gi::Type::DataPath: {
-        // dbgPaths(gi->paths(), __FUNCTION__);
-        for(auto&& path: gi->paths())
-            (path.front() == path.back() && side != On)
-                ? gcp->closedPaths.emplace_back(path)
-                : gcp->openPaths.emplace_back(path);
+        //        case Gi::Type::DataCurve: {
+        // dbgCurves(gi->curves(), __FUNCTION__);
+        for(auto&& curve: gi->curves().m_curves)
+            (curve.m_vertices.front().m_p == curve.m_vertices.back().m_p && side != On) // FIXME
+                ? gcp->closedCurves.m_curves.emplace_back(curve)
+                : gcp->openCurves.m_curves.emplace_back(curve);
         //        } break;
         //            //            if (!file) {
         //            //                file = gi->file();
@@ -384,19 +384,19 @@ Params* BaseForm::getNewGcp() {
         //            //                }
         //            //            }
         //            //            if (gi->type() == Gi::Type::DataSolid)
-        //            //                gcp->closedPaths.append(gi->paths());
+        //            //                gcp->closedCurves.append(gi->curves());
         //            //            else
-        //            //                gcp->openPaths.append(gi->paths());
+        //            //                gcp->openCurves.append(gi->curves());
         //            //            break;
         //        case Gi::Type::ShCircle:
         //        case Gi::Type::ShRectangle:
         //        case Gi::Type::ShText:
         //        case Gi::Type::Drill:
-        //            gcp->closedPaths.append(gi->paths());
+        //            gcp->closedCurves.append(gi->curves());
         //            break;
         //        case Gi::Type::ShPolyLine:
         //        case Gi::Type::ShCirArc:
-        //            gcp->openPaths.append(gi->paths());
+        //            gcp->openCurves.append(gi->curves());
         //            break;
         //        default:
         //            break;
@@ -404,7 +404,7 @@ Params* BaseForm::getNewGcp() {
         addUsedGi(gi);
     }
 
-    if(gcp->openPaths.empty() && gcp->closedPaths.empty()) {
+    if(gcp->openCurves.m_curves.empty() && gcp->closedCurves.m_curves.empty()) {
         delete gcp;
         QMessageBox::warning(this, tr("Warning"), tr("No data for working..."));
         return nullptr;

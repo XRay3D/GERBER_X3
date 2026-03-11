@@ -118,7 +118,7 @@ void Shape::redraw() {
     const cPoint center = ~handles[Center];
     intSteps *= angle / two_pi;
 
-    Path& path = paths_.front();
+    Curve& path = paths_.front();
     path.clear();
     path.reserve(intSteps);
 

@@ -60,11 +60,11 @@ AbstractThermPrGi::~AbstractThermPrGi() { thpi.clear(); }
 void AbstractThermPrGi::paint(QPainter* painter, const QStyleOptionGraphicsItem*, QWidget*) {
     if(pathColor_.alpha()) {
         //        if (isEmpty > 0) {
-        //            painter->setPen(QPen(App::settings().guiColor(GuiColors::ToolPath), 0.0));
+        //            painter->setPen(QPen(App::settings().guiColor(GuiColors::ToolCurve), 0.0));
         //            painter->setBrush(Qt::NoBrush);
         //            for (QPolygonF polygon : bridge_) {
         //                polygon.append(polygon.first());
-        //                painterPath.addPolygon(polygon);
+        //                painterCurve.addPolygon(polygon);
         //                painter->drawPolyline(polygon);
         //            }
         //        } else {
@@ -75,21 +75,21 @@ void AbstractThermPrGi::paint(QPainter* painter, const QStyleOptionGraphicsItem*
             c1.setAlpha(std::clamp(pathColor().alpha(), 0, a));
             painter->setBrush(Qt::NoBrush);
             painter->setPen(QPen(c1, diameter, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-            painter->drawPath(painterPath);
+            painter->drawCurve(painterCurve);
 
-            QColor c2(App::settings().guiColor(GuiColors::ToolPath));
-            a = App::settings().guiColor(GuiColors::ToolPath).alpha();
+            QColor c2(App::settings().guiColor(GuiColors::ToolCurve));
+            a = App::settings().guiColor(GuiColors::ToolCurve).alpha();
             c2.setAlpha(std::clamp(pathColor().alpha(), 0, a));
             painter->setPen(QPen(c2, 2 * App::grView().scaleFactor()));
-            painter->drawPath(painterPath);
+            painter->drawCurve(painterCurve);
         } else {
             painter->setBrush(Qt::NoBrush);
             painter->setPen(QPen(App::settings().guiColor(GuiColors::CutArea), diameter, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-            painter->drawPath(painterPath);
+            painter->drawCurve(painterCurve);
             QColor pc(bodyColor_);
             pc.setAlpha(255);
-            painter->setPen(QPen(App::settings().guiColor(GuiColors::ToolPath), 2 * App::grView().scaleFactor()));
-            painter->drawPath(painterPath);
+            painter->setPen(QPen(App::settings().guiColor(GuiColors::ToolCurve), 2 * App::grView().scaleFactor()));
+            painter->drawCurve(painterCurve);
         }
         //        }
     }
@@ -97,24 +97,24 @@ void AbstractThermPrGi::paint(QPainter* painter, const QStyleOptionGraphicsItem*
     QColor p(bodyColor_);
     p.setAlpha(255);
     painter->setPen(QPen(p, 0.0));
-    painter->drawPath(sourcePath);
+    painter->drawCurve(sourceCurve);
 }
 
-// QRectF AbstractThermPrGi::boundingRect() const { return sourcePath.boundingRect().united(painterPath.boundingRect()); }
+// QRectF AbstractThermPrGi::boundingRect() const { return sourceCurve.boundingRect().united(painterCurve.boundingRect()); }
 
-QPainterPath AbstractThermPrGi::shape() const { return sourcePath; }
+QPainterCurve AbstractThermPrGi::shape() const { return sourceCurve; }
 
 int AbstractThermPrGi::type() const { return Gi::Type::Preview; }
 
 bool AbstractThermPrGi::isValid() const {
-    return !previewPaths.empty() && node_->isChecked();
+    return !previewCurves.empty() && node_->isChecked();
 }
 
 void AbstractThermPrGi::changeColor() {
     pa1.setStartValue(bodyColor_);
     if(colorState & Selected)
         pa1.setEndValue(QColor((colorState & Hovered) ? colors[(int)Colors::SelectedHovered] : colors[(int)Colors::Selected]));
-    else if(colorState & Used && !previewPaths.empty())
+    else if(colorState & Used && !previewCurves.empty())
         pa1.setEndValue(QColor((colorState & Hovered) ? colors[(int)Colors::UsedHovered] : colors[(int)Colors::Used]));
     else
         pa1.setEndValue(QColor((colorState & Hovered) ? colors[(int)Colors::DefaultHovered] : colors[(int)Colors::Default]));
@@ -188,32 +188,32 @@ QVariant AbstractThermPrGi::itemChange(QGraphicsItem::GraphicsItemChange change,
     return QGraphicsItem::itemChange(change, value);
 }
 
-PreviewItem::PreviewItem(const Paths& paths, const cPoint pos, Tool& tool)
+PreviewItem::PreviewItem(const Curves& curves, const cPoint pos, Tool& tool)
     : AbstractThermPrGi{tool}
-    , paths_{paths}
+    , paths_{curves}
     , pos_{pos} {
-    for(QPolygonF polygon: ~paths) {
+    for(QPolygonF polygon: ~curves) {
         polygon.append(polygon.first());
-        sourcePath.addPolygon(polygon);
+        sourceCurve.addPolygon(polygon);
     }
 }
 
 cPoint PreviewItem::pos() const { return pos_; }
 
-Paths PreviewItem::paths() const { return paths_; }
+Curves PreviewItem::curves() const { return paths_; }
 
 void PreviewItem::redraw() {
-    if(double d = tool.getDiameter(tool.depth()); cashedPath.empty() || !qFuzzyCompare(diameter, d)) {
+    if(double d = tool.getDiameter(tool.depth()); cashedCurve.empty() || !qFuzzyCompare(diameter, d)) {
         diameter = d;
         // ClipperOffset offset;
-        // offset.AddPaths(paths_, JoinType::Round, EndType::Polygon);
-        // cashedPath = offset.Execute(diameter * uScale * 0.5); // toolpath
-        cashedPath = InflateRoundPolygon(paths_, diameter * uScale /** 0.5*/);
+        // offset.AddCurves(paths_, JoinType::Round, EndType::Polygon);
+        // cashedCurve = offset.Execute(diameter * uScale * 0.5); // toolpath
+        cashedCurve = InflateRoundPolygon(paths_, diameter * uScale /** 0.5*/);
         // offset.Clear();
-        // offset.AddPaths(cashedPath, JoinType::Miter, EndType::Round);
+        // offset.AddCurves(cashedCurve, JoinType::Miter, EndType::Round);
         // cashedFrame = offset.Execute(diameter * uScale * 0.1); // frame
-        cashedFrame = Inflate(cashedPath, diameter * uScale * 0.1, JoinType::Miter, EndType::Round);
-        for(Path& path: cashedPath)
+        cashedFrame = Inflate(cashedCurve, diameter * uScale * 0.1, JoinType::Miter, EndType::Round);
+        for(Curve& path: cashedCurve)
             path.push_back(path.front());
     }
     if(qFuzzyIsNull(node_->tickness()) && node_->count()) {
@@ -221,50 +221,50 @@ void PreviewItem::redraw() {
     } else {
         Clipper clipper;
         clipper.AddSubject(cashedFrame);
-        const auto rect{sourcePath.boundingRect()};
+        const auto rect{sourceCurve.boundingRect()};
         const cPoint center{~rect.center()};
         const double radius = sqrt((rect.width() + diameter) * (rect.height() + diameter)) * uScale;
-        const auto fp(sourcePath.toFillPolygons()); // FIXME not used
+        const auto fp(sourceCurve.toFillPolygons()); // FIXME not used
         for(int i = 0; i < node_->count(); ++i) { // Gaps
             // ClipperOffset offset;
             double angle = i * 2 * pi / node_->count() + qDegreesToRadians(node_->angle());
-            // offset.AddPath({center,
+            // offset.AddCurve({center,
             // cPoint(
             // static_cast</*cPoint::Type*/ int32_t>((cos(angle) * radius) + center.x),
             // static_cast</*cPoint::Type*/ int32_t>((sin(angle) * radius) + center.y))},
             // JoinType::Square, EndType::Butt);
-            // Paths paths = offset.Execute((node_->tickness() + diameter) * uScale * 0.5);
-            Paths paths = Inflate({
+            // Curves curves = offset.Execute((node_->tickness() + diameter) * uScale * 0.5);
+            Curves curves = Inflate({
                                       {center, cPoint{cos(angle) * radius + center.x, sin(angle) * radius + center.y}}
             },
                 (node_->tickness() + diameter) * uScale * 0.5, JoinType::Square, EndType::Butt);
-            clipper.AddClip({paths.front()});
+            clipper.AddClip({curves.front()});
         }
         clipper.Execute(ClipType::Intersection, FillRule::Positive, bridge_);
     }
     {// cut
         Clipper clipper;
-        clipper.AddOpenSubject(cashedPath);
+        clipper.AddOpenSubject(cashedCurve);
         clipper.AddClip(bridge_);
-        clipper.Execute(ClipType::Difference, FillRule::Positive, previewPaths, previewPaths);
+        clipper.Execute(ClipType::Difference, FillRule::Positive, previewCurves, previewCurves);
     }
-    painterPath = QPainterPath();
-    for(QPolygonF polygon: ~previewPaths) {
-        painterPath.moveTo(polygon.first());
+    painterCurve = QPainterCurve();
+    for(QPolygonF polygon: ~previewCurves) {
+        painterCurve.moveTo(polygon.first());
         for(QPointF& pt: polygon)
-            painterPath.lineTo(pt);
+            painterCurve.lineTo(pt);
     }
     if(isEmpty == -1)
-        isEmpty = previewPaths.empty();
-    if(static_cast<bool>(isEmpty) != previewPaths.empty()) {
-        isEmpty = previewPaths.empty();
+        isEmpty = previewCurves.empty();
+    if(static_cast<bool>(isEmpty) != previewCurves.empty()) {
+        isEmpty = previewCurves.empty();
         changeColor();
     }
     update();
 }
 
 QRectF PreviewItem::boundingRect() const {
-    return painterPath.boundingRect().united(sourcePath.boundingRect());
+    return painterCurve.boundingRect().united(sourceCurve.boundingRect());
 }
 
 } // namespace Thermal

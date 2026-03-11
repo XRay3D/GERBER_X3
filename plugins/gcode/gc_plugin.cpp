@@ -52,7 +52,7 @@ void Plugin::createMainMenu(QMenu& menu, FileTree::View* tv) {
         if(QMessageBox::question(tv, {}, tr("Really?"), QMessageBox::Yes, QMessageBox::No) == QMessageBox::Yes)
             tv->closeFiles();
     });
-    menu.addAction(QIcon::fromTheme(u"document-save-all"_s), tr("&Save Selected Tool Paths..."),
+    menu.addAction(QIcon::fromTheme(u"document-save-all"_s), tr("&Save Selected Tool Curves..."),
         tv, &FileTree::View::saveSelectedGCodeFiles);
 }
 

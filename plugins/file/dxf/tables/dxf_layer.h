@@ -27,7 +27,7 @@ class Layer : public AbstractTable {
     friend QDataStream& operator<<(QDataStream& stream, const Layer& l) {
         stream << l.groupedCurves_;
         stream << l.colorNorm_;
-        stream << l.colorPath_;
+        stream << l.colorCurve_;
         stream << l.name_;
         stream << l.lineTypeName;
         stream << l.colorNumber_;
@@ -42,7 +42,7 @@ class Layer : public AbstractTable {
     friend QDataStream& operator>>(QDataStream& stream, Layer& l) {
         stream >> l.groupedCurves_;
         stream >> l.colorNorm_;
-        stream >> l.colorPath_;
+        stream >> l.colorCurve_;
         stream >> l.name_;
         stream >> l.lineTypeName;
         stream >> l.colorNumber_;
@@ -86,12 +86,12 @@ public:
 
 private:
     Gi::Group* itemGroupNorm = nullptr;
-    Gi::Group* itemGroupPath = nullptr;
+    Gi::Group* itemGroupCurve = nullptr;
     //    File* fiGle_ = nullptr;
-    Pathss groupedCurves_;
+    Curvess groupedCurves_;
 
     QColor colorNorm_;
-    QColor colorPath_;
+    QColor colorCurve_;
 
     QString name_;
     QString lineTypeName;

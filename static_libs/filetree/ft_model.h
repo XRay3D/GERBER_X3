@@ -50,8 +50,8 @@ public:
     enum RootNodes {
         GerberFiles,
         DrillFiles,
-        ToolPath,
-        DxfPath,
+        ToolCurve,
+        DxfCurve,
         Shapes,
         NodeCount,
     };

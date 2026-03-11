@@ -33,15 +33,15 @@
 //     return lastDir += '/';
 // }
 
-// void File::setLastDir(QString dirPath) {
-//     dirPath = QFileInfo(dirPath).absolutePath();
+// void File::setLastDir(QString dirCurve) {
+//     dirCurve = QFileInfo(dirCurve).absolutePath();
 //     if (App::gcSettings().sameFolder() && !redirected) {
-//         redirected = QFileInfo(App::project().name()).absolutePath() != dirPath;
+//         redirected = QFileInfo(App::project().name()).absolutePath() != dirCurve;
 //         if (!redirected)
 //             return;
 //     }
-//     if (lastDir != dirPath) {
-//         lastDir = dirPath;
+//     if (lastDir != dirCurve) {
+//         lastDir = dirCurve;
 //         QSettings settings;
 //         settings.setValue("LastGCodeDir", lastDir);
 //     }

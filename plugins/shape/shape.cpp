@@ -95,10 +95,10 @@ void drawPos(QPainter* painter, const QPointF& pos, double scale) {
     painter->translate(pos);
     painter->scale(scale, -scale);
 
-    QPainterPath path;
+    QPainterPath curve;
 
     for(int i{}; auto&& txt: v::split(text, "\n"sv))
-        path.addText(QPointF{textRect.left(), textRect.height() * 0.25 * ++i},
+        curve.addText(QPointF{textRect.left(), textRect.height() * 0.25 * ++i},
             painter->font(), QString::fromLatin1(txt.data(), txt.size()));
     // TODO цвет текста в соответствии с темой?...
     static const auto zip = v::zip(
@@ -110,7 +110,7 @@ void drawPos(QPainter* painter, const QPointF& pos, double scale) {
     for(auto&& [pen, brush]: zip) {
         painter->setPen(pen);
         painter->setBrush(brush);
-        painter->drawPath(path);
+        painter->drawPath(curve);
     }
 
     painter->restore();
@@ -119,7 +119,7 @@ void drawPos(QPainter* painter, const QPointF& pos, double scale) {
 AbstractShape::AbstractShape(Plugin* plugin)
     : FileTree::Node{FileTree::AbstractShape}
     , plugin{plugin} {
-    paths_.resize(1);
+    paths_.m_curves.resize(1);
     AbstractShape::changeColor();
     setFlags(ItemIsSelectable);
     setAcceptHoverEvents(true);
@@ -176,7 +176,7 @@ void AbstractShape::paint(QPainter* painter, const QStyleOptionGraphicsItem* /*o
 #if 0
     painter->setPen({Qt::red, 1.0 * scale()});
     painter->setBrush(Qt::NoBrush);
-    painter->drawRect(pPathHandle.boundingRect());
+    painter->drawRect(pCurveHandle.boundingRect());
 #endif
 
     painter->setPen(Qt::NoPen);
@@ -200,17 +200,17 @@ void AbstractShape::paint(QPainter* painter, const QStyleOptionGraphicsItem* /*o
 
 QRectF AbstractShape::boundingRect() const {
     if(isSelected()) [[unlikely]]
-        return pPathHandle.boundingRect().united(shape_.boundingRect());
+        return pCurveHandle.boundingRect().united(shape_.boundingRect());
     return shape_.boundingRect();
 }
 
 QPainterPath AbstractShape::shape() const {
     if(isSelected()) [[unlikely]]
-        return pPathHandle | shape_;
+        return pCurveHandle | shape_;
     return shape_;
 }
 
-Paths AbstractShape::paths(int) const { return paths_; }
+Curves AbstractShape::curves(int) const { return paths_; }
 
 void AbstractShape::changeColor() {
     //    animation.setStartValue(bodyColor_);
@@ -239,7 +239,7 @@ void AbstractShape::changeColor() {
 void AbstractShape::redraw() {
     if(static int fl; !fl) ++fl, redraw(), --fl; // call child overload once
 
-    pPathHandle.clear();
+    pCurveHandle.clear();
 
     setPos(1, 1), setPos(0, 0); // NOTE needed to update internal data (BSP etc),
                                 // calling update() has no effect.
@@ -249,7 +249,7 @@ void AbstractShape::redraw() {
 
     r::for_each(handles,
         std::bind(qOverload<const QPointF&, qreal, qreal>(&QPainterPath::addEllipse),
-            &pPathHandle, _1, hs, hs));
+            &pCurveHandle, _1, hs, hs));
 }
 
 // FileTree::Node interface ////////////////////////////////////////////////////

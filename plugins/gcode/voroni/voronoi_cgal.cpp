@@ -81,15 +81,15 @@ void VoronoiCgal::cgalVoronoi() {
     msg = QObject::tr("Calc CGAL Voronoi");
 
     size_t max{};
-    for(const Paths& paths: groupedPss_)
-        for(const Path& path: paths)
+    for(const Curves& curves: groupedPss_)
+        for(const Curve& path: curves)
             max += path.size();
 
     setMax(max);
     setCurrent();
 
-    for(const Paths& paths: groupedPss_) {
-        for(const Path& path: paths) {
+    for(const Curves& curves: groupedPss_) {
+        for(const Curve& path: curves) {
             for(size_t i = 0; i < path.size(); ++i) {
                 incCurrent();
                 getCancelThrow();
@@ -111,10 +111,10 @@ void VoronoiCgal::cgalVoronoi() {
     sdg.insert(SDG2::Site_2::construct_site_2({minX - kx, maxY + ky}, {maxX + kx, maxY + ky}), id);
     sdg.insert(SDG2::Site_2::construct_site_2({minX - kx, minY - ky}, {minX - kx, maxY + ky}), id);
     assert(sdg.is_valid(true, 1));
-    Paths segments;
+    Curves segments;
     segments.reserve(id);
     {
-        std::map<int, Paths> pathPairs;
+        std::map<int, Curves> pathPairs;
         for(auto eit = sdg.finite_edges_begin(); eit != sdg.finite_edges_end(); ++eit) {
             const SDG2::Edge e = *eit;
             CGAL_precondition(!sdg.is_infinite(e));
@@ -123,15 +123,15 @@ void VoronoiCgal::cgalVoronoi() {
             const int idIdx = e.first->vertex(sdg.cw(e.second))->storage_site().info() ^ e.first->vertex(sdg.ccw(e.second))->storage_site().info();
             CGAL::Object o = sdg.primal(e);
             /*  */ if(SDG2::Geotraits_::Line_2 sdgLine; CGAL::assign(sdgLine, o)) {
-                pathPairs[idIdx].push_back(Path{toPoint(sdgLine.point(0)), toPoint(sdgLine.point(1))});
+                pathPairs[idIdx].push_back(Curve{toPoint(sdgLine.point(0)), toPoint(sdgLine.point(1))});
             } else if(SDG2::Geotraits_::Ray_2 sdgRay; CGAL::assign(sdgRay, o)) {
-                pathPairs[idIdx].push_back(Path{toPoint(sdgRay.point(0)), toPoint(sdgRay.point(1))});
+                pathPairs[idIdx].push_back(Curve{toPoint(sdgRay.point(0)), toPoint(sdgRay.point(1))});
             } else if(SDG2::Geotraits_::Segment_2 sdgSegment; CGAL::assign(sdgSegment, o) && !sdgSegment.is_degenerate()) {
-                pathPairs[idIdx].push_back(Path{toPoint(sdgSegment.point(0)), toPoint(sdgSegment.point(1))});
+                pathPairs[idIdx].push_back(Curve{toPoint(sdgSegment.point(0)), toPoint(sdgSegment.point(1))});
             } else if(CGAL::Parabola_segment_2<GT> cgalParabola; CGAL::assign(cgalParabola, o)) {
                 std::vector<SDG2::Point_2> points;
                 cgalParabola.generate_points(points, 0.1 * uScale);
-                Path path;
+                Curve path;
                 path.reserve(static_cast<int>(points.size()));
                 for(const SDG2::Point_2& pt: points)
                     path.push_back(toPoint(pt));
@@ -139,13 +139,13 @@ void VoronoiCgal::cgalVoronoi() {
             }
         }
         for(auto& [key, edge]: pathPairs) {
-            mergePaths(edge);
-            mergePaths(edge, 0.005 * uScale);
+            mergeCurves(edge);
+            mergeCurves(edge, 0.005 * uScale);
             segments.append(edge);
         }
     }
     const /*cPoint::Type*/ int32_t fo = gcp_.params[GCode::Params::FrameOffset].toDouble() * uScale;
-    Path frame{
+    Curve frame{
         {minX - fo, minY - fo},
         {minX - fo, maxY + fo},
         {maxX + fo, maxY + fo},
@@ -154,16 +154,16 @@ void VoronoiCgal::cgalVoronoi() {
     };
     {
         Clipper clipper;
-        clipper.AddPaths(segments, ptSubject, false);
-        clipper.AddPath(frame, ptClip, true);
+        clipper.AddCurves(segments, ptSubject, false);
+        clipper.AddCurve(frame, ptClip, true);
         clipper.Execute(ClipType::Intersection, segments, FillRule::NonZero);
     }
 
-    r::sort(segments, {}, [](const Path& path) { return (path.front().y + path.back().y); });
-    //    mergePaths(segments, 0.005 * uScale);
+    r::sort(segments, {}, [](const Curve& path) { return (path.front().y + path.back().y); });
+    //    mergeCurves(segments, 0.005 * uScale);
     mergeSegments(segments, 0.005 * uScale);
 
-    auto clean = [kAngle = 2.0](Path& path) {
+    auto clean = [kAngle = 2.0](Curve& path) {
         for(size_t i = 1; i < path.size() - 1; ++i) {
             const double a1 = path[i - 1].angleTo(path[i + 0]);
             const double a2 = path[i + 0].angleTo(path[i + 1]);

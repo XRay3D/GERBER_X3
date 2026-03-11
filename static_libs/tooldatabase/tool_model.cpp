@@ -212,7 +212,7 @@ Qt::DropActions ToolModel::supportedDragActions() const { return Qt::MoveAction 
 Qt::DropActions ToolModel::supportedDropActions() const { return Qt::MoveAction | Qt::TargetMoveAction; }
 
 void ToolModel::saveTools() {
-    QFile file(App::settingsPath() + u"/tools.json"_s);
+    QFile file(App::settingsCurve() + u"/tools.json"_s);
     if(!file.open(QIODevice::WriteOnly)) {
         qDebug() << __FUNCTION__ << file.errorString();
         return;
@@ -268,7 +268,7 @@ void ToolModel::saveTools() {
 void ToolModel::loadTools() {
     QJsonDocument loadDoc;
 
-    QFile file(App::settingsPath() + u"/tools.json"_s);
+    QFile file(App::settingsCurve() + u"/tools.json"_s);
 
     if(!file.exists())
         file.setFileName(qApp->applicationDirPath() + u"/tools.json");

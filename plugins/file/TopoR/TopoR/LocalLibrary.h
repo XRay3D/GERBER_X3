@@ -2,7 +2,7 @@
 
 #include "Commons.h"
 
-#include <QPainterPath>
+#include <QPainterCurve>
 #include <QPolygonF>
 
 /* Мною, Константином aka KilkennyCat,05 июля 2020 года создано сиё
@@ -28,7 +28,7 @@ struct LocalLibrary {
         BasePadRef Reference;
         // Диаметр окружности, круга, овала.
         Xml::Attr<double> diameter;
-        operator QPainterPath() const;
+        operator QPainterCurve() const;
     };
     // Описание овальной контактной площадки.
     struct PadOval {
@@ -39,7 +39,7 @@ struct LocalLibrary {
         Stretch stretch;
         // Параметр контактной площадки: смещение точки привязки по осям x и y.
         Xml::Optional<Shift> shift;
-        operator QPainterPath() const;
+        operator QPainterCurve() const;
     };
     // Описание прямоугольной контактной площадки.
     // Дополнительные атрибуты(handling и handlingValue) позволяют задавать тип и величину обработки углов.
@@ -74,7 +74,7 @@ struct LocalLibrary {
         Xml::Attr<Bool> cornerLT;
         // Параметр контактной площадки: смещение точки привязки по осям x и y.
         Xml::Optional<Shift> shift;
-        operator QPainterPath() const;
+        operator QPainterCurve() const;
     };
     // Описание полигональной контактной площадки.
     struct PadPoly {
@@ -83,7 +83,7 @@ struct LocalLibrary {
         /// \note !Минимум 3 элемента
         Xml::Array<Dot> Dots;
         operator QPolygonF() const;
-        operator QPainterPath() const;
+        operator QPainterCurve() const;
     };
     // Описание стека контактных площадок.
     struct Padstack {

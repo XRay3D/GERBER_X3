@@ -15,6 +15,7 @@
 #include <QLineF>
 #include <QtQml/QJSEngine>
 #include <QtQml/QJSValue>
+#include <gi_dbg.h>
 
 namespace Gerber {
 
@@ -73,7 +74,6 @@ Curves AbstractAperture::draw(const State& state, bool notApBlock) {
         if(state.curPos().x || state.curPos().y) //??????????
             TranslateCurve(curve, state.curPos());
     }
-
     return retCurves;
 }
 
@@ -101,14 +101,7 @@ void AbstractAperture::transform(CCurve& curve, const State& state) {
     if(!qFuzzyCompare(state.scaling(), 1.0)) m.scale(state.scaling(), state.scaling());
     if(state.mirroring() & X_Mirroring) m.scale(-1, +1);
     if(state.mirroring() & Y_Mirroring) m.scale(+1, -1);
-
-    if(!m.isIdentity()) {
-        for(auto& v: curve.m_vertices) {
-            if(v.m_type) v.m_c = !m.map(!v.m_c);
-            v.m_p = !m.map(!v.m_p);
-        }
-        if((m.m11() < 0) ^ (m.m22() < 0)) curve.Reverse();
-    }
+    TransformCurve(curve, m);
 }
 
 /////////////////////////////////////////////////////
@@ -243,33 +236,30 @@ void ApObround::write(QDataStream& stream) const {
 }
 
 void ApObround::draw() {
-#if 0 // FIXME
+#if 1 // FIXME
 
-    Clipper clipper;
-    const double h = height_ ;
-    const double w = width_ ;
+    const double h = height_;
+    const double w = width_;
     if(qFuzzyCompare(w + 1.0, h + 1.0)) {
-        curves_.emplace_back(CircleCurve(w));
+        curves_.append(CircleCurve(w));
     } else {
+        std::list<CCurve> curves;
+
         if(w > h) {
-            clipper.AddSubject({//
+            curves.append_range(std::array{
                 CircleCurve(h, Point(-(w - h) / 2., 0.)),
                 CircleCurve(h, Point((w - h) / 2., 0.)),
-                RectangleCurve(w - h, h)});
-            //            clipper.AddCurve(CircleCurve(h, Point(-(w - h) / 2, 0)), CurveType::Clip, true);
-            //            clipper.AddCurve(c CurveType::Clip, true);
-            //            clipper.AddCurve(RectangleCurve(w - h, h), CurveType::Clip, true);
+                RectangleCurve(w - h, h),
+            });
+
         } else if(w < h) {
-            clipper.AddSubject({//
+            curves.append_range(std::array{
                 CircleCurve(w, Point(0., -(h - w) / 2.)),
                 CircleCurve(w, Point(0., (h - w) / 2.)),
-                RectangleCurve(w, h - w)});
-            //            clipper.AddCurve(CircleCurve(w, Point(0, -(h - w) / 2)), CurveType::Clip, true);
-            //            clipper.AddCurve(CircleCurve(w, Point(0, (h - w) / 2)), CurveType::Clip, true);
-            //            clipper.AddCurve(RectangleCurve(w, h - w), CurveType::Clip, true);
+                RectangleCurve(w, h - w),
+            });
         }
-        // clipper.Execute(ClipType::Union, curves_, FillRule::NonZero, FillRule::NonZero);
-        clipper.Execute(ClipType::Union, FillRule::NonZero, curves_);
+        curves_ = Curves::UniteCurves(curves);
     }
     size_ = std::max(height_, width_);
     minSize_ = std::min(width_, height_);
@@ -340,7 +330,7 @@ void ApPolygon::draw() {
     const double step = 360.0 / verticesCount_;
     const double diam = diam_;
     for(int i = 0; i < verticesCount_; ++i)
-        polygon.emplace_back(Point{
+        polygon.m_vertices.emplace_back(Point{
             qCos(qDegreesToRadians(step * i)) * diam * 0.5,
             qSin(qDegreesToRadians(step * i)) * diam * 0.5,
         });
@@ -403,7 +393,7 @@ void ApMacro::draw() {
     };
 
     VarMap macroCoefficients{coefficients_};
-    std::vector<QPair<bool, Curve>> items;
+    std::vector<std::pair<bool, Curve>> items;
     try {
         //        for (int i = 0; i < modifiers_.size(); ++i) {
         //            QString var(modifiers_[i]);
@@ -481,36 +471,48 @@ void ApMacro::draw() {
         qWarning() << "Macro draw error";
         throw u"Macro draw error"_s;
     }
-#if 0 // FIXME
     if(items.size() > 1) {
-        Clipper clipper;
+
+        curves_.m_curves.clear();
+        // Clipper clipper;
+        // for(size_t i{}; i < items.size();) {
+        //     clipper.Clear();
+        //     clipper.AddSubject(curves_);
+        //     bool exp = items[i].first;
+        //     while(i < items.size() && exp == items[i].first)
+        //         clipper.AddClip({items[i++].second});
+        //     if(exp)
+        //         clipper.Execute(ClipType::Union, FillRule::NonZero, curves_);
+        //     else
+        //         clipper.Execute(ClipType::Difference, FillRule::NonZero, curves_);
+        // }
+        curves_.m_accuracy = 0.0001;
         for(size_t i{}; i < items.size();) {
-            clipper.Clear();
-            clipper.AddSubject(curves_);
             bool exp = items[i].first;
-            while(i < items.size() && exp == items[i].first)
-                clipper.AddClip({items[i++].second});
+            CArea areaClip;
+            while(i < items.size() && exp == items[i].first) {
+                std::list<CCurve> curves{items[i++].second};
+                areaClip.Union(CArea::UniteCurves(curves));
+            }
             if(exp)
-                clipper.Execute(ClipType::Union, FillRule::NonZero, curves_);
+                curves_.Union(areaClip);
             else
-                clipper.Execute(ClipType::Difference, FillRule::NonZero, curves_);
+                curves_.Subtract(areaClip);
         }
     } else
-        curves_.push_back(items.front().second);
+        curves_.append(items.front().second);
 
     /// ReverseCurves(curves_);
     /// normalize(curves_);
 
     {
-        auto rect = GetBounds(curves_);
-        rect.right -= rect.left;
-        rect.top -= rect.bottom;
-        const double x = rect.right * dScale;
-        const double y = rect.top * dScale;
+        CBox2D rect;
+        curves_.GetBox(rect);
+        const double x = rect.Width();
+        const double y = rect.Height();
         size_ = std::sqrt(x * x + y * y);
         minSize_ = std::min(x, y);
     }
-#endif
 }
 
 Curve ApMacro::drawCenterLine(const std::vector<double>& mod) {
@@ -550,7 +552,6 @@ Curve ApMacro::drawCircle(const std::vector<double>& mod) {
 
     if(mod.size() > RotationAngle && mod[RotationAngle] != 0.0)
         RotateCurve(polygon, mod[RotationAngle]);
-
     return polygon;
 }
 
@@ -614,9 +615,8 @@ Curve ApMacro::drawOutlineCustomPolygon(const std::vector<double>& mod) {
 
     Curve polygon;
     for(size_t j{}; j < num; ++j)
-        polygon.emplace_back(Point(
-            mod[X + j * 2],
-            mod[Y + j * 2]));
+        polygon.m_vertices.emplace_back(Point(mod[X + j * 2], mod[Y + j * 2]));
+    polygon.m_vertices.emplace_back(polygon.m_vertices.front()); // close
 
     if(mod.size() > (num * 2u + 3u) && mod.back() > 0)
         RotateCurve(polygon, mod.back());
@@ -645,7 +645,7 @@ Curve ApMacro::drawOutlineRegularPolygon(const std::vector<double>& mod) {
     Curve polygon;
     for(int j = 0; j < num; ++j) {
         auto angle = qDegreesToRadians(j * 360.0 / num);
-        polygon.emplace_back(Point(
+        polygon.m_vertices.emplace_back(Point(
             qCos(angle * diameter),
             qSin(angle * diameter)));
     }
@@ -680,15 +680,14 @@ void ApMacro::drawThermal(const std::vector<double>& mod) {
         mod[CenterY]);
 #if 1 // FIXME
     {
-        Curves clipper;
-        clipper.append(CircleCurve(outer));
+        curves_.append(CircleCurve(outer));
         std::list<CCurve> curves{CircleCurve(inner), RectangleCurve(gap, outer), RectangleCurve(outer, gap)};
-        clipper.Subtract(Curves::UniteCurves(curves));
-        //        clipper.AddCurve(CircleCurve(outer), CurveType::Subject, true);
-        //        clipper.AddCurve(CircleCurve(inner), CurveType::Clip, true);
-        //        clipper.AddCurve(RectangleCurve(gap, outer), CurveType::Clip, true);
-        //        clipper.AddCurve(RectangleCurve(outer, gap), CurveType::Clip, true);
-        // clipper.Execute(ClipType::Difference, FillRule::NonZero, curves_);
+        curves_.Subtract(Curves::UniteCurves(curves));
+        //        curves_.AddCurve(CircleCurve(outer), CurveType::Subject, true);
+        //        curves_.AddCurve(CircleCurve(inner), CurveType::Clip, true);
+        //        curves_.AddCurve(RectangleCurve(gap, outer), CurveType::Clip, true);
+        //        curves_.AddCurve(RectangleCurve(outer, gap), CurveType::Clip, true);
+        // curves_.Execute(ClipType::Difference, FillRule::NonZero, curves_);
     }
 
     for(auto& curve: curves_.m_curves)
@@ -715,7 +714,7 @@ Curve ApMacro::drawVectorLine(const std::vector<double>& mod) {
     const Point center(0.5 * start.x + 0.5 * end.x, 0.5 * start.y + 0.5 * end.y);
 #if 1 // FIXME
     Curve polygon = RectangleCurve(start.dist(end), mod[Width]);
-    double angle = 180 - (angleTo(start, end) - 360); // FIXME ???
+    double angle = 180 - (Angle(start, end) - 360); // FIXME ???
     RotateCurve(polygon, angle);
     TranslateCurve(polygon, center);
 
@@ -757,41 +756,21 @@ void ApBlock::write(QDataStream& stream) const {
 void ApBlock::draw() {
     curves_.m_curves.clear();
     size_t i = 0;
-#if 1
+
     while(i < V::size()) {
-        // curves_.Reorder();
         const auto exp = at(i).state.imgPolarity();
-        // Curves curves;
-        CArea areaClip;
+
+        std::list<CCurve> curves;
         do {
-            // curves.append_range( at(i++).fill);
-            areaClip.Union(CArea::UniteCurves(const_cast<GrObject&>(at(i++)).fill.m_curves));
-            // for(auto&& curve:  at(i++).fill) areaClip.append(curve);
+            curves.append_range(at(i++).fill.m_curves);
         } while(i < V::size() && exp == at(i).state.imgPolarity());
-        // curves_.Reorder();
+
         if(V::at(i - 1).state.imgPolarity() == Positive) {
-            // curves_.Union(CArea::UniteCurves(curves));
-            curves_.Union(areaClip);
+            curves_.Union(CArea::UniteCurves(curves));
         } else {
-            // curves_.Subtract(CArea::UniteCurves(curves));
-            curves_.Subtract(areaClip);
+            curves_.Subtract(CArea::UniteCurves(curves));
         }
-        // emit App::filePlugin(type())->fileProgress(shortName(), 0, i); FIXME
-        // mergedCurves_ = area.m_curves;
     }
-#else
-    while(i < V::size()) {
-        const int exp = at(i).state.imgPolarity();
-        do {
-            curves_.append(CArea::UniteCurves(at(i).fill));
-            curves_.AddClip(at(i++).fill);
-        } while(i < V::size() && exp == at(i).state.imgPolarity());
-        if(at(i - 1).state.imgPolarity() == Positive)
-            curves_.Execute(ClipType::Union, FillRule::Positive, curves_);
-        else
-            curves_.Execute(ClipType::Difference, FillRule::NonZero, curves_);
-    }
-#endif
 
 #if 0 // FIXME
     // CleanCurves(curves_, 0.0009 );
@@ -801,8 +780,8 @@ void ApBlock::draw() {
         auto rect{GetBounds(curves_)};
         rect.right -= rect.left;
         rect.top -= rect.bottom;
-        const double x = rect.right * dScale;
-        const double y = rect.top * dScale;
+        const double x = rect.right ;
+        const double y = rect.top ;
         size_ = std::sqrt(x * x + y * y);
         minSize_ = std::min(x, y);
     }

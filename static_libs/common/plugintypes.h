@@ -124,16 +124,16 @@ struct GraphicObject {
     inline bool closed() const { return curve.IsClosed(); }
     bool positive() const {
         return
-            // Clipper2Lib::IsPositive(path); FIXME
+            // Clipper2Lib::IsPositive(curve); FIXME
             {};
     }
 };
 
 inline GraphicObject operator*(GraphicObject go, const QTransform& t) {
 #if 0 // FIXME
-    for(auto& path: go.fill)
-        path = ~t.map(~path);
-    // go.path = ~t.map(~go.path);
+    for(auto& curve: go.fill)
+        curve = ~t.map(~curve);
+    // go.curve = ~t.map(~go.curve);
     go.pos = ~t.map(~go.pos);
 #endif
     return go;
@@ -161,7 +161,7 @@ struct Criteria {
                 break;
 #if 0 // FIXME
         if(fl && !length.isNull())
-            fl &= length(Clipper2Lib::Length(go.path));
+            fl &= length(Clipper2Lib::Length(go.curve));
         if(fl && !area.isNull())
             fl &= area(Clipper2Lib::Area(go.fill));
 #endif

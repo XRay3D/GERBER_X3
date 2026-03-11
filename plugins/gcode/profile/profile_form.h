@@ -79,7 +79,7 @@ protected:
     void resizeEvent(QResizeEvent* event) override;
     void showEvent(QShowEvent* event) override;
     // FormsUtil interface
-    void computePaths() override;
+    void computeCurves() override;
     void updateName() override;
 
 public:
@@ -94,7 +94,7 @@ class GCPluginImpl final : public GCode::Plugin {
 
 public:
     // GCode::Plugin interface
-    QIcon icon() const override { return QIcon::fromTheme(u"profile-path"_s); }
+    QIcon icon() const override { return QIcon::fromTheme(u"profile-curve"_s); }
     QKeySequence keySequence() const override { return {u"Ctrl+Shift+F"_s}; }
     QWidget* createForm() override { return &form; }
     uint32_t type() const override { return md5::hash32("Profile"); }

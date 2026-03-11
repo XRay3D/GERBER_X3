@@ -79,7 +79,7 @@ Form::~Form() {
     delete ui;
 }
 
-void Form::computePaths() {
+void Form::computeCurves() {
     const Tool tool[]{
         ui->toolHolder1->tool(),
         ui->toolHolder2->tool(),

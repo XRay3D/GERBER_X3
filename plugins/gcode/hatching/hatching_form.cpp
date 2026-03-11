@@ -69,7 +69,7 @@ Form::~Form() {
     delete ui;
 }
 
-void Form::computePaths() {
+void Form::computeCurves() {
     const auto tool{ui->toolHolder->tool()};
 
     if(!tool.isValid()) {

@@ -5,7 +5,7 @@
 
 namespace TopoR {
 
-void arc(ArcDir dir, QPainterPath& path, const std::optional<QPointF>& startOpt, const QPointF& center, const QPointF& stop) {
+void arc(ArcDir dir, QPainterCurve& path, const std::optional<QPointF>& startOpt, const QPointF& center, const QPointF& stop) {
     QPointF start;
     if(startOpt.has_value()) {
         start = startOpt.value();
@@ -33,111 +33,111 @@ void arc(ArcDir dir, QPainterPath& path, const std::optional<QPointF>& startOpt,
         a1, aSpan);
 }
 
-QPainterPath SegmentLine::toPPath() const {
-    QPainterPath path;
+QPainterCurve SegmentLine::toPCurve() const {
+    QPainterCurve path;
     return drawTo(path), path;
 }
-void SegmentLine::drawTo(QPainterPath& path) const {
+void SegmentLine::drawTo(QPainterCurve& path) const {
     path.lineTo(end);
 }
 
-QPainterPath SegmentArcCCW::toPPath() const {
-    QPainterPath path;
+QPainterCurve SegmentArcCCW::toPCurve() const {
+    QPainterCurve path;
     return drawTo(path), path;
 }
-void SegmentArcCCW::drawTo(QPainterPath& path) const {
+void SegmentArcCCW::drawTo(QPainterCurve& path) const {
     arc(CCW, path, {}, center, end);
 }
 
-QPainterPath SegmentArcCW::toPPath() const {
-    QPainterPath path;
+QPainterCurve SegmentArcCW::toPCurve() const {
+    QPainterCurve path;
     return drawTo(path), path;
 }
-void SegmentArcCW::drawTo(QPainterPath& path) const {
+void SegmentArcCW::drawTo(QPainterCurve& path) const {
     arc(CW, path, {}, center, end);
 }
 
-QPainterPath SegmentArcByAngle::toPPath() const {
-    QPainterPath path;
+QPainterCurve SegmentArcByAngle::toPCurve() const {
+    QPainterCurve path;
     return drawTo(path), path;
 }
-void SegmentArcByAngle::drawTo(QPainterPath& /*path*/) const {
+void SegmentArcByAngle::drawTo(QPainterCurve& /*path*/) const {
     // FIXME path.lineTo(end);
 }
 
-QPainterPath SegmentArcByMiddle::toPPath() const {
-    QPainterPath path;
+QPainterCurve SegmentArcByMiddle::toPCurve() const {
+    QPainterCurve path;
     return drawTo(path), path;
 }
-void SegmentArcByMiddle::drawTo(QPainterPath& /*path*/) const {
+void SegmentArcByMiddle::drawTo(QPainterCurve& /*path*/) const {
     // FIXME path.lineTo(end);
 }
 
-QPainterPath ArcCCW::toPPath() const {
-    QPainterPath path;
+QPainterCurve ArcCCW::toPCurve() const {
+    QPainterCurve path;
     return drawTo(path), path;
 }
-void ArcCCW::drawTo(QPainterPath& path) const {
+void ArcCCW::drawTo(QPainterCurve& path) const {
     arc(CCW, path, start, center, end);
 }
 
-QPainterPath ArcCW::toPPath() const {
-    QPainterPath path;
+QPainterCurve ArcCW::toPCurve() const {
+    QPainterCurve path;
     return drawTo(path), path;
 }
-void ArcCW::drawTo(QPainterPath& path) const {
+void ArcCW::drawTo(QPainterCurve& path) const {
     arc(CW, path, start, center, end);
 }
 
-QPainterPath ArcByAngle::toPPath() const {
-    QPainterPath path;
+QPainterCurve ArcByAngle::toPCurve() const {
+    QPainterCurve path;
     return drawTo(path), path;
 }
-void ArcByAngle::drawTo(QPainterPath& /*path*/) const {
+void ArcByAngle::drawTo(QPainterCurve& /*path*/) const {
     // FIXME path.lineTo(end);
 }
 
-QPainterPath ArcByMiddle::toPPath() const {
-    QPainterPath path;
+QPainterCurve ArcByMiddle::toPCurve() const {
+    QPainterCurve path;
     return drawTo(path), path;
 }
-void ArcByMiddle::drawTo(QPainterPath& /*path*/) const {
+void ArcByMiddle::drawTo(QPainterCurve& /*path*/) const {
     // FIXME path.lineTo(end);
 }
 
-QPainterPath Circle::toPPath() const {
-    QPainterPath path;
+QPainterCurve Circle::toPCurve() const {
+    QPainterCurve path;
     return drawTo(path), path;
 }
-void Circle::drawTo(QPainterPath& path) const {
+void Circle::drawTo(QPainterCurve& path) const {
     path.addEllipse(center, diameter * 0.5, diameter * 0.5);
 }
 
-QPainterPath Line::toPPath() const {
-    QPainterPath path;
+QPainterCurve Line::toPCurve() const {
+    QPainterCurve path;
     return drawTo(path), path;
 }
-void Line::drawTo(QPainterPath& path) const {
+void Line::drawTo(QPainterCurve& path) const {
     for(int fl{}; auto&& pt: Dots)
         if(!fl++) path.moveTo(pt);
         else [[likely]] path.lineTo(pt);
 }
 
-QPainterPath Polyline::toPPath() const {
-    QPainterPath path;
+QPainterCurve Polyline::toPCurve() const {
+    QPainterCurve path;
     return drawTo(path), path;
 }
-void Polyline::drawTo(QPainterPath& path) const {
+void Polyline::drawTo(QPainterCurve& path) const {
     path.moveTo(start);
     for(auto&& segment: segments)
         segment.visit([&path](auto&& segment) { segment.drawTo(path); });
 }
 
-QPainterPath Contour::toPPath() const {
-    QPainterPath path;
+QPainterCurve Contour::toPCurve() const {
+    QPainterCurve path;
     return drawTo(path), path;
 }
-void Contour::drawTo(QPainterPath& path) const {
+void Contour::drawTo(QPainterCurve& path) const {
     path.moveTo(start);
     for(auto&& segment: segments)
         segment.visit([&path](auto&& segment) { segment.drawTo(path); });
@@ -145,22 +145,22 @@ void Contour::drawTo(QPainterPath& path) const {
         path.lineTo(start);
 }
 
-QPainterPath Rect::toPPath() const {
-    QPainterPath path;
+QPainterCurve Rect::toPCurve() const {
+    QPainterCurve path;
     return drawTo(path), path;
 }
-void Rect::drawTo(QPainterPath& path) const {
+void Rect::drawTo(QPainterCurve& path) const {
     QRectF rect;
     rect.setTopLeft(Dots.front());
     rect.setBottomRight(Dots.back());
     path.addRect(rect);
 }
 
-QPainterPath FilledContour::toPPath() const {
-    QPainterPath path;
+QPainterCurve FilledContour::toPCurve() const {
+    QPainterCurve path;
     return drawTo(path), path;
 }
-void FilledContour::drawTo(QPainterPath& path) const {
+void FilledContour::drawTo(QPainterCurve& path) const {
     path.moveTo(start);
     for(auto&& segment: segments)
         segment.visit([&path](auto&& segment) { segment.drawTo(path); });
@@ -168,55 +168,55 @@ void FilledContour::drawTo(QPainterPath& path) const {
         path.lineTo(start);
 }
 
-QPainterPath FilledCircle::toPPath() const {
-    QPainterPath path;
+QPainterCurve FilledCircle::toPCurve() const {
+    QPainterCurve path;
     return drawTo(path), path;
 }
-void FilledCircle::drawTo(QPainterPath& path) const {
+void FilledCircle::drawTo(QPainterCurve& path) const {
     path.addEllipse(center, diameter * 0.5, diameter * 0.5);
 }
 
-QPainterPath FilledRect::toPPath() const {
-    QPainterPath path;
+QPainterCurve FilledRect::toPCurve() const {
+    QPainterCurve path;
     return drawTo(path), path;
 }
-void FilledRect::drawTo(QPainterPath& path) const {
+void FilledRect::drawTo(QPainterCurve& path) const {
     QRectF rect;
     rect.setTopLeft(Dots.front());
     rect.setBottomRight(Dots.back());
     path.addRect(rect);
 }
 
-QPainterPath Polygon::toPPath() const {
-    QPainterPath path;
+QPainterCurve Polygon::toPCurve() const {
+    QPainterCurve path;
     return drawTo(path), path;
 }
-void Polygon::drawTo(QPainterPath& path) const {
+void Polygon::drawTo(QPainterCurve& path) const {
     for(auto&& pt: Dots)
         path.lineTo(pt);
 }
 
-QPainterPath TrackArcCW::toPPath() const {
-    QPainterPath path;
+QPainterCurve TrackArcCW::toPCurve() const {
+    QPainterCurve path;
     return drawTo(path), path;
 }
-void TrackArcCW::drawTo(QPainterPath& path) const {
+void TrackArcCW::drawTo(QPainterCurve& path) const {
     arc(CW, path, {}, center, end);
 }
 
-QPainterPath TrackArc::toPPath() const {
-    QPainterPath path;
+QPainterCurve TrackArc::toPCurve() const {
+    QPainterCurve path;
     return drawTo(path), path;
 }
-void TrackArc::drawTo(QPainterPath& path) const {
+void TrackArc::drawTo(QPainterCurve& path) const {
     arc(CCW, path, {}, center, end);
 }
 
-QPainterPath TrackLine::toPPath() const {
-    QPainterPath path;
+QPainterCurve TrackLine::toPCurve() const {
+    QPainterCurve path;
     return drawTo(path), path;
 }
-void TrackLine::drawTo(QPainterPath& path) const {
+void TrackLine::drawTo(QPainterCurve& path) const {
     path.lineTo(end);
 }
 
