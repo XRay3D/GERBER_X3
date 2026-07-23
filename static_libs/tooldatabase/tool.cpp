@@ -26,58 +26,56 @@ int toolId = qRegisterMetaType<Tool>("Tool");
 
 QDataStream& operator<<(QDataStream& stream, const Tool& tool) {
     return Block{stream}.write(
-        tool.id_,
-        tool.type_,
-        tool.angle_,
-        tool.autoName_,
-        tool.diameter_,
-        tool.feedRate_,
-        tool.name_,
-        tool.note_,
-        tool.oneTurnCut_,
-        tool.passDepth_,
-        tool.plungeRate_,
-        tool.spindleSpeed_,
-        tool.stepover_,
-        tool.lenght_);
+        tool.data.id,
+        tool.data.type,
+        tool.data.angle,
+        tool.data.autoName,
+        tool.data.diameter,
+        tool.data.feedRate,
+        tool.data.name,
+        tool.data.note,
+        tool.data.oneTurnCut,
+        tool.data.passDepth,
+        tool.data.plungeRate,
+        tool.data.spindleSpeed,
+        tool.data.stepover,
+        tool.data.lenght);
 }
 
 QDataStream& operator>>(QDataStream& stream, Tool& tool) {
     return Block{stream}.read(
-        tool.id_,
-        tool.type_,
-        tool.angle_,
-        tool.autoName_,
-        tool.diameter_,
-        tool.feedRate_,
-        tool.name_,
-        tool.note_,
-        tool.oneTurnCut_,
-        tool.passDepth_,
-        tool.plungeRate_,
-        tool.spindleSpeed_,
-        tool.stepover_,
-        tool.lenght_);
+        tool.data.id,
+        tool.data.type,
+        tool.data.angle,
+        tool.data.autoName,
+        tool.data.diameter,
+        tool.data.feedRate,
+        tool.data.name,
+        tool.data.note,
+        tool.data.oneTurnCut,
+        tool.data.passDepth,
+        tool.data.plungeRate,
+        tool.data.spindleSpeed,
+        tool.data.stepover,
+        tool.data.lenght);
 }
 
 QDebug operator<<(QDebug debug, const Tool& t) {
     QDebugStateSaver saver{debug};
-    debug.nospace() << u"Tool(D "_s << t.diameter_ << u", ID "_s << +t.id_ << u", Ty "_s << t.type_ << ')';
+    debug.nospace() << u"Tool(D "_s << t.data.diameter << u", ID "_s << +t.data.id << u", Ty "_s << t.data.type << ')';
     return debug;
 }
 
 QString Tool::nameEnc() const {
-    switch(type_) {
-    case Tool::Drill     : return u"D-D%1MM"_s.arg(diameter_);
-    case Tool::EndMill   : return u"M-D%1MM"_s.arg(diameter_);
-    case Tool::Engraver  : return u"V-D%1MMA%2DEG"_s.arg(diameter_).arg(angle_);
-    case Tool::Laser     : return u"L-D%1MM"_s.arg(diameter_);
-    case Tool::ThreadMill: return u"T-D%1MM"_s.arg(diameter_);
+    switch(data.type) {
+    case Tool::Drill     : return u"D-D%1MM"_s.arg(data.diameter);
+    case Tool::EndMill   : return u"M-D%1MM"_s.arg(data.diameter);
+    case Tool::Engraver  : return u"V-D%1MMA%2DEG"_s.arg(data.diameter).arg(data.angle);
+    case Tool::Laser     : return u"L-D%1MM"_s.arg(data.diameter);
+    case Tool::ThreadMill: return u"T-D%1MM"_s.arg(data.diameter);
     default              : return {};
     }
 }
-
-Tool::Type Tool::type() const { return type_; }
 
 double Tool::getDiameter(double depth) const {
     if(type() == Engraver && depth > 0.0 && angle() > 0.0 && angle() <= 90.0) {
@@ -89,8 +87,8 @@ double Tool::getDiameter(double depth) const {
 }
 
 double Tool::getDepth() const {
-    switch(type_) {
-    case Tool::Drill   : return diameter_ * 0.5 * tan(qDegreesToRadians((180.0 - angle_) * 0.5));
+    switch(data.type) {
+    case Tool::Drill   : return data.diameter * 0.5 * tan(qDegreesToRadians((180.0 - data.angle) * 0.5));
     case Tool::EndMill :
     case Tool::Engraver:
     default            : return 0.0;
@@ -98,54 +96,34 @@ double Tool::getDepth() const {
 }
 
 void Tool::read(const QJsonObject& json) {
-    angle_        = json[u"angle"_s].toDouble();
-    autoName_     = json[u"autoName"_s].toBool();
-    diameter_     = json[u"diameter"_s].toDouble();
-    feedRate_     = json[u"feedRate"_s].toDouble();
-    id_           = static_cast<ID>(json[u"id"_s].toInt());
-    name_         = json[u"name"_s].toString();
-    note_         = json[u"note"_s].toString();
-    oneTurnCut_   = json[u"oneTurnCut"_s].toDouble();
-    passDepth_    = json[u"passDepth"_s].toDouble();
-    plungeRate_   = json[u"plungeRate"_s].toDouble();
-    spindleSpeed_ = json[u"spindleSpeed"_s].toInt();
-    stepover_     = json[u"stepover"_s].toDouble();
-    lenght_       = json[u"lenght"_s].toDouble(10);
-
-    type_ = static_cast<Type>(json[u"type"_s].toInt());
+    for_each_field(data, [&json]<typename T>(T& field, std::string_view name) {
+        field = json[QLatin1StringView{name}].toVariant().value<T>();
+    });
 }
 
 void Tool::write(QJsonObject& json) const {
-    json[u"angle"_s]        = angle_;
-    json[u"autoName"_s]     = autoName_;
-    json[u"diameter"_s]     = diameter_;
-    json[u"feedRate"_s]     = feedRate_;
-    json[u"id"_s]           = +id_;
-    json[u"name"_s]         = name_;
-    json[u"note"_s]         = note_;
-    json[u"oneTurnCut"_s]   = oneTurnCut_;
-    json[u"passDepth"_s]    = passDepth_;
-    json[u"plungeRate"_s]   = plungeRate_;
-    json[u"spindleSpeed"_s] = spindleSpeed_;
-    json[u"stepover"_s]     = stepover_;
-    json[u"type"_s]         = type_;
-    json[u"lenght"_s]       = lenght_;
+    for_each_field(data, [&json]<typename T>(const T& field, std::string_view name) {
+        if constexpr(std::is_enum_v<T>)
+            json[QLatin1StringView{name}] = static_cast<qint64>(field);
+        else
+            json[QLatin1StringView{name}] = field;
+    });
 }
 
 bool Tool::isValid() const {
     do {
-        if(qFuzzyIsNull(diameter_)) break;
-        if(type_ != Laser && qFuzzyIsNull(passDepth_)) break;
-        if(type_ != Drill && qFuzzyIsNull(feedRate_)) break;
-        if(type_ != Drill && qFuzzyIsNull(stepover_)) break;
-        if(type_ != Laser && qFuzzyIsNull(plungeRate_)) break;
+        if(qFuzzyIsNull(data.diameter)) break;
+        if(data.type != Laser && qFuzzyIsNull(data.passDepth)) break;
+        if(data.type != Drill && qFuzzyIsNull(data.feedRate)) break;
+        if(data.type != Drill && qFuzzyIsNull(data.stepover)) break;
+        if(data.type != Laser && qFuzzyIsNull(data.plungeRate)) break;
         return true;
     } while(0);
     return false;
 }
 
 QIcon Tool::icon() const {
-    switch(type_) {
+    switch(data.type) {
     case Tool::Drill     : return QIcon::fromTheme(u"drill"_s);
     case Tool::EndMill   : return QIcon::fromTheme(u"endmill"_s);
     case Tool::Engraver  : return QIcon::fromTheme(u"engraving"_s);
@@ -157,19 +135,19 @@ QIcon Tool::icon() const {
 
 QString Tool::errorStr() const {
     QString errorString;
-    if(qFuzzyIsNull(diameter_))
+    if(qFuzzyIsNull(data.diameter))
         errorString += u"Tool diameter = 0!\n"_s;
-    if(qFuzzyIsNull(passDepth_)) {
+    if(qFuzzyIsNull(data.passDepth)) {
         if(type() == Drill)
             errorString += u"Pass = 0!\n"_s;
         else
             errorString += u"Depth = 0!\n"_s;
     }
-    if(qFuzzyIsNull(feedRate_))
+    if(qFuzzyIsNull(data.feedRate))
         errorString += u"Feed rate = 0\n"_s;
-    if(qFuzzyIsNull(stepover_))
+    if(qFuzzyIsNull(data.stepover))
         errorString += u"Stepover = 0\n"_s;
-    if(qFuzzyIsNull(plungeRate_))
+    if(qFuzzyIsNull(data.plungeRate))
         errorString += u"Plunge rate = 0!\n"_s;
     return errorString;
 }
@@ -181,23 +159,23 @@ void Tool::errorMessageBox(QWidget* parent) const {
 size_t Tool::hash() const {
     if(hash_) return hash_;
     std::vector<char> hashData;
-    hashData.append_range(name_.toUtf8());
-    hashData.append_range(note_.toUtf8());
+    hashData.append_range(data.name.toUtf8());
+    hashData.append_range(data.note.toUtf8());
     auto push_back = [&hashData](auto&& arg) {
         using T = std::decay_t<decltype(arg)>;
         hashData.append_range(std::bit_cast<std::array<char, sizeof(T)>>(arg));
     };
-    push_back(type_);
-    push_back(angle_);
-    push_back(diameter_);
-    push_back(feedRate_);
-    push_back(oneTurnCut_);
-    push_back(passDepth_);
-    push_back(plungeRate_);
-    push_back(spindleSpeed_);
-    push_back(stepover_);
-    push_back(autoName_);
-    push_back(id_);
+    push_back(data.type);
+    push_back(data.angle);
+    push_back(data.diameter);
+    push_back(data.feedRate);
+    push_back(data.oneTurnCut);
+    push_back(data.passDepth);
+    push_back(data.plungeRate);
+    push_back(data.spindleSpeed);
+    push_back(data.stepover);
+    push_back(data.autoName);
+    push_back(data.id);
     return hash_ = qHash(hashData);
 }
 
@@ -212,10 +190,10 @@ size_t Tool::hash2() const {
         using T = std::decay_t<decltype(arg)>;
         hashData.append(reinterpret_cast<const char*>(&arg), sizeof(T));
     };
-    push_back(angle_);
-    push_back(diameter_);
-    push_back(stepover_);
-    push_back(passDepth_);
+    push_back(data.angle);
+    push_back(data.diameter);
+    push_back(data.stepover);
+    push_back(data.passDepth);
     hash2_ = qHash(hashData);
     return hash2_;
 }
@@ -223,9 +201,9 @@ size_t Tool::hash2() const {
 QPainterPath Tool::path(const QPointF& pt) const { return path_.translated(pt); }
 
 void Tool::updatePath(double depth) {
-    const double diameter  = getDiameter(depth);
+    const double diameter = getDiameter(depth);
     const double lineKoeff = diameter * 0.7;
-    path_                  = QPainterPath();
+    path_ = QPainterPath();
     path_.addEllipse({}, diameter * 0.5, diameter * 0.5);
     path_.moveTo(QPointF(0.0, +lineKoeff));
     path_.lineTo(QPointF(0.0, -lineKoeff));
