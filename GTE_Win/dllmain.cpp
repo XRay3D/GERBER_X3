@@ -27,7 +27,7 @@ static HINSTANCE g_hInst = nullptr;
 static QApplication* app = nullptr;
 
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD dwReason, LPVOID /*lpReserved*/) {
-    int c = 0;
+    int c{};
     switch(dwReason) {
     case DLL_PROCESS_ATTACH:
         // Hold the instance of this DLL module, we will use it to get the
@@ -37,8 +37,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD dwReason, LPVOID /*lpReserved*/) {
         app = new QApplication(c, static_cast<char**>(nullptr), 0);
         break;
     case DLL_THREAD_ATTACH:
-    case DLL_THREAD_DETACH:
-        break;
+    case DLL_THREAD_DETACH: break;
     case DLL_PROCESS_DETACH:
         if(app) {
             delete app;
