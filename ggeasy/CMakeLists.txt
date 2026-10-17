@@ -19,6 +19,30 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${OUTPUT_DIRECTORY})
 
 string(TIMESTAMP DT "%d.%m.%Y - %H:%M:%S")
 
+# CI передаёт GIT_REF_NAME (тег релиза) и GIT_SHA явно; у локальной сборки их
+# не было, и «О программе» показывало пустую строку Git. Берём из репозитория:
+# имя ветки и полный sha. describe не годится -- теги релизов живут на master
+# и из dev не видны.
+if(NOT GIT_REF_NAME OR NOT GIT_SHA)
+    find_package(Git QUIET)
+    if(GIT_FOUND)
+        if(NOT GIT_REF_NAME)
+            execute_process(
+                COMMAND ${GIT_EXECUTABLE} rev-parse --abbrev-ref HEAD
+                WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+                OUTPUT_VARIABLE GIT_REF_NAME
+                OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+        endif()
+        if(NOT GIT_SHA)
+            execute_process(
+                COMMAND ${GIT_EXECUTABLE} rev-parse HEAD
+                WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+                OUTPUT_VARIABLE GIT_SHA
+                OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+        endif()
+    endif()
+endif()
+
 add_compile_definitions(
     BUILD_DATE="${DT}"
     GIT_REF_NAME="${GIT_REF_NAME}"
