@@ -1,5 +1,5 @@
 set CLANG_FORMAT="M:\ucrt64\bin\clang-format.exe"
-set CODE_STYLE=%CD%\code_style.txt
+set CODE_STYLE=%CD%\.clang-format
 
 for %%P in (GGEasy GTE_Win plugins static_libs) do (
 	cd %%P 
