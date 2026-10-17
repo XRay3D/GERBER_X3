@@ -17,6 +17,7 @@ CompileFlags:
     # но добавляем расширенный набор форка
     - -freflection-latest
     - -fexpansion-statements
+    - "-DINCLUDES=1"
     # Контракты: p2996 их не знает — гасим синтаксис для LSP.
     # Реальную семантику проверяет только g++-16.
     - "-Dpre(...)="

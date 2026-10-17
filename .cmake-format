@@ -6,7 +6,7 @@
 #   cmake-format -i CMakeLists.txt PATHS.cmake $(git ls-files '*/CMakeLists.txt' '*.cmake')
 
 format:
-  tab_size: 2
+  tab_size: 4
   use_tabchars: false
   line_width: 80
   max_subgroups_hwrap: 2
