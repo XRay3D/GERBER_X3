@@ -5,6 +5,7 @@
 #include <QDebug>
 #include <app.h>
 #include <csignal>
+#include <cstdio>
 #include <cxxabi.h>
 #include <fstream>
 #include <stacktrace>
@@ -13,42 +14,62 @@
 #ifdef Q_OS_UNIX
     #include <execinfo.h> // linux
     #include <sys/wait.h> // linux
+    #include <unistd.h>
 #endif
 
 using namespace std::literals;
 
-inline void death_signal(int signum) { // обработка Segfault
-    auto SIG = [signum] {
-        switch(signum) {
-        case SIGABRT: return "SIGABRT";
-        case SIGFPE : return "SIGFPE";
-        case SIGILL : return "SIGILL";
-        case SIGINT : return "SIGINT";
-        case SIGSEGV: return "SIGSEGV";
-        case SIGTERM: return "SIGTERM";
-#ifdef _MSVC_LANG
-        case SIGABRT_COMPAT: return "SIGABRT_COMPAT"; // MSVC ONLY?
-        case SIGBREAK      : return "SIGBREAK";             // MSVC ONLY?
-#endif
-        default: return "";
-        }
+// Обработчик фатального сигнала. Внутри него безопасно почти ничего: память и
+// мьютексы могут быть в любом состоянии. Поэтому: без qCritical (он шлёт сигнал
+// в окно лога -- мьютексы Qt, зависание вместо падения), без exit() (atexit и
+// деструкторы статиков на испорченной памяти). Стек снимаем по возможности --
+// процесс всё равно умирает, -- а повторный сигнал изнутри (упали, снимая стек)
+// сразу уходит в обработку по умолчанию. В конце сигнал перевзводится штатно:
+// ОС получает настоящий код завершения и core dump.
+inline void death_signal(int signum) {
+    static volatile std::sig_atomic_t inHandler = 0;
+    if(inHandler) {
+        std::signal(signum, SIG_DFL);
+        std::raise(signum);
+        return;
+    }
+    inHandler = 1;
+
+    auto say = [](std::string_view text) {
+    #ifdef Q_OS_UNIX
+        [[maybe_unused]] auto n = ::write(STDERR_FILENO, text.data(), text.size());
+    #else
+        std::fwrite(text.data(), 1, text.size(), stderr);
+    #endif
     };
 
-    std::string str{std::to_string(std::stacktrace::current())};
+    auto SIG = [signum] {
+        switch(signum) {
+        case SIGABRT: return "SIGABRT"sv;
+        case SIGFPE : return "SIGFPE"sv;
+        case SIGILL : return "SIGILL"sv;
+        case SIGINT : return "SIGINT"sv;
+        case SIGSEGV: return "SIGSEGV"sv;
+        case SIGTERM: return "SIGTERM"sv;
+#ifdef _MSVC_LANG
+        case SIGABRT_COMPAT: return "SIGABRT_COMPAT"sv; // MSVC ONLY?
+        case SIGBREAK      : return "SIGBREAK"sv;       // MSVC ONLY?
+#endif
+        default: return "signal"sv;
+        }
+    };
+    say("\n*** "sv), say(SIG()), say(" ***\n"sv);
 
-    // str = std::regex_replace(str, std::regex(uR"(C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\VC\\Tools\\MSVC\\14.40.33807\\include\\)"), "Sys ==> ");
-    // str = std::regex_replace(str, std::regex(uR"(C:\\Users\\bakiev\\Nextcloud\\IKSU_3000_AUTO\\IKSU_3000_HANDLE\\)"), "XR ==> ");
-
-    // MessageBoxA(NULL, str.str().c_str(), "Exception catched: SIGSEGV (segment violation)!", NULL);
-    // QMessageBox::critical(nullptr, "Exception catched: SIGSEGV (segment violation)!", QString::fromStdString(str.str()));
-    qCritical("%s\n%s", SIG(), str.c_str());
+    // Дальше -- по возможности: аллокации и libbacktrace.
+    const std::string str{std::to_string(std::stacktrace::current())};
+    say(str), say("\n"sv);
     {
-        std::ofstream stacktrace{std::format("stacktrace {}.log", std::chrono::high_resolution_clock::now())};
-        stacktrace << str << '\n';
+        std::ofstream stacktrace{std::format("stacktrace {}.log", std::chrono::system_clock::now().time_since_epoch().count())};
+        stacktrace << SIG() << '\n' << str << '\n';
     }
-    exit(-signum);
-    // std::unreachable();
-    // signal(signum, SIG_DFL);
+
+    std::signal(signum, SIG_DFL);
+    std::raise(signum);
 }
 
 inline const auto defaultMessageHandler = qInstallMessageHandler(nullptr);

@@ -27,6 +27,8 @@ void Creator::create() {
 }
 
 void Creator::createThermal(AbstractFile* file, const Tool& tool, const double depth) {
+    if(!file) // файл успели закрыть, пока шёл расчёт
+        return;
     toolDiameter = tool.getDiameter(depth);
 
     { // create tool path: изоляционное кольцо -- офсет пада на радиус фрезы
@@ -89,12 +91,11 @@ void Creator::createThermal(AbstractFile* file, const Tool& tool, const double d
 File::File()
     : GCode::File() { }
 
+// Текст УП здесь не строится: конструктор зовёт Creator из рабочего потока,
+// а генерация трогает QJSEngine поста и буфер обмена -- это делает
+// GCode::Form::fileHandler уже в GUI-потоке.
 File::File(GCode::Params&& newGcp)
-    : GCode::File{std::move(newGcp)} {
-    if(gcp.tools.front().diameter()) {
-        regenerate();
-    }
-}
+    : GCode::File{std::move(newGcp)} { }
 
 void File::createGi() {
     createGiProfile();

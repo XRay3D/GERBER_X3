@@ -44,7 +44,7 @@ void Recent::createMenu(QMenu* fileMenu, const QString& menuName) {
     setRecentFilesVisible(hasRecentFiles());
 }
 
-QStringList Recent::readRecentFiles(QSettings& settings) {
+QStringList Recent::readRecentFiles(QSettings& settings) const {
     QStringList result;
     const int count = settings.beginReadArray(recentFilesKey);
     for(int i{}; i < count; ++i) {
@@ -57,7 +57,7 @@ QStringList Recent::readRecentFiles(QSettings& settings) {
     return result;
 }
 
-void Recent::writeRecentFiles(const QStringList& files, QSettings& settings) {
+void Recent::writeRecentFiles(const QStringList& files, QSettings& settings) const {
     const int count = files.size();
     settings.beginWriteArray(recentFilesKey);
     for(int i{}; i < count; ++i) {
@@ -74,7 +74,7 @@ void Recent::setRecentFilesVisible(bool visible) {
     recentFileSeparator->setVisible(visible);
 }
 
-bool Recent::hasRecentFiles() {
+bool Recent::hasRecentFiles() const {
     QSettings settings;
     const int count = settings.beginReadArray(recentFilesKey);
     settings.endArray();
@@ -87,6 +87,8 @@ void Recent::prependToRecentFiles(const QString& fileName) {
     QStringList recentFiles = oldRecentFiles;
     recentFiles.removeAll(fileName);
     recentFiles.prepend(fileName);
+    if(recentFiles.size() > MaxRecentFiles) // в меню больше не влезет -- и хранить незачем
+        recentFiles.resize(MaxRecentFiles);
     if(oldRecentFiles != recentFiles)
         writeRecentFiles(recentFiles, settings);
     setRecentFilesVisible(!recentFiles.isEmpty());

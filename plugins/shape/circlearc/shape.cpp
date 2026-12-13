@@ -55,7 +55,6 @@ constexpr double distancePointToLine(const QPointF& pt, const QLineF& line) {
 void Shape::rebuild() {
     if(handles.size() < PtCount) return;
     if(curHandle) {
-        Timer_uS t{"redraw"};
         auto updateCenter = [this](bool isCenter = {}) {
             QLineF line{handles[Point1], handles[Point2]};
             const auto angle{line.angle()};
@@ -125,12 +124,12 @@ QString Shape::name() const { return QObject::tr("CircleArc"); }
 QIcon Shape::icon() const { return QIcon::fromTheme(u"draw-ellipse-arc"_s); }
 
 bool Shape::addPt(const QPointF& pt) {
-    if(!std::isnan(pt.x()) && ++curHandle < handles.end().base()) {
-        *curHandle = pt;
-        redraw();
-        return true;
-    } else
+    // Следующая ручка по порядку ввода; кончились -- фигура достроена.
+    if(std::isnan(pt.x()) || !curHandle || curHandle + 1 >= handles.data() + handles.size())
         return curHandle = {}, false;
+    *++curHandle = pt;
+    redraw();
+    return true;
 }
 
 void Shape::setPt(const QPointF& pt) {
@@ -163,16 +162,17 @@ double Shape::angle(int i) const {
     return QLineF{handles[Center], handles[i]}.angle();
 }
 
-void Shape::setAngle(int i, double radius) {
+void Shape::setAngle(int i, double degrees) {
     assert(i < 2);
     QLineF line{handles[Center], handles[i]};
-    line.setAngle(radius);
+    line.setAngle(degrees);
     handles[i] = line.p2();
     curHandle = handles.data() + i;
     redraw();
 }
 
 void Shape::postLoad() {
+    if(handles.size() < PtCount) handles.resize(PtCount); // битый/старый JSON
     radius_ = Geo::distance(handles[Center], handles[Point1]);
     AbstractShape::postLoad();
 }

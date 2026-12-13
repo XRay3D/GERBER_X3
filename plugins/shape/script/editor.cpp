@@ -124,6 +124,9 @@ bool Model::setData(const QModelIndex& index, const QVariant& value, int role) {
         for(auto* shape: sh) shape->setParam(def->name, val);
     } else
         return {};
+    // Правка одной строки двигает и производные (радиус <-> диаметр, точки):
+    // перечитать всю таблицу.
+    emit dataChanged(createIndex(0, 0), createIndex(rowCount() - 1, columnCount() - 1));
     return true;
 }
 
@@ -157,7 +160,7 @@ public:
     void setEditorData(QWidget* editor, const QModelIndex& index) const override {
         dsbx = static_cast<QDoubleSpinBox*>(editor);
         auto set = index.data(Qt::EditRole).value<std::set<double>>();
-        if(set.size()) dsbx->setValue(last = *set.begin());
+        if(!set.empty()) dsbx->setValue(*set.begin());
         last = dsbx->value();
     }
 
@@ -230,7 +233,7 @@ Editor::Editor(Shapes::Plugin* plugin, ScriptRegistry& registry)
         App::project().addShape(plugin->createShape());
     });
 
-    pushButton = new QPushButton{u"Close"_s, this};
+    pushButton = new QPushButton{tr("Close"), this};
     pushButton->setObjectName(u"pbClose"_s);
     pushButton->setIcon(QIcon::fromTheme(u"window-close"_s));
     vLayout->addWidget(pushButton);

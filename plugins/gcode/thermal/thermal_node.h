@@ -33,7 +33,7 @@ public:
 
     Node* child(int row) const;
 
-    Node* parentItem();
+    Node* parentItem() const;
 
     int childCount() const;
 

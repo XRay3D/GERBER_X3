@@ -27,6 +27,7 @@
 
 bool updateRect() {
     QRectF rect(App::grView().getSelectedBoundingRect());
+    if(!rect.isEmpty()) App::project().setWorckRect(rect); // габарит выделения -- новая рамка
     if(rect.isEmpty()) {
         if(QMessageBox::question(nullptr, {},
                QObject::tr("There are no selected items to define the border.\n"
@@ -121,24 +122,24 @@ void Marker::resetPos(bool flUpdateRect) {
 
     const QRectF rect(App::layoutFrames().boundingRect());
 
+    // Индекс -- HomePosition (визуальный порядок списка настроек); сцена
+    // смотрит Y вверх, поэтому визуальный верх -- bottom() у QRectF.
     static constexpr std::array corner{
-        &QRectF::bottomLeft,
-        &QRectF::bottomRight,
-        &QRectF::topLeft,
-        &QRectF::topRight,
-        &QRectF::center,
-        &QRectF::center,
+        &QRectF::bottomLeft,  // TopLeft
+        &QRectF::bottomRight, // TopRight
+        &QRectF::topLeft,     // BottomLeft
+        &QRectF::topRight,    // BottomRight
+        &QRectF::center,      // Center
+    };
+    auto place = [&](uint pos, QPointF offset) {
+        if(pos >= corner.size()) setPos({}); // AlwaysZero (и мусор из настроек)
+        else setPos((rect.*corner[pos])() + offset);
     };
 
     if(type_ == Home)
-        if(App::settings().mkrHomePos() == corner.size())
-            setPos({});
-        else
-            setPos((rect.*corner[App::settings().mkrHomePos()])() + App::settings().mkrHomeOffset());
-    else if(App::settings().mkrZeroPos() == corner.size())
-        setPos({});
+        place(App::settings().mkrHomePos(), App::settings().mkrHomeOffset());
     else
-        setPos((rect.*corner[App::settings().mkrZeroPos()])() + App::settings().mkrZeroOffset());
+        place(App::settings().mkrZeroPos(), App::settings().mkrZeroOffset());
 
     updateGCPForm();
 
@@ -154,6 +155,10 @@ void Marker::setPosX(double x) {
         return;
     point.setX(x);
     setPos(point);
+    if(type_ == Home)
+        App::project().setHomePos(pos());
+    else
+        App::project().setZeroPos(pos());
 }
 
 void Marker::setPosY(double y) {
@@ -240,7 +245,7 @@ Pin::Pin()
     baseShape_.addEllipse(QRectF(QPointF(-3, -3), QSizeF(6, 6)));
     applyScaleMode();
 
-    setZValue(std::numeric_limits<double>::max() - index_);
+    setZValue(Gi::Z::Marker - index_);
 }
 
 void applyMarkersScaleMode() {
@@ -378,8 +383,8 @@ void Pin::contextMenuEvent(QGraphicsSceneContextMenuEvent* event) {
 
             QPolygonF dst;
 
-            for(Pin* pin: {&App::pin0(), &App::pin1(), &App::pin2(), &App::pin3()}) {
-                pin->setFlag(QGraphicsItem::ItemIsMovable, false);
+            const auto pins = {&App::pin0(), &App::pin1(), &App::pin2(), &App::pin3()};
+            for(Pin* pin: pins) {
                 QPointF point(pin->pos());
                 if(dst.contains(point))
                     continue;
@@ -411,6 +416,10 @@ void Pin::contextMenuEvent(QGraphicsSceneContextMenuEvent* event) {
             settings.setValue(u"depth"_s, depth);
             settings.endGroup();
 
+            // Фиксируем штифты только когда путь точно создаётся: при отмене
+            // диалога глубины они раньше оставались неподвижными.
+            for(Pin* pin: pins) pin->setFlag(QGraphicsItem::ItemIsMovable, false);
+
             GCode::Params gcp{tool, depth};
             gcp.params[GCode::Params::NotTile];
             // Точки сверловки -- одна незамкнутая полилиния, а не тело: сверлу
@@ -441,11 +450,6 @@ void Pin::contextMenuEvent(QGraphicsSceneContextMenuEvent* event) {
 }
 
 int Pin::type() const { return Type::MarkPin; }
-
-void Pin::setPinsPos(QPointF pos[]) {
-    for(int i{}; i < 4; ++i)
-        App::pins()[i]->setPos(pos[i]);
-}
 
 void Pin::resetPos(bool fl) {
     if(fl)
@@ -541,6 +545,7 @@ void LayoutFrames::paint(QPainter* painter, const QStyleOptionGraphicsItem* /*op
 void LayoutFrames::updateRect(bool fl) {
     QPainterPath path;
     QRectF rect(App::project().worckRect());
+    prepareGeometryChange(); // boundingRect() -- это rect_, и он сейчас сменится
     rect_ = rect;
 
     const int stepsY(App::project().stepsY()), stepsX(App::project().stepsX());

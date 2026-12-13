@@ -24,12 +24,11 @@ public:
     ToolItem* child(int row) const;
     ToolItem* lastChild() const;
     ToolItem* takeChild(int row);
-    ToolItem* parent();
+    ToolItem* parent() const;
 
     void addChild(ToolItem* item);
     void insertChild(int row, ToolItem* item);
     void removeChild(int row);
-    void setChild(int row, ToolItem* item);
 
     bool setData(const QModelIndex& index, const QVariant& value, int role);
 

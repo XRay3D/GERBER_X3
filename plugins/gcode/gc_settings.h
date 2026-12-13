@@ -50,9 +50,9 @@ class Tab : public AbstractFileSettings {
 
 public:
     Tab(QWidget* parent);
-    virtual ~Tab() override;
-    virtual void readSettings(MySettings& settings) override;
-    virtual void writeSettings(MySettings& settings) override;
+    ~Tab() override;
+    void readSettings(MySettings& settings) override;
+    void writeSettings(MySettings& settings) override;
 };
 
 } // namespace GCode

@@ -57,16 +57,6 @@ ToolItem* ToolItem::lastChild() const {
 
 ToolItem* ToolItem::takeChild(int row) { return childItems.takeAt(row); }
 
-void ToolItem::setChild(int row, ToolItem* item) {
-    if(item)
-        item->parentItem = this;
-
-    if(row < childItems.size()) {
-        delete childItems[row];
-        childItems[row] = item;
-    }
-}
-
 bool ToolItem::setData(const QModelIndex& index, const QVariant& value, int role) {
     if(index.isValid()) {
         switch(role) {
@@ -97,9 +87,10 @@ QVariant ToolItem::data(const QModelIndex& index, int role) const {
         }
     case Qt::DecorationRole:
         if(index.column() == 0) {
-            if(+id)
-                return App::toolHolder().tool(id).icon();
-            else
+            if(+id) {
+                const Tool* tool = App::toolHolder().find(id);
+                return tool ? tool->icon() : QIcon{};
+            } else
                 return QIcon::fromTheme(u"folder-sync"_s);
         }
         return {};
@@ -146,7 +137,10 @@ void ToolItem::setIsTool() {
 }
 
 QString ToolItem::note() const {
-    return +id ? App::toolHolder().tools_[id].note() : note_;
+    if(!+id)
+        return note_;
+    const Tool* tool = App::toolHolder().find(id);
+    return tool ? tool->note() : QString{};
 }
 
 void ToolItem::setNote(const QString& value) {
@@ -158,7 +152,12 @@ void ToolItem::setNote(const QString& value) {
 
 void ToolItem::setDeleteEnable(bool deleteEnable) { deleteEnable_ = deleteEnable; }
 
-QString ToolItem::name() const { return +id ? App::toolHolder().tool(id).name() : name_; }
+QString ToolItem::name() const {
+    if(!+id)
+        return name_;
+    const Tool* tool = App::toolHolder().find(id);
+    return tool ? tool->name() : QString{};
+}
 
 void ToolItem::setName(const QString& value) {
     if(+id)
@@ -189,4 +188,4 @@ void ToolItem::removeChild(int row) {
     deleteEnable_ = false;
 }
 
-ToolItem* ToolItem::parent() { return parentItem; }
+ToolItem* ToolItem::parent() const { return parentItem; }

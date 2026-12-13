@@ -22,7 +22,7 @@ Shape::Shape(Shapes::Plugin* plugin, QPointF pt1, QPointF pt2)
     : AbstractShape{plugin} {
     if(!std::isnan(pt1.x())) {
         handles = {
-            Handle{(pt1 + pt1) / 2, Handle::Center},
+            Handle{(pt1 + pt2) / 2, Handle::Center},
             Handle{pt1},
             Handle{(pt1 + pt2) / 2, Handle::Adder},
             Handle{pt2}
@@ -90,13 +90,10 @@ void Shape::rebuild() {
     curves_ = {std::move(curve)};
     shape_ = Geo::toPath(curves_);
 
-    if(handles.size() > 4) {
-        QPointF c = centroidFast();
-        if(qIsNaN(c.x()) || qIsNaN(c.y())) c = {};
-        handles[0] = shape_.boundingRect().contains(c) && !c.isNull()
-            ? c
-            : shape_.boundingRect().center();
-    }
+    // Центральная ручка -- центр габарита: центр масс многоугольника не
+    // годится ни для открытой полилинии, ни для дуг (прогибов).
+    if(handles.size() > 4)
+        handles[0] = shape_.boundingRect().center();
 }
 
 QString Shape::name() const { return QObject::tr("Line"); }
@@ -239,56 +236,6 @@ bool Shape::handleDoubleClick(Shapes::Handle& handle) {
     }
     redraw();
     return true;
-}
-
-QPointF Shape::centroid() {
-    return {};
-    QPointF centroid;
-    double signedArea{};
-    double a{}; // Partial signed area
-    std::vector<QPointF> vertices;
-    vertices.reserve(handles.size() / 2);
-    for(auto& h: handles)
-        if(h.type() == Handle::Corner)
-            vertices.emplace_back(h);
-    // For all vertices
-    for(size_t i{}; i < vertices.size(); ++i) {
-        QPointF p0{vertices[i]};
-        QPointF p1(vertices[(i + 1) % vertices.size()]);
-        a = p0.x() * p1.y() - p1.x() * p0.y();
-        signedArea += a;
-        centroid += (p0 + p1) * a;
-    }
-
-    signedArea *= 0.5;
-    centroid /= (6.0 * signedArea);
-    return centroid;
-}
-
-QPointF Shape::centroidFast() {
-    return {};
-    QPointF centroid;
-    double signedArea{}, a{}; // Partial signed area
-
-    auto filter = [](const auto& h) { return h.type() == Handle::Corner; };
-    auto path = handles | v::filter(filter);
-    std::vector<QPointF> vertices{path.begin(), path.end()};
-
-    auto calc = [&](const QPointF& p0, const QPointF& p1) {
-        a = p0.x() * p1.y() - p1.x() * p0.y();
-        signedArea += a;
-        centroid += (p0 + p1) * a;
-    };
-
-    // For all vertices except last
-    for(auto&& range: v::slide(vertices, 2))
-        calc(range.front(), range.back());
-    // Do last vertex separately to avoid performing an expensive
-    // modulus operation in each iteration.
-    calc(vertices.back(), vertices.front());
-    signedArea *= 0.5;
-    centroid /= (6.0 * signedArea);
-    return centroid;
 }
 
 } // namespace ShPoly

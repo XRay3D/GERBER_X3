@@ -20,7 +20,7 @@ public:
     void push_back(Item* item);
     void setVisible(bool visible);
     void setSelected(const std::vector<int>& ids);
-    bool isVisible() { return visible_; }
+    bool isVisible() const { return visible_; }
     void addToScene(QGraphicsScene* scene = nullptr);
     QColor brushColor() const { return brushColor_; }
     QPen pen() const { return pen_; }

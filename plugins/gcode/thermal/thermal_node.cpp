@@ -43,7 +43,7 @@ Node::~Node() { childs.clear(); }
 
 Node* Node::child(int row) const { return childs.at(row).get(); }
 
-Node* Node::parentItem() { return parent_; }
+Node* Node::parentItem() const { return parent_; }
 
 int Node::childCount() const { return static_cast<int>(childs.size()); }
 
@@ -111,8 +111,7 @@ bool Node::setData(const QModelIndex& index, const QVariant& value, int role) {
         } else {
             switch(index.column()) {
             case Model::Name:
-                // case Model::Position:
-                // return false;
+                return false;
             case Model::GapAngle:
                 par.angle = value.toDouble();
                 item_->redraw();

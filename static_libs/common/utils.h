@@ -9,10 +9,12 @@
 #include <QString>
 #include <chrono>
 #include <concepts>
+#include <mutex>
 #include <qglobal.h>
 #include <source_location>
 #include <string_view>
 #include <utility>
+#include <unordered_map>
 #include <variant>
 
 using namespace std::literals;
@@ -64,11 +66,16 @@ struct Timer {
     constexpr Timer(std::source_location sl = std::source_location::current())
         : Timer{sl.function_name()} { }
 
+    static inline std::mutex avgMutex; // таймеры живут и в потоке парсера, и в расчёте УП
+
     void now() {
         chr::duration<double, T> timeout{chr::high_resolution_clock::now() - t1};
+        std::unique_lock lock{avgMutex};
         auto& [ctr, avg] = avgMap[stringView];
         avg += timeout.count();
         ++ctr;
+        const double average = avg / ctr;
+        lock.unlock();
         static constexpr Overload suffix{
             [](nS) { return "nS"; },
             [](uS) { return "uS"; },
@@ -79,7 +86,7 @@ struct Timer {
         };
         qInfo(">>> %1.3f (avg %1.3f) %s\t -> %s\n",
             timeout.count(),
-            avg / ctr,
+            average,
             suffix(T{}),
             stringView.data());
         t1 = chr::high_resolution_clock::now();
@@ -539,9 +546,6 @@ template <Enum L, Enum R>
 
 template <Enum L, Enum R>
 [[nodiscard]] constexpr L operator|(L left, R right) noexcept { return static_cast<L>(+left | +right); }
-
-template <Enum L, Enum R>
-[[nodiscard]] constexpr L operator+(L left, R right) noexcept { return static_cast<L>(+left | +right); }
 
 template <Enum E>
 [[nodiscard]] constexpr E operator~(E left) noexcept { return static_cast<E>(~+left); }

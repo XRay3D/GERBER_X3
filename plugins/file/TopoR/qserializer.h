@@ -148,7 +148,10 @@ public:
 
     /*! \brief  Deserialize all accessed JSON propertyes for this object. */
     void fromJson(const QByteArray& data) {
-        fromJson(QJsonDocument::fromJson(data).object());
+        QJsonParseError error;
+        const auto doc = QJsonDocument::fromJson(data, &error);
+        if(error.error != QJsonParseError::NoError) return; // битый JSON не затирает поля пустым объектом
+        fromJson(doc.object());
     }
 #endif // QS_HAS_JSON
 

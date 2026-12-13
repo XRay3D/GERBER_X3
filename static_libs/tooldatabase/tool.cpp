@@ -12,6 +12,7 @@
 #include "reflection.h"
 #include "settings.h"
 #include <QApplication>
+#include <QDateTime>
 #include <QDebug>
 #include <QFile>
 #include <QIcon>
@@ -144,9 +145,9 @@ size_t Tool::hash() const {
 }
 
 size_t Tool::hash2() const {
-    if(!hash_)
-        hash();
-    else
+    // Свой признак готовности: сеттеры сбрасывают оба кеша, и hash()
+    // между сеттером и hash2() не должен выдавать старый hash2_.
+    if(hash2_)
         return hash2_;
 
     QByteArray hashData;
@@ -178,21 +179,43 @@ void Tool::updatePath(double depth) {
 ///////////////////////////////////////////////////////
 /// \brief ToolHolder::tools
 ///
-void ToolHolder::readTools() {
-    QJsonDocument loadDoc;
+QString ToolHolder::filePath() { return App::settingsPath() + u"/tools.json"_s; }
 
-    QFile file(App::settingsPath() + u"/tools.json"_s);
-
-    if(!file.exists())
-        file.setFileName(qApp->applicationDirPath() + u"/tools.json"_s); // fallback path
-    if(file.exists() && file.open(QIODevice::ReadOnly))
-        loadDoc = QJsonDocument::fromJson(file.readAll());
-    else {
-        qDebug() << file.errorString();
-        return;
+ToolHolder::File ToolHolder::loadFile() {
+    const QString userPath = filePath();
+    const std::array paths{userPath, QString{qApp->applicationDirPath() + u"/tools.json"_s}};
+    for(const QString& path: paths) {
+        QFile file{path};
+        if(!file.exists())
+            continue;
+        const bool isUser = path == userPath;
+        if(!file.open(QIODevice::ReadOnly)) {
+            qWarning().noquote() << QObject::tr("Cannot read tool database %1: %2").arg(path, file.errorString());
+            if(isUser)
+                return {.writable = false};
+            continue;
+        }
+        QJsonParseError error;
+        const QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &error);
+        file.close();
+        if(doc.isObject())
+            return {.json = doc.object()};
+        qWarning().noquote() << QObject::tr("Tool database %1 is damaged: %2").arg(path, error.errorString());
+        if(!isUser)
+            continue;
+        // Битый файл не отдаём пустым: ToolModel при закрытии диалога
+        // записала бы пустую базу поверх него. Откладываем в сторону.
+        const QString backup = path + u".broken-"_s + QDateTime::currentDateTime().toString(u"yyyyMMdd-hhmmss"_s);
+        if(!QFile::rename(path, backup)) {
+            qWarning().noquote() << QObject::tr("Cannot move it aside; the tool database will not be saved.");
+            return {.writable = false};
+        }
+        qWarning().noquote() << QObject::tr("Damaged tool database moved to %1").arg(backup);
     }
-    readTools(loadDoc.object());
+    return {};
 }
+
+void ToolHolder::readTools() { readTools(loadFile().json); }
 
 void ToolHolder::readTools(const QJsonObject& json) {
     QJsonArray toolArray = json[u"tools"_s].toArray();
@@ -206,9 +229,9 @@ void ToolHolder::readTools(const QJsonObject& json) {
     }
 }
 
-void ToolHolder::writeTools(QJsonObject& json) {
+void ToolHolder::writeTools(QJsonObject& json) const {
     QJsonArray toolArray;
-    for(auto& [id, tool]: tools_) {
+    for(const auto& [id, tool]: tools_) {
         QJsonObject toolObject;
         tool.write(toolObject);
         toolObject[u"id"_s] = +id;

@@ -141,7 +141,7 @@ void Editor::setupUi() {
     });
 
     // Close
-    pushButton = new QPushButton{u"Close"_s, this};
+    pushButton = new QPushButton{tr("Close"), this};
     pushButton->setObjectName(u"pbClose"_s);
     pushButton->setIcon(QIcon::fromTheme(u"window-close"_s));
     formLayout->addRow(pushButton);
@@ -240,8 +240,6 @@ void Editor::updateSide() {
 
 Editor::Editor(Shapes::Plugin* plugin)
     : plugin{plugin} {
-    setWindowTitle(plugin->name());
-
     setupUi();
 }
 
@@ -276,7 +274,10 @@ void Editor::reset() {
     if(qFuzzyIsNull(first.xy)) first.xy = 100.0;
 
     {
+        // Только семейство и начертание: размер у txtData.font служебный (100 px).
         QFont font = first.font.family();
+        font.setBold(first.font.bold());
+        font.setItalic(first.font.italic());
         cbxFont->setCurrentFont(font);
         plainTextEdit->setFont(font);
         chbxBold->setChecked(font.bold());

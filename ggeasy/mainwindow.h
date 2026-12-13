@@ -9,7 +9,6 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  ********************************************************************************/
 #pragma once
-// #include "a_pch.h"
 
 #include "app.h"
 #include "recent.h"
@@ -60,13 +59,14 @@ public:
                 qApp->installTranslator(translators.back().get());
         }
     }
-    static void extracted(QtMsgType& type);
     void loggingHandler(QtMsgType type, const QStringList& context, const QString& message);
     void loadFile(const QString& fileName);
     static void updateTheme() {
 
-        static auto palette = qApp->style()->standardPalette();
-        static auto style = qApp->style()->name();
+        // Системные палитра и стиль -- снимок при первом вызове (до любой темы):
+        // к ним возвращаемся, уходя со своей темы.
+        static const QPalette systemPalette = qApp->palette();
+        static const QString style = qApp->style()->name();
 
         if(App::settings().theme()) {
 
@@ -254,13 +254,12 @@ public:
             qApp->setStyle(new Style);
         } else {
             qApp->setStyle(QStyleFactory::create(style));
-            // qApp->setStyle(QStyleFactory::create(u"Fusion"_s));
-            // qApp->setPalette(palette); // QApplication::style()->standardPalette());
+            qApp->setPalette(systemPalette);
         }
 
         QIcon::setThemeName(
             App::settings().theme() == DarkTheme
-                    || palette.text().color().red() > 128
+                    || qApp->palette().text().color().red() > 128
                 ? u"ggeasy-light"_s
                 : u"ggeasy-dark"_s);
     }
@@ -270,14 +269,10 @@ public:
     void setDockWidget(QWidget* dwContent) {
         if(dwContent == nullptr || dockWidget_->widget() == dwContent)
             return;
-        if(auto widget = dockWidget_->widget(); widget) {
-            dockWidget_->setWidget(dwContent); // NOTE  заменяет виджет новым и сбрасывается предок
-            widget->setParent(nullptr);        // так как виджет лежит полем класса плагина.
-        } else
-            dockWidget_->setWidget(dwContent);
+        swapDockWidget(dwContent);
         dockWidget_->setWindowTitle(dwContent->windowTitle());
         if(auto pbClose{dwContent->findChild<QPushButton*>(u"pbClose"_s)}; pbClose)
-            connect(pbClose, &QPushButton::clicked, this, &MainWindow::resetToolPathsActions);
+            connect(pbClose, &QPushButton::clicked, this, &MainWindow::resetToolPathsActions, Qt::UniqueConnection);
         dockWidget_->show();
     }
 
@@ -295,6 +290,7 @@ private slots:
 
 private:
     QDockWidget* dockWidget_ = nullptr;
+    QWidget* dockPlaceholder_ = nullptr;
     Recent recentFiles;
     Recent recentProjects;
 
@@ -315,7 +311,6 @@ private:
     QUndoStack undoStack_;
 
     class Project* project_;
-    bool openFlag;
 
     std::map<uint32_t, QAction*> toolpathActions;
     QActionGroup actionGroup;
@@ -327,8 +322,6 @@ private:
     QMap<QString, class AbstractFilePlugin*> loadingBy_;
     LoadProgressDialog* loadProgress();
     void cancelLoading(const QString& fileName);
-
-    QMessageBox reloadQuestion;
 
     void open();
     bool save();
@@ -345,11 +338,22 @@ private:
     void loadSettings();
     void saveSettings();
 
+    // Сменить содержимое дока. Формы принадлежат плагинам: прежнюю только
+    // отцепляем от дока, иначе её удалит док. Пустышку держим скрытой в доке.
+    void swapDockWidget(QWidget* next) {
+        QWidget* prev = dockWidget_->widget();
+        if(prev == next) return;
+        dockWidget_->setWidget(next);
+        if(next == dockPlaceholder_) next->show(); // скрыта при прошлой смене
+        if(prev == dockPlaceholder_) {
+            prev->setParent(dockWidget_);
+            prev->hide();
+        } else if(prev)
+            prev->setParent(nullptr);
+    }
+
     void resetToolPathsActions() {
-        if(auto widget = dockWidget_->widget(); widget) {
-            dockWidget_->setWidget(new QWidget); // NOTE  заменяет виджет новым и сбрасывается предок
-            widget->setParent(nullptr);          // так как виджет лежит полем класса плагина.
-        }
+        swapDockWidget(dockPlaceholder_);
         dockWidget_->setVisible(false);
         if(auto action{actionGroup.checkedAction()}; action)
             action->setChecked(false);

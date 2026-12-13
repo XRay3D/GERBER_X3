@@ -47,6 +47,8 @@ int Model::rowCount(const QModelIndex& parent) const {
 int Model::columnCount(const QModelIndex& /*parent*/) const { return ColumnCount; }
 
 QModelIndex Model::index(int row, int column, const QModelIndex& parent) const {
+    if(!hasIndex(row, column, parent))
+        return {};
     Node* childItem = getItem(parent)->child(row);
     if(childItem)
         return createIndex(row, column, childItem);
@@ -77,7 +79,24 @@ bool Model::setData(const QModelIndex& index, const QVariant& value, int role) {
     if(!index.isValid())
         return false;
     const bool result = getItem(index)->setData(index, value, role);
-    return result;
+    if(!result)
+        return false;
+    if(role == Qt::EditRole)
+        // Правка группы или «All» расходится по детям и соседним группам --
+        // столбец обновляем по всему дереву (оно небольшое).
+        notifyColumn({}, index.column(), {Qt::DisplayRole, Qt::EditRole});
+    else
+        emit dataChanged(index, index, {role});
+    return true;
+}
+
+void Model::notifyColumn(const QModelIndex& parent, int column, const QList<int>& roles) {
+    const int rows = rowCount(parent);
+    if(rows == 0)
+        return;
+    emit dataChanged(index(0, column, parent), index(rows - 1, column, parent), roles);
+    for(int r{}; r < rows; ++r)
+        notifyColumn(index(r, 0, parent), column, roles);
 }
 
 QVariant Model::headerData(int section, Qt::Orientation orientation, int role) const {
@@ -113,7 +132,7 @@ bool Model::removeRows(int row, int count, const QModelIndex& parent) {
     return true;
 }
 
-ThParam Model::thParam() { return data_.front()->getPar(); }
+ThParam Model::thParam() const { return data_.front()->getPar(); }
 
 Node* Model::getItem(const QModelIndex& index) const {
     if(index.isValid()) {

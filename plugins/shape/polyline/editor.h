@@ -29,6 +29,9 @@ public:
 
     // QAbstractItemModel interface
     int rowCount(const QModelIndex& = {}) const override;
+    // Число строк -- максимум вершин по фигурам, оно меняется вместе с ними:
+    // вид должен перечитать и строки, и заголовки, view->reset() на это не хватает.
+    void refresh() { beginResetModel(), endResetModel(); }
     int columnCount(const QModelIndex& = {}) const override { return 2; }
     QVariant data(const QModelIndex& index, int role) const override;
     QVariant headerData(int section, Qt::Orientation orientation, int role) const override;

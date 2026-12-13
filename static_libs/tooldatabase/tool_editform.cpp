@@ -24,7 +24,7 @@ ToolEditForm::ToolEditForm(QWidget* parent)
     , ui{new Ui::ToolEditForm{}} {
     ui->setupUi(this);
     // clang-format AlignArrayOfStructures: Left
-    update = {
+    updaters_ = {
         {ui->dsbxAngle,             &ToolEditForm::updateDsbxAngle            },
         {ui->dsbxDiameter,          &ToolEditForm::updateDsbxDiameter         },
         {ui->dsbxMDiam,          &ToolEditForm::updateDsbxHoleDiam         },
@@ -40,10 +40,10 @@ ToolEditForm::ToolEditForm(QWidget* parent)
         {ui->dsbxPass,              &ToolEditForm::updateDsbxPassDepth        },
         {ui->dsbxThreadPitch,       &ToolEditForm::updateDsbxPassDepth        },
     };
-    for(auto [dsbx, _]: update)
+    for(auto [dsbx, _]: updaters_)
         connect(dsbx, &QDoubleSpinBox::valueChanged, this, &ToolEditForm::valueChanged);
 
-    get = {
+    getters_ = {
         std::pair{ui->dsbxAngle,        &Tool::angle       },
         std::pair{ui->dsbxMDiam,     &Tool::angle       },
         std::pair{ui->dsbxDepth,        &Tool::passDepth   },
@@ -58,7 +58,7 @@ ToolEditForm::ToolEditForm(QWidget* parent)
         std::pair{ui->dsbxThreadPitch,  &Tool::passDepth   },
     };
 
-    set = {
+    setters_ = {
         std::pair{ui->dsbxAngle,        &Tool::setAngle       },
         std::pair{ui->dsbxMDiam,     &Tool::setAngle       },
         std::pair{ui->dsbxDepth,        &Tool::setPassDepth   },
@@ -99,6 +99,7 @@ ToolEditForm::ToolEditForm(QWidget* parent)
     connect(ui->leName, &QLineEdit::textChanged, this, [this](const QString& arg1) { tool_.setName(arg1); setChanged(); });
     connect(ui->leName, &QLineEdit::textEdited, this, [this](const QString& arg1) { tool_.setName(arg1); setChanged(); ui->chbxAutoName->setChecked(false); });
     connect(ui->teNote, &QTextEdit::textChanged, this, [this] { tool_.setNote(ui->teNote->toPlainText()); setChanged(); });
+    connect(ui->chbxAutoName, &QCheckBox::toggled, this, [this](bool checked) { tool_.setAutoName(checked); updateName(); setChanged(); });
 
     ui->cbxUnits->setVisible(false);
     ui->cbxToolType->addItem(QIcon::fromTheme(u"endmill"_s), TR("ToolEditForm", "End Mill", nullptr), Tool::EndMill);
@@ -164,8 +165,9 @@ void ToolEditForm::setTool(const Tool& tool) {
     for(DoubleSpinBox* dsbx: dsbxList)
         dsbx->setMaximum(std::numeric_limits<double>::max());
 
-    for(auto [dsbx, get]: get)
-        dsbx->setValue((tool.*get)());
+    // Инструмент хранит подачи в мм/мин, поля показывают единицы cbxFeedSpeeds.
+    for(auto [dsbx, getter]: getters_)
+        dsbx->setValue((tool.*getter)() * unitScale(dsbx));
 
     for(DoubleSpinBox* dsbx: dsbxList)
         dsbx->setProperty("lastVal", qFuzzyIsNull(dsbx->value()) ? QVariant{} : QVariant{dsbx->value()});
@@ -306,7 +308,7 @@ void ToolEditForm::setupToolWidgets(int) {
 
 void ToolEditForm::valueChanged(double val) {
     if(auto dsbx = qobject_cast<QDoubleSpinBox*>(sender()); dsbx)
-        (this->*update[dsbx])(val);
+        (this->*updaters_[dsbx])(val);
     updateWarn(); // WARNING возможны 'непрорезы'
     updateName();
     setChanged();
@@ -322,31 +324,38 @@ void ToolEditForm::updateWarn() {
 void ToolEditForm::on_pbApply_clicked() {
     bool fl{};
 
-    for(auto [dsbx, set]: set)
+    for(auto [dsbx, setter]: setters_)
         if(dsbx->isVisible() && qFuzzyIsNull(dsbx->value()))
             dsbx->flicker(), fl = true;
 
     if(fl)
         return;
 
-    for(auto [dsbx, set]: set)
-        if(dsbx->isVisible())
-            (tool_.*set)(dsbx->value());
+    syncTool();
 
     if(item_ && tool_.isValid()) {
         item_->setName(tool_.name());
         item_->setNote(tool_.note());
         item_->tool() = tool_;
-        tool_.setAutoName(ui->chbxAutoName->isChecked());
         emit itemChanged(item_);
         setChanged(false);
     }
 }
 
+void ToolEditForm::syncTool() {
+    for(auto [dsbx, setter]: setters_)
+        if(dsbx->isVisible())
+            (tool_.*setter)(dsbx->value() / unitScale(dsbx));
+    tool_.setAutoName(ui->chbxAutoName->isChecked());
+}
+
+double ToolEditForm::unitScale(const QDoubleSpinBox* dsbx) const {
+    return dsbx == ui->dsbxFeedRate || dsbx == ui->dsbxPlungeRate ? feed : 1.0;
+}
+
 void ToolEditForm::setDialog() {
-    dialog_ = false;
     ui->pbApply->setVisible(false);
-    ui->cbxToolType->setEnabled(dialog_);
+    ui->cbxToolType->setEnabled(false);
     setVisibleToolWidgets(true);
 }
 

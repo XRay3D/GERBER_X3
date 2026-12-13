@@ -12,18 +12,14 @@
 #include <QDoubleSpinBox>
 #include <optional>
 
-class QJSEngine;
-
 using namespace Qt::Literals;
 
 class DoubleSpinBox : public QDoubleSpinBox {
     // Q_OBJECT
     void red();
     void normal();
-    // mutable QString str;
-    mutable std::optional<double> value_;
-    friend struct Validator;
-    QJSEngine* const jsEngine;
+    mutable std::optional<double> value_; // результат последнего validate()
+    std::optional<double> savedStep_;     // шаг формы на время точного режима (Shift/Ctrl)
     void updateToolTip();
 
 public:

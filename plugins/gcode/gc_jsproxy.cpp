@@ -92,7 +92,13 @@ QJSValue GcFileProxy::propertiesValue(QJSEngine& engine) {
         qWarning() << "GCode JS: project header:" << simdjson::error_message(err);
         return engine.newObject();
     }
-    QVariantMap map = QJsonDocument::fromJson(QByteArray{view.data(), static_cast<qsizetype>(view.size())}).object().toVariantMap();
+    QJsonParseError parseError;
+    const auto doc = QJsonDocument::fromJson(QByteArray{view.data(), static_cast<qsizetype>(view.size())}, &parseError);
+    if(parseError.error != QJsonParseError::NoError) {
+        qWarning() << "GCode JS: project header:" << parseError.errorString();
+        return engine.newObject();
+    }
+    QVariantMap map = doc.object().toVariantMap();
     for(const QString& key: {u"home"_s, u"zero"_s})
         if(map.contains(key)) map[key] = asPoint(map[key]);
     for(const QString& key: {u"workRect"_s, u"viewRect"_s})
@@ -142,7 +148,7 @@ QJSValue GcFileProxy::getToolPaths(double ox, double oy) {
     return outerArr;
 }
 
-QJSValue GcFileProxy::getDepths() {
+QJSValue GcFileProxy::getDepths() const {
     auto depths = file_->getDepths();
     QJSValue arr = engine_->newArray(static_cast<uint>(depths.size()));
     for(uint i{}; i < depths.size(); ++i)
@@ -162,11 +168,11 @@ void GcFileProxy::addLine(const QString& line) {
     file_->lines_.emplace_back(line);
 }
 
-QString GcFileProxy::comment(const QString& text) { return File::comment(text); }
-QString GcFileProxy::spindleOn() { return App::gcSettings().post().spindleOn(file_->postContext()); }
-QString GcFileProxy::spindleOff() { return App::gcSettings().post().spindleOff(file_->postContext()); }
-QString GcFileProxy::laserOn(bool dynamic) { return App::gcSettings().post().laserOn(file_->postContext(), dynamic); }
-QString GcFileProxy::laserOff() { return App::gcSettings().post().laserOff(file_->postContext()); }
+QString GcFileProxy::comment(const QString& text) const { return File::comment(text); }
+QString GcFileProxy::spindleOn() const { return App::gcSettings().post().spindleOn(file_->postContext()); }
+QString GcFileProxy::spindleOff() const { return App::gcSettings().post().spindleOff(file_->postContext()); }
+QString GcFileProxy::laserOn(bool dynamic) const { return App::gcSettings().post().laserOn(file_->postContext(), dynamic); }
+QString GcFileProxy::laserOff() const { return App::gcSettings().post().laserOff(file_->postContext()); }
 
 QJSValue GcFileProxy::savePathLines(int pi, int ci, bool rev, double perimeter, double depth) {
     if(pi < 0 || pi >= static_cast<int>(cachedPathss_.size())) return {};

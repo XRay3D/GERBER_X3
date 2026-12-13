@@ -29,7 +29,6 @@ public:
     Geo::Polylines curves(int alternate = {}) const override;
 
 private:
-    AbstractFile* gcFile_;
     QPainterPath arrows_;
 
 protected:

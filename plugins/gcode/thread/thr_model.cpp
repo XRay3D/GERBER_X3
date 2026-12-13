@@ -21,9 +21,8 @@
 namespace Threading {
 
 Model::Model(size_t rowCount, QObject* parent)
-    : QAbstractTableModel{parent} {
-    data_.resize(rowCount);
-}
+    : QAbstractTableModel{parent}
+    , data_(rowCount) { }
 
 void Model::setToolId(int row, Tool::ID id) {
     if(data_[row].toolId != id)
@@ -54,14 +53,8 @@ void Model::setCreate(int row, bool create) {
         item->setFlag(QGraphicsItem::ItemIsSelectable, create);
         item->changeColor();
     }
-    emit dataChanged(createIndex(row, 0), createIndex(row, 1));
+    emit dataChanged(createIndex(row, 0), createIndex(row, ColumnCount - 1));
     emit headerDataChanged(Qt::Vertical, row, row);
-}
-
-void Model::setCreate(bool create) {
-    for(int row{}; row < rowCount(); ++row)
-        data_[row].useForCalc = create && data_[row].toolId != Tool::ID::Null;
-    emit dataChanged(createIndex(0, 0), createIndex(rowCount() - 1, 1));
 }
 
 void Model::setCorrection(int row, double value) {
@@ -86,15 +79,9 @@ QVariant Model::data(const QModelIndex& index, int role) const {
         case Qt::DisplayRole:
             return data_[row].name.back();
         case Qt::DecorationRole: {
-            if(data_[index.row()].toolId > Tool::ID::Null) {
+            if(data_[row].toolId > Tool::ID::Null)
                 return data_[row].icon;
-            } else {
-                QImage image(data_[row].icon.pixmap(24, 24).toImage());
-                for(int x{}; x < 24; ++x)
-                    for(int y{}; y < 24; ++y)
-                        image.setPixelColor(x, y, QColor(100, 100, 100, image.pixelColor(x, y).alpha()));
-                return QIcon(QPixmap::fromImage(image));
-            }
+            return data_[row].tinted(2, QColor(100, 100, 100)); // без инструмента
         }
         case Qt::UserRole: return row;
         default          : break;
@@ -184,6 +171,21 @@ Qt::ItemFlags Model::flags(const QModelIndex& index) const {
 }
 
 Row::~Row() { qDeleteAll(items); }
+
+QIcon Row::tinted(int state, QColor color) const {
+    QIcon& cached = tinted_.at(state);
+    if(cached.isNull()) {
+        QImage image(icon.pixmap(24, 24).toImage());
+        for(int x{}; x < image.width(); ++x)
+            for(int y{}; y < image.height(); ++y) {
+                color.setAlpha(image.pixelColor(x, y).alpha());
+                image.setPixelColor(x, y, color);
+            }
+        cached = QIcon(QPixmap::fromImage(image));
+    }
+    return cached;
+}
+
 
 } // namespace Threading
 

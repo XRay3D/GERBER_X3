@@ -23,7 +23,7 @@ class ColorSelector;
 class SettingsDialog : public QDialog {
     Q_OBJECT
 
-    int langIndex;
+    int langIndex{-1};
     MySettings settings;
     std::vector<AbstractFileSettings*> tabs;
     QPushButton* button;
@@ -37,8 +37,8 @@ public:
     void saveSettingsDialog();
     /////////////////////
     static void translator(QApplication* app, const QString& path);
-    enum {
-        Ui,
+    enum { // индексы вкладок
+        Gui,
         Utils,
         GCode,
         Gerber,
@@ -47,9 +47,6 @@ public:
 public slots:
     void reject() override;
     void accept() override;
-
-    // QObject interface
-    bool eventFilter(QObject* watched, QEvent* event) override;
 
     // QWidget interface
 protected:

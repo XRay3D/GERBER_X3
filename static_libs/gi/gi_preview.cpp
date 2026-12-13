@@ -40,7 +40,7 @@ AbstractPreview::AbstractPreview()
     // всегда красное вместо серого.
     setFlag(ItemIsSelectable, false);
     setOpacity(0);
-    setZValue(std::numeric_limits<double>::max() - 10);
+    setZValue(Z::Preview);
     App::grView().addItem(this);
 }
 
@@ -59,12 +59,17 @@ void AbstractPreview::paint(QPainter* painter, const QStyleOptionGraphicsItem* o
         else {
             // Tool::path() строит целый QPainterPath -- раньше это делалось на
             // каждый кадр каждого превью (одно превью на отверстие).
-            if(toolPathCacheId_ != id || toolPathCachePos_ != pos()) {
-                toolPathCacheId_ = id;
-                toolPathCachePos_ = pos();
-                toolPathCache_ = App::toolHolder().tool(id).path(pos());
+            // Ключ -- хэш самого инструмента, а не id: после правки диаметра
+            // в базе id прежний, и кеш рисовал старый контур.
+            const auto& tools = App::toolHolder().tools();
+            if(const auto it = tools.find(id); it != tools.end()) {
+                if(const size_t h = it->second.hash(); toolPathCacheHash_ != h || toolPathCachePos_ != pos()) {
+                    toolPathCacheHash_ = h;
+                    toolPathCachePos_ = pos();
+                    toolPathCache_ = it->second.path(pos());
+                }
+                painter->drawPath(toolPathCache_);
             }
-            painter->drawPath(toolPathCache_);
         }
     }
 }
@@ -122,7 +127,7 @@ QVariant AbstractPreview::itemChange(QGraphicsItem::GraphicsItemChange change, c
         value.toInt() ? colorState |= CS::Used
                       : colorState &= ~CS::Used;
         changeColor();
-    } else if(change == ItemVisibleChange) {
+    } else if(change == ItemVisibleChange && value.toBool()) { // проявление -- только при показе
         auto animation = new QPropertyAnimation{this, "opacity"_ba};
         animation->setEasingCurve(QEasingCurve(QEasingCurve::Linear));
         animation->setDuration(100);

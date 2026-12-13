@@ -22,11 +22,10 @@
 #include <QHeaderView>
 #include <QJsonObject>
 #include <QTreeWidget>
-// #include "a_pch.h"
 
 DialogAboutPlugins::DialogAboutPlugins(QWidget* parent): QDialog{parent} {
     setupUi();
-    retranslateUi();
+    retranslateUi(); // задаёт и число колонок -- нужно до настройки заголовка ниже
 
     treeWidget->header()->setSectionResizeMode(QHeaderView::ResizeToContents);
     treeWidget->header()->setSectionResizeMode(2, QHeaderView::Stretch);
@@ -96,15 +95,10 @@ void DialogAboutPlugins::setupUi() {
     buttonBox->setObjectName(u"buttonBox"_s);
     buttonBox->setOrientation(Qt::Horizontal);
     buttonBox->setStandardButtons(QDialogButtonBox::NoButton);
-    // pbInfo = buttonBox->addButton(u"Info"_s, QDialogButtonBox::HelpRole);
-    pbClose = buttonBox->addButton(u"Close"_s, QDialogButtonBox::AcceptRole);
+    pbClose = buttonBox->addButton(QDialogButtonBox::Close);
     verticalLayout->addWidget(buttonBox);
 
-    retranslateUi();
-    QObject::connect(buttonBox, SIGNAL(accepted()), this, SLOT(accept()));
-    QObject::connect(buttonBox, SIGNAL(rejected()), this, SLOT(reject()));
-
-    QMetaObject::connectSlotsByName(this);
+    connect(buttonBox, &QDialogButtonBox::rejected, this, &QDialog::reject); // Close -- RejectRole
 }
 
 void DialogAboutPlugins::retranslateUi() {

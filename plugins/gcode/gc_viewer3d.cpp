@@ -507,6 +507,12 @@ void Viewer3d::updateTessellation() {
     buildHighlightVertices();
 }
 
+void Viewer3d::appendLine(std::vector<Vertex>& out, QVector3D a, QVector3D b, const QColor& c) {
+    const float r = float(c.redF()), g = float(c.greenF()), bl = float(c.blueF()), al = float(c.alphaF());
+    out.emplace_back(Vertex{a.x(), a.y(), a.z(), r, g, bl, al});
+    out.emplace_back(Vertex{b.x(), b.y(), b.z(), r, g, bl, al});
+}
+
 float Viewer3d::worldPerPixel() const {
     return 2.f * distance_ * std::tan(qDegreesToRadians(fov_ * 0.5f)) / std::max(1, height());
 }
@@ -624,11 +630,7 @@ void Viewer3d::buildPathVertices() {
     const QColor rapidColor = App::settings().guiColor(GuiColors::G0);
     auto colorOf = [&](bool rapid) -> const QColor& { return rapid ? rapidColor : cutColor; };
 
-    auto addLine = [](std::vector<Vertex>& out, QVector3D a, QVector3D b, const QColor& c) {
-        const float r = float(c.redF()), g = float(c.greenF()), bl = float(c.blueF()), al = float(c.alphaF());
-        out.emplace_back(Vertex{a.x(), a.y(), a.z(), r, g, bl, al});
-        out.emplace_back(Vertex{b.x(), b.y(), b.z(), r, g, bl, al});
-    };
+    const auto addLine = &Viewer3d::appendLine;
 
     pathVertices_.clear();
     arcVertices_.clear();
@@ -663,11 +665,7 @@ void Viewer3d::addArcPatch(std::vector<ArcVertex>& out, const PathMove& move, co
 void Viewer3d::buildAuxVertices() {
     auxVertices_.clear();
 
-    auto addLine = [this](QVector3D a, QVector3D b, const QColor& c) {
-        const float r = float(c.redF()), g = float(c.greenF()), bl = float(c.blueF()), al = float(c.alphaF());
-        auxVertices_.emplace_back(Vertex{a.x(), a.y(), a.z(), r, g, bl, al});
-        auxVertices_.emplace_back(Vertex{b.x(), b.y(), b.z(), r, g, bl, al});
-    };
+    auto addLine = [this](QVector3D a, QVector3D b, const QColor& c) { appendLine(auxVertices_, a, b, c); };
 
     // Сетка в плоскости XY. Шаг подбирается так, чтобы линий было немного:
     // каждая десятая — Grid10, каждая пятая — Grid05, остальные — Grid01.
@@ -735,11 +733,7 @@ void Viewer3d::buildGizmoVertices() {
     const float rad = len * 0.05f;  // радиус наконечника
     const float size = len * 0.22f; // размер буквы
 
-    auto addLine = [this](QVector3D a, QVector3D b, const QColor& c) {
-        const float r = float(c.redF()), g = float(c.greenF()), bl = float(c.blueF()), al = float(c.alphaF());
-        gizmoVertices_.emplace_back(Vertex{a.x(), a.y(), a.z(), r, g, bl, al});
-        gizmoVertices_.emplace_back(Vertex{b.x(), b.y(), b.z(), r, g, bl, al});
-    };
+    auto addLine = [this](QVector3D a, QVector3D b, const QColor& c) { appendLine(gizmoVertices_, a, b, c); };
 
     for(int i{}; i < 3; ++i) {
         QVector3D axis, p, q;
@@ -781,11 +775,7 @@ void Viewer3d::buildHighlightVertices() {
     // иначе выделение не читается поверх траектории.
     QColor c = App::settings().guiColor(GuiColors::Pin);
     c.setAlpha(std::max(c.alpha(), 200));
-    auto addLine = [this](QVector3D a, QVector3D b, const QColor& c) {
-        const float r = float(c.redF()), g = float(c.greenF()), bl = float(c.blueF()), al = float(c.alphaF());
-        hlVertices_.emplace_back(Vertex{a.x(), a.y(), a.z(), r, g, bl, al});
-        hlVertices_.emplace_back(Vertex{b.x(), b.y(), b.z(), r, g, bl, al});
-    };
+    auto addLine = [this](QVector3D a, QVector3D b, const QColor& c) { appendLine(hlVertices_, a, b, c); };
 
     for(auto it = beg; it != end; ++it) {
         if(!it->isArc())
@@ -1051,12 +1041,11 @@ void Viewer3d::mouseMoveEvent(QMouseEvent* event) {
         update();
     } else if(event->buttons() & (Qt::RightButton | Qt::MiddleButton)) { // панорамирование
         viewTouched_ = true;
-        const float worldPerPixel = 2.f * distance_
-            * std::tan(qDegreesToRadians(fov_ * 0.5f)) / std::max(1, height());
+        const float wpp = worldPerPixel();
         const QVector3D dir = cameraDir();
         const QVector3D right = QVector3D::crossProduct({0.f, 0.f, 1.f}, dir).normalized();
         const QVector3D up = QVector3D::crossProduct(dir, right).normalized();
-        center_ += (up * delta.y() - right * delta.x()) * worldPerPixel;
+        center_ += (up * delta.y() - right * delta.x()) * wpp;
         update();
     }
     event->accept();

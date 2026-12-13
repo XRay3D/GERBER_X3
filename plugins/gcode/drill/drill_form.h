@@ -13,6 +13,7 @@
 #include "drill_file.h"
 #include "gc_form.h"
 #include "gc_plugin.h"
+#include <deque>
 
 namespace Ui {
 class DrillForm;
@@ -67,6 +68,7 @@ private:
     void on_selectionChanged(const QItemSelection& selected, const QItemSelection& deselected);
     void on_customContextMenuRequested(const QPoint& pos);
     void customContextMenuRequested(const QPoint& pos);
+    void chooseToolForSelected();
 
     void pickUpTool();
     void updateState();
@@ -91,6 +93,14 @@ protected:
     // Строки текущего прогона: их нечем передать через Creator, поэтому лежат
     // здесь между emit createToolpath и приходом файла.
     std::vector<RowRef> pendingRows_;
+    // Очередь прогонов Profile/Pocket: по одному на инструмент.
+    struct Job {
+        GCType type;
+        GCode::Params gcp;
+        std::vector<RowRef> rows;
+    };
+    std::deque<Job> jobs_;
+    void startNextJob();
     // QWidget interface
     void showEvent(QShowEvent* event) override {
         updateFiles();

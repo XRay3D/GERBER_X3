@@ -76,6 +76,8 @@ public:
     std::vector<QString> gCodeText() const { return lines_; }
     const Tool& tool() const { return gcp.tool(); }
     const Params& params() const { return gcp; }
+    // Есть из чего строить текст УП (инструмент с ненулевым диаметром).
+    bool canGenerate() const { return !gcp.tools.empty() && gcp.tools.front().diameter() > 0.0; }
 
     const QString& programName() const { return programName_; }
     void setProgramName(const QString& name) { programName_ = name; }
@@ -128,7 +130,6 @@ protected:
     std::vector<Geo::Polylines> mirrorAndOffsetCurves(const QPointF& offset);
     Geo::Polylines mirrorAndOffsetCurves(const QPointF& offset, Geo::Polylines paths_);
 
-    [[= Serial::skip]] std::vector<QSharedPointer<QColor>> debugColor;
 
     enum {
         AlwaysG,

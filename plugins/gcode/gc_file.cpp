@@ -32,6 +32,8 @@
 #include <QJSEngine>
 #include <QJsonObject>
 #include <QRegularExpression>
+#include <QSaveFile>
+#include <QThread>
 #include <algorithm>
 
 #undef emit
@@ -58,7 +60,9 @@ QString File::getLastDir() {
             lastDir = QFileInfo(App::project().name()).absolutePath();
         settings.setValue(u"LastGCodeDir"_s, lastDir);
     }
-    return lastDir += u'/';
+    // Копия со слешем: lastDir хранится без него, иначе слеши копились бы с
+    // каждым вызовом, а сравнение в setLastDir всегда давало бы «изменилось».
+    return lastDir + u'/';
 }
 
 // Текст ошибки: и в журнал, и в саму УП (regenerate пишет его комментарием).
@@ -204,7 +208,8 @@ void File::regenerate(unsigned sections) {
     if(sections & Footer) writeFooter();
 
     std::erase_if(lines_, std::bind(&QString::isEmpty, _1)); // remove epty lines
-    if(sections == All)
+    // QClipboard -- объект GUI-потока.
+    if(sections == All && QThread::isMainThread())
         qApp->clipboard()->setText(lines_
             | v::filter([post = &App::gcSettings().post()](QString& str) { return !post->isComment(str); })
             | v::join_with(u'\n')
@@ -216,16 +221,25 @@ bool File::save(const QString& name) {
 
     regenerate();
 
-    setLastDir(name);
-    name_ = name;
-    QFile file{name_};
-    if(file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+    // QSaveFile: при сбое записи прежний файл на диске цел, а имя и каталог
+    // в проекте меняются только после успешной записи.
+    QSaveFile file{name};
+    if(!file.open(QIODevice::WriteOnly | QIODevice::Text))
+        return false;
+    {
         QTextStream out{&file};
         out.setEncoding(QStringConverter::Utf8);
         out << renderText(lines_);
-    } else
+        out.flush();
+        if(out.status() != QTextStream::Ok) {
+            file.cancelWriting();
+            return false;
+        }
+    }
+    if(!file.commit())
         return false;
-    file.close();
+    setLastDir(name);
+    name_ = name;
     return true;
 }
 
@@ -253,8 +267,9 @@ void File::parseFormat(const QString& format, bool (&flags)[Size]) {
     for(size_t i{}; i < CMD_LIST.size(); ++i) {
         const int index = format.indexOf(CMD_LIST[i], 0, Qt::CaseInsensitive);
         if(index != -1) {
-            flags[i + AlwaysG] = format[index + 1] == u'+';
-            if((index + 2) < format.size())
+            if(index + 1 < format.size())
+                flags[i + AlwaysG] = format[index + 1] == u'+';
+            if(index + 2 < format.size())
                 flags[i + SpaceG] = format[index + 2] == u' ';
         }
     }
@@ -389,7 +404,8 @@ Geo::Polylines File::mirrorAndOffsetCurves(const QPointF& offset, Geo::Polylines
 std::vector<double> File::getDepths() {
     auto& tool = gcp.tool();
     const auto gDepth{gcp.getDepth()};
-    if(gDepth < tool.passDepth() || qFuzzyCompare(gDepth, tool.passDepth()))
+    // passDepth <= 0 -- проход один (иначе ceil(gDepth / 0) -> int(inf), UB).
+    if(tool.passDepth() <= 0.0 || gDepth < tool.passDepth() || qFuzzyCompare(gDepth, tool.passDepth()))
         return {-gDepth - tool.getDepth()};
 
     const int count = static_cast<int>(ceil(gDepth / tool.passDepth()));
@@ -397,7 +413,8 @@ std::vector<double> File::getDepths() {
     std::vector<double> depths(count);
     for(int i{}; i < count; ++i)
         depths[i] = (i + 1) * -depth;
-    depths.back() = -gDepth - tool.depth();
+    // Последний проход -- как и единственный: с поправкой на кончик сверла.
+    depths.back() = -gDepth - tool.getDepth();
     return depths;
 }
 
@@ -693,10 +710,7 @@ void File::createGiPocket() {
         itemGroup()->push_back(item);
     }
 
-    for(size_t i{}; const Geo::Polylines& paths: gcp.toolPathss) {
-        int k = static_cast<int>((gcp.toolPathss.size() > 1) ? (300.0 / (gcp.toolPathss.size() - 1)) * i : 0);
-        debugColor.emplace_back(QSharedPointer<QColor>(new QColor{QColor::fromHsv(k, 255, 255, 255)}));
-
+    for(const Geo::Polylines& paths: gcp.toolPathss) {
         for(const Geo::Polyline& path: paths) {
             item = new Gi::GcPath{{path}, this};
             item->setPenColorPtr(&App::settings().guiColor(GuiColors::ToolPath));
@@ -776,18 +790,18 @@ void File::createGiRaster() {
             itemGroup()->push_back(item);
         }
     }
-    size_t i{};
-
-    // for (int i {}; auto& path : v::join(gcp.toolPathss)) { }
-
+    // Холостые переходы: между путями одного набора и от конца набора к
+    // началу следующего. Пустые наборы/пути пропускаем -- им нечего соединять.
+    const Geo::Polyline* prevPath{};
     for(const Geo::Polylines& paths: gcp.toolPathss) {
         item = new Gi::GcPath{paths, this};
         item->setPenColorPtr(&App::settings().guiColor(GuiColors::ToolPath));
         itemGroup()->push_back(item);
-        for(size_t j{}; j < paths.size() - 1; ++j)
-            g0path_.push_back(travel(paths[j].back(), paths[j + 1].front()));
-        if(i < gcp.toolPathss.size() - 1)
-            g0path_.push_back(travel(gcp.toolPathss[i].back().back(), gcp.toolPathss[++i].front().front()));
+        for(const Geo::Polyline& path: paths) {
+            if(path.empty()) continue;
+            if(prevPath) g0path_.push_back(travel(prevPath->back(), path.front()));
+            prevPath = &path;
+        }
     }
 
     item = new Gi::GcPath{g0path_};

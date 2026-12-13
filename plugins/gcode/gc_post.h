@@ -11,6 +11,7 @@
 #pragma once
 
 #include <QDateTime>
+#include <QElapsedTimer>
 #include <QJSEngine>
 #include <QJSValue>
 #include <QString>
@@ -109,6 +110,7 @@ private:
     QJSValue post_;
     QString id_, path_;
     QDateTime mtime_;
+    QElapsedTimer statTimer_; // post() зовут на каждую строку УП: stat() файла не чаще раза в секунду
 
     QString name_, description_, extension_;
     bool parenComments_{};

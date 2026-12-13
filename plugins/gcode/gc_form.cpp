@@ -258,8 +258,8 @@ Form::Form(Plugin* plugin, Creator* tpc)
 
 Form::~Form() {
     // Поток может спать в isContinueCalc, ожидая ответа по найденным ошибкам:
-    // не ответив, его не дождаться.
-    if(errWidget->isVisible()) errBreak();
+    // его ожидание смотрит и на стоп-токен, так что request_stop в
+    // stopWorker будит его без ответа.
     stopWorker();
     delete creator_;
     qDebug(__FUNCTION__);
@@ -276,8 +276,9 @@ void Form::startCompute(Params* newGcp) {
 
     startProgress();
 
-    worker = std::jthread{[this, gcp = std::move(*newGcp)](std::stop_token token) mutable {
-        creator_->createGc(std::move(gcp), std::move(token));
+    const quint64 run = ++runId_;
+    worker = std::jthread{[this, run, gcp = std::move(*newGcp)](std::stop_token token) mutable {
+        creator_->createGc(std::move(gcp), std::move(token), run);
     }};
 }
 
@@ -297,7 +298,13 @@ void Form::setCreator(Creator* newCreator) {
         // рабочего потока, и Qt доставит их сюда очередью -- как раз потому,
         // что живёт эта форма здесь.
         connect(creator_, &Creator::errorOccurred, this, &Form::errorHandler);
-        connect(creator_, &Creator::fileReady, this, &Form::fileHandler);
+        connect(creator_, &Creator::fileReady, this, [this](File* file, quint64 run) {
+            if(run != runId_) { // отменённый или прошлый прогон -- не наш
+                delete file;
+                return;
+            }
+            fileHandler(file);
+        });
     } else if(creator_ && !newCreator) {
         creator_ = nullptr;
     }
@@ -306,14 +313,8 @@ void Form::setCreator(Creator* newCreator) {
 void Form::fileHandler(File* file) {
     qDebug() << __FUNCTION__ << file;
 
-    // Прогон отменён: расчёт узнаёт об этом на ближайшей своей точке отмены и
-    // до тех пор шлёт файлы как ни в чём не бывало. Они уже не наши -- ни в
-    // проект, ни в дерево им не надо, а удалить их, кроме нас, некому.
-    if(canceled_) {
-        delete file;
-        return;
-    }
-
+    // Файлы отменённых прогонов сюда не доходят: их отсеивает связка с
+    // Creator::fileReady по номеру прогона (см. setCreator).
     if(--fileCount == 0)
         stopProgress();
 
@@ -325,6 +326,11 @@ void Form::fileHandler(File* file) {
             QMessageBox::information(this, tr("Warning"), message);
         return;
     }
+
+    // Текст УП строится здесь, в GUI-потоке: Creator создаёт файл в рабочем,
+    // а генерации нужны QJSEngine поста и буфер обмена.
+    if(file->canGenerate())
+        file->regenerate();
 
     file->setProgramName(fileName_);
     file->setVisibility(visibility_);
@@ -662,12 +668,14 @@ void Form::addUsedGi(Gi::Item* gi) {
 void Form::cancel() {
     if(creator_ == nullptr) return;
 
-    canceled_ = true;
+    ++runId_; // всё, что пришлёт этот прогон, уже не наше
     // Счёт этого прогона больше никого не интересует, и файлов от него не
     // ждут: следующий запуск назначит своё число сам.
     fileCount = 0;
-    worker.request_stop();    // Geo свернёт счёт на ближайшей единице работы
-    creator_->continueCalc(); // если поток спит на ошибках -- разбудить
+    worker.request_stop(); // Geo свернёт счёт; ожидание ответа по ошибкам проснётся само
+    // Флаг проверки держит прогресс от закрытия, пока идёт checkMilling. Для
+    // отмены он не преграда: иначе кнопка так и осталась бы «Cancel».
+    creator_->checkMillingFl = false;
     stopProgress();
 }
 
@@ -728,7 +736,6 @@ void Form::startProgress() {
     if(creator_ == nullptr)
         return;
     qDebug(__FUNCTION__);
-    canceled_ = false;
     if(!fileCount)
         fileCount = 1;
     creator_->setMsg(fileName_);

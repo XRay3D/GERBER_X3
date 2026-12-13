@@ -106,6 +106,9 @@ AbstractShape::AbstractShape(Plugin* plugin)
 
 AbstractShape::~AbstractShape() {
     if(App::projectPtr()) App::project().deleteShape(id_);
+    // Удалили посреди рисования (Undo, закрытие проекта) -- плагин не должен
+    // держать её как «рисуемую».
+    if(plugin->item == this) plugin->item = nullptr;
     plugin->editor()->remove(this);
 }
 
@@ -322,16 +325,7 @@ void AbstractShape::menu(QMenu& menu, FileTree::View* /*tv*/) {
         [this] { App::shapePlugin(type())->requestEditor(); });
 }
 
-double AbstractShape::scale(bool* hasUpdate) const {
-    static double scale_ = 1.0;
-
-    // if(static auto views = scene()->views(); views.empty()) return scale_ = 1.0;
-    /*else*/ if(const auto scale = 1 / App::grView().getScale(); scale != scale_) {
-        scale_ = scale;
-        if(hasUpdate) *hasUpdate = true;
-    }
-    return scale_;
-}
+double AbstractShape::scale() const { return 1 / App::grView().getScale(); }
 
 bool AbstractShape::inHandle(const QPointF& point) {
     curHandle = {};
@@ -343,7 +337,8 @@ bool AbstractShape::inHandle(const QPointF& point) {
 }
 
 void AbstractShape::updateHandleShape() {
-    const auto hs = HandleSize * 0.5 * scale();
+    handleScale_ = scale();
+    const auto hs = HandleSize * 0.5 * handleScale_;
     // QRectF rect{-hs, -hs, hs * 2, hs * 2};
     pPathHandle.clear();
     auto addEllipse
@@ -364,7 +359,8 @@ void AbstractShape::mousePressEvent(QGraphicsSceneMouseEvent* event) {
     // QPointF pos = snappedPos(event);
     QGraphicsItem::mousePressEvent(event);
     if(!isEditable()) return;
-    if(bool fl{}; scale(&fl) && fl) AbstractShape::redraw();
+    // Ручки строились под прежний зум -- перестроить, иначе попадание мимо.
+    if(scale() != handleScale_) AbstractShape::redraw();
     moveFlag = (!inHandle(event->pos())) ? +1 : -1; // +1 групповое перемещение
 }
 

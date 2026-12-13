@@ -33,6 +33,7 @@
 // #include <QPdfWriter>
 #include <QPrintPreviewDialog>
 #include <QPrinter>
+#include <QSaveFile>
 // #include <QtWidgets>
 
 // static auto PointConverter = QMetaType::registerConverter(&Point::toString); NOTE
@@ -52,8 +53,7 @@ MainWindow::MainWindow(QWidget* parent)
     , recentFiles{this, u"recentFiles"_s}
     , recentProjects{this, u"recentProjects"_s}
     , project_{new Project{this}}
-    , actionGroup{this}
-    , reloadQuestion{this} {
+    , actionGroup{this} {
     App::setMainWindow(this);
     App::setUndoStack(&undoStack_);
     setIconSize({24, 24});
@@ -114,11 +114,12 @@ MainWindow::MainWindow(QWidget* parent)
 }
 
 MainWindow::~MainWindow() {
+    // Форма в доке принадлежит плагину: без closeEvent (выход из CLI-сценария)
+    // док удалил бы её вместе с собой, а плагин -- ещё раз.
+    if(dockWidget_) swapDockWidget(dockPlaceholder_);
     parserThread.quit();
     parserThread.wait();
-    // App::project().close();
     App::setMainWindow(nullptr);
-    qDebug(__FUNCTION__);
 }
 
 void MainWindow::init() {
@@ -151,9 +152,6 @@ void MainWindow::init() {
 
     setCurrentFile(QString());
     loadSettings();
-    menuBar()->installEventFilter(this);
-
-    toolpathActions[G_CODE_PROPERTIES]->triggered();
 }
 
 QMenu* MainWindow::createPopupMenu() {
@@ -224,6 +222,7 @@ void MainWindow::loadFile(const QString& fileName) {
                 // шлёт не всякий плагин.
                 loadingBy_[fileName] = ptr;
                 loadProgress()->addTask(fileName);
+                ptr->beginTask(fileName);
                 emit parseFile(fileName, int(type));
                 return;
             }
@@ -417,6 +416,11 @@ void MainWindow::renderPdf() {
     pdfWriter.setResolution(4800);
 
     QPainter painter{&pdfWriter};
+    if(!painter.isActive()) { // файл не открылся на запись
+        App::setDrawPdf(false);
+        QMessageBox::warning(this, tr("Warning"), tr("Cannot write file %1.").arg(QDir::toNativeSeparators(curFile)));
+        return;
+    }
     painter.setTransform(QTransform().scale(1.0, -1.0));
     painter.translate(0, -(pdfWriter.resolution() / 25.4) * size.height());
     ui.grView->scene()->render(&painter,
@@ -494,6 +498,9 @@ void MainWindow::createActions() {
     // dockWidget_->setFeatures(QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable);
     dockWidget_->setObjectName(u"dwCreatePath"_s);
     dockWidget_->installEventFilter(this);
+    // Пустышка на время, пока в доке нет формы: одна на всё время жизни окна.
+    dockPlaceholder_ = new QWidget{dockWidget_};
+    dockWidget_->setWidget(dockPlaceholder_);
     addDockWidget(Qt::RightDockWidgetArea, dockWidget_);
 
     QFont font;
@@ -912,10 +919,22 @@ void MainWindow::saveGCodeFile(int32_t id) {
     if(name.isEmpty())
         return;
 
-    file->save(name);
+    if(!file->save(name))
+        QMessageBox::warning(this, tr("Warning"), tr("Cannot write file %1.").arg(QDir::toNativeSeparators(name)));
 }
 
 void MainWindow::saveGCodeFiles() { }
+
+namespace {
+// Суффикс стороны в имени УП; у файла без стороны (NullSide) -- пусто.
+QString sideSuffix(Side side) {
+    switch(side) {
+    case Top   : return u"_TS"_s;
+    case Bottom: return u"_BS"_s;
+    default    : return {};
+    }
+}
+} // namespace
 
 void MainWindow::saveSelectedGCodeFiles() {
 
@@ -939,7 +958,7 @@ void MainWindow::saveSelectedGCodeFiles() {
             for(GCode::File* file: files) {
                 QString name(GCode::File::getLastDir().append(file->shortName()));
                 if(!name.endsWith(App::gcSettings().fileExtension()))
-                    name += QStringList({u"_TS"_s, u"_BS"_s})[file->side()];
+                    name += sideSuffix(file->side());
 
                 name = QFileDialog::getSaveFileName(nullptr,
                     QObject::tr("Save GCode file"),
@@ -948,13 +967,16 @@ void MainWindow::saveSelectedGCodeFiles() {
 
                 if(name.isEmpty())
                     return;
-                file->save(name);
-                file->itemGroup()->setVisible(false);
+                if(!file->save(name)) {
+                    QMessageBox::warning(this, tr("Warning"), tr("Cannot write file %1.").arg(QDir::toNativeSeparators(name)));
+                    return;
+                }
+                file->itemGroup()->setVisible(false); // сохранённое прячем: на экране остаётся несохранённое
             }
         } else {
             QString name(GCode::File::getLastDir().append(files.first()->tool().nameEnc()));
             if(!name.endsWith(App::gcSettings().fileExtension()))
-                name += QStringList({u"_TS"_s, u"_BS"_s})[files.first()->side()];
+                name += sideSuffix(files.first()->side());
 
             name = QFileDialog::getSaveFileName(nullptr,
                 QObject::tr("Save GCode file"),
@@ -971,20 +993,29 @@ void MainWindow::saveSelectedGCodeFiles() {
             // Шапка -- только у первого файла, концовка -- только у последнего:
             // один станочный файл, а не склейка нескольких.
             for(auto file: files) {
-                file->itemGroup()->setVisible(false);
                 unsigned sections = GCode::File::Body;
                 if(file == files.front()) sections |= GCode::File::Header;
                 if(file == files.back()) sections |= GCode::File::Footer;
                 file->regenerate(sections);
                 sl.append_range(file->gCodeText());
+                file->regenerate(); // вернуть файлу его полный текст для предпросмотра и одиночного сохранения
             }
-            QFile file{name};
-            if(file.open(QIODevice::WriteOnly | QIODevice::Text)) {
-                QTextStream out{&file};
+            QSaveFile out_file{name};
+            bool ok = out_file.open(QIODevice::WriteOnly | QIODevice::Text);
+            if(ok) {
+                QTextStream out{&out_file};
                 out.setEncoding(QStringConverter::Utf8);
                 out << GCode::File::renderText(sl);
+                out.flush();
+                ok = out.status() == QTextStream::Ok && out_file.commit();
             }
-            file.close();
+            if(!ok) {
+                QMessageBox::warning(this, tr("Warning"), tr("Cannot write file %1:\n%2.")
+                        .arg(QDir::toNativeSeparators(name), out_file.errorString()));
+                return;
+            }
+            for(auto file: files)
+                file->itemGroup()->setVisible(false);
         }
     }
 
@@ -1048,7 +1079,7 @@ bool MainWindow::saveFile(const QString& fileName) {
             tr("Warning"),
             tr("Cannot write file %1:\n%2.")
                 .arg(QDir::toNativeSeparators(fileName))
-                .arg(u"file.errorString()"_s));
+                .arg(project_->lastError()));
     }
     QApplication::restoreOverrideCursor();
 
@@ -1072,8 +1103,7 @@ void MainWindow::closeEvent(QCloseEvent* event) {
     saveSettings();
 
     if(App::isDebug() || maybeSave()) {
-        resetToolPathsActions();
-        delete dockWidget_;
+        resetToolPathsActions(); // форму плагина -- из дока; сам док уйдёт вместе с окном
         App::fileModel().closeProject();
         event->accept();
     } else {
@@ -1093,22 +1123,10 @@ void MainWindow::changeEvent(QEvent* event) {
     // В случае получения события изменения языка приложения
     if(event->type() == QEvent::LanguageChange)
         ui.retranslateUi(this); // переведём окно заново
+    QMainWindow::changeEvent(event);
 }
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
-    if(0 && watched == menuBar()) {
-        static QPoint pt;
-        auto mEvent = reinterpret_cast<QMouseEvent*>(event);
-        switch(event->type()) {
-        case QEvent::MouseMove:
-            if(!pt.isNull())
-                setGeometry(geometry().translated(mEvent->pos() - pt));
-            break;
-        case QEvent::MouseButtonPress  : pt = mEvent->pos(); break;
-        case QEvent::MouseButtonRelease: pt = {}; break;
-        default                        :;
-        }
-    }
     if(watched == dockWidget_ && event->type() == QEvent::Close)
         resetToolPathsActions();
     return QMainWindow::eventFilter(watched, event);
@@ -1177,7 +1195,7 @@ void MainWindow::Ui::setupUi(QMainWindow* MainWindow) {
 
 void MainWindow::Ui::retranslateUi(QMainWindow* MainWindow) {
     treeDockWidget->setWindowTitle(QCoreApplication::translate("MainWindow", "Files", nullptr));
-    loggingTextBrowser->setWindowTitle(QCoreApplication::translate("MainWindow", "Logging", nullptr));
+    loggingDockWidget->setWindowTitle(QCoreApplication::translate("MainWindow", "Logging", nullptr));
     (void)MainWindow;
 }
 

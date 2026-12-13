@@ -10,6 +10,8 @@
  *******************************************************************************/
 #pragma once
 
+#include <array>
+
 #include "tool.h"
 #include <QAbstractTableModel>
 #include <QIcon>
@@ -21,25 +23,25 @@ class Preview;
 }
 
 struct Row {
-    // Row(QString&& name = {},
-    // QIcon&& icon = {},
-    // int32_t id = {},
-    // double diameter = {})
-    // : icon{icon}
-    // , name(name)
-    // , diameter(diameter)
-    // , rowId(id)
-    // , toolId(-1) {
-    // }
+    // Превью держат Row& на строку, а деструктор строки удаляет превью:
+    // копия удалила бы их дважды. Строки создаются разом в конструкторе модели.
+    Row() = default;
+    Row(const Row&) = delete;
+    Row& operator=(const Row&) = delete;
     ~Row();
+    // Иконка, тонированная под состояние строки; кэш -- data() зовут на каждую отрисовку.
+    QIcon tinted(int state, QColor color) const;
     /*const*/ QIcon icon;
     /*const*/ QStringList name;
-    /*const*/ double diameter;
+    /*const*/ double diameter{};
     bool useForCalc{};
     Tool::ID toolId{};
     double correction{};
     double holeDiameter{};
     std::vector<Gi::Preview*> items;
+
+private:
+    mutable std::array<QIcon, 3> tinted_;
 };
 
 class Model : public QAbstractTableModel {
@@ -61,7 +63,6 @@ signals:
 
 public:
     explicit Model(size_t rowCount, QObject* parent = nullptr);
-    ~Model() override { qDebug(__FUNCTION__); }
 
     bool useForCalc(int row) const { return data_[row].useForCalc; }
 
@@ -69,7 +70,6 @@ public:
     double correction(int row) const { return data_[row].correction; }
     double holeDiameter(int row) const { return data_[row].holeDiameter; }
 
-    void setCreate(bool create);
     void setCreate(int row, bool create);
     void setToolId(int row, Tool::ID id);
     void setCorrection(int row, double value);

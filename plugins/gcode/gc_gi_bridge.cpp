@@ -16,6 +16,7 @@
 #include "geo/util.h"
 
 #include <QPainter>
+#include <QTimer>
 #include <cmath>
 
 namespace Gi {
@@ -23,7 +24,7 @@ namespace Gi {
 Bridge::Bridge() {
     pPath.addEllipse(QPointF(), lenght / 2, lenght / 2);
     setFlags(QGraphicsItem::ItemIsMovable | QGraphicsItem::ItemSendsGeometryChanges);
-    setZValue(std::numeric_limits<double>::max());
+    setZValue(Gi::Z::Top);
 }
 
 void Bridge::paint(QPainter* painter, const QStyleOptionGraphicsItem* /*option*/, QWidget* /*widget*/) {
@@ -36,11 +37,7 @@ void Bridge::paint(QPainter* painter, const QStyleOptionGraphicsItem* /*option*/
     painter->setBrush(Qt::NoBrush);
     painter->setPen(QPen(Qt::gray, 2 * App::grView().scaleFactor()));
 
-    try {
-        painter->drawPath(cutoff);
-    } catch(...) {
-        // qDebug() << std::current_exception();
-    }
+    painter->drawPath(cutoff);
 }
 
 QVariant Bridge::itemChange(GraphicsItemChange change, const QVariant& value) {
@@ -59,10 +56,10 @@ void Bridge::mousePressEvent(QGraphicsSceneMouseEvent* event) {
 // одним хордам: в bulge-домене дуга -- один сегмент, у полуокружности хорда --
 // диаметр, и мост лип не к дуге, а к диаметру.
 QPointF Bridge::snapedPos(const QPointF& pos) {
-    auto col = scene()->collidingItems(this);
+    auto col = scene() ? scene()->collidingItems(this) : QList<QGraphicsItem*>{};
     if(col.isEmpty()) {
         ok_ = false;
-        update();
+        updatePath();
         return pos;
     }
 
@@ -121,11 +118,12 @@ QPointF Bridge::snapedPos(const QPointF& pos) {
 
     if(ok_)
         angle_ = angle;
-    update();
+    updatePath();
     return retPos;
 }
 
-void Bridge::update() {
+void Bridge::updatePath() {
+    prepareGeometryChange(); // lenght мог смениться -- boundingRect вместе с ним
     pPath = QPainterPath();
     pPath.addEllipse(QPointF(), lenght / 2, lenght / 2);
 
@@ -179,8 +177,11 @@ void Bridge::mouseReleaseEvent(QGraphicsSceneMouseEvent* event) {
         moveBrPtr->setPos(pos());
         moveBrPtr->setVisible(true);
     } else if(!ok_) {
+        // Удалять себя внутри собственного обработчика мыши нельзя: сцена ещё
+        // дорабатывает событие. Снимаем со сцены сейчас, удаляем после.
+        if(moveBrPtr == this) moveBrPtr = nullptr;
         scene()->removeItem(this);
-        delete this;
+        QTimer::singleShot(0, [this] { delete this; });
     }
 }
 

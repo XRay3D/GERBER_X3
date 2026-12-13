@@ -115,14 +115,14 @@ struct Variant : V {
     using V::V;
 
     qsizetype toInt() const {
-        return std::visit([](auto&& val) -> int {
+        return std::visit([](auto&& val) -> qsizetype {
             using T = std::decay_t<decltype(val)>;
             if constexpr(std::is_same_v<T, UsedItems>)
-                return int{};
+                return qsizetype{};
             else
-                return int(val);
+                return qsizetype(val);
         },
-            (V&)*this);
+            static_cast<const V&>(*this));
     }
 
     size_t toUInt() const {
@@ -133,7 +133,7 @@ struct Variant : V {
             else
                 return size_t(val);
         },
-            (V&)*this);
+            static_cast<const V&>(*this));
     }
 
     bool toBool() const {
@@ -144,7 +144,7 @@ struct Variant : V {
             else
                 return bool(val);
         },
-            (V&)*this);
+            static_cast<const V&>(*this));
     }
 
     double toDouble() const {
@@ -155,7 +155,7 @@ struct Variant : V {
             else
                 return double(val);
         },
-            (V&)*this);
+            static_cast<const V&>(*this));
     }
 
     template <class T>
@@ -172,10 +172,7 @@ struct Variant : V {
     operator T() const { return static_cast<T>(toDouble()); }
 
     template <class T>
-    void setValue(const T& val) { *this = val; }
-
-    template <class T>
-    void setValue(T&& val) { *this = val; }
+    void setValue(T&& val) { *this = std::forward<T>(val); }
 
     template <class T>
     decltype(auto) value() const { return std::get<std::decay_t<T>>(*this); }
@@ -237,11 +234,17 @@ public:
         return !openCurves.empty() || !closedCurves.empty();
     }
 
-    const Tool& tool() const { return tools[params.at(MultiToolIndex).toInt()]; }
+    // Индекс приходит и из файла проекта -- за границы не выходим.
+    qsizetype toolIndex() const {
+        const qsizetype last = std::ssize(tools) - 1;
+        return std::clamp<qsizetype>(params.at(MultiToolIndex).toInt(), 0, std::max<qsizetype>(last, 0));
+    }
+    const Tool& tool() const { return tools.at(toolIndex()); }
 
     SideOfMilling side() const { return static_cast<SideOfMilling>(params.at(Side).toInt()); }
     bool convent() const { return params.at(Convent).toBool(); }
-    double getToolDiameter() const { return tools.at(params.at(MultiToolIndex).toInt()).getDiameter(params.at(Depth).toInt()); }
+    // Глубина -- double: у V-фрезы диаметр зависит от неё и на долях мм.
+    double getToolDiameter() const { return tool().getDiameter(getDepth()); }
     double getDepth() const { return params.at(Depth).toDouble(); }
 
     bool leftHand() const { return params.contains(LeftHand) && params.at(LeftHand).toBool(); }
@@ -305,8 +308,8 @@ public:
     QString postId_{u"generic"_s};
     QMap<QString, QString> scriptPaths_; // gcName -> JS script file path
 
-    bool info() { return info_; }
-    bool sameFolder() { return sameFolder_; }
+    bool info() const { return info_; }
+    bool sameFolder() const { return sameFolder_; }
 
     // Пост загружается лениво и перечитывается, если сменился id или файл.
     Post& post();

@@ -118,7 +118,11 @@ public:
         editor_.add(shape);
         return shape;
     }
-    Editor* editor() override { return &editor_; };
+    Editor* editor() override {
+        // Редактор -- поле плагина, строится до setInfo(): имени тогда ещё нет.
+        if(editor_.windowTitle().isEmpty()) editor_.setWindowTitle(name());
+        return &editor_;
+    }
 };
 
 } // namespace ShTxt

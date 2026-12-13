@@ -30,12 +30,12 @@ class Node;
 class AbstractThermPrGi : public QGraphicsObject {
     Q_OBJECT
 
-    Q_PROPERTY(QColor bodyColor READ bodyColor WRITE setBodyColor)
-    Q_PROPERTY(QColor pathColor READ pathColor WRITE setPathColor)
+    Q_PROPERTY(QColor bodyColor READ bodyColor WRITE setBodyColor FINAL)
+    Q_PROPERTY(QColor pathColor READ pathColor WRITE setPathColor FINAL)
 
-    QColor bodyColor() { return bodyColor_; }
+    QColor bodyColor() const { return bodyColor_; }
     void setBodyColor(const QColor& c) { bodyColor_ = c, update(); }
-    QColor pathColor() { return pathColor_; }
+    QColor pathColor() const { return pathColor_; }
     void setPathColor(const QColor& c) { pathColor_ = c, update(); }
     friend class Node;
 
@@ -133,9 +133,10 @@ protected:
 class PreviewItem final : public AbstractThermPrGi {
     const Geo::Polygons& fill_;
     const QPointF pos_;
+    const double& depth_; // глубина формы: от неё диаметр V-фрезы
 
 public:
-    PreviewItem(const Geo::Polygons& fill, const QPointF pos, Tool& tool);
+    PreviewItem(const Geo::Polygons& fill, const QPointF pos, Tool& tool, const double& depth);
     QPointF pos() const override;
     const Geo::Polygons& fill() const override;
     void redraw() override;

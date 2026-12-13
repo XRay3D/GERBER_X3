@@ -52,26 +52,6 @@ const QString colorName[GuiColors::Count]{
     QObject::tr("G0"),
 };
 
-class ModelSettings : public QAbstractListModel {
-    std::vector<QWidget*> data_;
-
-public:
-    ModelSettings(QObject* parent = nullptr)
-        : QAbstractListModel{parent} { }
-
-    virtual ~ModelSettings() { }
-
-    // QAbstractItemModel interface
-    int rowCount(const QModelIndex& /*parent*/) const override { return data_.size(); }
-    int columnCount(const QModelIndex& /*parent*/) const override { return 1; }
-    QVariant data(const QModelIndex& index, int role) const override {
-        if(role == Qt::DisplayRole)
-            return data_[index.row()]->windowTitle();
-        return {};
-    }
-    void addWidget(QWidget* w) { data_.emplace_back(w); }
-};
-
 ////////////////////////////////////////////////////////////////////////////
 /// \brief SettingsDialog::SettingsDialog
 /// \param parent
@@ -112,10 +92,10 @@ SettingsDialog::SettingsDialog(QWidget* parent, int tab)
     for(int i{}; i < ui.cbxLanguage->count(); ++i) {
         if(ui.cbxLanguage->itemData(i).toString() == locale) {
             ui.cbxLanguage->setCurrentIndex(i);
-            langIndex = i;
             break;
         }
     }
+    langIndex = ui.cbxLanguage->currentIndex(); // язык на входе: к нему откатывает Cancel
 
     connect(ui.cbxLanguage, qOverload<int>(&QComboBox::currentIndexChanged), [this](int index) {
         const QString locale(ui.cbxLanguage->itemData(index).toString());
@@ -129,30 +109,19 @@ SettingsDialog::SettingsDialog(QWidget* parent, int tab)
 
     tabs.reserve(App::filePlugins().size() + 1); // NOTE +1 for GCode
 
-    // auto model = new ModelSettings{listView};
+    // Настройки вкладок читает readSettings() ниже -- одним проходом по tabs.
     {
         auto tab = new GCode::Tab{this};
         tabs.emplace_back(tab);
         ui.tabwMain->addTab(tab, tab->windowTitle());
-        tab->readSettings(settings);
     }
 
     for(auto& [type, ptr]: App::filePlugins()) {
         auto tab = ptr->createSettingsTab(this);
         if(!tab) continue;
-
-        // model->addWidget(tab);
-        // auto gbx = new QGroupBox{tab->windowTitle(), this};
-        // auto lay = new QHBoxLayout{gbx};
-        // lay->addWidget(tab);
-        // verticalLayout_3->addWidget(gbx);
-
         tabs.emplace_back(tab);
         ui.tabwMain->addTab(tab, tab->windowTitle());
-        tab->readSettings(settings);
     }
-
-    // listView->setModel(model);
 
     readSettings();
     readSettingsDialog();
@@ -232,8 +201,10 @@ void SettingsDialog::readSettings() {
     ui.dsbxPinY->setValue(App::settings().mrkPinOffset_.y());
     ui.dsbxZeroX->setValue(App::settings().mrkZeroOffset_.x());
     ui.dsbxZeroY->setValue(App::settings().mrkZeroOffset_.y());
-    settings.getValue(ui.cbxHomePos, HomePosition::TopLeft);
-    settings.getValue(ui.cbxZeroPos, HomePosition::TopLeft);
+    // Не только в комбобокс, но и в настройки: при старте диалог не
+    // принимают, а маркеры ставятся по этим значениям.
+    App::settings().mrkHomePos_ = settings.getValue(ui.cbxHomePos, HomePosition::BottomLeft);
+    App::settings().mrkZeroPos_ = settings.getValue(ui.cbxZeroPos, HomePosition::BottomLeft);
     settings.endGroup();
     /*Other*/
     settings.getValue("inch", App::settings().banana_, false);
@@ -326,6 +297,10 @@ void SettingsDialog::translator(QApplication* app, const QString& path) {
 }
 
 void SettingsDialog::reject() {
+    // Язык применяется сразу при выборе -- Cancel возвращает прежний
+    // (обработчик currentIndexChanged и переведёт, и запишет его обратно).
+    if(langIndex >= 0 && langIndex != ui.cbxLanguage->currentIndex())
+        ui.cbxLanguage->setCurrentIndex(langIndex);
     readSettings();
 
     if(!isVisible())
@@ -355,12 +330,6 @@ void SettingsDialog::showEvent(QShowEvent* event) {
     button->setMaximumHeight(ui.buttonBox->button(QDialogButtonBox::Ok)->height());
 
     QDialog::showEvent(event);
-}
-
-bool SettingsDialog::eventFilter(QObject* watched, QEvent* event) {
-    if(event->type() == QEvent::KeyPress)
-        return false;
-    return QDialog::eventFilter(watched, event);
 }
 
 void SettingsDialog::Ui::setupUi(QDialog* SettingsDialog) {

@@ -27,7 +27,7 @@ Error::Error(const Geo::Polylines& curves, double area)
     , boundingRect_{shape_.boundingRect()}
     , area_{area} {
     setFlag(ItemIsSelectable);
-    setZValue(std::numeric_limits<double>::max());
+    setZValue(Gi::Z::Top);
 }
 
 Error::~Error() {

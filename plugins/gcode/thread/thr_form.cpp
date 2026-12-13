@@ -33,6 +33,7 @@
 #include <QPainter>
 #include <QThread>
 #include <QTimer>
+#include <set>
 #include <QToolBar>
 #include <QWidget>
 #include <cmath>
@@ -159,15 +160,20 @@ void Form::initToolTable() {
     connect(ui->toolTable->horizontalHeader(), &QHeaderView::customContextMenuRequested, this, &Form::customContextMenuRequested);
     connect(ui->toolTable, &QTableView::doubleClicked, this, &Form::on_doubleClicked);
 
+    // Общая галочка живёт в угловой кнопке таблицы. Нет кнопки (другой стиль
+    // или версия Qt) -- галочка остаётся скрытой, строки отмечаются по одной.
     auto cornerButton = ui->toolTable->findChild<QAbstractButton*>();
-    if(!cornerButton)
-        exit(-67);
     header = new Header{Qt::Vertical, ui->toolTable};
     ui->toolTable->setVerticalHeader(header);
     ui->toolTable->setItemDelegateForColumn(Model::Correction, new Delegate{this});
-    checkBox = new QCheckBox{cornerButton};
+    checkBox = new QCheckBox{cornerButton ? static_cast<QWidget*>(cornerButton) : ui->toolTable};
     checkBox->setFocusPolicy(Qt::NoFocus);
-    checkBox->setGeometry(Header::getRect(cornerButton->rect()) /*.translated(1, -4)*/);
+    if(cornerButton)
+        checkBox->setGeometry(Header::getRect(cornerButton->rect()));
+    else {
+        qWarning() << "Threading::Form: corner button not found";
+        checkBox->hide();
+    }
     connect(checkBox, &QCheckBox::clicked, [this](bool checked) {
         if(1) { // NOTE CheckBox behavior #112
             Qt::CheckState state = header->checkBoxState;
@@ -200,7 +206,6 @@ void Form::initToolTable() {
 
 void Form::on_cbxFileCurrentIndexChanged() {
     auto execFile = [this] {
-        qDebug() << file << file->id();
         if(!App::project().contains(file)) return;
         // auto peview = std::any_cast<Preview>(App::filePlugin(int(file->type()))->getDataForGC(file, plugin));
         // auto peview = ui->cbxFile->currentData().value<mvector<const GraphicObject*>>();
@@ -235,14 +240,13 @@ void Form::on_cbxFileCurrentIndexChanged() {
                 new Gi::Preview{
                     (go->path.size() > 1 ? Geo::Polyline{go->path} : Geo::Polyline{Geo::Vertex{go->pos}}),
                     row.diameter,
-                    data.back().toolId,
+                    row.toolId,
                     row,
                     go->fill.contours()};
         }
     };
     auto execShapes = [this] {
         auto shapes = ui->cbxFile->currentData(Qt::UserRole).value<std::vector<Shapes::AbstractShape*>>();
-        qInfo() << shapes.size();
 
         using Key = std::pair<QString, double>;
         using Val = std::vector<Shapes::AbstractShape*>;
@@ -267,30 +271,39 @@ void Form::on_cbxFileCurrentIndexChanged() {
                 new Gi::Preview{
                     Geo::Polyline{Geo::Vertex{std::any_cast<QPointF>(shape->getVal(ShCirc::Shape::Center))}},
                     row.diameter,
-                    data.back().toolId,
+                    row.toolId,
                     row,
                     Geo::fromPath(shape->shape())};
         }
     };
 
+    // Новая модель строится в model; при сбое её выбрасываем (строки владеют
+    // превью -- уйдут вместе с ней) и возвращаем ту, что показывает таблица.
+    auto rollback = [this](const char* what) {
+        qWarning() << "Threading::Form:" << what;
+        if(model != ui->toolTable->model()) delete model;
+        model = qobject_cast<Model*>(ui->toolTable->model());
+    };
     try {
         file = ui->cbxFile->currentData(Qt::UserRole).value<AbstractFile*>();
         if(file) execFile();
         else execShapes();
         App::grView().scene()->update();
     } catch(const std::exception& exc) {
-        qDebug("%s: %s", __FUNCTION__, exc.what()); //-V576
-        return;
+        return rollback(exc.what());
     } catch(...) {
-        exit(-99);
-        // delete ui->toolTable->model();
-        return;
+        return rollback("unknown exception");
     }
+    if(!model || model == ui->toolTable->model()) return; // файл уже не в проекте -- строить нечего
 
     pickUpTool();
 
-    delete ui->toolTable->model();
+    // setModel не удаляет ни прежнюю модель, ни её selectionModel.
+    QAbstractItemModel* oldModel = ui->toolTable->model();
+    QItemSelectionModel* oldSelection = ui->toolTable->selectionModel();
     ui->toolTable->setModel(model);
+    delete oldSelection;
+    delete oldModel;
     connect(model, &Model::set, header, &Header::set);
     ui->toolTable->resizeColumnsToContents();
     ui->toolTable->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
@@ -325,49 +338,41 @@ void Form::on_selectionChanged(const QItemSelection& selected, const QItemSelect
     zoomToSelected();
 }
 
-void Form::on_customContextMenuRequested(const QPoint& pos) {
+void Form::chooseToolForSelected() {
+    ToolDatabase tdb{this, std::array{Tool::ThreadMill}};
+    if(!tdb.exec()) return;
+    std::set<int> rows; // выделение по ячейкам: строка -- по разу на колонку
+    for(const QModelIndex& i: selectedIndexes()) rows.insert(i.row());
+    for(const int row: rows)
+        model->setToolId(row, tdb.tool().id());
+}
 
+void Form::on_customContextMenuRequested(const QPoint& pos) {
     if(selectedIndexes().isEmpty())
         return;
     QMenu menu;
-    menu.addAction(QIcon::fromTheme(u"view-form"_s), tr("&Select Tool"), [this] {
-        ToolDatabase tdb{this, std::array{Tool::ThreadMill}};
-        if(tdb.exec()) {
-            for(QModelIndex current: selectedIndexes())
-                model->setToolId(current.row(), tdb.tool().id());
-        }
-    });
+    menu.addAction(QIcon::fromTheme(u"view-form"_s), tr("&Select Tool"), this, &Form::chooseToolForSelected);
 
-    for(QModelIndex current: selectedIndexes()) {
-        if(model->toolId(current.row()) != Tool::ID::Null) {
-            menu.addAction(QIcon::fromTheme(u"list-remove"_s), tr("&Remove Tool"), [this] {
-                for(QModelIndex current: selectedIndexes())
-                    model->setToolId(current.row(), Tool::ID::Null);
-            });
-            break;
-        }
-    }
+    if(r::any_of(selectedIndexes(), [this](const QModelIndex& i) { return model->toolId(i.row()) != Tool::ID::Null; }))
+        menu.addAction(QIcon::fromTheme(u"list-remove"_s), tr("&Remove Tool"), [this] {
+            for(const QModelIndex& current: selectedIndexes())
+                model->setToolId(current.row(), Tool::ID::Null);
+        });
 
     menu.exec(ui->toolTable->viewport()->mapToGlobal(pos));
 }
 
 void Form::customContextMenuRequested(const QPoint& pos) {
+    if(!model) return;
     QMenu menu;
     menu.addAction(QIcon::fromTheme(u"view-form"_s), tr("&Choose a Tool for everyone"), [this] {
         ui->toolTable->selectAll();
-        ToolDatabase tdb{this, std::array{Tool::ThreadMill}};
-        if(tdb.exec()) {
-            for(QModelIndex current: selectedIndexes())
-                model->setToolId(current.row(), tdb.tool().id());
-        }
+        chooseToolForSelected();
     });
     menu.addAction(QIcon::fromTheme(u"list-remove"_s), tr("&Remove Tool for everyone"), [this] {
         ui->toolTable->selectAll();
-        for(QModelIndex current: selectedIndexes())
+        for(const QModelIndex& current: selectedIndexes())
             model->setToolId(current.row(), Tool::ID::Null);
-        for(int i{}; i < model->rowCount(); ++i)
-            if(model->toolId(i) != Tool::ID::Null)
-                return;
     });
     menu.exec(ui->toolTable->horizontalHeader()->mapToGlobal(pos));
 }
@@ -434,6 +439,7 @@ void Form::computePaths() {
     // center, its nominal thread diameter M and its pre-drilled hole diameter
     // from that triple; none of it is otherwise available per-point.
     for(int i{}; auto&& row: *model) {
+        const int rowIndex = i++; // счётчик строк -- по каждой строке, не только по отмеченным
         if(row.toolId > Tool::ID{} && row.useForCalc) {
             pathsMap[row.toolId].toolsApertures.push_back(i);
             for(auto& item: row.items) {
@@ -447,11 +453,11 @@ void Form::computePaths() {
                     Geo::Vertex{QPointF{center.x(), center.y() + holeRadius}}
                 });
             }
-            model->setCreate(i++, !pathsMap.contains(row.toolId));
+            model->setCreate(rowIndex, false); // строка ушла в расчёт -- снять отметку
         }
     }
 
-    for(auto [usedToolId, data]: pathsMap) {
+    for(auto& [usedToolId, data]: pathsMap) {
         if(data.paths.size()) {
             GCode::Params gcp{App::toolHolder().tool(usedToolId), dsbxDepth->value(), std::move(data.paths)};
             gcp.setSide(ui->rbInside->isChecked() ? GCode::Inner : GCode::Outer);
@@ -489,12 +495,30 @@ void Form::computePaths() {
 void Form::updateName() { }
 
 void Form::hideEvent(QHideEvent* event) { // NOTE clean and hide pr gi
-    delete ui->toolTable->model();
+    // setModel не удаляет ни модель, ни её selectionModel -- удаляем сами.
+    QItemSelectionModel* oldSelection = ui->toolTable->selectionModel();
+    ui->toolTable->setModel(nullptr);
+    delete oldSelection;
+    delete model;
     model = nullptr;
     event->accept();
 }
 
-void Form::editFile(GCode::File* /*file*/) { }
+void Form::editFile(GCode::File* file) {
+    // Строки таблицы и инструменты по ним форма строит из исходного файла
+    // заново; из УП восстанавливаем общие настройки резьбы.
+    const GCode::Params& gcp = file->params();
+    if(gcp.params.contains(GCode::Params::Side))
+        (gcp.side() == GCode::Inner ? ui->rbInside : ui->rbOutside)->setChecked(true);
+    // Convent здесь -- сторона старта: climb (не convent) -- сверху, см. computePaths.
+    if(gcp.params.contains(GCode::Params::Convent))
+        (gcp.convent() ? ui->rbBottom : ui->rbTop)->setChecked(true);
+    (gcp.leftHand() ? ui->rbLeft : ui->rbRight)->setChecked(true);
+    ui->chbxCircle->setChecked(gcp.circle());
+    ui->chbxChamfer->setChecked(gcp.chamfer());
+    ui->sbxStarts->setValue(gcp.starts());
+    GCode::Form::editFile(file);
+}
 
 } // namespace Threading
 

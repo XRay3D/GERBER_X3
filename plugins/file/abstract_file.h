@@ -74,6 +74,10 @@ public:
     }
 
     AbstractFile() = default;
+    // Файл владеет группами графики (itemGroups_) по сырым указателям:
+    // копия удалила бы их дважды.
+    AbstractFile(const AbstractFile&) = delete;
+    AbstractFile& operator=(const AbstractFile&) = delete;
 
     virtual ~AbstractFile();
 
@@ -92,7 +96,7 @@ public:
 
     std::vector<QString>& lines();
     const std::vector<QString>& lines() const;
-    const QString lines2() const;
+    QString lines2() const;
     virtual std::vector<const GraphicObject*> graphicObjects() const;
 
     enum Group {
@@ -190,7 +194,7 @@ inline std::vector<QString>& AbstractFile::lines() { return lines_; }
 
 inline const std::vector<QString>& AbstractFile::lines() const { return lines_; }
 
-inline const QString AbstractFile::lines2() const {
+inline QString AbstractFile::lines2() const {
     QString rstr;
     for(auto&& str: lines_) rstr.append(str).append(u'\n');
     return rstr;
@@ -300,7 +304,6 @@ public:
 
         auto buttonBox = new QDialogButtonBox{this};
         buttonBox->setObjectName(u"buttonBox"_s);
-        buttonBox->setGeometry(QRect(30, 240, 341, 32));
         buttonBox->setOrientation(Qt::Horizontal);
         buttonBox->setStandardButtons(QDialogButtonBox::Cancel | QDialogButtonBox::Ok);
 
@@ -315,8 +318,6 @@ public:
         layout->addRow(new QLabel{tr("Scale Y:"), this}, dsbx[ScY]);
         layout->setLabelAlignment(Qt::AlignRight);
         layout->addRow(buttonBox);
-
-        QMetaObject::connectSlotsByName(this);
     }
 
     ~TransformDialog() override = default;

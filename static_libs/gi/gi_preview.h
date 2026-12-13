@@ -24,9 +24,9 @@ class AbstractPreview : public QGraphicsObject {
     Q_PROPERTY(QColor bodyColor READ bodyColor WRITE setBodyColor NOTIFY colorChanged FINAL)
     Q_PROPERTY(QColor pathColor READ pathColor WRITE setPathColor NOTIFY colorChanged FINAL)
 
-    QColor bodyColor() { return bodyColor_; }
+    QColor bodyColor() const { return bodyColor_; }
     void setBodyColor(const QColor& c) { bodyColor_ = c, colorChanged(); }
-    QColor pathColor() { return pathColor_; }
+    QColor pathColor() const { return pathColor_; }
     void setPathColor(const QColor& c) { pathColor_ = c, colorChanged(); }
 
     QParallelAnimationGroup propAnimGr;
@@ -65,7 +65,7 @@ protected:
     // Кэш пути инструмента для ветки toolPath_.isEmpty(): Tool::path() строит
     // QPainterPath целиком, а от кадра к кадру меняются только id и позиция.
     QPainterPath toolPathCache_;
-    Tool::ID toolPathCacheId_{Tool::ID::Null};
+    size_t toolPathCacheHash_{}; // Tool::hash(): правка инструмента в базе тоже сбрасывает кеш
     QPointF toolPathCachePos_;
 
     double sourceDiameter_{};
@@ -117,7 +117,6 @@ protected:
         StateColors{QColor{255, 64, 64, 255},   pathTool}, // 15 TUSH Tool+Used+Selected+Hovered
     };
 
-    int i = (128 + 64);
 
     // QGraphicsItem interface
 protected:

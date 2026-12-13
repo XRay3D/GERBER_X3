@@ -51,7 +51,12 @@ void Shape::rebuild() {
     const double capHeight = fm.capHeight();
     // У шрифта без метрики capHeight масштаб уходит в inf, контуры — в
     // NaN, а NaN в точном домене роняет GMP (mpq_set_d абортится).
-    if(capHeight <= 0.0) return;
+    if(capHeight <= 0.0) { // без метрики не рисуем ничего, а не прежний текст
+        cache_.valid = false;
+        shape_ = {};
+        curves_.clear();
+        return;
+    }
     const double scale = txtData.height / capHeight;
 
     if(!cache_.valid || !sameGeometry(cache_.data, txtData)) {
@@ -184,7 +189,7 @@ QVariant Shape::data(const QModelIndex& index, int role) const {
     case FileTree::Column::Side:
         switch(role) {
         case Qt::DisplayRole:
-        case Qt::ToolTipRole: return sideStrList[side()];
+        case Qt::ToolTipRole: return sideStr(side());
         case Qt::EditRole   : return static_cast<bool>(side());
         default             : return AbstractShape::data(index, role);
         }
@@ -210,7 +215,10 @@ Shape::ShapeData Shape::loadData() {
                                                                                          // if constexpr(requires { field.family(); })
                                                                                          // field.fromString(settings.value(name).toString());
                                                                                          // else
-        field = settings.value(name).template value<Ty>();
+        // Ключа ещё нет (первый запуск) -- остаётся значение по умолчанию из
+        // ShapeData, а не пустой текст и нулевая высота.
+        const QString key = QString::fromUtf8(name.data(), qsizetype(name.size()));
+        if(settings.contains(key)) field = settings.value(key).template value<Ty>();
     });
     return txtData;
 }

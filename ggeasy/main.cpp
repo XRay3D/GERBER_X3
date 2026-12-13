@@ -179,21 +179,21 @@ int main(int argc, char* argv[]) {
                 Qt::AlignBottom | Qt::AlignHCenter, Qt::white);
             loaders.emplace_back(std::make_unique<QPluginLoader>(dir.absolutePath() + u"/"_s + str));
             if(auto* pobj = loaders.back()->instance(); pobj) { // Загрузка плагина
+                // Второй плагин того же типа (две копии .so) не регистрируем:
+                // иначе его метаданные перетрут первые, а работать будет первый.
+                auto registered = [&](auto& map, auto* plugin) -> PluginData* {
+                    auto [it, inserted] = map.try_emplace(plugin->type(), plugin);
+                    if(!inserted) qWarning() << str << "duplicate plugin type" << plugin->type() << "-- skipped";
+                    return inserted ? it->second : nullptr;
+                };
                 PluginData* pd{};
-                if(auto* gCode = qobject_cast<GCode::Plugin*>(pobj)) {
-                    pd = App::gCodePlugins()
-                             .try_emplace(gCode->type(), gCode)
-                             .first->second;
-                } else if(auto* file = qobject_cast<AbstractFilePlugin*>(pobj)) {
-                    pd = App::filePlugins()
-                             .try_emplace(file->type(), file)
-                             .first->second;
-                } else if(auto* shape = qobject_cast<Shapes::Plugin*>(pobj)) {
-                    pd = App::shapePlugins()
-                             .try_emplace(shape->type(), shape)
-                             .first->second;
-                } else
-                    continue;
+                if(auto* gCode = qobject_cast<GCode::Plugin*>(pobj))
+                    pd = registered(App::gCodePlugins(), gCode);
+                else if(auto* file = qobject_cast<AbstractFilePlugin*>(pobj))
+                    pd = registered(App::filePlugins(), file);
+                else if(auto* shape = qobject_cast<Shapes::Plugin*>(pobj))
+                    pd = registered(App::shapePlugins(), shape);
+                if(!pd) continue;
                 pd->setInfo(loaders.back()
                         ->metaData()
                         .value(u"MetaData"_s)
@@ -216,8 +216,9 @@ int main(int argc, char* argv[]) {
     // в --help.
     parser.addOption(OpenGlCheck::commandLineOption());
     parser.process(app);
+    // argc/argv держит QApplication по ссылке: не трогаем, берём копию без argv[0].
     std::vector<std::string_view> cli{
-        std::from_range, std::span{++argv, static_cast<size_t>(--argc)}
+        std::from_range, std::span{argv + 1, static_cast<size_t>(argc > 0 ? argc - 1 : 0)}
     };
     mainWin.cli(cli);
 

@@ -25,6 +25,7 @@
 #include <QIcon>
 #include <QLabel>
 #include <QMessageBox>
+#include <QSaveFile>
 
 const int isadfsdfg = qRegisterMetaType<AbstractFile*>("AbstractFile*");
 
@@ -72,7 +73,9 @@ ReloadRequestDialog* Project::reloadDialog() {
             // обратно: до тех пор повторные срабатывания watcher'а по этому
             // пути гасятся, иначе САПР, дописывающий файл кусками, наплодил бы
             // строк.
-            emit reloadFile(path, static_cast<int>(files_[id]->type()));
+            const auto type = files_[id]->type();
+            if(auto* plugin = App::filePlugin(type)) plugin->beginTask(path); // до постановки в очередь
+            emit reloadFile(path, static_cast<int>(type));
         });
         connect(reloadDialog_, &ReloadRequestDialog::skipRequested, this, [this](const QString& path) {
             // Забыли про этот файл -- о следующем его изменении спросим снова.
@@ -119,9 +122,12 @@ void Project::applyHeader(const Header& h) {
 }
 
 bool Project::save(const QString& fileName) {
-    QFile file{fileName};
+    lastError_.clear();
+    // QSaveFile: при сбое записи прежний файл проекта остаётся целым.
+    QSaveFile file{fileName};
     if(!file.open(QFile::WriteOnly)) {
-        qDebug() << file.errorString();
+        lastError_ = file.errorString();
+        qWarning() << lastError_;
         return false;
     }
     try {
@@ -178,21 +184,24 @@ bool Project::save(const QString& fileName) {
 
         std::string_view view;
         if(auto err = sb.view().get(view); err) {
-            qCritical() << simdjson::error_message(err);
+            lastError_ = QString::fromUtf8(simdjson::error_message(err));
+            qCritical() << lastError_;
             return false;
         }
-        if(file.write(view.data(), qint64(view.size())) != qint64(view.size())) {
-            qDebug() << file.errorString();
+        if(file.write(view.data(), qint64(view.size())) != qint64(view.size()) || !file.commit()) {
+            lastError_ = file.errorString();
+            qWarning() << lastError_;
             return false;
         }
         isModified_ = false;
         emit changed();
         return true;
     } catch(const std::exception& ex) {
-        qDebug() << ex.what();
+        lastError_ = QString::fromUtf8(ex.what());
     } catch(...) {
-        qDebug() << "Project::save failed";
+        lastError_ = u"Project::save failed"_s;
     }
+    qWarning() << lastError_;
     return false;
 }
 
@@ -403,7 +412,8 @@ int Project::addItem(Gi::Item* const item) {
 
 Gi::Item* Project::Item(int32_t id) {
     std::lock_guard _{mutex};
-    return items_[id];
+    auto it = items_.find(id); // operator[] вставил бы nullptr под чужой id
+    return it == items_.end() ? nullptr : it->second;
 }
 
 void Project::deleteItem(int32_t id) {
@@ -420,9 +430,9 @@ void Project::deleteItem(int32_t id) {
     isPinsPlaced_ = false;
 }
 
-int Project::size() { return int(files_.size() + shapes_.size()); }
+int Project::size() const { return int(files_.size() + shapes_.size()); }
 
-bool Project::isModified() { return isModified_; }
+bool Project::isModified() const { return isModified_; }
 
 void Project::setModified(bool fl) { isModified_ = fl; }
 
@@ -462,7 +472,9 @@ int Project::contains(const QString& name) {
     for(const auto& [id, sp]: files_) {
         AbstractFile* item = sp.get();
         // if (sp && (item->type() == FileType::Gerber_ || item->type() == FileType::Excellon_ || item->type() == FileType::Dxf_))
-        if(item && QFileInfo(item->name()).fileName() == QFileInfo(name).fileName())
+        // Полный путь, а не имя: два Top.gbr из разных папок -- разные файлы,
+        // по имени второй заменил бы первый.
+        if(item && QFileInfo(item->name()).absoluteFilePath() == QFileInfo(name).absoluteFilePath())
             return item->id();
     }
     return -1;
@@ -526,7 +538,8 @@ std::vector<AbstractFile*> Project::files(const std::vector<uint32_t>& types) {
 
 Shapes::AbstractShape* Project::shape(int32_t id) {
     std::lock_guard _{mutex};
-    return shapes_[id];
+    auto it = shapes_.find(id); // operator[] вставил бы nullptr, shapes<T>() его разыменует
+    return it == shapes_.end() ? nullptr : it->second;
 }
 
 int Project::addFile(AbstractFile* file) {
@@ -557,16 +570,14 @@ int Project::addFile(GCode::File* file) {
     file->createGi();
     file->addToScene();
     file->setVisible(true);
-    const int32_t id = -1; // contains(file->name());
-    if(id > -1 && files_[id]->type() == file->type()) {
-        reload(id, file);
-    } else if(file->id() == -1) {
+    // УП не перезагружаются с диска: её имя -- метка программы, а не путь,
+    // поэтому ни поиска двойника, ни слежения watcher'ом.
+    if(file->id() == -1) {
         const int newId = files_.size() ? (--files_.end())->first + 1 : 0;
         file->setId(newId);
         files_.try_emplace(newId, file);
         App::fileModel().addFile(file);
         setChanged();
-        watcher.addPath(file->name());
     }
     return file->id();
 }
@@ -617,7 +628,7 @@ bool Project::contains(AbstractFile* file) {
     return false;
 }
 
-QString Project::name() { return fileName_; }
+QString Project::name() const { return fileName_; }
 
 void Project::setName(const QString& name) {
     setUntitled(name.isEmpty());
@@ -655,7 +666,7 @@ bool Project::pinsPlacedMessage() {
      */
 }
 
-bool Project::isUntitled() { return isUntitled_; }
+bool Project::isUntitled() const { return isUntitled_; }
 
 bool Project::isPinsPlaced() const { return isPinsPlaced_; }
 

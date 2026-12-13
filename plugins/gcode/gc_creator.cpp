@@ -42,9 +42,7 @@ class GCDbgFile final : public GCode::File {
 public:
     explicit GCDbgFile(GCode::Params&& gcp, QColor color)
         : GCode::File{std::move(gcp)}
-        , color{color} {
-        regenerate();
-    }
+        , color{color} { } // создаётся в рабочем потоке; текста у отладочного файла нет
     void serialize(Serial::Writer& /*sb*/) const override { } // отладочный, не сохраняется
     void initFrom(AbstractFile* file [[maybe_unused]]) override { qWarning(__FUNCTION__); }
     QIcon icon() const override { return QIcon::fromTheme(u"crosshairs"_s); }
@@ -146,8 +144,10 @@ void Creator::addRawPaths(Geo::Polylines&& rawPaths) {
     if(!region.empty()) closedSrc |= region;
 }
 
-void Creator::createGc(Params&& newGcp, std::stop_token token) {
+void Creator::createGc(Params&& newGcp, std::stop_token token, quint64 run) {
     qDebug(__FUNCTION__);
+    run_ = run;
+    stopToken_ = token;
 
     // Отмена -- на весь расчёт разом: под этой областью её видят и наши
     // проверки (Geo::checkCancelled), и сами операции Geo, включая рабочие
@@ -195,7 +195,7 @@ void Creator::createGc(Params&& newGcp, std::stop_token token) {
     // Файл отдают всегда -- хоть готовый, хоть пустой: форма считает по нему
     // законченные инструменты и без него прогон не закроет. Отменённый прогон
     // она узнаёт сама и присланное выбрасывает.
-    emit fileReady(file_);
+    emit fileReady(file_, run_);
 }
 
 File* Creator::file() const { return file_; }
@@ -305,7 +305,8 @@ void Creator::isContinueCalc() {
     }
     emit errorOccurred(); // очередью в GUI-поток: там покажут таблицу ошибок
     std::unique_lock lk{mutex};
-    cv.wait(lk, [this] { return answered_; });
+    // Отмена будит и без ответа; дальше поток упрётся в Geo::checkCancelled.
+    cv.wait(lk, stopToken_, [this] { return answered_; });
     items.clear();
 }
 

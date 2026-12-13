@@ -36,8 +36,9 @@ public:
 private:
     Ui::ToolDatabase* ui;
     Tool tool_;
-    ToolItem* item_;
-    std::span<const Tool::Type> types_;
+    // Своя копия: вызывающие передают временный std::array, а span на него
+    // повис бы к моменту exec().
+    std::vector<Tool::Type> types_;
 
 protected:
     void keyPressEvent(QKeyEvent* evt) override;

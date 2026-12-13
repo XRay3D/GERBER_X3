@@ -52,6 +52,8 @@ private:
     PreviewGiMap thPaths;
 
     Model* model = nullptr;
+    bool updating_{};
+    void setTreeModel(Model* newModel);
     void onSelectionChanged(const QItemSelection& selected, const QItemSelection& deselected);
     void setSelection(const QModelIndex& selected, const QModelIndex& deselected);
 
@@ -63,7 +65,7 @@ private:
     double lastMin;
 
     QCheckBox* chbx;
-    double depth_;
+    double depth_{};
     inline void redraw();
     Tool tool;
 

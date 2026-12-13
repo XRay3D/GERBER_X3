@@ -155,10 +155,11 @@ void selectMode(int argc, char** argv) {
     // Маркер кладём до первого обращения к драйверу: если он утащит процесс за
     // собой, следующий запуск об этом узнает.
     QDir{}.mkpath(dir);
-    if(QFile marker{markerPath_}; marker.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        marker.write(toString(mode_).toLatin1());
-        marker.close();
-    }
+    QFile marker{markerPath_};
+    if(!marker.open(QIODevice::WriteOnly | QIODevice::Truncate)
+        || marker.write(toString(mode_).toLatin1()) < 0 || !marker.flush())
+        // Без маркера падение драйвера не будет замечено при следующем запуске.
+        qWarning() << "OpenGlCheck: cannot write marker" << markerPath_ << marker.errorString();
 }
 
 static void probeImpl() {

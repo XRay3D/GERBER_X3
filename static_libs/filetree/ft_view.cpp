@@ -53,36 +53,20 @@ void View::updateTree() {
     expandAll();
 }
 
-void View::updateIcons() {
-    QModelIndex index = model_->index(0, 0, QModelIndex());
-    int rowCount = static_cast<Node*>(index.internalPointer())->childCount();
-    for(int r{}; r < rowCount; ++r)
-        update(model_->index(r, 0, index));
-}
-
 void View::onSelectionChanged(const QItemSelection& selected, const QItemSelection& deselected) {
-    if(!selected.indexes().isEmpty())
-        for(auto& index: selected.indexes())
-            model_->setData(index, true, Role::Select);
-    if(!deselected.indexes().isEmpty())
-        for(auto& index: deselected.indexes())
-            model_->setData(index, false, Role::Select);
+    // indexes() отдаёт каждую колонку строки: выделение ставим один раз на строку.
+    for(auto& index: selected.indexes())
+        if(index.column() == 0) model_->setData(index, true, Role::Select);
+    for(auto& index: deselected.indexes())
+        if(index.column() == 0) model_->setData(index, false, Role::Select);
 }
 
 void View::hideOther() {
-    const int rowCount = static_cast<Node*>(menuIndex_.parent().internalPointer())->childCount();
-    for(int row{}; row < rowCount; ++row) {
-        QModelIndex index2 = menuIndex_.sibling(row, 0);
-        auto* item = static_cast<Node*>(index2.internalPointer());
-        if(row == menuIndex_.row())
-            item->setData(index2, Qt::Checked, Qt::CheckStateRole);
-        else
-            item->setData(index2, Qt::Unchecked, Qt::CheckStateRole);
-    }
-    QTimer::singleShot(100, [this, rowCount] { emit model_->dataChanged(
-                                                   menuIndex_.sibling(0, 0),
-                                                   menuIndex_.sibling(rowCount - 1, 0),
-                                                   {Qt::CheckStateRole}); });
+    const int rowCount = model_->rowCount(menuIndex_.parent());
+    // Через модель: она сама пошлёт dataChanged по каждой строке.
+    for(int row{}; row < rowCount; ++row)
+        model_->setData(menuIndex_.sibling(row, 0),
+            row == menuIndex_.row() ? Qt::Checked : Qt::Unchecked, Qt::CheckStateRole);
 }
 
 void View::closeFile() {
