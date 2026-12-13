@@ -19,6 +19,7 @@ ToolEditDialog::ToolEditDialog(QWidget* parent)
     ui->setupUi(this);
     ui->toolEdit->setDialog();
     connect(ui->buttonBox, &QDialogButtonBox::accepted, [this] {
+        ui->toolEdit->syncTool();
         if(ui->toolEdit->tool_.isValid()) {
             ui->toolEdit->tool_.setId(Tool::ID::Null);
             accept();
@@ -33,7 +34,7 @@ ToolEditDialog::~ToolEditDialog() {
     QSettings settings;
     settings.beginGroup(u"ToolEditDialog"_s);
     settings.setValue(u"geometry"_s, saveGeometry());
-    // qWarning() << geometry();
+    delete ui;
 }
 
 Tool ToolEditDialog::tool() const { return ui->toolEdit->tool_; }
@@ -49,5 +50,3 @@ void ToolEditDialog::showEvent(QShowEvent* event) {
 }
 
 #include "moc_tool_editdialog.cpp"
-
-#include <QSettings>

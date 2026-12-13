@@ -48,7 +48,6 @@ class Editor : public Shapes::Editor {
     Q_OBJECT
 
     QTableView* view;
-    QActionGroup actionGroup{this};
 
 public:
     Editor(Shapes::Plugin* plugin);

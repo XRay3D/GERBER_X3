@@ -27,7 +27,8 @@ protected:
     uint32_t type() override { return VORONOI; }
 
 private:
-    void createOffset(const Tool& tool, double depth, const double width);
+    // false -- карману негде пройти, файла не будет.
+    bool createOffset(const Tool& tool, double depth, const double width);
 };
 
 } // namespace Voronoi

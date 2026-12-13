@@ -24,7 +24,9 @@ class Bridge final : public Item {
 
 public:
     explicit Bridge();
-    ~Bridge() override { moveBrPtr = nullptr; }
+    ~Bridge() override {
+        if(moveBrPtr == this) moveBrPtr = nullptr;
+    }
 
     // QGraphicsItem interface
     QRectF boundingRect() const override { return pPath.boundingRect(); }
@@ -36,7 +38,7 @@ public:
     void updateColors() override { }
 
     bool ok() const;
-    void update();
+    void updatePath(); // перестроить след под текущие lenght/toolDiam/side
     QPointF snapedPos(const QPointF& pos);
 
     static inline Bridge* moveBrPtr;           // NOTE приватизировать в будущем??

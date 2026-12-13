@@ -75,6 +75,7 @@ public:                                                                         
         return app ? app->NAME##_ : nullptr;                                                                     \
     }                                                                                                            \
     static void SET(TYPE* NAME) {                                                                                \
+        if(!app) return; /* снятие регистрации уже после ~App */                                                 \
         if(app->NAME##_ && NAME)                                                                                 \
             throw std::logic_error(__FUNCTION__);                                                                \
         /*qInfo() << #NAME << NAME;*/                                                                            \
@@ -136,6 +137,11 @@ class App {
 public:
     explicit App() {
         if(!app) app = this;
+    }
+    // *Ptr()-аксессоры при разборе приложения должны видеть nullptr, а не
+    // мёртвый объект.
+    ~App() {
+        if(app == this) app = nullptr;
     }
     static auto& dashOffset() { return app->dashOffset_; }
     static auto& viewScaleFactor() { return app->viewScaleFactor_; }

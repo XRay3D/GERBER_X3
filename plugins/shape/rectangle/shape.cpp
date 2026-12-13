@@ -86,6 +86,9 @@ QString Shape::name() const { return QObject::tr("Rectangle"); }
 QIcon Shape::icon() const { return QIcon::fromTheme(u"draw-rectangle"_s); }
 
 void Shape::setPt(const QPointF& pt) {
+    // setSize() снимает текущую ручку: следующее движение мыши при создании
+    // снова тянет противоположный угол, как в конструкторе.
+    if(!curHandle) curHandle = handles.data() + Point3;
     *curHandle = pt;
     redraw();
 }

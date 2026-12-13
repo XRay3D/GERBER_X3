@@ -30,6 +30,12 @@ void AbstractFilePlugin::requestCancel(const QString& fileName) {
     tasks_[fileName].request_stop();
 }
 
+void AbstractFilePlugin::beginTask(const QString& fileName) {
+    std::lock_guard lock{tasksMutex_};
+    if(auto it = tasks_.find(fileName); it != tasks_.end() && it->second.stop_requested())
+        tasks_.erase(it);
+}
+
 void AbstractFilePlugin::parseFileTask(const QString& fileName, uint32_t type_) {
     if(type_ != type()) return; // не наш файл -- его разберёт другой плагин
 

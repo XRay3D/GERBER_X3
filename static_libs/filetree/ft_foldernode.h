@@ -20,7 +20,6 @@ namespace FileTree {
 
 class FolderNode final : public Node {
     QString name;
-    Qt::CheckState checkState_ = Qt::Checked;
 
 public:
     explicit FolderNode(const QString& name);

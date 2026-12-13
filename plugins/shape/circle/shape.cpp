@@ -72,6 +72,7 @@ void Shape::setRadius(double radius) {
 }
 
 void Shape::postLoad() {
+    if(handles.size() < PtCount) handles.resize(PtCount); // битый/старый JSON
     radius_ = Geo::distance(handles.front(), handles.back());
     curHandle = handles.data();
     AbstractShape::postLoad();

@@ -86,16 +86,6 @@ public:
         return shapes;
     }
 
-    template <typename T>
-    std::vector<T*> count() {
-        QMutexLocker locker(&mutex);
-        int count{};
-        for(const auto& [id, sp]: files_)
-            if(dynamic_cast<T*>(sp.get()))
-                ++count;
-        return count;
-    }
-
     int addFile(AbstractFile* const file);
     int addFile(GCode::File* const file);
     // Заменить УП с данным id новой, сохранив узел дерева, id и сторону.
@@ -129,20 +119,21 @@ public:
 
     // Project
     bool save(const QString& fileName);
+    const QString& lastError() const { return lastError_; } // причина последнего неудачного save()
     bool open(const QString& fileName);
     void close();
 
-    int size();
+    int size() const;
 
-    bool isModified();
+    bool isModified() const;
     void setModified(bool fl);
 
-    QString name();
+    QString name() const;
     void setName(const QString& name);
     void setChanged();
     bool pinsPlacedMessage();
 
-    bool isUntitled();
+    bool isUntitled() const;
     bool isPinsPlaced() const;
     void setUntitled(bool value);
 
@@ -225,6 +216,7 @@ private:
     std::set<QString> reloadPaths;
 
     QString fileName_;
+    QString lastError_;
     bool isModified_{};
     bool isUntitled_ = true;
     bool isPinsPlaced_{};

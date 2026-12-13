@@ -39,7 +39,6 @@ public:
     // Ключ -- полный путь. Повторный вызов для того же пути ничего не
     // добавляет: файл может «измениться» несколько раз, пока строка висит.
     void addRequest(const QString& fileName);
-    bool hasRequest(const QString& fileName) const { return rows_.contains(fileName); }
 
 signals:
     void reloadRequested(const QString& fileName);
@@ -65,4 +64,7 @@ private:
     // QWidget interface
 protected:
     void closeEvent(QCloseEvent* event) override;
+    // Esc зовёт reject(), минуя closeEvent: ответить «пропустить» так же.
+    void reject() override;
+    void skipAll();
 };

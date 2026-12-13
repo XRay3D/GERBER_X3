@@ -51,17 +51,8 @@ Qt::ItemFlags FolderNode::flags(const QModelIndex& /*index*/) const {
     return Qt::ItemIsEnabled /*| Qt::ItemIsDropEnabled*/;
 }
 
-bool FolderNode::setData(const QModelIndex& index, const QVariant& value, int role) {
-    if(index.column())
-        return false;
-
-    switch(role) {
-    case Qt::CheckStateRole:
-        checkState_ = value.value<Qt::CheckState>();
-        return true;
-    default: return false;
-    }
-}
+// Папка не отмечаемая (флаги без ItemIsUserCheckable) и своих данных не хранит.
+bool FolderNode::setData(const QModelIndex&, const QVariant&, int) { return false; }
 
 void FolderNode::menu(QMenu& /*menu*/, View* /*tv*/) { }
 
@@ -79,14 +70,14 @@ ItemNode::~ItemNode() { }
 QVariant ItemNode::data(const QModelIndex& index, int role) const {
     if(!index.column()) {
         switch(role) {
-        case Qt::DisplayRole   : return u"name"_s;
+        case Qt::DisplayRole   : return QObject::tr("Item %1").arg(item->id());
         case Qt::DecorationRole: return drawIcon(item->curves(), item->color());
         default                : break;
         }
     }
     switch(role) {
     case Role::Id         : return item->id();
-    case Role::NodeType   : return Folder;
+    case Role::NodeType   : return type_; // не Folder: иначе View откроет на нём меню папки
     case Role::ContentType: return childs.size() ? childs.front()->type_ : Type::Null;
     default               : return {};
     }

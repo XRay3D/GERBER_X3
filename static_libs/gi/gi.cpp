@@ -26,7 +26,7 @@
 
 namespace Gi {
 
-QColor Item::bodyColor() { return brushColor_; }
+QColor Item::bodyColor() const { return brushColor_; }
 
 void Item::setBodyColor(const QColor& c) { brushColor_ = c, colorChanged(); }
 
@@ -62,7 +62,7 @@ Item::~Item() {
 bool Item::isEditable() const { return QGraphicsItem::flags() & ItemIsMovable; }
 
 void Item::setEditable(bool fl) {
-    setZValue(id_ + (fl * std::numeric_limits<double>::max() * 0.5));
+    setZValue(fl ? Z::Editable + id_ : id_);
     if(fl) setSelected(true);
     setFlag(ItemIsMovable, fl);
 }
@@ -95,7 +95,8 @@ void Item::setPenColorPtr(const QColor* penColor) {
 Geo::Polylines Item::curves(int param) const {
     Geo::Polylines curves{curves_};
     if(param) return curves; // сырые, в системе координат самого элемента
-    return Geo::transform(curves, transform());
+    Geo::transform(curves, transform()); // возвращает ссылку: return её скопировал бы
+    return curves;
 }
 
 Geo::Polygons Item::region() const {

@@ -42,7 +42,7 @@ constexpr auto for_each_field(T&& str, Func&& func) {
             })
             func(std::forward<T>(str).[:MEMBER:], identifier_of(MEMBER));
         else
-            static_assert("no mach func!");
+            static_assert(false, "for_each_field: func не принимает это поле (ни (field), ни (field, name))");
     }
 }
 

@@ -101,12 +101,19 @@ void Form::setWidth(double) {
     }
 }
 
-void Form::editFile(GCode::File* /*file*/) {
-}
-
-void Form::on_cbxSolver_currentIndexChanged(int index) {
-    ui->label_4->setVisible(index);
-    ui->dsbxPrecision->setVisible(index);
+void Form::editFile(GCode::File* file) {
+    const GCode::Params& gcp = file->params();
+    // Инструмент -- копия, снятая при расчёте: в базе его могло уже не остаться.
+    if(!gcp.tools.empty()) ui->toolHolder->setTool(gcp.tool());
+    if(auto it = gcp.params.find(VoronoiType); it != gcp.params.end())
+        ui->cbxSolver->setCurrentIndex(static_cast<int>(it->second.toInt()));
+    if(auto it = gcp.params.find(Tolerance); it != gcp.params.end())
+        ui->dsbxPrecision->setValue(it->second.toDouble());
+    if(auto it = gcp.params.find(FrameOffset); it != gcp.params.end())
+        ui->dsbxOffset->setValue(it->second.toDouble());
+    GCode::Form::editFile(file); // глубина -- до ширины: setWidth сверяет её с диаметром
+    if(auto it = gcp.params.find(Width); it != gcp.params.end())
+        ui->dsbxWidth->setValue(it->second.toDouble() - 0.001); // computePaths прибавляет 0.001
 }
 
 } // namespace Voronoi

@@ -53,6 +53,7 @@
 #include <QRectF>
 #include <QString>
 #include <cmath>
+#include <utility>
 #include <map>
 #include <meta>
 #include <ranges>
@@ -65,6 +66,25 @@ class QGraphicsItem;
 namespace Serial {
 
 using Writer = simdjson::builder::string_builder;
+
+/// Число в JSON: NaN и бесконечности там нелегальны -- пишем null (читается
+/// обратно как NaN). Иначе файл проекта уже не разобрать.
+inline void appendNumber(Writer& sb, double v) {
+    if(std::isfinite(v)) sb.append(v);
+    else sb.append_null();
+}
+
+namespace detail {
+/// Влезает ли прочитанное из JSON целое в U (U может быть и char: std::in_range его не берёт).
+template <typename U, typename I>
+constexpr bool fits(I i) {
+    if constexpr(std::is_signed_v<I>)
+        return i >= static_cast<I>(std::numeric_limits<U>::min())
+            && (sizeof(U) >= sizeof(I) || i <= static_cast<I>(std::numeric_limits<U>::max()));
+    else
+        return sizeof(U) >= sizeof(I) || i <= static_cast<I>(std::numeric_limits<U>::max());
+}
+} // namespace detail
 
 ////////////////////////////////////////////////////////////////
 /// Аннотации
@@ -288,8 +308,7 @@ void write(Writer& sb, const T& v) {
     else if constexpr(std::is_enum_v<T>)
         sb.append(std::to_underlying(v));
     else if constexpr(std::is_floating_point_v<T>) {
-        if(std::isnan(v)) sb.append_null(); // NaN в JSON нелегален
-        else sb.append(v);
+        appendNumber(sb, v);
     } else if constexpr(std::is_arithmetic_v<T>)
         sb.append(v);
     else if constexpr(std::is_convertible_v<T, std::string_view>)
@@ -386,6 +405,10 @@ struct Parsed {
         : data{json} {
         error = parser.iterate(data).get(doc);
     }
+    // doc указывает внутрь data и parser: копия или перенос оставили бы его
+    // смотреть в чужую (или освобождённую) память.
+    Parsed(const Parsed&) = delete;
+    Parsed& operator=(const Parsed&) = delete;
 };
 
 /// Поля из объекта (незнакомые ключи, включая "type", мимо), в обрамлении
@@ -421,6 +444,7 @@ simdjson::error_code read(simdjson::ondemand::value& val, T& out) {
     else if constexpr(std::is_enum_v<T>) {
         int64_t i{};
         if(auto err = val.get_int64().get(i); err) return err;
+        if(!detail::fits<std::underlying_type_t<T>>(i)) return simdjson::NUMBER_OUT_OF_RANGE;
         out = static_cast<T>(i);
         return simdjson::SUCCESS;
     } else if constexpr(std::same_as<T, bool>)
@@ -437,10 +461,12 @@ simdjson::error_code read(simdjson::ondemand::value& val, T& out) {
         if constexpr(std::is_signed_v<T>) {
             int64_t i{};
             if(auto err = val.get_int64().get(i); err) return err;
+            if(!detail::fits<T>(i)) return simdjson::NUMBER_OUT_OF_RANGE;
             out = static_cast<T>(i);
         } else {
             uint64_t u{};
             if(auto err = val.get_uint64().get(u); err) return err;
+            if(!detail::fits<T>(u)) return simdjson::NUMBER_OUT_OF_RANGE;
             out = static_cast<T>(u);
         }
         return simdjson::SUCCESS;
@@ -591,11 +617,9 @@ template <>
 struct Adapter<QPointF> {
     static void write(Writer& sb, const QPointF& p) {
         sb.start_array();
-        if(std::isnan(p.x())) sb.append_null();
-        else sb.append(p.x());
+        appendNumber(sb, p.x());
         sb.append_comma();
-        if(std::isnan(p.y())) sb.append_null();
-        else sb.append(p.y());
+        appendNumber(sb, p.y());
         sb.end_array();
     }
     static simdjson::error_code read(simdjson::ondemand::value& val, QPointF& p) {
@@ -624,10 +648,10 @@ template <>
 struct Adapter<QRectF> {
     static void write(Writer& sb, const QRectF& r) {
         sb.start_array();
-        sb.append(r.x()), sb.append_comma();
-        sb.append(r.y()), sb.append_comma();
-        sb.append(r.width()), sb.append_comma();
-        sb.append(r.height());
+        appendNumber(sb, r.x()), sb.append_comma();
+        appendNumber(sb, r.y()), sb.append_comma();
+        appendNumber(sb, r.width()), sb.append_comma();
+        appendNumber(sb, r.height());
         sb.end_array();
     }
     static simdjson::error_code read(simdjson::ondemand::value& val, QRectF& r) {
@@ -637,7 +661,12 @@ struct Adapter<QRectF> {
         size_t i{};
         for(auto elem: arr) {
             if(i == 4) return simdjson::CAPACITY;
-            if(auto err = elem.get_double().get(v[i]); err) return err;
+            simdjson::ondemand::value e;
+            if(auto err = elem.get(e); err) return err;
+            bool null{}; // null -- так пишется нечисловое значение (appendNumber)
+            if(auto err = e.is_null().get(null); err) return err;
+            if(null) v[i] = std::numeric_limits<double>::quiet_NaN();
+            else if(auto err = e.get_double().get(v[i]); err) return err;
             ++i;
         }
         if(i != 4) return simdjson::INCORRECT_TYPE;

@@ -47,10 +47,16 @@ public:
     Qt::DropActions supportedDragActions() const override;
     Qt::DropActions supportedDropActions() const override;
 
+    // Элемент поменяли в обход setData (новый/скопированный инструмент,
+    // правка в форме) -- оповестить представления.
+    void itemChanged(ToolItem* item);
+
 private:
     const QString mimeType;
+    bool saveAllowed_{true};
     void saveTools();
     void loadTools();
+    bool owns(const ToolItem* item) const;
     auto* getItem(const QModelIndex& index) const {
         if(index.isValid()) {
             if(auto* item = static_cast<ToolItem*>(index.internalPointer()); item)

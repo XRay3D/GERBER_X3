@@ -30,7 +30,6 @@ public:
     ~PropertiesForm() override;
 
     void updatePosDsbxs();
-    void updateAll();
 
     void load();
     void save();

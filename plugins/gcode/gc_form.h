@@ -71,7 +71,7 @@ protected:
     void setEditMode(bool on);
 
     // QObject interface
-    virtual void timerEvent(QTimerEvent* event) override;
+    void timerEvent(QTimerEvent* event) override;
     // QWidget interface
     void showEvent(QShowEvent* event) override;
     // Form interface
@@ -135,9 +135,11 @@ private:
     // Форма на время счёта и обратно.
     void setComputing(bool on);
 
-    // Прогон отменён пользователем. Расчёт узнаёт об этом не мгновенно, и всё,
-    // что он успеет прислать следом, форма выбрасывает.
-    bool canceled_{};
+    // Номер текущего прогона. Расчёт узнаёт об отмене не мгновенно, и всё, что
+    // он успеет прислать следом, приходит очередью уже после -- возможно, когда
+    // запущен следующий прогон. Файлы с чужим номером форма выбрасывает;
+    // отмена просто сдвигает номер.
+    quint64 runId_{};
     bool computing_{};
     // Кнопку запуска плагины гасят по своим условиям -- на время счёта она
     // нужна включённой (это «Cancel»), потом состояние возвращается.

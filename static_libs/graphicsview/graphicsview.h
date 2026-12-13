@@ -43,8 +43,8 @@ EnumHelper2(Es...) -> EnumHelper2<sizeof...(Es)>;
 class GGCORE_EXPORT GraphicsView : public QGraphicsView {
     Q_OBJECT
 
-    Q_PROPERTY(double scale READ getScale WRITE setScale)
-    Q_PROPERTY(QRectF viewRect READ getViewRect WRITE setViewRect)
+    Q_PROPERTY(double scale READ getScale WRITE setScale FINAL)
+    Q_PROPERTY(QRectF viewRect READ getViewRect WRITE setViewRect FINAL)
 
 public:
     explicit GraphicsView(QWidget* parent = nullptr);
@@ -80,8 +80,8 @@ public:
     void setOpenGL(bool useOpenGL);
 
     void setViewRect(const QRectF& r);
-    QRectF getViewRect();
-    QRectF getSelectedBoundingRect();
+    QRectF getViewRect() const;
+    QRectF getSelectedBoundingRect() const;
 
     // Реестр анимируемых item'ов. Раньше вид безусловно дёргал
     // scene()->update() каждые 20 мс -- полная перерисовка сцены 50 раз в
@@ -114,7 +114,7 @@ public:
     auto addItem(T* item) const { return scene()->addItem(item), item; }
 
     template <typename T, typename... Args>
-    auto addItem(Args... args) const {
+    auto addItem(Args&&... args) const {
         auto item = new T{std::forward<Args>(args)...};
         return addItem(item);
     }
@@ -156,6 +156,7 @@ private:
     // Scene* scene_;
     bool ruler_{};
     int rulerCtr{};
+    int wheelAccum_{}; // angleDelta копится до щелчка колеса (120): тачпады шлют мелкими долями
     void updateRuler();
     // Единая точка на смену трансформации: публикует масштаб в App и
     // подтягивает линейки.
@@ -180,7 +181,6 @@ private:
 
     bool sceneRectUpdatePending_{};
 
-    void GiToShapeEvent(QMouseEvent* event, QGraphicsItem* item);
     // QWidget interface
 protected:
     void dragEnterEvent(QDragEnterEvent* event) override;

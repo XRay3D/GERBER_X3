@@ -58,7 +58,7 @@ struct Dymmy final : AbstractFile {
 Debug_::Debug_(const QColor& color, double width) {
     pen_ = {color, width};
     App::grView().addItem(this);
-    setZValue(std::numeric_limits<double>::max());
+    setZValue(Gi::Z::Top);
     setVisible(true);
 }
 
@@ -71,10 +71,10 @@ Debug_::Debug_(const Geo::Polylines& polylines, const QColor& color, double widt
     shape_ = Geo::toPath(curves_);
     boundingRect_ = shape_.boundingRect();
 
+    // Не delete this: вызывающий получил бы из new висячий указатель, а сцена --
+    // удалённый элемент. Пустой просто прячем, сцена освободит его сама.
     if(shape_.isEmpty()) {
-#if DEBUG
-        delete this; // NOTE
-#endif
+        setVisible(false);
         return;
     }
 
@@ -88,10 +88,10 @@ Debug_::Debug_(const QPainterPath& path, const QColor& color, double width)
     shape_ = path;
     boundingRect_ = shape_.boundingRect();
 
+    // Не delete this: вызывающий получил бы из new висячий указатель, а сцена --
+    // удалённый элемент. Пустой просто прячем, сцена освободит его сама.
     if(shape_.isEmpty()) {
-#if DEBUG
-        delete this; // NOTE
-#endif
+        setVisible(false);
         return;
     }
 

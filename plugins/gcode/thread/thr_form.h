@@ -62,6 +62,7 @@ private:
     void on_selectionChanged(const QItemSelection& selected, const QItemSelection& deselected);
     void on_customContextMenuRequested(const QPoint& pos);
     void customContextMenuRequested(const QPoint& pos);
+    void chooseToolForSelected();
 
     void pickUpTool();
     void updateState();

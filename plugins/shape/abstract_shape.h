@@ -71,6 +71,7 @@ class [[= Serial::keep]] AbstractShape : public Gi::Item, public ::FileTree::Nod
     friend struct UndoMove;
 
     [[= Serial::skip]] QPainterPath pPathHandle;
+    [[= Serial::skip]] double handleScale_{}; // scale(), под который построен pPathHandle
 
 public:
     AbstractShape(Plugin* plugin);
@@ -106,7 +107,7 @@ public:
     void setId(int32_t id) override { Item::setId(id); }
 
 protected:
-    double scale(bool* hasUpdate = nullptr) const;
+    double scale() const; // 1 / масштаб вида: мировой размер экранного пикселя
     bool inHandle(const QPointF& point);
 
     virtual void rebuild() = 0;

@@ -141,7 +141,37 @@ void Form::showEvent(QShowEvent* event) {
 
 void Form::onNameTextChanged(const QString& arg1) { fileName_ = arg1; }
 
-void Form::editFile(GCode::File* /*file*/) { }
+void Form::editFile(GCode::File* file) {
+    const GCode::Params& gcp = file->params();
+    auto value = [&gcp](const QString& key) {
+        auto it = gcp.params.find(key);
+        return it == gcp.params.end() ? GCode::Variant{} : it->second;
+    };
+
+    // Радиокнопки и инструмент первыми: rb_clicked() зовёт updateName() и
+    // перебил бы имя. Базовая ставит имя после этого.
+    if(gcp.params.contains(GCode::Params::Side))
+        (gcp.side() == GCode::Inner ? ui->rbInside : ui->rbOutside)->setChecked(true);
+    if(gcp.params.contains(GCode::Params::Convent))
+        (gcp.convent() ? ui->rbConventional : ui->rbClimb)->setChecked(true);
+    // Инструмент -- копия, снятая при расчёте: в базе его могло уже не остаться.
+    if(!gcp.tools.empty()) ui->toolHolder1->setTool(gcp.tool());
+    rb_clicked(); // setChecked не шлёт clicked: сторону и направление снимаем сами
+
+    if(gcp.params.contains(Creator::UseAngle)) ui->dsbxAngle->setValue(value(Creator::UseAngle).toDouble());
+    if(gcp.params.contains(Creator::Pass)) ui->cbxPass->setCurrentIndex(static_cast<int>(value(Creator::Pass).toInt()));
+    if(value(Creator::Fast).toBool()) {
+        ui->rbFast->setChecked(true);
+        // AccDistance = v^2 / (2a) -- обратно к ускорению a = v^2 / (2 AccDistance).
+        if(const double dist = value(Creator::AccDistance).toDouble(); dist > 0.0 && !gcp.tools.empty()) {
+            const double v = gcp.tool().feedRate_mmPerSec();
+            ui->dsbxAcc->setValue(v * v / (2.0 * dist));
+        }
+    } else
+        ui->rbNormal->setChecked(true);
+
+    GCode::Form::editFile(file);
+}
 
 } // namespace PocketRaster
 

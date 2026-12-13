@@ -28,7 +28,6 @@ public:
 
 private slots:
     void onNameTextChanged(const QString& arg1);
-    void on_cbxSolver_currentIndexChanged(int index);
 
 private:
     Ui::VoronoiForm* ui;

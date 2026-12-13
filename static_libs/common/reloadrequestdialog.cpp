@@ -107,11 +107,20 @@ void ReloadRequestDialog::answer(const QString& fileName, bool reload) {
     if(rows_.isEmpty()) hide();
 }
 
-void ReloadRequestDialog::closeEvent(QCloseEvent* event) {
-    // Крестик = «пропустить все»: молча забыть про изменения нельзя, иначе
-    // файл останется в reloadPaths и о его следующем изменении не спросят.
+// Крестик и Esc = «пропустить все»: молча забыть про изменения нельзя, иначе
+// файл останется в reloadPaths и о его следующем изменении не спросят.
+void ReloadRequestDialog::skipAll() {
     for(const QString& fileName: rows_.keys()) answer(fileName, false);
+}
+
+void ReloadRequestDialog::closeEvent(QCloseEvent* event) {
+    skipAll();
     event->accept();
+}
+
+void ReloadRequestDialog::reject() {
+    skipAll();
+    QDialog::reject();
 }
 
 #include "moc_reloadrequestdialog.cpp"

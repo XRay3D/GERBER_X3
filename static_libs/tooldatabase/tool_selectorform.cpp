@@ -14,6 +14,7 @@
 #include "tool_editdialog.h"
 #include <QDebug>
 #include <QFile>
+#include <QSaveFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -65,22 +66,27 @@ void ToolSelectorForm::updateForm() {
 
 void ToolSelectorForm::readTool() {
     QFile file{toolFileName_};
-    if(file.open(QIODevice::ReadOnly))
-        tool_.read(QJsonDocument::fromJson(file.readAll()).object());
-    else
-        qWarning("Couldn't open tools file.");
+    if(file.open(QIODevice::ReadOnly)) {
+        QJsonParseError error;
+        const QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &error);
+        if(doc.isObject())
+            tool_.read(doc.object());
+        else
+            qWarning().noquote() << tr("Damaged tool file %1: %2").arg(toolFileName_, error.errorString());
+    } else if(file.exists()) {
+        qWarning().noquote() << tr("Cannot read tool file %1: %2").arg(toolFileName_, file.errorString());
+    }
     updateForm();
 }
 
 void ToolSelectorForm::writeTool() const {
-    QFile file{toolFileName_};
-    if(file.open(QIODevice::WriteOnly)) {
-        QJsonObject json;
-        tool_.write(json);
-        file.write(QJsonDocument(json).toJson());
-    } else {
-        qWarning("Couldn't open tools file.");
-    }
+    QJsonObject json;
+    tool_.write(json);
+    QSaveFile file{toolFileName_};
+    if(!file.open(QIODevice::WriteOnly)
+        || file.write(QJsonDocument{json}.toJson()) < 0
+        || !file.commit())
+        qWarning().noquote() << tr("Cannot save tool file %1: %2").arg(toolFileName_, file.errorString());
 }
 
 QLabel* ToolSelectorForm::label() const {

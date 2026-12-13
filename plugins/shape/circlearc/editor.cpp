@@ -123,6 +123,9 @@ bool Model::setData(const QModelIndex& index, const QVariant& value, int role) {
             for(auto* shape: sh) shape->setAngle(index.row() - Shape::Angle1, val);
             break;
         }
+        // Правка одной строки двигает и производные (радиус <-> диаметр, точки):
+        // перечитать всю таблицу.
+        emit dataChanged(createIndex(0, 0), createIndex(rowCount() - 1, columnCount() - 1));
         return true;
     }
     return {};
@@ -130,7 +133,7 @@ bool Model::setData(const QModelIndex& index, const QVariant& value, int role) {
 
 class Delegate : public QStyledItemDelegate {
     mutable QDoubleSpinBox* dsbx{};
-    mutable double last;
+    mutable double last{};
 
 public:
     Delegate(QObject* parent)
@@ -139,7 +142,6 @@ public:
 
     // QAbstractItemDelegate interface
     QWidget* createEditor(QWidget* parent, const QStyleOptionViewItem& /*option*/, const QModelIndex& index) const override {
-        qDebug(__FUNCTION__);
         dsbx = new QDoubleSpinBox{parent};
 
         switch(index.row()) {
@@ -154,14 +156,13 @@ public:
 
         dsbx->setDecimals(3);
         connect(dsbx, &DoubleSpinBox::valueChanged, this, &Delegate::emitCommitData);
-        connect(dsbx, &QObject::destroyed, this, [] { qDebug(__FUNCTION__); });
         return dsbx;
     }
 
     void setEditorData(QWidget* editor, const QModelIndex& index) const override {
         dsbx = static_cast<QDoubleSpinBox*>(editor);
         auto set = index.data(Qt::EditRole).value<std::set<double>>();
-        if(set.size()) dsbx->setValue(last = *set.begin());
+        if(!set.empty()) dsbx->setValue(*set.begin());
         last = dsbx->value();
     }
 
@@ -185,24 +186,6 @@ Editor::Editor(Shapes::Plugin* plugin)
     auto vLayout = new QVBoxLayout{this};
     vLayout->setContentsMargins(6, 6, 6, 6);
     vLayout->setSpacing(6);
-    {
-        auto hLayout = new QHBoxLayout;
-        hLayout->setContentsMargins(0, 0, 0, 0);
-        hLayout->setSpacing(6);
-        for(int i{}; i < 6; ++i) {
-            auto action = new QAction{this};
-            action->setIcon(plugin->icon());
-            action->setCheckable(true);
-            auto toolButton = new QToolButton{this};
-            toolButton->setIconSize({24, 24});
-            toolButton->setDefaultAction(action);
-            actionGroup.addAction(action);
-            hLayout->addWidget(toolButton);
-        }
-
-        vLayout->addLayout(hLayout);
-        hLayout->stretch(5);
-    }
     vLayout->addWidget(view);
 
     auto pushButton = new QPushButton{tr("Apply"), this};
@@ -219,7 +202,7 @@ Editor::Editor(Shapes::Plugin* plugin)
         App::project().addShape(plugin->createShape());
     });
 
-    pushButton = new QPushButton{u"Close"_s, this};
+    pushButton = new QPushButton{tr("Close"), this};
     pushButton->setObjectName(u"pbClose"_s);
     pushButton->setIcon(QIcon::fromTheme(u"window-close"_s));
     vLayout->addWidget(pushButton);

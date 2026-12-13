@@ -30,7 +30,7 @@ public:
     // Paths paths(int alternate = {}) const override;
     void updateColors() override;
 
-    bool isSlot();
+    bool isSlot() const;
     double diameter() const { return diameter_; }
     void setDiameter(double diameter);
     void updatePath(const QPolygonF& path, double diameter);

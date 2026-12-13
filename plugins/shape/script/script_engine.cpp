@@ -14,6 +14,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <QSaveFile>
 #include <QFileInfo>
 #include <QJSValueIterator>
 #include <QSettings>
@@ -136,7 +137,9 @@ void ShapeApi::polyline(const QJSValue& pts, bool closed) {
     if(!pts.isArray()) return;
     Geo::Polyline poly;
     const int n = pts.property(u"length"_s).toInt();
-    poly.reserve(size_t(n));
+    if(n <= 0) return;
+    // length приходит из скрипта: резерв -- с потолком, остальное дорастёт само.
+    poly.reserve(std::min<size_t>(size_t(n), 1u << 16));
     for(int i{}; i < n; ++i) {
         const QJSValue v = pts.property(quint32(i));
         double x{}, y{}, b{};
@@ -239,9 +242,12 @@ void ScriptRegistry::ensureDefaultScripts() {
         const QString destPath = dirPath_ + u'/' + fileName;
         if(QFile::exists(destPath)) continue;
         QFile src{u":/shape/scripts/"_s + fileName};
-        QFile dst{destPath};
-        if(src.open(QIODevice::ReadOnly) && dst.open(QIODevice::WriteOnly | QIODevice::Truncate))
-            dst.write(src.readAll());
+        // QSaveFile: недописанный файл не появится, и при следующем запуске
+        // копия будет сделана заново.
+        QSaveFile dst{destPath};
+        if(!src.open(QIODevice::ReadOnly) || !dst.open(QIODevice::WriteOnly)
+            || dst.write(src.readAll()) < 0 || !dst.commit())
+            qWarning() << "ScriptRegistry: cannot write" << destPath << dst.errorString();
     }
 }
 

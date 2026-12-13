@@ -47,11 +47,7 @@ LoadProgressDialog::LoadProgressDialog(QWidget* parent)
     totalBar_->setTextVisible(false);
 
     cancelAll_ = new QPushButton{QIcon::fromTheme(u"dialog-cancel"_s), tr("Cancel all"), this};
-    connect(cancelAll_, &QPushButton::clicked, this, [this] {
-        // Копия ключей: обработчик отмены в конце концов приведёт к
-        // removeTask, а это правит rows_ прямо под нами.
-        for(const QString& fileName: rows_.keys()) emit cancelRequested(fileName);
-    });
+    connect(cancelAll_, &QPushButton::clicked, this, &LoadProgressDialog::cancelAll);
 
     auto* bottom = new QHBoxLayout;
     bottom->addWidget(totalLabel_);
@@ -149,11 +145,22 @@ void LoadProgressDialog::updateTotal() {
     totalBar_->setValue(done_);
 }
 
+void LoadProgressDialog::cancelAll() {
+    // Копия ключей: обработчик отмены в конце концов приведёт к
+    // removeTask, а это правит rows_ прямо под нами.
+    for(const QString& fileName: rows_.keys()) emit cancelRequested(fileName);
+}
+
 void LoadProgressDialog::closeEvent(QCloseEvent* event) {
     // Крестик окна = отменить всё: оставлять разбор идти при закрытом окне
     // нельзя -- вернуть окно пользователю нечем.
-    for(const QString& fileName: rows_.keys()) emit cancelRequested(fileName);
+    cancelAll();
     event->accept();
+}
+
+void LoadProgressDialog::reject() {
+    cancelAll();
+    QDialog::reject();
 }
 
 #include "moc_loadprogressdialog.cpp"

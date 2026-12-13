@@ -1,4 +1,3 @@
-// #include "a_pch.h"
 
 #include "app.h"
 #include "gc_file.h"
@@ -53,10 +52,10 @@ bool MainWindow::cli(std::span<std::string_view> commands) {
     static std::array commandsMap{
         pair{"LoadDir"sv,        [this] {
                  QSettings settings;
-                 QDir dir{(
-                     recentFiles.readRecentFiles(settings)
-                     | v::filter(qOverload<const QString&>(&QFileInfo::exists)) | v::take(1))
-                         .front()};
+                 auto existing = recentFiles.readRecentFiles(settings)
+                     | v::filter(qOverload<const QString&>(&QFileInfo::exists)) | v::take(1);
+                 if(r::empty(existing)) return; // нет ни одного живого недавнего файла
+                 QDir dir{existing.front()};
                  for(auto&& str: dir.entryList({u"*.dxf"_s}, QDir::Files)) {
                      str = dir.path() + u'/' + str;
                      QTimer::singleShot(time, [this, str] { loadFile(str); });
@@ -135,17 +134,6 @@ bool MainWindow::cli(std::span<std::string_view> commands) {
                  // QTimer::singleShot(time , this,
                  // [] { App::grView().zoomFit(); });
              }       },
-        pair{"Thread"sv,         [this] {
-                 constexpr auto TYPE = "Thread"_hash32;
-                 if(!toolpathActions.contains(TYPE)) return;
-                 toolpathActions[TYPE]->toggle();
-
-                 // QTimer::singleShot(time , this, [this] { selectAll(); });
-                 // QTimer::singleShot(time , this, [this, PROFILE] { toolpathActions[PROFILE]->toggle(); });
-                 // // QTimer::singleShot(time , this,[this] { dockWidget_->findChild<QPushButton*>(u"pbAddBridge"_s)->click(); });
-                 // QTimer::singleShot(time , this,[this] { dockWidget_->findChild<QPushButton*>(u"pbCreate"_s)->click(); });
-                 // QTimer::singleShot(time , this, [this] { App::grView().zoomFit(); });
-             }        },
         pair{"Test"sv,           [this] {
                  /*
                  qDebug() << actionGroup.actions();
@@ -184,7 +172,9 @@ bool MainWindow::cli(std::span<std::string_view> commands) {
             func();
 
             QTimer::singleShot(time, this,
-                [this] { dockWidget_->findChild<QPushButton*>(u"pbCreate"_s)->click(); });
+                [this] {
+                    if(auto* pb = dockWidget_->findChild<QPushButton*>(u"pbCreate"_s)) pb->click();
+                });
 
             QTimer::singleShot(time, this, [] { App::grView().zoomFit(); });
         }

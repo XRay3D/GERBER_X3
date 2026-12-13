@@ -48,8 +48,6 @@ private:
     QPointF arcCenter(size_t midIdx) const;  // проекция ручки на серединный перпендикуляр хорды
     double segBulge(size_t midIdx) const;    // прогиб сегмента по его средней ручке
     void updMiddle(size_t midIdx);           // средняя ручка следует за углами
-    QPointF centroid();
-    QPointF centroidFast(); //??????
 };
 
 class Plugin : public Shapes::Plugin {

@@ -37,7 +37,7 @@ public:
     void setRadius(double radius);
 
     double angle(int i) const;
-    void setAngle(int i, double radius);
+    void setAngle(int i, double degrees);
 
     enum PointEnum {
         Point1,

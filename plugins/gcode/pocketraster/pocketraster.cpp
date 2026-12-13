@@ -267,12 +267,11 @@ void Creator::addAcc(Geo::Polylines& src, const double accDistance) {
 File::File()
     : GCode::File() { }
 
+// Текст УП здесь не строится: конструктор зовёт Creator из рабочего потока,
+// а генерация трогает QJSEngine поста и буфер обмена -- это делает
+// GCode::Form::fileHandler уже в GUI-потоке.
 File::File(GCode::Params&& newGcp)
-    : GCode::File{std::move(newGcp)} {
-    if(gcp.tools.front().diameter()) {
-        regenerate();
-    }
-}
+    : GCode::File{std::move(newGcp)} { }
 
 void File::createGi() {
     if(toolType == Tool::Laser)

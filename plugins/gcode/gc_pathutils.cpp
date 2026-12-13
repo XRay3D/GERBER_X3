@@ -37,13 +37,6 @@ Geo::Polyline boundingFrame(QRectF rect, double margin) {
     return Geo::rectangle(rect.width(), rect.height(), rect.center());
 }
 
-Geo::Polyline boundingFrame(const Geo::Polylines& polylines, double margin) {
-    QRectF rect;
-    for(const Geo::Polyline& polyline: polylines)
-        rect = rect.isNull() ? polyline.boundingRect() : rect.united(polyline.boundingRect());
-    return boundingFrame(rect, margin);
-}
-
 NestingForest nestingForest(const Geo::Polylines& contours) {
     const std::size_t count = contours.size();
     NestingForest forest;

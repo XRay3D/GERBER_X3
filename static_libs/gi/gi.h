@@ -32,6 +32,16 @@ class Project;
 
 namespace Gi {
 
+// Слои сцены по Z. Не от DBL_MAX: там шаг double огромен, и «max - 10» или
+// «max - index» были равны самому max -- порядок решала очерёдность вставки.
+// Целые различимы до 2^53, файлы лежат в ±(id+1)*1000.
+namespace Z {
+inline constexpr double Editable = 1e12; // + id: редактируемый элемент над файлами
+inline constexpr double Preview = 2e12;  // превью сверловки/термалов
+inline constexpr double Marker = 3e12;   // - index: штифты над превью
+inline constexpr double Top = 4e12;      // мостики, ошибки, отладка
+} // namespace Z
+
 namespace Type {
 enum /*class*/ Type : int {
     DataPath = QGraphicsItem::UserType,
@@ -88,7 +98,7 @@ class Item : public /*QGraphicsObject*/ QGraphicsItem {
     Q_PROPERTY(QColor bodyColor READ bodyColor WRITE setBodyColor NOTIFY colorChanged FINAL)
     Q_PROPERTY(bool editable READ isEditable WRITE setEditable FINAL)
     Q_PROPERTY(bool visible READ isVisible WRITE setVisible FINAL)
-    QColor bodyColor();
+    QColor bodyColor() const;
     void setBodyColor(const QColor& c);
 
 public:
@@ -131,7 +141,8 @@ public:
     // GraphicsView::getSelectedBoundingRect. Раньше это была ветка внутри
     // boundingRect(), то есть полный toFillPolygon в самой горячей виртуальной
     // функции сцены.
-    QRectF fillBoundingRect() const { return shape_.toFillPolygon(transform()).boundingRect(); }
+    // В координатах сцены: transform() без pos() давал габарит сдвинутого элемента на старом месте.
+    QRectF fillBoundingRect() const { return shape_.toFillPolygon(sceneTransform()).boundingRect(); }
 
     // Общий каркас отрисовки. Наследники из static_libs/gi реализуют
     // paintGeometry()/paintHighlight() и не трогают paint().

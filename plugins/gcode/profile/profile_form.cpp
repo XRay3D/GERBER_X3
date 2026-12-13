@@ -19,15 +19,8 @@
 #include "settings.h"
 #include <QMessageBox>
 #include <ranges>
-#include <unordered_set>
-
-template <>
-struct std::hash<QPointF> {
-    size_t operator()(QPointF const& p) const noexcept {
-        size_t h = (size_t)p.x() ^ (size_t)p.y();
-        return h;
-    }
-};
+#include <cmath>
+#include <set>
 
 namespace Profile {
 
@@ -193,11 +186,14 @@ void Form::onAddBridgeClicked() {
     // Место, которое мост занимает на контуре: перемычка плюс след фрезы.
     const double footprint = Gi::Bridge::lenght + Gi::Bridge::toolDiam;
 
-    std::unordered_set<QPointF> used; // не сажать два моста в одну точку
+    // Не сажать два моста в одну точку. Ключ -- точка на сетке 1 мкм: double
+    // напрямую не годится (каст отрицательного в size_t -- UB, а точное
+    // сравнение разводит одну и ту же точку, пришедшую разными путями).
+    std::set<std::pair<long long, long long>> used;
 
     // Мост в точке: добавить, прилипить, оставить -- если прилип.
     auto addAt = [&used](QPointF pos) {
-        if(!used.emplace(pos).second) return;
+        if(!used.emplace(std::llround(pos.x() * 1e3), std::llround(pos.y() * 1e3)).second) return;
         auto* brItem = App::grView().addItem<Gi::Bridge>();
         brItem->setVisible(true);
         brItem->setOpacity(1.0);
@@ -349,8 +345,7 @@ void Form::updateBridges() {
     Gi::Bridge::lenght = ui->dsbxBridgeLenght->value();
     Gi::Bridge::toolDiam = ui->toolHolder->tool().getDiameter(dsbxDepth->value());
     Gi::Bridge::side = side;
-    for(Gi::Bridge* item: App::grView().items<Gi::Bridge>())
-        item->update();
+    r::for_each(App::grView().items<Gi::Bridge>(), &Gi::Bridge::updatePath);
 }
 
 void Form::updatePixmap() {
@@ -438,11 +433,12 @@ void Form::editFile(GCode::File* file) {
     ui->cbxTrimming->setChecked(gcp.params.contains(Creator::TrimmingOpenPaths)
             ? value(Creator::TrimmingOpenPaths).toBool()
             : value(Creator::TrimmingCorners).toBool());
-    ui->dsbxAllowance->setValue(value(Creator::Allowance).toDouble());
 
-    // База ставит глубину, имя, сторону платы и восстанавливает сцену. Припуск
-    // после неё уже не тронется: updateAllowanceLimits() зовут только виджеты.
+    // База ставит глубину, имя, сторону платы и восстанавливает сцену. Глубина
+    // тянет updateAllowanceLimits(), а тот приводит припуск к десятой радиуса --
+    // поэтому сохранённый припуск ставим ПОСЛЕ базы.
     GCode::Form::editFile(file);
+    ui->dsbxAllowance->setValue(value(Creator::Allowance).toDouble());
 
     // Мостики: восстановить по центрам из УП -- ПОСЛЕ базы, когда сцена
     // (видимость и выделение) уже восстановлена и снапу есть к чему липнуть.

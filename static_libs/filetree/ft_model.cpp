@@ -105,6 +105,7 @@ void Model::addItem(Gi::Item* item) {
         return;
 
     static constexpr uint32_t type = "Gi::Item"_hash32;
+    if(App::shapePlugins().empty()) return; // имя папки берём у плагина фигур
     auto si = App::shapePlugins().begin()->second;
     auto node = new ItemNode{item};
     int rowCount = appendChild(folderNode(type, si->folderName()), node);
@@ -129,11 +130,12 @@ FolderNode* findSubFolder(Node* folder, const QString& name) {
 } // namespace
 
 void Model::moveNode(Node* node, Node* newParent) {
+    if(!node || !newParent) return;
     Node* oldParent = node->parent();
-    if(!node || !newParent || !oldParent || oldParent == newParent) return;
+    if(!oldParent || oldParent == newParent) return;
     const int from = node->row();
     const int to = newParent->childCount();
-    beginMoveRows(nodeIndex(oldParent), from, from, nodeIndex(newParent), to);
+    if(!beginMoveRows(nodeIndex(oldParent), from, from, nodeIndex(newParent), to)) return;
     newParent->adoptChild(oldParent->takeChild(from));
     endMoveRows();
 }
@@ -221,9 +223,14 @@ QVariant Model::data(const QModelIndex& index, int role) const {
 }
 
 bool Model::setData(const QModelIndex& index, const QVariant& value, int role) {
-    bool ok = getItem(index)->setData(index, value, role);
-    if(ok)
+    if(!index.isValid()) return false;
+    const bool ok = getItem(index)->setData(index, value, role);
+    // Выделение -- состояние вида, а не проекта: не помечаем проект изменённым
+    // и не перерисовываем строку (Select меняет только графику на сцене).
+    if(ok && role != Select) {
         App::project().setChanged();
+        emit dataChanged(index, index, {role});
+    }
     return ok;
 }
 
@@ -244,11 +251,9 @@ Qt::ItemFlags Model::flags(const QModelIndex& index) const {
 }
 
 bool Model::removeRows(int row, int count, const QModelIndex& parent) {
-    Node* item = nullptr;
-    if(parent.isValid())
-        item = static_cast<Node*>(parent.internalPointer());
-    else
-        return false;
+    if(!parent.isValid() || count <= 0 || row < 0) return false;
+    auto* item = static_cast<Node*>(parent.internalPointer());
+    if(row + count > item->childCount()) return false;
 
     beginRemoveRows(parent, row, row + count - 1);
     while(count--)

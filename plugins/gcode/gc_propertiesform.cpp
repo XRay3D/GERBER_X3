@@ -66,8 +66,6 @@ PropertiesForm::PropertiesForm(QWidget* parent)
     connect(ui->dsbxCopperThickness, &QDoubleSpinBox::valueChanged, App::projectPtr(), &Project::setCopperThickness);
 
     connect(ui->dsbxSafeZ, &QDoubleSpinBox::valueChanged, [this](double value) {
-        ui->dsbxSafeZ->setValue(value);
-        ui->dsbxSafeZ->setValue(value);
         if(value < ui->dsbxClearence->value())
             ui->dsbxClearence->setValue(value);
         if(value < ui->dsbxPlunge->value())
@@ -77,12 +75,11 @@ PropertiesForm::PropertiesForm(QWidget* parent)
     load();
 
     connect(ui->pbOk, &QPushButton::clicked, [this, parent] {
-        regenerateGCodeFiles();
         if(ui->dsbxThickness->value() > 0.0
             && ui->dsbxCopperThickness->value() > 0.0
             && ui->dsbxClearence->value() > 0.0
             && ui->dsbxSafeZ->value() > 0.0) {
-
+            regenerateGCodeFiles(); // только принятые значения: с нулями УП не пересобираем
             committed_ = true; // подтверждено — hideEvent не должен откатывать изменения
             if(parent) parent->close();
             else close(); // без родительского диалога (докнутая панель) закрываемся сами
@@ -159,13 +156,6 @@ void PropertiesForm::updatePosDsbxs() {
     ui->dsbxHomeY->setValue(App::home().pos().y());
     ui->dsbxZeroX->setValue(App::zero().pos().x());
     ui->dsbxZeroY->setValue(App::zero().pos().y());
-}
-
-void PropertiesForm::updateAll() {
-    // ui->dsbxSpaceX;
-    // ui->dsbxSpaceY;
-    // ui->sbxStepsX;
-    // ui->sbxStepsY;
 }
 
 void PropertiesForm::load() {

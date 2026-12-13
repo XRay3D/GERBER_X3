@@ -102,6 +102,8 @@ namespace Voronoi {
 // ровно то, что нужно для изоляционной фрезеровки: разрез посередине между
 // соседними проводниками.
 void VoronoiBoost::boostVoronoi() {
+    // Нет меди -- нет ни диаграммы, ни рамки (габарит пустого набора -- бесконечность).
+    if(groupedPss.empty()) return;
     const double tolerance = gcp.params[Tolerance].toDouble();
 
     double minX = std::numeric_limits<double>::max(),

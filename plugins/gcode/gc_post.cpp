@@ -114,6 +114,8 @@ bool Post::load(const QString& id) {
 
 void Post::reloadIfChanged() {
     if(path_.isEmpty()) return;
+    if(statTimer_.isValid() && statTimer_.elapsed() < 1000) return;
+    statTimer_.start();
     if(QFileInfo{path_}.lastModified() != mtime_)
         load(id_);
 }

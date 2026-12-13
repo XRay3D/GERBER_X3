@@ -41,7 +41,6 @@ signals:
 
 private:
     void updateTree();
-    void updateIcons();
     Model* model_;
 
     void onSelectionChanged(const QItemSelection& selected, const QItemSelection& deselected);

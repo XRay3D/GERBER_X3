@@ -53,7 +53,7 @@ void Drill::paintGeometry(QPainter* painter, const RenderState& st) {
         painter->strokePath(shape_, QPen{penColor_, 0.0});
 }
 
-bool Drill::isSlot() { return path_.size() > 1; }
+bool Drill::isSlot() const { return path_.size() > 1; }
 
 void Drill::setDiameter(double diameter) {
     if(diameter_ == diameter)
@@ -61,6 +61,7 @@ void Drill::setDiameter(double diameter) {
     diameter_ = diameter;
 
     create();
+    setToolId(toolId_); // подсказка показывает диаметр
     update();
 }
 
@@ -68,6 +69,7 @@ void Drill::updatePath(const QPolygonF& path, double diameter) {
     diameter_ = diameter;
     path_ = path;
     create();
+    setToolId(toolId_); // подсказка показывает диаметр
     update();
 }
 

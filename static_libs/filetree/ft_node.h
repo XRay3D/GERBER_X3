@@ -93,7 +93,9 @@ public:
 
     QModelIndex index(int column = 0) const;
 
-    const QStringList sideStrList{QObject::tr("Top|Bottom").split(u'|')};
+    // Имя стороны для подсказки. Функция, а не поле: список был в каждом узле,
+    // а статическое поле перевели бы до установки переводчика.
+    static QString sideStr(int side) { return QObject::tr("Top|Bottom").split(u'|').value(side); }
     const Type type_;
 
 protected:

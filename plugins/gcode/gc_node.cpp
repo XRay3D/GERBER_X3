@@ -117,7 +117,7 @@ QVariant Node::data(const QModelIndex& index, int role) const {
     case FileTree::Column::Side:
         switch(role) {
         case Qt::DisplayRole:
-        case Qt::ToolTipRole: return sideStrList[file->side()];
+        case Qt::ToolTipRole: return sideStr(file->side());
         case Qt::EditRole   : return static_cast<bool>(file->side());
         default             : return {};
         }

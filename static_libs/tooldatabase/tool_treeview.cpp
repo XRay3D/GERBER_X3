@@ -61,6 +61,7 @@ void ToolTreeView::newTool() {
     if(item) {
         item->setIsTool();
         item->tool().setName(tr("New Tool ") + QString::number(+item->toolId()));
+        model_->itemChanged(item);
         index = model_->createIndex(item->row(), 0, item);
         selectionModel()->setCurrentIndex(index, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
     }
@@ -91,6 +92,7 @@ void ToolTreeView::copyTool() {
     // Присваивание Tool целиком тащит и id источника -- вернуть только что
     // выданный свежий id, иначе копия дублирует id оригинала.
     itemDst->tool().setId(newId);
+    model_->itemChanged(itemDst);
     selectionModel()->setCurrentIndex(index, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
 }
 
@@ -116,9 +118,9 @@ void ToolTreeView::setButtons(const std::vector<QPushButton*>& buttons) {
 }
 
 void ToolTreeView::updateItem() {
+    for(const QModelIndex& index: selectionModel()->selectedRows())
+        model_->itemChanged(static_cast<ToolItem*>(index.internalPointer()));
     resizeColumnToContents(0);
-    for(QModelIndex index: selectionModel()->selection().indexes())
-        update(index);
 }
 
 #include "moc_tool_treeview.cpp"

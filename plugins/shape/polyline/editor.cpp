@@ -106,6 +106,12 @@ bool Model::setData(const QModelIndex& index, const QVariant& value, int role) {
             shape->curHandle = {};
         }
 
+        // Правка одной строки двигает и производные (радиус <-> диаметр, точки):
+
+        // перечитать всю таблицу.
+
+        emit dataChanged(createIndex(0, 0), createIndex(rowCount() - 1, columnCount() - 1));
+
         return true;
     }
     return {};
@@ -113,7 +119,7 @@ bool Model::setData(const QModelIndex& index, const QVariant& value, int role) {
 
 class Delegate : public QStyledItemDelegate {
     mutable DoubleSpinBox* dsbx{};
-    mutable double last;
+    mutable double last{};
 
 public:
     Delegate(QObject* parent)
@@ -122,23 +128,26 @@ public:
 
     // QAbstractItemDelegate interface
     QWidget* createEditor(QWidget* parent, const QStyleOptionViewItem& /*option*/, const QModelIndex& /*index*/) const override {
-        qDebug(__FUNCTION__);
         dsbx = new DoubleSpinBox{parent};
         connect(dsbx, &DoubleSpinBox::valueChanged, this, &Delegate::emitCommitData);
-        connect(dsbx, &QObject::destroyed, this, [] { qDebug(__FUNCTION__); });
         return dsbx;
     }
 
     void setEditorData(QWidget* editor, const QModelIndex& index) const override {
         dsbx = static_cast<DoubleSpinBox*>(editor);
-        dsbx->setRange(-1000, +1000);
+        dsbx->setRange(-10000, +10000);
+        dsbx->setDecimals(3);
         auto set = index.data(Qt::EditRole).value<std::set<double>>();
-        if(set.size()) dsbx->setValue(last = *set.begin());
+        if(!set.empty()) dsbx->setValue(*set.begin());
+        // Сравниваем с тем, что спинбокс реально показал (после округления и
+        // обрезки диапазоном), иначе уход фокуса записал бы округлённое значение.
+        last = dsbx->value();
     }
 
-    void setModelData(QWidget* /*editor*/, QAbstractItemModel* model, const QModelIndex& index) const override {
-        if(qFuzzyCompare(last, dsbx->value())) return;
-        model->setData(index, dsbx->value());
+    void setModelData(QWidget* editor, QAbstractItemModel* model, const QModelIndex& index) const override {
+        auto* box = static_cast<DoubleSpinBox*>(editor);
+        if(qFuzzyCompare(last, box->value())) return;
+        model->setData(index, box->value());
     }
 
     void emitCommitData() { emit commitData(qobject_cast<QWidget*>(sender())); }
@@ -206,7 +215,7 @@ Editor::Editor(Shapes::Plugin* plugin)
         App::project().addShape(plugin->createShape());
     });
 
-    pushButton = new QPushButton{u"Close"_s, this};
+    pushButton = new QPushButton{tr("Close"), this};
     pushButton->setObjectName(u"pbClose"_s);
     pushButton->setIcon(QIcon::fromTheme(u"window-close"_s));
     vLayout->addWidget(pushButton);
@@ -226,16 +235,16 @@ Editor::Editor(Shapes::Plugin* plugin)
 
 void Editor::add(Shapes::AbstractShape* shape) {
     model->shapes.emplace_back(static_cast<Shape*>(shape));
-    view->reset();
+    model->refresh();
 }
 
 void Editor::remove(Shapes::AbstractShape* shape) {
     std::erase(model->shapes, static_cast<Shape*>(shape));
-    view->reset();
+    model->refresh();
 }
 
 void Editor::updateData() {
-    view->reset();
+    model->refresh();
     for(auto* shape: model->shapes)
         if(shape->isSelected()) {
             resetFl = true;

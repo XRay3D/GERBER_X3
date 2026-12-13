@@ -21,8 +21,9 @@ namespace Gi {
 // GcPath::GcPath(Paths paths, AbstractFile* file)
 //     : GcPath{toCurves(paths), file} { }
 
-GcPath::GcPath(Geo::Polylines curves, AbstractFile* file)
-    : gcFile_{file} {
+// file в базу Item не передаём: Item взял бы цвет файла через colorPtr_, а
+// путь УП рисуется своим пером.
+GcPath::GcPath(Geo::Polylines curves, AbstractFile* /*file*/) {
 
     // Gi::Debug(paths, Qt::magenta)->arrows = {};
     // Gi::Debug(toPaths(toCurves(paths)), Qt::green)->arrows = {};
@@ -31,9 +32,6 @@ GcPath::GcPath(Geo::Polylines curves, AbstractFile* file)
 
     // for(const Path& path: paths) shape_.addPolygon(~path);
     double k;
-    // if(gcFile_)
-    // k = 0; // FIXME gcFile_->gcp.getToolDiameter() * 0.5;
-    // else
     k = pen_.widthF() * 0.5;
     boundingRect_ = shape_.boundingRect() + QMarginsF{k, k, k, k};
 

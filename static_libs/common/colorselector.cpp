@@ -88,9 +88,9 @@ ColorSelector::ColorSelector(QColor& color, const QColor& defaultColor, QWidget*
     pbResetColor = new QPushButton{tr("Reset"), this};
     pbResetColor->setObjectName(u"pbResetColor"_s);
     horizontalLayout->addWidget(pbResetColor);
-    horizontalLayout->setStretch(1, 1);
-    horizontalLayout->setStretch(2, 1);
-    horizontalLayout->setStretch(3, 0);
+    horizontalLayout->setStretch(0, 1); // поле
+    horizontalLayout->setStretch(1, 1); // выбор цвета
+    horizontalLayout->setStretch(2, 0); // сброс
     connect(pbResetColor, &QPushButton::clicked, this, &ColorSelector::resetColor);
     connect(pbResetColor, &QPushButton::clicked, this, &ColorSelector::updateName);
     connect(pbSelectColor, &QPushButton::clicked, this, &ColorSelector::updateName);

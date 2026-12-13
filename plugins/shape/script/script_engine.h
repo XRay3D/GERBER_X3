@@ -62,7 +62,7 @@ class ShapeApi final : public QObject {
 public:
     explicit ShapeApi(QJSEngine* engine);
 
-    Geo::Polylines take() { return std::move(polylines_); }
+    Geo::Polylines take() { return std::exchange(polylines_, {}); }
 
     Q_INVOKABLE void line(double x1, double y1, double x2, double y2);
     Q_INVOKABLE void circle(double cx, double cy, double diameter);
