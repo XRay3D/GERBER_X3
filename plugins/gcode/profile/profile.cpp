@@ -451,7 +451,7 @@ File::File(GCode::Params&& newGcp)
 
 //------------------------------------------------------------------------------
 // Мостики (табы): в отмеченных мостами местах деталь остаётся прихваченной к
-// заготовке перемычкой высотой BridgeHeight от дна реза. Контур остаётся ОДНИМ
+// заготовке перемычкой высотой BridgeHeight от дна реза. При неполной высоте контур остаётся одним
 // непрерывным проходом: на проходах ниже верха таба фреза над мостом
 // приподнимается до него и тут же спускается -- XY-подача не прерывается,
 // вертикальных врезаний нет. Горб короткого моста -- треугольник, длинного --
@@ -506,12 +506,8 @@ Geo::Polygons File::bridgeRegion(const QPointF& offset) {
 
 double File::bridgeTabTop() {
     if(!hasBridges()) return 0.0;
-    // Верх таба отсчитывается от дна реза. К поверхности не прижимается
-    // вплотную: ровно ноль для savePath -- «глубины нет», рампа не построится.
-    const std::vector<double> depths = getDepths();
-    return std::min(
-        depths.back() + gcp.params.at(Creator::BridgeHeight).toDouble(),
-        -Geo::exitWeldTolerance);
+    const double depth = -getDepths().back();
+    return std::min(0.0, gcp.params.at(Creator::BridgeHeight).toDouble() - depth);
 }
 
 void File::createGi() {

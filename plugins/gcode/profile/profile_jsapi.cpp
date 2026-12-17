@@ -47,12 +47,21 @@ QJSValue BridgesApi::chain(int pathssIdx, int pathIdx) {
     const auto& pathss = proxy_->cachedPathss();
     if(pathssIdx < 0 || pathssIdx >= static_cast<int>(pathss.size())) return engine.newArray(0);
     const auto& paths = pathss[static_cast<size_t>(pathssIdx)];
-    if(pathIdx < 0 || pathIdx >= static_cast<int>(paths.size())) return engine.newArray(0);
+    if(pathIdx < 0 || pathIdx >= static_cast<int>(paths.size()) || paths[static_cast<size_t>(pathIdx)].empty()) return engine.newArray(0);
 
     std::vector<Piece> pieces = chainPieces(paths[static_cast<size_t>(pathIdx)], region());
     QJSValue arr = engine.newArray(static_cast<uint>(pieces.size()));
+    // Разрезание замкнутого контура может перенести начало обхода.
+    const auto& start = pieces.front().path.front();
+    arr.setProperty(u"startX"_s, start.x());
+    arr.setProperty(u"startY"_s, start.y());
     for(uint i{}; i < pieces.size(); ++i) {
         QJSValue obj = engine.newObject();
+        if(i == 1 && pieces.front().bridge) {
+            const auto& entry = pieces[i].path.front();
+            arr.setProperty(u"entryX"_s, entry.x());
+            arr.setProperty(u"entryY"_s, entry.y());
+        }
         obj.setProperty(u"bridge"_s, pieces[i].bridge);
         obj.setProperty(u"perimeter"_s, pieces[i].path.perimeter());
         obj.setProperty(u"id"_s, add(std::move(pieces[i].path)));
