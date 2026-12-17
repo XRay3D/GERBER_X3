@@ -390,16 +390,17 @@ Geo::Polylines File::mirrorAndOffsetCurves(const QPointF& offset, Geo::Polylines
 
 std::vector<double> File::getDepths() {
     auto& tool = gcp.tool();
-    const auto gDepth{gcp.getDepth()};
+    // Include the drill point before splitting the travel into passes.
+    const auto gDepth{gcp.getDepth() + tool.getDepth()};
     if(gDepth < tool.passDepth() || qFuzzyCompare(gDepth, tool.passDepth()))
-        return {-gDepth - tool.getDepth()};
+        return {-gDepth};
 
     const int count = static_cast<int>(ceil(gDepth / tool.passDepth()));
     const double depth = gDepth / count;
     std::vector<double> depths(count);
     for(int i{}; i < count; ++i)
         depths[i] = (i + 1) * -depth;
-    depths.back() = -gDepth - tool.depth();
+    depths.back() = -gDepth;
     return depths;
 }
 
