@@ -472,7 +472,7 @@ bool File::hasBridges() const {
 
 Geo::Polygons File::bridgeRegion(const QPointF& offset) {
     if(!hasBridges()) return {};
-    const double toolDiam = gcp.getToolDiameter();
+    const double toolDiam = gcp.tool().getDiameter(gcp.getDepth());
 
     // Припуск, если чистовой проход вообще был, -- условие то же, что в
     // Creator::createProfile: черновая траектория дальше от контура ровно на
@@ -490,6 +490,16 @@ Geo::Polygons File::bridgeRegion(const QPointF& offset) {
     const double len = gcp.params.at(Creator::BridgeLen).toDouble();
     const double dist = gcp.side() == GCode::On ? 0.0 : toolDiam * 0.5 + allowance;
     const double radius = std::hypot((len + toolDiam) * 0.5, dist);
+
+    // Проверяем каждый мост до объединения кругов. Контуры без мостов допустимы.
+    for(const auto& group: gcp.supportCurvess)
+        for(const auto& points: group)
+            for(const auto& center: points) {
+                const Geo::Polygons disc{Geo::Polygon{Geo::circle(radius * 2.0, center)}};
+                if(std::ranges::none_of(gcp.toolPathss, [&](const auto& paths) {
+                    return !Geo::clipOpen(Geo::ClipType_::Intersection, paths, disc).empty();
+                })) return {};
+            }
 
     // Круги реза -- одним объединением: соседние мосты могут пересекаться.
     // Зеркало нижней стороны и раскладка применяются к центрам той же

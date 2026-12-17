@@ -100,7 +100,8 @@ public:
         Footer = 4,
         All = Header | Body | Footer,
     };
-    void regenerate(unsigned sections = All);
+    bool regenerate(unsigned sections = All);
+    const QString& generationError() const { return jsError_; }
 
     static void ensureDefaultScripts();
 

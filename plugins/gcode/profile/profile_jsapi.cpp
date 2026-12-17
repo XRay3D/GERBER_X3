@@ -49,8 +49,22 @@ QJSValue BridgesApi::chain(int pathssIdx, int pathIdx) {
     const auto& paths = pathss[static_cast<size_t>(pathssIdx)];
     if(pathIdx < 0 || pathIdx >= static_cast<int>(paths.size())) return engine.newArray(0);
 
-    std::vector<Piece> pieces = chainPieces(paths[static_cast<size_t>(pathIdx)], region());
+    const auto& path = paths[static_cast<size_t>(pathIdx)];
+    if(region().empty()) {
+        engine.throwError(tr("A bridge does not intersect any toolpath. Check bridge positions."));
+        return {};
+    }
+    std::vector<Piece> pieces = chainPieces(path, region());
+    if(pieces.empty()) {
+        engine.throwError(tr("Cannot connect bridge segments on toolpath %1, contour %2.")
+            .arg(pathssIdx + 1).arg(pathIdx + 1));
+        return {};
+    }
     QJSValue arr = engine.newArray(static_cast<uint>(pieces.size()));
+    // Разрезание замкнутого контура может перенести начало обхода.
+    const auto& start = pieces.front().path.front();
+    arr.setProperty(u"startX"_s, start.x());
+    arr.setProperty(u"startY"_s, start.y());
     for(uint i{}; i < pieces.size(); ++i) {
         QJSValue obj = engine.newObject();
         obj.setProperty(u"bridge"_s, pieces[i].bridge);
@@ -65,7 +79,8 @@ QJSValue BridgesApi::split(int id) {
     QJSEngine& engine = *proxy_->engine();
     QJSValue obj = engine.newObject();
     if(id < 0 || id >= static_cast<int>(pool_.size())) return obj;
-    auto [up, flat, down] = splitBridge(pool_[static_cast<size_t>(id)], file_->params().getToolDiameter());
+    const auto& params = file_->params();
+    auto [up, flat, down] = splitBridge(pool_[static_cast<size_t>(id)], params.tool().getDiameter(params.getDepth()));
     obj.setProperty(u"up"_s, add(std::move(up)));
     obj.setProperty(u"flat"_s, flat.empty() ? -1 : add(std::move(flat)));
     obj.setProperty(u"down"_s, add(std::move(down)));

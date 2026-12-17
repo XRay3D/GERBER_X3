@@ -279,4 +279,15 @@ Would you like to continue?</source>
         <translation type="vanished">;	             Сторона: %1</translation>
     </message>
 </context>
+<context>
+    <name>Profile::BridgesApi</name>
+    <message>
+        <source>A bridge does not intersect any toolpath. Check bridge positions.</source>
+        <translation>Один из мостов не пересекает ни одной траектории. Проверьте положение мостов.</translation>
+    </message>
+    <message>
+        <source>Cannot connect bridge segments on toolpath %1, contour %2.</source>
+        <translation>Не удалось соединить участки с мостами. Траектория %1, контур %2.</translation>
+    </message>
+</context>
 </TS>
