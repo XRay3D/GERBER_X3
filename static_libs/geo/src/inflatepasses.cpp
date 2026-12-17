@@ -279,9 +279,7 @@ std::vector<Polygons> InflatePasses::passParts(double d, double coarse) {
     // и отдаются порознь, без объединения (вызывающему чаще всего нужны
     // лишь контуры; целый регион -- Polygons::fromSeparated в pass()).
     std::vector<Polygons> field;
-    if(ambients_.empty()) {
-        if(grownUnion.back()) field.push_back(std::move(*grownUnion.back()));
-    } else {
+    if(!ambients_.empty()) {
         for(std::size_t k = 0; k < ambients_.size(); ++k) {
             if(shrunk[k].empty()) continue;
             checkCancelled();
@@ -382,6 +380,10 @@ std::vector<Polygons> InflatePasses::passParts(double d, double coarse) {
         return source.dead || collapsed[keyOf(source)]
             || (source.group != global && ambients_[source.group].dead);
     });
+
+    // Кластерное принятие ещё читает глобальное объединение; перемещаем его только на выходе.
+    if(ambients_.empty() && grownUnion.back())
+        field.push_back(std::move(*grownUnion.back()));
 
     return field;
 }
