@@ -55,6 +55,7 @@ class InflatePassesTest : public QObject {
 
 private slots:
     void solidsAloneMatchMonolithicInflate();
+    void solidsAloneCanMergeAndContinue();
     void ambientMinusSolidsMatchesFieldErosion();
     void coarsePassStaysWithinContract();
     void adoptionKeepsPassesWithinContract();
@@ -78,6 +79,21 @@ void InflatePassesTest::solidsAloneMatchMonolithicInflate() {
     passes.addSolids(region);
     for(const double d: {0.5, 1.7, 3.0})
         QVERIFY(sameRegion(passes.pass(d), Inflate(region, 2.0 * d)));
+}
+
+void InflatePassesTest::solidsAloneCanMergeAndContinue() {
+    const Polygons region{Polylines{rectangle(0, 0, 2, 2), rectangle(3, 0, 5, 2)}};
+    InflatePasses passes;
+    passes.addSolids(region);
+
+    const Polygons separate = passes.pass(0.25);
+    QCOMPARE(separate.size(), std::size_t{2});
+    QVERIFY(sameRegion(separate, Inflate(region, 0.5)));
+
+    const Polygons merged = passes.pass(0.75);
+    QCOMPARE(merged.size(), std::size_t{1});
+    QVERIFY(sameRegion(merged, Inflate(region, 1.5)));
+    QVERIFY(sameRegion(passes.pass(1.0), Inflate(region, 2.0)));
 }
 
 // Поле «рамка минус тела»: пофигурный виток обязан совпасть с эрозией поля
