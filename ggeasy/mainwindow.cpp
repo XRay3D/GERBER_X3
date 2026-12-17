@@ -914,7 +914,8 @@ void MainWindow::saveGCodeFile(int32_t id) {
     if(name.isEmpty())
         return;
 
-    file->save(name);
+    if(!file->save(name))
+        QMessageBox::critical(this, tr("Save GCode file"), name + u'\n' + file->generationError());
 }
 
 void MainWindow::saveGCodeFiles() { }
@@ -950,7 +951,10 @@ void MainWindow::saveSelectedGCodeFiles() {
 
                 if(name.isEmpty())
                     return;
-                file->save(name);
+                if(!file->save(name)) {
+                    QMessageBox::critical(this, tr("Save GCode file"), name + u'\n' + file->generationError());
+                    return;
+                }
                 file->itemGroup()->setVisible(false);
             }
         } else {
@@ -973,11 +977,13 @@ void MainWindow::saveSelectedGCodeFiles() {
             // Шапка -- только у первого файла, концовка -- только у последнего:
             // один станочный файл, а не склейка нескольких.
             for(auto file: files) {
-                file->itemGroup()->setVisible(false);
                 unsigned sections = GCode::File::Body;
                 if(file == files.front()) sections |= GCode::File::Header;
                 if(file == files.back()) sections |= GCode::File::Footer;
-                file->regenerate(sections);
+                if(!file->regenerate(sections)) {
+                    QMessageBox::critical(this, tr("Save GCode file"), file->shortName() + u'\n' + file->generationError());
+                    return;
+                }
                 sl.append_range(file->gCodeText());
             }
             QFile file{name};
@@ -985,6 +991,7 @@ void MainWindow::saveSelectedGCodeFiles() {
                 QTextStream out{&file};
                 out.setEncoding(QStringConverter::Utf8);
                 out << GCode::File::renderText(sl);
+                for(auto* exported: files) exported->itemGroup()->setVisible(false);
             }
             file.close();
         }
