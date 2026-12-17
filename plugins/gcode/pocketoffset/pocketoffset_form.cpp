@@ -186,8 +186,8 @@ void Form::showEvent(QShowEvent* event) {
 void Form::editFile(GCode::File* file) {
     const GCode::Params& gcp = file->params();
 
-    // Радиокнопки и число инструментов первыми: их rb_clicked() зовёт
-    // updateName() и перебил бы имя. Базовая ставит имя после этого.
+    // setChecked() не испускает clicked(), а число инструментов может не
+    // измениться. Обновляем сторону и направление до восстановления имени.
     if(gcp.params.contains(GCode::Params::Side))
         (gcp.side() == GCode::Inner ? ui->rbInside : ui->rbOutside)->setChecked(true);
     if(gcp.params.contains(GCode::Params::Convent))
@@ -200,6 +200,7 @@ void Form::editFile(GCode::File* file) {
     const auto qty = std::min(gcp.tools.size(), std::size(holders));
     for(size_t i{}; i < qty; ++i) holders[i]->setTool(gcp.tools[i]);
     if(qty) ui->sbxToolQty->setValue(static_cast<int>(qty));
+    rb_clicked();
 
     if(auto it = gcp.params.find(Creator::OffsetSteps); it != gcp.params.end())
         ui->sbxSteps->setValue(static_cast<int>(it->second.toInt()));
