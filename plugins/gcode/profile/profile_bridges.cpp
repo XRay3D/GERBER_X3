@@ -15,7 +15,6 @@
 #include "geo/boolean.h"
 #include "geo/util.h"
 
-#include <QDebug>
 #include <limits>
 
 namespace Profile {
@@ -89,9 +88,7 @@ Hump splitBridge(const Geo::Polyline& piece, double rampLen) {
 
 // Куски пути по кругам мостов, сцепленные в порядке обхода. clipOpen отдаёт
 // куски без порядка, а фрезеровать их надо подряд, поэтому цепь собирается по
-// совпадению концов. Пустой не бывает: путь, не задетый мостами (или не
-// собравшийся в цепь -- с предупреждением), возвращается одним небриджевым
-// куском; путь целиком под мостом -- одним бриджевым.
+// совпадению концов. Пустая цепь означает ошибку, а не путь без мостов.
 std::vector<Piece> chainPieces(const Geo::Polyline& path, const Geo::Polygons& region) {
     auto whole = [&path](bool bridge) {
         std::vector<Piece> chain;
@@ -139,10 +136,14 @@ std::vector<Piece> chainPieces(const Geo::Polyline& path, const Geo::Polygons& r
         if(dist > Geo::exitWeldTolerance * 10) break;
         chain.push_back(take(next));
     }
-    if(!pieces.empty()) { // не собралось -- фрезеруем без мостов, но не молча
-        qWarning() << "bridges: pieces did not chain, path milled without tabs";
-        return whole(false);
-    }
+    if(!pieces.empty()) return {};
+    const auto& start = chain.front().path.front();
+    const auto& end = chain.back().path.back();
+    if(path.closed) {
+        if(Geo::distance(end, start) > Geo::exitWeldTolerance * 10) return {};
+    } else if(Geo::distance(start, path.front()) > Geo::exitWeldTolerance * 10
+        || Geo::distance(end, path.back()) > Geo::exitWeldTolerance * 10)
+        return {};
     return chain;
 }
 

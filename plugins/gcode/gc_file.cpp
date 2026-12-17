@@ -182,7 +182,8 @@ void File::setSide(Side side) {
     gcp.params[Params::FileSide].setValue(side);
 }
 
-void File::regenerate(unsigned sections) {
+bool File::regenerate(unsigned sections) {
+    jsError_.clear();
     initSave();
     if(sections & Header) writeHeader();
     addInfo();
@@ -196,10 +197,14 @@ void File::regenerate(unsigned sections) {
             // файл без плагина (отладочный) -- текста не имеет
         } else if(scriptPath.isEmpty() || !QFile::exists(scriptPath)) {
             qCritical() << "GCode: no script for" << plugin->gcName() << scriptPath;
-            lines_.emplace_back(comment(u"ERROR: no G-code script for "_s + plugin->gcName()));
+            jsError_ = u"No G-code script for "_s + plugin->gcName();
         } else if(!runJsScript(scriptPath)) {
             qCritical() << "GCode: script failed" << scriptPath << jsError_;
-            lines_.emplace_back(comment(u"ERROR: G-code script failed: "_s + jsError_));
+        }
+        if(!jsError_.isEmpty()) {
+            // Never publish a partially generated toolpath.
+            lines_ = {comment(u"ERROR: "_s + jsError_)};
+            return false;
         }
     }
 
@@ -211,12 +216,13 @@ void File::regenerate(unsigned sections) {
             | v::filter([post = &App::gcSettings().post()](QString& str) { return !post->isComment(str); })
             | v::join_with(u'\n')
             | r::to<QString>());
+    return true;
 }
 
 bool File::save(const QString& name) {
     if(name.isEmpty()) return false;
 
-    regenerate();
+    if(!regenerate()) return false;
 
     setLastDir(name);
     name_ = name;

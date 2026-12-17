@@ -32,7 +32,7 @@ function bridgesTile(file, pathss, depths) {
         for (var j = 0; j < paths.length; j++) {
             var path  = paths[j];
             var chain = ext.chain(i, j);
-            if (chain.length === 0) continue;
+            if (chain.length === 0) throw new Error("Empty bridge chain");
 
             // Path entirely under a bridge (contour smaller than the cut disc):
             // never go below the tab top, otherwise it's an ordinary piece.
@@ -81,7 +81,7 @@ function bridgesTile(file, pathss, depths) {
                 }
             };
 
-            file.startPath(path[0].x, path[0].y);
+            file.startPath(chain.startX, chain.startY);
             var pass = 0;
             for (var d = 0; d < passes.length; d++, pass++)
                 millPass(zigzag && (pass & 1) ? reversedChain : chain, passes[d], spiral);
