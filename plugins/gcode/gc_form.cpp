@@ -613,7 +613,7 @@ bool Form::resolveFileName() {
         return -1;
     };
 
-    QString target = fileName_;
+    QString target = leName->text();
     replacedIds_.clear();
 
     if(editMode_ && fileId > -1) {
@@ -622,6 +622,7 @@ bool Form::resolveFileName() {
         // Правка под тем же именем перезаписывает файл молча -- это и есть
         // обычный повторный расчёт уже существующей УП.
         if(orig && origName == target) {
+            fileName_ = target;
             replacedIds_ = programIds(origName);
             return true;
         }
