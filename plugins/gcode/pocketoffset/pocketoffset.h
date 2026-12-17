@@ -48,15 +48,16 @@ private:
     mutable std::optional<Geo::Polygons> solidCache_;
 
     // Обход детали по внешнему контуру -- снаружи и не фиксированными шагами.
-    // Петли кладёт в returnPs, возвращает заметённую ими полосу.
+    // Добавляет петли в returnPs и возвращает заметённую полосу.
     Geo::Polygons outerContourPass();
 
     // Заливка одного тела концентрическими петлями.
-    Geo::Polylines fillBody(const Geo::Polygon& body, const Geo::Polygons& forbidden, double minFeature);
+    Geo::Polylines fillBody(const Geo::Polygon& body, const Geo::Polygons& forbidden, double minFeature, int steps = 0);
+    Geo::Polylines outerStepLoops(int steps);
 
     void createFixedSteps(const Tool& tool, const double depth, int steps);
     void createStdFull(const Tool& tool, const double depth);
-    void createMultiTool(const std::vector<Tool>& tools, double depth);
+    void createMultiTool(const std::vector<Tool>& tools, double depth, int steps);
 
 protected:
     void create() override; // Creator interface
