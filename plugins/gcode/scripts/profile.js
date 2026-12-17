@@ -14,7 +14,7 @@ function generate(file) {
     });
 }
 
-// Profile with bridges (tabs): the contour stays ONE continuous pass; on
+// Full-height tabs are crossed at clearance. For lower tabs, on
 // passes below the tab top the cutter climbs over each bridge to the tab top
 // and comes right back down -- XY feed never stops, no vertical plunges.
 // Geometry (pieces, humps, cut discs) comes from C++ via file.ext (Profile::BridgesApi):
@@ -26,6 +26,10 @@ function bridgesTile(file, pathss, depths) {
     var ext    = file.ext;
     var tabTop = ext.tabTop;
     var spiral = file.spiralRamp;
+    var full = tabTop >= 0;
+    var clearance = file.properties.clearence;
+    if (full && !(clearance > 0))
+        throw new Error("Full-height bridges require a positive clearance.");
 
     for (var i = 0; i < pathss.length; i++) {
         var paths = pathss[i];
@@ -38,6 +42,7 @@ function bridgesTile(file, pathss, depths) {
             // never go below the tab top, otherwise it's an ordinary piece.
             var passes = depths;
             if (chain.length === 1 && chain[0].bridge) {
+                if (full) continue;
                 chain[0].bridge = false;
                 passes = [];
                 for (var d = 0; d < depths.length; d++) {
@@ -50,6 +55,12 @@ function bridgesTile(file, pathss, depths) {
             // Open path is walked back and forth (zigzag): plunging where the
             // tool already stands is cheaper.
             var zigzag = !path.closed;
+            // Skip a full tab at the open end instead of touching Z0 on it.
+            if (full && zigzag && chain[0].bridge) {
+                chain.shift();
+                chain.startX = chain.entryX;
+                chain.startY = chain.entryY;
+            }
             var reversedChain = null;
             if (zigzag) {
                 reversedChain = [];
@@ -64,13 +75,24 @@ function bridgesTile(file, pathss, depths) {
                 var first = true;
                 for (var k = 0; k < chain.length; k++) {
                     var piece = chain[k];
-                    if (piece.bridge && depth < tabTop) {
+                    if (full && piece.bridge) {
+                        // Cross the entire compensated span above the surface.
+                        file.endPath();
+                        file.z = clearance;
+                        appendLines(file, ext.lines(piece.id, 0, 0));
+                    } else if (full && k > 0 && chain[k - 1].bridge) {
+                        plungeTo(file, depth);
+                        appendLines(file, ext.lines(piece.id, 0, 0));
+                    } else if (piece.bridge && depth < tabTop) {
                         var hump = ext.split(piece.id);
                         appendLines(file, ext.lines(hump.up, ext.perimeter(hump.up), tabTop));
                         if (hump.flat >= 0)
                             appendLines(file, ext.lines(hump.flat, 0, 0));
                         appendLines(file, ext.lines(hump.down, ext.perimeter(hump.down), depth));
                     } else if (first && ramp) {
+                        // A closed pass can end at clearance just after a tab.
+                        if (full && file.z > 0 && d > 0)
+                            plungeTo(file, passes[d - 1]);
                         appendLines(file, ext.lines(piece.id, piece.perimeter, depth));
                     } else {
                         if (first && !ramp)
@@ -81,13 +103,13 @@ function bridgesTile(file, pathss, depths) {
                 }
             };
 
-            file.startPath(path[0].x, path[0].y);
+            file.startPath(chain.startX, chain.startY);
             var pass = 0;
             for (var d = 0; d < passes.length; d++, pass++)
                 millPass(zigzag && (pass & 1) ? reversedChain : chain, passes[d], spiral);
             if (spiral) // clean up the ramp step, as in millingProfileTile
                 millPass(zigzag && (pass & 1) ? reversedChain : chain, passes[passes.length - 1], false);
-            file.endPath();
+            if (!full || file.z !== clearance) file.endPath();
         }
     }
 }
