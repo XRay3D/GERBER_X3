@@ -16,6 +16,7 @@
 #include "gi_gcpath.h"
 #include "gi_point.h"
 #include "profile_jsapi.h"
+#include "profile_bridges.h"
 #include "project.h"
 #include "settings.h"
 
@@ -470,7 +471,7 @@ bool File::hasBridges() const {
         && gcp.params.contains(Creator::BridgeHeight);
 }
 
-Geo::Polygons File::bridgeRegion(const QPointF& offset) {
+Geo::Polygons File::bridgeRegion(const QPointF& offset, bool scene) {
     if(!hasBridges()) return {};
     const double toolDiam = gcp.getToolDiameter();
 
@@ -498,7 +499,8 @@ Geo::Polygons File::bridgeRegion(const QPointF& offset) {
     for(const Geo::Polylines& group: gcp.supportCurvess)
         centers.append_range(group);
     std::vector<Geo::Polygon> discs;
-    for(const Geo::Polyline& pts: mirrorAndOffsetCurves(offset, std::move(centers)))
+    if(!scene) centers = mirrorAndOffsetCurves(offset, std::move(centers));
+    for(const Geo::Polyline& pts: centers)
         for(const Geo::Vertex& pt: pts)
             discs.emplace_back(Geo::circle(radius * 2.0, pt));
     return Geo::Polygons{std::span<const Geo::Polygon>{discs}};
@@ -515,31 +517,38 @@ double File::bridgeTabTop() {
 }
 
 void File::createGi() {
-    Gi::Item* item;
-
-    // Полоса снятого материала: тот же путь, но пером в диаметр фрезы.
-    for(const Geo::Polylines& paths: gcp.toolPathss) {
-        item = new Gi::GcPath{paths, this};
-        item->setPen(QPen{Qt::black, gcp.getToolDiameter(), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin});
-        item->setPenColorPtr(&App::settings().guiColor(GuiColors::CutArea));
-        itemGroup()->push_back(item);
+    if(gcp.tools.empty() || gcp.toolPathss.empty()) return;
+    const auto region = bridgeRegion({}, true);
+    const bool full = !region.empty() && gcp.params.at(Creator::BridgeHeight).toDouble() >= -getDepths().back();
+    Geo::Polylines cuts, tabs;
+    std::optional<QPointF> previous;
+    g0path_.clear();
+    for(const auto& path: gcp.toolPathss | v::join) {
+        if(path.empty()) continue;
+        auto pieces = region.empty() ? std::vector<Piece>{} : chainPieces(path, region);
+        if(pieces.empty()) pieces.push_back({path, false});
+        if(full && pieces.size() == 1 && pieces.front().bridge) continue;
+        if(previous) g0path_.emplace_back(QPolygonF{*previous, pieces.front().path.front()});
+        previous = pieces.back().path.back();
+        for(auto& piece: pieces)
+            (piece.bridge ? tabs : cuts).push_back(std::move(piece.path));
     }
 
-    // Поверх неё -- сама траектория, волосяной линией.
-    for(const Geo::Polylines& paths: gcp.toolPathss) {
-        item = new Gi::GcPath{paths, this};
-        item->setPenColorPtr(&App::settings().guiColor(GuiColors::ToolPath));
+    const auto diameter = gcp.getToolDiameter();
+    auto draw = [&](const Geo::Polylines& paths, const QColor& color, double width = 0.0) {
+        if(paths.empty()) return;
+        auto* item = new Gi::GcPath{paths, this};
+        if(width > 0.0)
+            item->setPen(QPen{color, width, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin});
+        item->setPenColorPtr(&color);
         itemGroup()->push_back(item);
-    }
-
-    // Переезды: от конца одного прохода к началу следующего.
-    for(auto&& [from, to]: gcp.toolPathss | v::join | v::pairwise)
-        g0path_.emplace_back(QPolygonF{from.back(), to.front()});
-
-    item = new Gi::GcPath{g0path_, this};
-    item->setPenColorPtr(&App::settings().guiColor(GuiColors::G0));
-    itemGroup()->push_back(item);
-
+    };
+    static const QColor amber{255, 172, 32};
+    draw(cuts, App::settings().guiColor(GuiColors::CutArea), diameter);
+    draw(cuts, App::settings().guiColor(GuiColors::ToolPath));
+    // Full tabs leave a gap in the swept area. Mark only the elevated centreline.
+    draw(tabs, amber, full ? diameter * 0.16 : diameter);
+    draw(g0path_, App::settings().guiColor(GuiColors::G0));
     itemGroup()->setVisible(true);
 }
 
