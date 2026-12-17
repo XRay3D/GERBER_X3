@@ -39,12 +39,12 @@ void Creator::create() {
 
     const double depth = gcp.params[GCode::Params::Depth].toDouble();
 
-    // Число шагов офсета берётся только у одной фрезы: с несколькими create()
-    // всегда уходит в createMultiTool. FIXME inside steps
+    const auto it = gcp.params.find(OffsetSteps);
+    const int steps = it == gcp.params.end() ? 0 : std::max(0, static_cast<int>(it->second.toInt()));
     if(gcp.tools.size() > 1)
-        createMultiTool(gcp.tools, depth);
-    else if(gcp.params.contains(OffsetSteps) && gcp.params[OffsetSteps].toInt() > 0)
-        createFixedSteps(gcp.tools.front(), depth, gcp.params[OffsetSteps].toInt());
+        createMultiTool(gcp.tools, depth, steps);
+    else if(steps)
+        createFixedSteps(gcp.tools.front(), depth, steps);
     else
         createStdFull(gcp.tools.front(), depth);
 }
@@ -264,6 +264,25 @@ Geo::Polylines fieldLoops(Geo::InflatePasses& passes, double start, double step,
     return loops;
 }
 
+// Замкнутый контур для обычного Inflate -- залитая фигура. Для вычета
+// остатка нужна только полоса реза, включая последнее ребро контура.
+Geo::Polygons sweptLoops(Geo::Polylines paths, double diameter) {
+    for(Geo::Polyline& path: paths) {
+        if(path.closed) {
+            const Geo::Vertex start = path.front();
+            path.push_back(start);
+            path.closed = false;
+        }
+    }
+    return Geo::Inflate(paths, diameter);
+}
+
+// Замыкание слоя отмечает недоступный материал в зазорах и выемках.
+// Вычитаем только исходную медь, сохраняя выемки внутри одного контура.
+Geo::Polygons narrowGaps(const Geo::Polygons& copper, double diameter) {
+    return Geo::Inflate(Geo::Inflate(copper, diameter), -diameter) - copper;
+}
+
 } // namespace
 
 // Что выбирает фреза: изнутри -- саму медь, снаружи -- всё, что медью НЕ
@@ -356,7 +375,6 @@ Geo::Polygons Creator::outerContourPass() {
     // снаружи.
     for(Geo::Polyline& loop: loops)
         loop.reverse();
-
     returnPs.append_range(std::move(loops));
     return band;
 }
@@ -364,12 +382,18 @@ Geo::Polygons Creator::outerContourPass() {
 // Заливка одного тела концентрическими петлями с вычетом уже выбранного.
 // forbidden -- куда нельзя вести ЦЕНТР фрезы; minFeature -- порог отсева
 // мелочи (0 -- не отсеивать).
-Geo::Polylines Creator::fillBody(const Geo::Polygon& body, const Geo::Polygons& forbidden, double minFeature) {
+Geo::Polylines Creator::fillBody(const Geo::Polygon& body, const Geo::Polygons& forbidden, double minFeature, int steps) {
     Geo::Polygons region = Geo::Inflate(Geo::Polygons{body}, -toolDiameter);
     if(!forbidden.empty()) region -= forbidden;
     if(minFeature > 0.0) removeSmall(region, minFeature);
     if(region.empty()) return {};
-    return concentricLoops(region, -stepOver, coarseTolerance(stepOver, toolDiameter));
+    return concentricLoops(region, -stepOver, coarseTolerance(stepOver, toolDiameter), steps);
+}
+
+Geo::Polylines Creator::outerStepLoops(int steps) {
+    Geo::InflatePasses passes;
+    passes.addSolids(closedSrc);
+    return fieldLoops(passes, dOffset, stepOver, coarseTolerance(stepOver, toolDiameter), steps);
 }
 
 // Область, которую фреза заметает вдоль траектории. Прежде она собиралась
@@ -409,10 +433,7 @@ void Creator::createFixedSteps(const Tool& tool, const double depth, int steps) 
         // ограничение по числу шагов здесь единственное. Считаются
         // пофигурно: каждое тело меди раздувается само по себе, виток --
         // объединение (см. Geo::InflatePasses).
-        Geo::InflatePasses passes;
-        passes.addSolids(closedSrc);
-        returnPs.append_range(fieldLoops(passes, dOffset, stepOver,
-            coarseTolerance(stepOver, toolDiameter), steps));
+        returnPs.append_range(outerStepLoops(steps));
         incCurrent();
     }
 
@@ -505,19 +526,31 @@ void Creator::createStdFull(const Tool& tool, const double depth) {
     finishPocket(tool, {});
 }
 
-void Creator::createMultiTool(const std::vector<Tool>& tools, double depth) {
+void Creator::createMultiTool(const std::vector<Tool>& tools, double depth, int steps) {
     Timer t{__FUNCTION__};
     if(gcp.side() == GCode::On) return;
 
-    const auto& bodies = pocketBodies(depth);
+    const auto& bodies = steps && gcp.side() == GCode::Outer ? groupedPss : pocketBodies(depth);
+    Geo::Polygons stepArea;
+    if(steps) {
+        // Ширина обработки задаётся последним витком первой фрезы с учётом
+        // её радиуса. Остальным фрезам за пределами этой полосы делать нечего.
+        const Tool& first = tools.front();
+        const double width = first.getDiameter(depth) + (steps - 1) * first.stepover();
+        stepArea = gcp.side() == GCode::Outer
+            ? Geo::Inflate(closedSrc, 2.0 * width) - closedSrc
+            : closedSrc - Geo::Inflate(closedSrc, -2.0 * width);
+    }
 
-    setMax((bodies.size() + 1) * tools.size());
+    const std::size_t workCount = steps ? std::max(bodies.size(), stepArea.all().size()) : bodies.size();
+    setMax((workCount + 1) * tools.size());
     setCurrent();
 
     // Выбранное предыдущими, более крупными фрезами: инструменты приходят
     // отсортированными по убыванию диаметра, и каждый следующий дорабатывает
     // только то, куда предыдущий не дотянулся.
     Geo::Polygons cleared;
+    Geo::Polygons gaps;
 
     for(size_t tIdx{}, size = tools.size(); const Tool& tool: tools) {
         returnPs.clear();
@@ -529,35 +562,60 @@ void Creator::createMultiTool(const std::vector<Tool>& tools, double depth) {
         toolDiameter = tool.getDiameter(depth);
         dOffset = toolDiameter * 0.5;
         stepOver = tool.stepover();
+        const bool lastTool = tIdx + 1 == size;
+        const double minFeature = lastTool ? dOffset * 0.5 : dOffset * 2.0;
 
         // Обход детали по контуру достаётся САМОЙ ШИРОКОЙ фрезе -- она идёт
         // первой, и поле у самой детали её же и ждёт. Прочим там делать
         // нечего: заметённую полосу они обходят, как и всё уже выбранное.
-        Geo::Polygons cutArea = tIdx == 0 ? outerContourPass() : Geo::Polygons{};
+        Geo::Polygons cutArea = !steps && tIdx == 0 ? outerContourPass() : Geo::Polygons{};
         incCurrent();
 
         // Куда нельзя вести ЦЕНТР этой фрезы: вглубь уже выбранного, отступив
         // от его края на радиус. Ближе к краю фреза ещё снимает материал.
         const Geo::Polygons obstacles = cleared | cutArea;
+        // При касании полосы и границы кармана не создаём петель из
+        // артефактов округления. Допуск согласован со сваркой вершин Geo.
+        const double restDiameter = steps ? std::max(0.0, toolDiameter - 4.0 * Geo::exitWeldTolerance) : toolDiameter;
         const Geo::Polygons forbidden = obstacles.empty()
             ? Geo::Polygons{}
-            : Geo::Inflate(obstacles, -toolDiameter);
+            : Geo::Inflate(obstacles, -restDiameter);
 
         Geo::Polylines fill;
-        for(const Geo::Polygon& body: bodies) {
-            // Последней фрезе мелочь оставляем: дочищать после неё уже некому.
-            fill.append_range(fillBody(body, forbidden, tIdx + 1 == size ? dOffset * 0.5 : dOffset * 2.0));
-            incCurrent();
+        if(steps && tIdx == 0 && gcp.side() == GCode::Outer) {
+            // В фиксированном режиме первый из витков уже является обходом.
+            fill = outerStepLoops(steps);
+        } else if(steps && tIdx != 0) {
+            // Центр мелкой фрезы идёт только по недоступным для предыдущей
+            // фрезы зазорам. Радиус берём от границ всей полосы обработки,
+            // чтобы фреза не заходила в медь и могла пересечь узкий зазор.
+            Geo::Polygons centers = (Geo::Inflate(stepArea, -toolDiameter) & gaps) - forbidden;
+            removeSmall(centers, minFeature);
+            if(!centers.empty())
+                fill = concentricLoops(centers, -stepOver, coarseTolerance(stepOver, toolDiameter));
+        } else {
+            for(const Geo::Polygon& body: bodies) {
+                // Как и в полном кармане, отбрасываем мелкие области до расчёта петель.
+                fill.append_range(fillBody(body, forbidden, minFeature, steps));
+                incCurrent();
+            }
         }
 
         // Здесь заметённая заливка нужна ПО СУЩЕСТВУ, а не для картинки: из
         // неё складывается cleared, а из него -- forbidden следующей фрезы.
         // Кроме последней: после неё дочищать уже некому, и считать её
         // заливку незачем -- нарисуется обводкой, как в createStdFull.
-        const bool lastTool = tIdx + 1 == size;
         if(!fill.empty()) {
-            if(!lastTool) cutArea |= Geo::Inflate(fill, toolDiameter);
+            if(!lastTool) cutArea |= steps ? sweptLoops(fill, toolDiameter) : Geo::Inflate(fill, toolDiameter);
             returnPs.append_range(std::move(fill));
+        }
+
+        if(steps && !lastTool) {
+            // Следующей фрезе передаём геометрию по диаметру, даже когда
+            // предыдущая не построила ни одного витка в узком участке.
+            gaps = gcp.side() == GCode::Outer
+                ? narrowGaps(closedSrc, toolDiameter)
+                : closedSrc - Geo::Inflate(Geo::Inflate(closedSrc, -toolDiameter), toolDiameter);
         }
 
         if(!returnPs.empty()) {
