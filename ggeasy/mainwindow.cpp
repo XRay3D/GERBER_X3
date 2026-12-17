@@ -205,8 +205,7 @@ void MainWindow::loadFile(const QString& fileName) {
     if(!QFileInfo::exists(fileName)) return;
     lastPath = QFileInfo(fileName).absolutePath();
     if(fileName.endsWith(u".g2g"_s)) {
-        if(closeProject()) {
-            project_->open(fileName);
+        if(closeProject() && project_->open(fileName)) {
             setCurrentFile(fileName);
             ui.treeView->selectionModel()->select(ui.treeView->model()->index(0, 0), QItemSelectionModel::Select);
             return;
@@ -1058,8 +1057,8 @@ bool MainWindow::saveFile(const QString& fileName) {
 }
 
 void MainWindow::setCurrentFile(const QString& fileName) {
-    if(fileName.isEmpty())
-        setWindowTitle(tr("Untitled") + u".g2g[*]"_s);
+    const QString title = fileName.isEmpty() ? tr("Untitled") + u".g2g"_s : strippedName(fileName);
+    setWindowTitle(title + u"[*]"_s);
     project_->setName(fileName);
     project_->setModified(false);
     setWindowModified(false);
