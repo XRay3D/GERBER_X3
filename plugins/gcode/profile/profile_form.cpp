@@ -416,8 +416,8 @@ void Form::onNameTextChanged(const QString& arg1) { fileName_ = arg1; }
 void Form::editFile(GCode::File* file) {
     const GCode::Params& gcp = file->params();
 
-    // Радиокнопки первыми: их rb_clicked() зовёт updateName() и updateAllowanceLimits(),
-    // то есть перебивает и имя, и припуск. База ставит имя после этого.
+    // setChecked() не испускает clicked(). Синхронизируем сторону и направление
+    // до восстановления имени, подрезки и припуска.
     if(gcp.params.contains(GCode::Params::Side))
         switch(gcp.side()) {
         case GCode::On   : ui->rbOn->setChecked(true); break;
@@ -430,6 +430,7 @@ void Form::editFile(GCode::File* file) {
     // Инструмент -- копия, снятая при расчёте: в базе инструментов его могло уже
     // не остаться, поэтому ставим как есть, не разыскивая по id.
     if(!gcp.tools.empty()) ui->toolHolder->setTool(gcp.tool());
+    rb_clicked();
 
     ui->cbxSpiral->setChecked(gcp.spiralRamp());
 
@@ -441,11 +442,10 @@ void Form::editFile(GCode::File* file) {
     ui->cbxTrimming->setChecked(gcp.params.contains(Creator::TrimmingOpenPaths)
             ? value(Creator::TrimmingOpenPaths).toBool()
             : value(Creator::TrimmingCorners).toBool());
-    ui->dsbxAllowance->setValue(value(Creator::Allowance).toDouble());
 
-    // База ставит глубину, имя, сторону платы и восстанавливает сцену. Припуск
-    // после неё уже не тронется: updateAllowanceLimits() зовут только виджеты.
+    // Изменение глубины в базе может пересчитать пределы припуска.
     GCode::Form::editFile(file);
+    ui->dsbxAllowance->setValue(value(Creator::Allowance).toDouble());
 
     // Мостики: восстановить по центрам из УП -- ПОСЛЕ базы, когда сцена
     // (видимость и выделение) уже восстановлена и снапу есть к чему липнуть.
