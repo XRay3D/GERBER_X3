@@ -216,6 +216,15 @@ bool Project::open(const QString& fileName) {
         skipped_ << (type.empty() ? reason : QString::fromUtf8(type) + u": "_s + reason);
         qWarning() << "Project::open: skipped" << skipped_.back();
     };
+    // Сам элемент прочитан, но внутри него что-то потеряно. Перечень длинным не
+    // делаем -- он идёт в окно, а полный есть в журнале.
+    auto skipParts = [this](std::string_view type, const QStringList& issues) {
+        static constexpr qsizetype maxShown = 5;
+        for(const QString& issue: issues.first(std::min(issues.size(), maxShown)))
+            skipped_ << QString::fromUtf8(type) + u": "_s + issue;
+        if(const auto rest = issues.size() - maxShown; rest > 0)
+            skipped_ << QString::fromUtf8(type) + u": "_s + tr("and %1 more").arg(rest);
+    };
     QFile file{fileName};
     if(!file.open(QFile::ReadOnly)) {
         lastError_ = file.errorString();
@@ -241,7 +250,9 @@ bool Project::open(const QString& fileName) {
             simdjson::ondemand::object headerObj;
             if(!root["ggeasy"].get_object().get(headerObj)) {
                 Header h;
+                const Serial::IssueScope scope;
                 Serial::readFields(headerObj, h);
+                skipParts("ggeasy", scope.issues());
                 applyHeader(h);
                 sceneRect = h.viewRect;
             }
@@ -263,6 +274,7 @@ bool Project::open(const QString& fileName) {
                     const uint32_t type = md5::hash32(typeName);
                     AbstractFile* loaded{};
                     bool isFilePlugin{};
+                    const Serial::IssueScope scope;
                     if(App::gCodePlugins().contains(type))
                         loaded = App::gCodePlugin(type)->loadFile(slice);
                     else if(App::filePlugins().contains(type))
@@ -275,6 +287,7 @@ bool Project::open(const QString& fileName) {
                         skip(typeName, tr("could not be read"));
                         continue;
                     }
+                    skipParts(typeName, scope.issues());
                     std::shared_ptr<AbstractFile> filePtr{loaded};
                     if(isFilePlugin && !watcher.files().contains(filePtr->name()))
                         watcher.addPath(filePtr->name());
@@ -310,7 +323,9 @@ bool Project::open(const QString& fileName) {
                     }
                     try {
                         auto* shape = plugin->createShape({std::nan(""), std::nan("")});
+                        const Serial::IssueScope scope;
                         shape->deserialize(slice);
+                        skipParts(typeName, scope.issues());
                         shapes_.emplace(shape->id(), shape);
                     } catch(const std::exception& ex) {
                         skip(typeName, QString::fromUtf8(ex.what()));
