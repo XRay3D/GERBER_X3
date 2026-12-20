@@ -951,7 +951,8 @@ void MainWindow::saveGCodeFile(int32_t id) {
         return;
 
     if(!file->save(name))
-        QMessageBox::warning(this, tr("Warning"), tr("Cannot write file %1.").arg(QDir::toNativeSeparators(name)));
+        QMessageBox::warning(this, tr("Warning"), tr("Cannot write file %1:\n%2.")
+                .arg(QDir::toNativeSeparators(name), file->saveError()));
 }
 
 void MainWindow::saveGCodeFiles() { }
@@ -999,7 +1000,8 @@ void MainWindow::saveSelectedGCodeFiles() {
                 if(name.isEmpty())
                     return;
                 if(!file->save(name)) {
-                    QMessageBox::warning(this, tr("Warning"), tr("Cannot write file %1.").arg(QDir::toNativeSeparators(name)));
+                    QMessageBox::warning(this, tr("Warning"), tr("Cannot write file %1:\n%2.")
+                            .arg(QDir::toNativeSeparators(name), file->saveError()));
                     return;
                 }
                 file->itemGroup()->setVisible(false); // сохранённое прячем: на экране остаётся несохранённое
@@ -1017,6 +1019,7 @@ void MainWindow::saveSelectedGCodeFiles() {
             if(name.isEmpty())
                 return;
             std::vector<QString> sl;
+            QString postError;
 
             sl.emplace_back(GCode::File::comment(tr("\tContains files:")));
             for(auto file: files)
@@ -1029,7 +1032,13 @@ void MainWindow::saveSelectedGCodeFiles() {
                 if(file == files.back()) sections |= GCode::File::Footer;
                 file->regenerate(sections);
                 sl.append_range(file->gCodeText());
+                if(postError.isEmpty()) postError = App::gcSettings().post().error();
                 file->regenerate(); // вернуть файлу его полный текст для предпросмотра и одиночного сохранения
+            }
+            if(!postError.isEmpty()) { // как и File::save: с неисправным постом не пишем
+                QMessageBox::warning(this, tr("Warning"), tr("Cannot write file %1:\n%2.")
+                        .arg(QDir::toNativeSeparators(name), postError));
+                return;
             }
             QSaveFile out_file{name};
             bool ok = out_file.open(QIODevice::WriteOnly | QIODevice::Text);

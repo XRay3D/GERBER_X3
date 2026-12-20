@@ -185,6 +185,7 @@ void File::setSide(Side side) {
 }
 
 void File::regenerate(unsigned sections) {
+    App::gcSettings().post().clearCallError();
     initSave();
     if(sections & Header) writeHeader();
     addInfo();
@@ -207,6 +208,9 @@ void File::regenerate(unsigned sections) {
 
     if(sections & Footer) writeFooter();
 
+    if(const QString error = App::gcSettings().post().error(); !error.isEmpty())
+        lines_.emplace(lines_.begin(), comment(u"ERROR: post-processor "_s + error));
+
     std::erase_if(lines_, std::bind(&QString::isEmpty, _1)); // remove epty lines
     // QClipboard -- объект GUI-потока.
     if(sections == All && QThread::isMainThread())
@@ -217,27 +221,38 @@ void File::regenerate(unsigned sections) {
 }
 
 bool File::save(const QString& name) {
+    saveError_.clear();
     if(name.isEmpty()) return false;
 
     regenerate();
+    if(saveError_ = App::gcSettings().post().error(); !saveError_.isEmpty()) {
+        saveError_.prepend(QObject::tr("Error in the post-processor script:") + u'\n');
+        qWarning() << "GCode save refused:" << saveError_;
+        return false;
+    }
 
     // QSaveFile: при сбое записи прежний файл на диске цел, а имя и каталог
     // в проекте меняются только после успешной записи.
     QSaveFile file{name};
-    if(!file.open(QIODevice::WriteOnly | QIODevice::Text))
+    if(!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        saveError_ = file.errorString();
         return false;
+    }
     {
         QTextStream out{&file};
         out.setEncoding(QStringConverter::Utf8);
         out << renderText(lines_);
         out.flush();
         if(out.status() != QTextStream::Ok) {
+            saveError_ = file.errorString();
             file.cancelWriting();
             return false;
         }
     }
-    if(!file.commit())
+    if(!file.commit()) {
+        saveError_ = file.errorString();
         return false;
+    }
     setLastDir(name);
     name_ = name;
     return true;
