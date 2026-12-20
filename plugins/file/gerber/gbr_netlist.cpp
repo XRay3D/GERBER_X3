@@ -118,6 +118,11 @@ void NetList::fileClosed(int32_t fileId) {
     fileLabel_->clear();
 }
 
+// Под тем же id лежит уже новый файл: цепи в нём могут быть другими.
+void NetList::fileReloaded(const File* file) {
+    if(file->id() == fileId_) setFile(file);
+}
+
 void NetList::syncSelection() {
     auto* file = App::project().file<File>(fileId_);
     auto* scene = App::grView().scene();

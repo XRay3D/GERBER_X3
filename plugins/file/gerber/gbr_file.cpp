@@ -9,6 +9,7 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  *******************************************************************************/
 #include "gbr_file.h"
+#include "gbr_netlist.h"
 #include "gbr_node.h"
 #include "gbrcomp_item.h"
 #include "gbrcomp_onent.h"
@@ -287,6 +288,7 @@ std::vector<const ::GraphicObject*> File::graphicObjects() const {
 void File::initFrom(AbstractFile* file_) {
     AbstractFile::initFrom(file_);
     static_cast<Node*>(node_)->file = this;
+    if(auto* netList = NetList::existing()) netList->fileReloaded(this);
 }
 
 FileTree::Node* File::node() {

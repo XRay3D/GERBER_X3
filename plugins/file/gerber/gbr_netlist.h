@@ -32,6 +32,7 @@ public:
 
     void setFile(const File* file);
     void fileClosed(int32_t fileId);
+    void fileReloaded(const File* file);
 
 private:
     explicit NetList(QWidget* parent = nullptr);
