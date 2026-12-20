@@ -76,6 +76,8 @@ private:
     void on_customContextMenuRequested(const QPoint& pos);
     void customContextMenuRequested(const QPoint& pos);
     void chooseToolForSelected();
+    // Чем можно обработать строку: пазы -- только фреза, отверстия -- по режиму.
+    std::vector<Tool::Type> suitableTools(bool slot) const;
 
     void pickUpTool();
     void updateState();
@@ -116,9 +118,9 @@ protected:
     void startNextJob();
     // QWidget interface
     void showEvent(QShowEvent* event) override {
+        if(event->spontaneous()) return GCode::Form::showEvent(event); // окно развернули: таблица цела
         updateFiles();
         createdSlotFileIds_.clear();
-        if(event->spontaneous()) return GCode::Form::showEvent(event); // окно развернули: таблица цела
         createdDrillFileIds_.clear();
         // Базовая, а не event->accept(): в GCode::Form::showEvent сбрасывается
         // режим правки, иначе форма молча перепишет УП из прошлого сеанса.

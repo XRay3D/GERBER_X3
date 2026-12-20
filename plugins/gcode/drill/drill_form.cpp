@@ -342,9 +342,7 @@ void Form::on_cbxFileCurrentIndexChanged() {
 
 void Form::on_doubleClicked(const QModelIndex& current) {
     if(current.column() == 1) {
-        std::vector<Tool::Type> tools;
-        // FIXME       tools = model->isSlot(current.row()) ? std::vector<Tool::Type> {Tool::EndMill} : ((worckType == GCType::Profile || worckType == GCType::Pocket) ? std::vector<Tool::Type> {Tool::Drill, Tool::EndMill, Tool::Engraver, Tool::Laser} : std::vector<Tool::Type> {Tool::Drill, Tool::EndMill});
-        ToolDatabase tdb(this, tools);
+        ToolDatabase tdb(this, suitableTools(model->isSlot(current.row())));
         if(tdb.exec()) {
             const Tool tool(tdb.tool());
             model->setToolId(current.row(), tool.id());
@@ -362,23 +360,22 @@ void Form::on_selectionChanged(const QItemSelection& selected, const QItemSelect
     zoomToSelected();
 }
 
-// Выбор инструмента для выделенных строк: пазам -- только фреза, отверстиям --
-// сверло или фреза (для профиля/кармана ещё гравёр и лазер).
+// Пазам -- только фреза, отверстиям -- сверло или фреза (для профиля/кармана
+// ещё гравёр и лазер).
+std::vector<Tool::Type> Form::suitableTools(bool slot) const {
+    if(slot) return {Tool::EndMill};
+    if(worckType == GCType::Drill) return {Tool::Drill, Tool::EndMill};
+    return {Tool::Drill, Tool::EndMill, Tool::Engraver, Tool::Laser};
+}
+
+// Выбор инструмента для выделенных строк.
 void Form::chooseToolForSelected() {
     // Выделение -- по ячейкам: одна строка встречается по разу на колонку.
     std::set<int> rows;
     for(const QModelIndex& i: selectedIndexes()) rows.insert(i.row());
     const bool allSlots = r::all_of(rows, [this](int row) { return model->isSlot(row); });
 
-    std::vector<Tool::Type> tools;
-    if(allSlots)
-        tools = {Tool::EndMill};
-    else if(worckType == GCType::Drill)
-        tools = {Tool::Drill, Tool::EndMill};
-    else
-        tools = {Tool::Drill, Tool::EndMill, Tool::Engraver, Tool::Laser};
-
-    ToolDatabase tdb(this, tools);
+    ToolDatabase tdb(this, suitableTools(allSlots));
     if(!tdb.exec()) return;
     const Tool tool(tdb.tool());
     for(const int row: rows) {
@@ -426,32 +423,29 @@ void Form::customContextMenuRequested(const QPoint& pos) {
     menu.exec(ui->toolTable->horizontalHeader()->mapToGlobal(pos));
 }
 
+// Строкам без инструмента -- ближайший по диаметру из подходящих, но не дальше
+// 5 %. Из равных отверстию достаётся сверло, а не фреза.
 void Form::pickUpTool() {
     if(!model) return;
 
     const double k = 0.05; // 5%
-    int ctr{};
-    for(const auto& row: model->data()) {
-        // model->setToolId(ctr++, 3);
-        // continue;
-        const double drillDiameterMin = row.diameter * (1.0 - k);
-        const double drillDiameterMax = row.diameter * (1.0 + k);
+    for(int i{}; const auto& row: model->data()) {
+        const int rowIndex = i++;
+        if(model->toolId(rowIndex) >= Tool::ID::Tool) continue;
 
-        auto isFit = [&, this](auto& tool) -> bool {
-            const auto diameter = tool.getDiameter(dsbxDepth->value());
-            return drillDiameterMin <= diameter && drillDiameterMax >= diameter;
-        };
-        auto set = !row.isSlot ? std::set{Tool::Drill, Tool::EndMill} : std::set{Tool::EndMill};
-        auto filter = v::filter([&set](auto& t) { return set.contains(t.second.type()); });
-        for(auto& [id, tool]: App::toolHolder().tools() | filter) {
-            qWarning() << tool;
-            if(model->toolId(ctr) < Tool::ID::Tool && isFit(tool)) {
-                model->setToolId(ctr, id);
-                break;
+        auto best = Tool::ID::Null;
+        double bestError = row.diameter * k;
+        for(auto& [id, tool]: App::toolHolder().tools()) {
+            if(tool.type() != Tool::EndMill && (row.isSlot || tool.type() != Tool::Drill)) continue;
+            const double error = std::abs(tool.getDiameter(dsbxDepth->value()) - row.diameter);
+            const bool same = best != Tool::ID::Null && std::abs(error - bestError) < 1e-6;
+            if(same ? tool.type() == Tool::Drill && App::toolHolder().tool(best).type() != Tool::Drill
+                    : error <= bestError) {
+                best = id;
+                bestError = error;
             }
         }
-
-        ++ctr;
+        if(best != Tool::ID::Null) model->setToolId(rowIndex, best);
     }
 }
 
