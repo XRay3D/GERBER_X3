@@ -92,7 +92,6 @@ public:
     const std::vector<Gi::Group*>& itemGroups() const;
 
     Geo::Polygons mergedCurves() const;
-    Geo::Polygons groupedCurves() const;
 
     std::vector<QString>& lines();
     const std::vector<QString>& lines() const;
@@ -190,8 +189,6 @@ inline Gi::Group* AbstractFile::itemGroup(int type) const {
 inline const std::vector<Gi::Group*>& AbstractFile::itemGroups() const { return itemGroups_; }
 
 inline Geo::Polygons AbstractFile::mergedCurves() const { return !mergedCurves_.empty /*size*/ () ? mergedCurves_ : merge(); }
-
-inline Geo::Polygons AbstractFile::groupedCurves() const { return groupedCurves_; }
 
 inline std::vector<QString>& AbstractFile::lines() { return lines_; }
 

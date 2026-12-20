@@ -14,32 +14,6 @@
 #include <QtWidgets>
 #include <qfileinfo.h>
 
-void delay_ms(int ms) {
-    QEventLoop loop;
-    QTimer::singleShot(ms, [&loop] { loop.exit(); });
-    loop.exec();
-}
-
-namespace QtPrivate {
-template <>
-inline QDebug printSequentialContainer(QDebug debug, const char* which, const QList<QAction*>& c) {
-    const bool oldSetting = debug.autoInsertSpaces();
-    debug.nospace() << which << u"QList<QAction*>(\n\t"_s;
-    typename QList<QAction*>::const_iterator it = c.begin(), end = c.end();
-    if(it != end) {
-        debug << std::distance(c.begin(), it) << *it;
-        ++it;
-    }
-    while(it != end) {
-        debug << u",\n\t"_s << std::distance(c.begin(), it) << *it;
-        ++it;
-    }
-    debug << u"\n)"_s;
-    debug.setAutoInsertSpaces(oldSetting);
-    return debug.maybeSpace();
-}
-} // namespace QtPrivate
-
 bool MainWindow::cli(std::span<std::string_view> commands) {
 
     struct {
@@ -125,7 +99,6 @@ bool MainWindow::cli(std::span<std::string_view> commands) {
                  constexpr auto TYPE = "Profile"_hash32;
                  if(!toolpathActions.contains(TYPE)) return;
                  toolpathActions[TYPE]->toggle();
-                 // delay_ms(1000);
                  // QTimer::singleShot(time , this,
                  // [this] { selectAll(); });
                  // QTimer::singleShot(time , this,
