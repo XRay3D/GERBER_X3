@@ -81,6 +81,8 @@ private:
     ItemsType itemsType_ = ItemsType::Null;
     bool visible_ = true;
 
+    static constexpr int16_t Frozen = 1; // бит в flags
+
     enum DataEnum {
         SubclassMarker = 100, // Маркер подкласса (AcDbLayerTableRecord)
         LayerName = 2,        // Имя слоя

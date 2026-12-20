@@ -26,6 +26,8 @@
 #include "gi_datapath.h"
 #include "gi_datasolid.h"
 #include "utils.h"
+#include "ft_model.h"
+#include "project.h"
 
 #include <QDebug>
 #include <QElapsedTimer>
@@ -58,6 +60,28 @@ void File::setItemType(int type) {
 
 int File::itemsType() const { return itemsType_; }
 
+void File::setLayerVisible(const QString& name, bool visible) {
+    layers_.at(name)->setVisible(visible);
+    layersVisible_[name] = visible;
+    if(visible) visible_ = true; // слой показали у спрятанного файла
+    layersChanged();
+}
+
+void File::setLayerItemsType(const QString& name, ItemsType type) {
+    layers_.at(name)->setItemsType(type);
+    layersChanged();
+}
+
+void File::layersChanged() {
+    App::project().setChanged();
+    if(!node_) return;
+    auto& model = App::fileModel();
+    const QModelIndex file = node_->index();
+    emit model.dataChanged(file, file);
+    if(const int rows = model.rowCount(file))
+        emit model.dataChanged(model.index(0, 0, file), model.index(rows - 1, model.columnCount(file) - 1, file));
+}
+
 // Разбор вложенности вручную больше не нужен: Geo::Polygons и ЕСТЬ разобранный
 // регион -- его собственные полигоны это тело, а полигоны того, что осталось от
 // габаритной рамки после вычитания тела, -- вырезы. Прежде то же самое
@@ -85,7 +109,9 @@ Geo::Polygons& File::groupedPaths(File::Group group, bool /*fl*/) {
 
 void File::initFrom(AbstractFile* file) {
     AbstractFile::initFrom(file);
-    static_cast<Node*>(node_)->file = this;
+    auto* node = static_cast<Node*>(node_);
+    node->closeWindows(); // прежний файл ещё жив, окна смотрят на него
+    node->file = this;
 }
 
 FileTree::Node* File::node() {
@@ -225,8 +251,8 @@ void File::createGi() {
             // частичный (preSave обновляет его, лишь когда тот пуст, а
             // NodeLayer::setData дописывает по одному слою) и нужен для другого
             // -- вернуть видимость слоёв после того, как файл прятали целиком.
-            layer->setVisible(fresh ? true : layer->visible_);
-            // Применить тип к ТОЛЬКО ЧТО созданным группам. Через setItemsType
+            // У свежего разбора она -- из таблицы слоёв (Layer::parse).
+            // Применить и её, и тип к ТОЛЬКО ЧТО созданным группам. Через setItemsType
             // нельзя: у него отсечка «тип не менялся», и по прочитанному из
             // проекта типу она бы как раз и сработала.
             layer->applyItemsType();

@@ -13,6 +13,7 @@
 #include "dxf_layer.h"
 #include "ft_node.h"
 #include "gi_group.h"
+#include "ft_model.h"
 
 #include <QComboBox>
 #include <QGraphicsScene>
@@ -32,7 +33,15 @@ LayerModel::LayerModel(Layers layers, QObject* parent)
     : QAbstractTableModel{parent}
     , layers(layers)
     , names(keys(layers)) {
+    // Слой правят и из дерева: окно держим в согласии с ним.
+    connect(App::fileModelPtr(), &FileTree::Model::dataChanged, this, [this] {
+        if(!names.isEmpty())
+            emit dataChanged(index(0, 0), index(names.size() - 1, ColumnCount - 1));
+    });
 }
+
+// Порядок -- как у ItemsType.
+static QStringList itemsTypeNames() { return {DxfObj::tr("Solid"), DxfObj::tr("Paths"), DxfObj::tr("Both")}; }
 
 int LayerModel::rowCount(const QModelIndex& /*parent*/) const { return names.size(); }
 
@@ -45,11 +54,11 @@ QVariant LayerModel::data(const QModelIndex& index, int role) const {
         case Qt::DisplayRole: return {};
         case Qt::CheckStateRole:
             if(layers.at(names[index.row()])->itemGroup())
-                return (layers.at(names[index.row()])->itemGroup()->isVisible()) ? Qt::Checked : Qt::Unchecked;
+                return layers.at(names[index.row()])->isVisible() ? Qt::Checked : Qt::Unchecked;
             return {};
         case Qt::EditRole:
             if(layers.at(names[index.row()])->itemGroup())
-                return static_cast<int>(layers.at(names[index.row()])->itemGroup()->isVisible());
+                return static_cast<int>(layers.at(names[index.row()])->isVisible());
             return {};
         case Qt::DecorationRole   : return decoration(layers.at(names[index.row()])->color());
         case Qt::TextAlignmentRole: return Qt::AlignCenter;
@@ -67,10 +76,8 @@ QVariant LayerModel::data(const QModelIndex& index, int role) const {
     case Type:
         switch(role) {
         case Qt::DisplayRole:
-            if(layers.at(names[index.row()])->itemGroup()) {
-                static const QString ar[]{DxfObj::tr("Solid"), DxfObj::tr("Paths")};
-                return ar[static_cast<int>(layers.at(names[index.row()])->itemsType())];
-            }
+            if(layers.at(names[index.row()])->itemGroup())
+                return itemsTypeNames().value(static_cast<int>(layers.at(names[index.row()])->itemsType()));
             return DxfObj::tr("Empty layer");
         case Qt::EditRole         : return static_cast<int>(layers.at(names[index.row()])->itemsType());
         case Qt::TextAlignmentRole: return Qt::AlignCenter;
@@ -85,11 +92,12 @@ bool LayerModel::setData(const QModelIndex& index, const QVariant& value, int ro
     case Visible:
         switch(role) {
         case Qt::CheckStateRole:
-            layers[names[index.row()]]->itemGroup()->setVisible(value.toInt());
-            layers[names[index.row()]]->file()->visible_ = value.value<Qt::CheckState>() == Qt::Checked;
+            if(!layers.at(names[index.row()])->itemGroup()) return false; // пустой слой
+            layers.at(names[index.row()])->file()->setLayerVisible(names[index.row()], value.value<Qt::CheckState>() == Qt::Checked);
             return true;
         case Qt::DecorationRole:
-            layers[names[index.row()]]->setColor(value.value<QColor>());
+            layers.at(names[index.row()])->setColor(value.value<QColor>());
+            emit dataChanged(index, index);
             return true;
         default: return false;
         }
@@ -97,7 +105,7 @@ bool LayerModel::setData(const QModelIndex& index, const QVariant& value, int ro
     case Type:
         switch(role) {
         case Qt::EditRole:
-            layers.at(names[index.row()])->setItemsType(static_cast<ItemsType>(value.toInt()));
+            layers.at(names[index.row()])->file()->setLayerItemsType(names[index.row()], static_cast<ItemsType>(value.toInt()));
             return true;
         default: return {};
         }
@@ -142,9 +150,9 @@ ItemsTypeDelegate::ItemsTypeDelegate(QObject* parent)
 
 QWidget* ItemsTypeDelegate::createEditor(QWidget* parent, const QStyleOptionViewItem& /*option*/, const QModelIndex& /*index*/) const {
     auto* comboBox = new QComboBox{parent};
-    comboBox->addItems({DxfObj::tr("Solid"), DxfObj::tr("Paths")});
-    comboBox->setItemData(0, comboBox->size(), Qt::SizeHintRole);
-    comboBox->setItemData(1, comboBox->size(), Qt::SizeHintRole);
+    comboBox->addItems(itemsTypeNames());
+    for(int i{}; i < comboBox->count(); ++i)
+        comboBox->setItemData(i, comboBox->size(), Qt::SizeHintRole);
     connect(comboBox, qOverload<int>(&QComboBox::activated), this, &ItemsTypeDelegate::emitCommitData);
     return comboBox;
 }
@@ -161,7 +169,7 @@ void ItemsTypeDelegate::setModelData(QWidget* editor, QAbstractItemModel* model,
     auto* comboBox = qobject_cast<QComboBox*>(editor);
     if(!comboBox)
         return;
-    model->setData(index, bool(comboBox->currentIndex()));
+    model->setData(index, comboBox->currentIndex());
 }
 
 void ItemsTypeDelegate::emitCommitData() { emit commitData(qobject_cast<QWidget*>(sender())); }
