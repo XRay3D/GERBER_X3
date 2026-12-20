@@ -108,7 +108,7 @@ AbstractFile* Plugin::parseFile(const QString& fileName, uint32_t type_) {
         return nullptr;
     }
     for(const QString& warning: file->parsed().warnings)
-        emit fileWarning(fileName, warning);
+        qWarning().noquote() << fileName << warning;
 
     // parseFile вызывается через QueuedConnection - возвращаемое значение
     // теряется, файл попадает в проект только через этот сигнал.

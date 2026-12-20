@@ -23,7 +23,6 @@
 #include <QDir>
 #include <QPluginLoader>
 #include <QStandardPaths>
-#include <QSystemSemaphore>
 #include <QTimer>
 
 int main(int argc, char* argv[]) {
@@ -75,40 +74,6 @@ int main(int argc, char* argv[]) {
     // glf.setSampleBuffers(true);
     // glf.setSamples(16);
     // QGLFormat::setDefaultFormat(glf);
-
-    if constexpr(0) {
-        QSystemSemaphore semaphore{u"GGEasySemaphore"_s, 1}; // создаём семафор
-        semaphore.acquire();                                 // Поднимаем семафор, запрещая другим экземплярам работать с разделяемой памятью
-#ifdef Q_OS_UNIX
-        // в linux/unix разделяемая память не освобождается при аварийном завершении приложения,
-        // поэтому необходимо избавиться от данного мусора
-        QSharedMemory nix_fix_shared_memory{u"GGEasyMemory"_s};
-        if(nix_fix_shared_memory.attach())
-            nix_fix_shared_memory.detach();
-#endif
-        // MainWindow* mainWin = nullptr;
-        QSharedMemory sharedMemory{u"GGEasyMemory"_s}; // Создаём экземпляр разделяемой памяти
-        auto instance = [&sharedMemory]() -> MainWindow*& { return *static_cast<MainWindow**>(sharedMemory.data()); };
-        bool is_running{};          // переменную для проверки ууже запущенного приложения
-        if(sharedMemory.attach()) { // пытаемся присоединить экземпляр разделяемой памяти к уже существующему сегменту
-            is_running = true;      // Если успешно, то определяем, что уже есть запущенный экземпляр
-        } else {
-            sharedMemory.create(sizeof(void*)); // В противном случае выделяем размером с указатель кусок памяти   xxx1 байт памяти
-            is_running = false;                 // И определяем, что других экземпляров не запущено
-        }
-        semaphore.release(); // Опускаем семафор
-        QCommandLineParser parser;
-        parser.addPositionalArgument(u"url"_s, u"Url of file to open"_s);
-        parser.process(app);
-        if(is_running) {
-            system("pause");
-            if(parser.positionalArguments().length())
-                for(const QString& fileName: parser.positionalArguments())
-                    instance()->loadFile(fileName);
-            return 1;
-        } else {
-        }
-    }
 
     { // Splash Screen
         auto splash = new QSplashScreen{QPixmap{u":/256.png"_s}};

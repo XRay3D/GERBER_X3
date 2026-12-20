@@ -79,9 +79,6 @@ MainWindow::MainWindow(QWidget* parent)
     ui.grView->scene()->addItem(lfp = new LayoutFrames());
 
     connect(ui.grView, &GraphicsView::fileDroped, this, &MainWindow::loadFile);
-    connect(ui.grView, &GraphicsView::mouseMove, this, [this](const QPointF& point) { // status bar
-        ui.statusbar->showMessage(u"X = %1, Y = %2"_s.arg(point.x()).arg(point.y()));
-    });
 
     connect(project_, &Project::homePosChanged, App::homePtr(), qOverload<const QPointF&>(&Gi::Marker::setPos));
     connect(project_, &Project::zeroPosChanged, App::zeroPtr(), qOverload<const QPointF&>(&Gi::Marker::setPos));
@@ -91,7 +88,7 @@ MainWindow::MainWindow(QWidget* parent)
 
     parserThread.start(QThread::HighestPriority);
 
-    connect(ui.grView, &GraphicsView::mouseMove, [this](const QPointF& point) {
+    connect(ui.grView, &GraphicsView::mouseMove, this, [this](const QPointF& point) { // status bar
         auto gpoint = point - App::project().zeroPos();
         auto str = std::format("Origin: X{:8.3f}, Y{:8.3f} | Zeroed: X{:8.3f},Y{:8.3f}",
             point.x(), point.y(), gpoint.x(), gpoint.y());

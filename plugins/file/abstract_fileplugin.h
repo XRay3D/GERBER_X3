@@ -96,7 +96,6 @@ public:
 signals:
     void setDockWidget(QWidget* widget);
     void fileError(const QString& fileName, const QString& error);
-    void fileWarning([[maybe_unused]] const QString& fileName, [[maybe_unused]] const QString& warning);
     // fileName -- ПОЛНЫЙ путь: по нему окно прогресса находит свою строку, а
     // короткое имя не уникально (два Top.gbr из разных папок делили бы одну).
     // Плагин шлёт только старт (max, 0) и шаги (0, value); конец (1, 1) при

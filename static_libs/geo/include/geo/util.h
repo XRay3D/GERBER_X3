@@ -220,15 +220,4 @@ constexpr double angleTo(const QPointF& pt1, const QPointF& pt2) noexcept {
         return theta_normalized;
 }
 
-constexpr double angleRadTo(const QPointF& pt1, const QPointF& pt2) noexcept {
-    const QPointF d = pt2 - pt1;
-    const double theta = atan2(-d.y(), d.x());
-    return theta;
-    const double theta_normalized = theta < 0 ? theta + (pi * 2) : theta; // NOTE theta_normalized
-    if(qFuzzyCompare(theta_normalized, (pi * 2)))
-        return 0.0;
-    else
-        return theta_normalized;
-}
-
 } // namespace Geo
