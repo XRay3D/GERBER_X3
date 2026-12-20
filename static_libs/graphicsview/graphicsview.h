@@ -79,6 +79,8 @@ public:
 
     void setOpenGL(bool useOpenGL);
 
+    // Показать участок целиком и по центру; вид, снятый getViewRect, встаёт
+    // обратно без сдвига и изменения масштаба.
     void setViewRect(const QRectF& r);
     QRectF getViewRect() const;
     QRectF getSelectedBoundingRect() const;
