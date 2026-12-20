@@ -233,6 +233,12 @@ void Parser::parseLines(const QString& gerberLines, const QString& fileName) {
             qWarning() << u"Line ignored (%1): '%2'"_s.arg(lineNum_).arg(gerberLine);
         } // End of file parsing
 
+        // Файл, оборванный без M02 или без %SR*%, отдаёт то, что успел.
+        addPath();
+        guarded([this] {
+            if(abSrIdStack_.top().workingType == WorkingType::StepRepeat) closeStepRepeat();
+        });
+
         qDebug()
             << file->shortName() << t.elapsed() << u"ms"_s;
 
@@ -867,6 +873,7 @@ bool Parser::parseApertureBlock(const QString& gLine) {
     if(auto [whole, id]
         = ctre::match<ptrnApertureBlock>(std::u16string_view{gLine});
         whole) {
+        addPath(); // след, начатый до блока, принадлежит слою, а не блоку
         abSrIdStack_.push({WorkingType::ApertureBlock, int(CtreCapTo(id))});
         // Номер, уже занятый обычной апертурой, переходит к блоку: apBlock()
         // приводит тип без проверки.
@@ -932,6 +939,8 @@ bool Parser::parseStepRepeat(const QString& gLine) {
     if(auto [whole, x, y, i, j] = ctre::match<ptrnStepRepeat>(data); whole) {
         if(abSrIdStack_.top().workingType == WorkingType::StepRepeat)
             closeStepRepeat();
+        else
+            addPath(); // след, начатый до повтора, не размножается
         stepRepeat_.reset();
         stepRepeat_.x = CtreCapTo(x);
         stepRepeat_.y = CtreCapTo(y);
@@ -958,6 +967,14 @@ bool Parser::parseStepRepeat(const QString& gLine) {
 
 void Parser::closeStepRepeat() {
     addPath();
+    abSrIdStack_.pop();
+
+    // Повтор внутри блока апертуры пополняет блок, а не слой.
+    const bool inBlock = abSrIdStack_.top().workingType == WorkingType::ApertureBlock;
+    auto append = [&](GrObject&& go) {
+        if(inBlock) apBlock(abSrIdStack_.top().apertureBlockId)->append(std::move(go));
+        else file->graphicObjects_.emplace_back(std::move(go));
+    };
 
     for(int y{}; y < stepRepeat_.y; ++y) {
         for(int x{}; x < stepRepeat_.x; ++x) {
@@ -974,7 +991,7 @@ void Parser::closeStepRepeat() {
                 State state = go.state;
                 state.setCurPos(state.curPos() + pt);
 
-                file->graphicObjects_.emplace_back(GrObject{
+                append(GrObject{
                     goId_++,
                     state,
                     std::move(fill),
@@ -987,7 +1004,6 @@ void Parser::closeStepRepeat() {
     }
 
     stepRepeat_.reset();
-    abSrIdStack_.pop();
 }
 
 ApBlock* Parser::apBlock(int32_t id) {
