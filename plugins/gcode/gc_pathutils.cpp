@@ -97,6 +97,14 @@ void sortByProximity(Geo::Polyline& points, QPointF start) {
     }
 }
 
+namespace {
+
+// Где инструмент окажется, пройдя путь: замкнутый контур кончается там же, где
+// начат, а его последняя вершина -- предпоследняя точка обхода.
+QPointF exitPoint(const Geo::Polyline& path) { return path.closed ? path.front() : path.back(); }
+
+} // namespace
+
 void sortByProximity(Geo::Polylines& polylines, QPointF start) {
     std::erase_if(polylines, [](const Geo::Polyline& p) { return p.empty(); });
 
@@ -106,7 +114,7 @@ void sortByProximity(Geo::Polylines& polylines, QPointF start) {
         for(std::size_t i = first; i < polylines.size(); ++i)
             if(const double d = Geo::distance(start, polylines[i].front()); d < best)
                 best = d, nearest = i;
-        start = polylines[nearest].back();
+        start = exitPoint(polylines[nearest]);
         if(nearest != first) std::swap(polylines[first], polylines[nearest]);
     }
 }
@@ -123,7 +131,7 @@ void sortByProximity(std::vector<Geo::Polylines>& groups, QPointF start) {
                 best = d, nearest = i;
         }
         if(!groups[nearest].back().empty())
-            start = groups[nearest].back().back();
+            start = exitPoint(groups[nearest].back());
         if(nearest != first) std::swap(groups[first], groups[nearest]);
     }
 }
