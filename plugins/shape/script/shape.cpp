@@ -80,8 +80,12 @@ void Shape::setScript(const QString& name) {
     const bool same = script_ == name;
     script_ = name;
     auto& registry = plug()->registry();
-    if(auto* script = registry.get(name))
+    // У пропавшего или сломанного скрипта список параметров пуст -- слияние с
+    // ним стёрло бы значения. Держим их, пока скрипт не прочитается снова.
+    if(auto* script = registry.get(name); script && script->ok())
         params_ = script->merge(same ? params_ : Params{}, registry.lastParams(name));
+    else if(!same)
+        params_ = registry.lastParams(name);
     curHandle = {};
     redraw();
     // Имя в дереве и подсказка зависят от скрипта.
@@ -100,7 +104,7 @@ void Shape::setParam(const QString& name, double value) {
 }
 
 void Shape::postLoad() {
-    if(auto* script = scriptDef())
+    if(auto* script = scriptDef(); script && script->ok())
         params_ = script->merge(params_, {}); // сохранённые в проекте важнее запомненных
     curHandle = {};
     AbstractShape::postLoad();

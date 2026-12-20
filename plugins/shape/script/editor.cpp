@@ -44,7 +44,7 @@ void Model::sync() {
     beginResetModel();
     defs_.clear();
     for(auto* shape: selected(shapes)) {
-        if(auto* script = shape->scriptDef()) {
+        if(auto* script = shape->scriptDef(); script && script->ok()) {
             // Только те параметры, что реально есть у шейпа (после merge -- все).
             for(const auto& def: script->params)
                 if(shape->params().contains(def.name)) defs_.push_back(def);
