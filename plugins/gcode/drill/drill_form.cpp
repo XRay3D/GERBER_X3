@@ -489,6 +489,8 @@ void Form::startNextJob() {
 
 void Form::computePaths() {
     jobs_.clear();
+    if(!model) return;
+    model->dropMissingTools();
     AbstractFile* const file = sourceFile();
     auto indexes = [](const auto& range) {
         QString indexes;

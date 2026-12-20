@@ -25,6 +25,9 @@ Model::Model(size_t rowCount, QObject* parent)
     , data_(rowCount) { }
 
 void Model::setToolId(int row, Tool::ID id) {
+    // Инструмент могли удалить из базы, а проект -- принести с чужого
+    // компьютера: без него строка остаётся невыбранной.
+    if(!App::toolHolder().find(id)) id = Tool::ID::Null;
     if(data_[row].toolId != id)
         data_[row].useForCalc = id > Tool::ID::Null;
     data_[row].toolId = id;
@@ -37,6 +40,12 @@ void Model::setToolId(int row, Tool::ID id) {
     }
     emit set(row, id > Tool::ID::Null);
     emit dataChanged(createIndex(row, 0), createIndex(row, 1));
+}
+
+void Model::dropMissingTools() {
+    for(int row{}; row < rowCount(); ++row)
+        if(const auto id = data_[row].toolId; id != Tool::ID::Null && !App::toolHolder().find(id))
+            setToolId(row, Tool::ID::Null);
 }
 
 void Model::setCreate(int row, bool create) {
@@ -73,7 +82,7 @@ QVariant Model::data(const QModelIndex& index, int role) const {
         default          : break;
         }
     } else {
-        if(data_[row].toolId == Tool::ID::Null)
+        if(const auto* tool = App::toolHolder().find(data_[row].toolId); !tool)
             switch(role) {
             case Qt::DisplayRole      : return tr("Select Tool");
             case Qt::TextAlignmentRole: return Qt::AlignCenter;
@@ -82,8 +91,8 @@ QVariant Model::data(const QModelIndex& index, int role) const {
             }
         else
             switch(role) {
-            case Qt::DisplayRole   : return App::toolHolder().tool(data_[row].toolId).name();
-            case Qt::DecorationRole: return App::toolHolder().tool(data_[row].toolId).icon();
+            case Qt::DisplayRole   : return tool->name();
+            case Qt::DecorationRole: return tool->icon();
             case Qt::UserRole      : return +data_[row].toolId;
             default                : break;
             }

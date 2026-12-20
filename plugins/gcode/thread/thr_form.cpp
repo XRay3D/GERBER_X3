@@ -425,6 +425,8 @@ void Form::zoomToSelected() {
 }
 
 void Form::computePaths() {
+    if(!model) return;
+    model->dropMissingTools();
     auto indexes = [](const auto& range) {
         QString indexes;
         for(int32_t id: range) {
