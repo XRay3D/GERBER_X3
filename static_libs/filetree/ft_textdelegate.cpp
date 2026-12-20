@@ -21,7 +21,9 @@ TextDelegate::TextDelegate(QObject* parent)
 QWidget* TextDelegate::createEditor(QWidget* parent, const QStyleOptionViewItem& option, const QModelIndex& /*index*/) const {
     auto* le = new QLineEdit{parent};
     rect_ = option.rect;
-    connect(le, &QLineEdit::textChanged, this, &TextDelegate::emitCommitData);
+    // Имя уходит в модель один раз -- по Enter или уходу из поля (это делает
+    // базовый делегат). Фиксация на каждую букву возвращалась из модели через
+    // dataChanged обратно в открытый редактор и портила ввод.
     return le;
 }
 
@@ -34,10 +36,6 @@ void TextDelegate::setEditorData(QWidget* editor, const QModelIndex& index) cons
 void TextDelegate::setModelData(QWidget* editor, QAbstractItemModel* model, const QModelIndex& index) const {
     auto* le = qobject_cast<QLineEdit*>(editor);
     model->setData(index, le->text());
-}
-
-void TextDelegate::emitCommitData() {
-    emit commitData(qobject_cast<QWidget*>(sender()));
 }
 
 } // namespace FileTree

@@ -23,7 +23,10 @@ TypeDelegate::TypeDelegate(QObject* parent)
 
 QWidget* TypeDelegate::createEditor(QWidget* parent, const QStyleOptionViewItem& /*option*/, const QModelIndex& /*index*/) const {
     auto comboBox = new QComboBox{parent};
-    connect(comboBox, qOverload<int>(&QComboBox::currentIndexChanged), this, &TypeDelegate::emitCommitData);
+    connect(comboBox, qOverload<int>(&QComboBox::activated), this, &TypeDelegate::emitCommitData);
+    // Список раскрывается один раз -- здесь, а не в setEditorData: тот зовётся
+    // и на каждый dataChanged. Отложенно -- чтобы вид успел поставить редактор.
+    QMetaObject::invokeMethod(comboBox, &QComboBox::showPopup, Qt::QueuedConnection);
     return comboBox;
 }
 
@@ -40,7 +43,6 @@ void TypeDelegate::setEditorData(QWidget* editor, const QModelIndex& index) cons
         ++ctr;
     }
     comboBox->setCurrentIndex(index.data(Qt::EditRole).toInt());
-    comboBox->showPopup();
 }
 
 void TypeDelegate::setModelData(QWidget* editor, QAbstractItemModel* model, const QModelIndex& index) const {
@@ -48,7 +50,11 @@ void TypeDelegate::setModelData(QWidget* editor, QAbstractItemModel* model, cons
     model->setData(index, comboBox->currentData());
 }
 
-void TypeDelegate::emitCommitData() { emit commitData(qobject_cast<QWidget*>(sender())); }
+void TypeDelegate::emitCommitData() {
+    auto* editor = qobject_cast<QWidget*>(sender());
+    emit commitData(editor);
+    emit closeEditor(editor);
+}
 
 } // namespace FileTree
 
