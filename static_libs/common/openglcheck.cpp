@@ -46,6 +46,7 @@ bool probed_{};
 QString markerPath_;
 QString driverInfo_;
 QString reason_;
+QString unknownMode_; // что просили в --opengl / GGEASY_OPENGL, если режима такого нет
 
 QString toString(Mode m) {
     switch(m) {
@@ -81,8 +82,10 @@ Mode degrade(Mode attempted) {
 
 std::optional<Mode> explicitMode(int argc, char** argv) {
     if(qEnvironmentVariableIsSet("GGEASY_OPENGL"))
-        if(auto m = fromString(qEnvironmentVariable("GGEASY_OPENGL")))
+        if(const QString value = qEnvironmentVariable("GGEASY_OPENGL"); auto m = fromString(value))
             return m;
+        else
+            unknownMode_ = value;
 
     QStringList args;
     args.reserve(argc);
@@ -96,9 +99,10 @@ std::optional<Mode> explicitMode(int argc, char** argv) {
     // до имён файлов нам дела нет -- parse() сложит их в unknownOptionNames,
     // разберёт что знает и вернёт управление, ничего не печатая и не выходя.
     parser.parse(args);
-    if(parser.isSet(option))
-        return fromString(parser.value(option));
-    return {};
+    if(!parser.isSet(option)) return {};
+    auto m = fromString(parser.value(option));
+    unknownMode_ = m ? QString{} : parser.value(option);
+    return m;
 }
 
 } // namespace
@@ -287,6 +291,8 @@ QString howToEnable() {
 }
 
 void logStatus() {
+    if(!unknownMode_.isEmpty())
+        qWarning().noquote() << u"OpenGL: неизвестный режим «%1», допустимы auto, desktop, software, off"_s.arg(unknownMode_);
     if(const auto hint = howToEnable(); !hint.isEmpty())
         qWarning().noquote() << hint;
     else
