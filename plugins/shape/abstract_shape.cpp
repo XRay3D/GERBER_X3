@@ -29,31 +29,31 @@ enum Move : bool {
 };
 
 struct UndoMove final : QUndoCommand {
-    UndoMove(UndoHandles&& undo, Move all = SimgleMove)
-        : undo_{std::move(undo)} {
+    UndoMove(UndoHandles&& undo, Move all = SimgleMove) {
         if(all)
-            for(auto&& [sh, hs]: undo_) // update handle pos after moving
+            for(auto&& [sh, hs]: undo) // update handle pos after moving
                 for(auto&& h: hs) h += sh->pos();
-        else {
-            std::swap(undo_.front().first->handles, undo_.front().second);
-        }
+        else
+            std::swap(undo.front().first->handles, undo.front().second);
+        undo_.reserve(undo.size());
+        for(auto&& [sh, hs]: undo)
+            undo_.emplace_back(sh->id(), std::move(hs));
     }
 
-    void undo() override {
-        for(auto&& [sh, hs]: undo_)
-            std::swap(sh->handles, hs),
-                sh->curHandle = {},
-                sh->AbstractShape::redraw(); // set pos to zero
+    void undo() override { swapHandles(); }
+    void redo() override { swapHandles(); }
+
+private:
+    void swapHandles() {
+        for(auto&& [id, hs]: undo_)
+            if(auto* sh = App::project().shape(id)) // фигуру могли уже удалить
+                std::swap(sh->handles, hs),
+                    sh->curHandle = {},
+                    sh->AbstractShape::redraw(); // set pos to zero
     }
 
-    void redo() override {
-        for(auto&& [sh, hs]: undo_)
-            std::swap(sh->handles, hs),
-                sh->curHandle = {},
-                sh->AbstractShape::redraw(); // set pos to zero
-    }
-
-    UndoHandles undo_;
+    // id, а не указатель: команда живёт в стеке дольше фигуры.
+    std::vector<std::pair<int32_t, std::vector<Handle>>> undo_;
 };
 
 void drawPos(QPainter* painter, const QPointF& pos, double scale) {
