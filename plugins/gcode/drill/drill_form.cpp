@@ -541,11 +541,7 @@ void Form::computePaths() {
                     + u"_T"_s + indexes(data.toolsApertures));
                 if(file) gcode->setSide(file->side());
 
-                auto it = createdSlotFileIds_.find(usedToolId);
-                if(it != createdSlotFileIds_.end() && App::project().file(it->second))
-                    App::project().replaceFile(it->second, gcode);
-                else
-                    createdSlotFileIds_[usedToolId] = App::project().addFile(gcode);
+                storeFile(gcode, createdSlotFileIds_);
             }
         }
     }
@@ -631,11 +627,7 @@ void Form::computePaths() {
                 gcode->setFileName(App::toolHolder().tool(toolId).nameEnc() + /*type_ +*/ indexes(val.toolsApertures));
                 if(file) gcode->setSide(file->side());
 
-                auto it = createdDrillFileIds_.find(toolId);
-                if(it != createdDrillFileIds_.end() && App::project().file(it->second))
-                    App::project().replaceFile(it->second, gcode);
-                else
-                    createdDrillFileIds_[toolId] = App::project().addFile(gcode);
+                storeFile(gcode, createdDrillFileIds_);
             }
             if(val.paths.size() && (worckType == GCType::Profile || worckType == GCType::Pocket)) {
                 Job job{.type = worckType, .gcp = {}, .rows = rowRefs(val.toolsApertures)};
@@ -654,13 +646,40 @@ void Form::computePaths() {
     QTimer::singleShot(1, Qt::CoarseTimer, [this] { header->onChecked(); });
 }
 
+void Form::storeFile(File* gcode, std::map<Tool::ID, int32_t>& created) {
+    const auto toolId = gcode->params().tool().id();
+    int32_t target = -1;
+    if(auto it = created.find(toolId); it != created.end() && App::project().file(it->second))
+        target = it->second;
+    else if(editMode_) {
+        // Занятую в этом же прогоне не трогаем: инструментов могло стать больше,
+        // чем было файлов, и второй затёр бы первый.
+        auto taken = [this](const auto& ids) { return r::contains(ids | v::values, fileId); };
+        if(auto* edited = dynamic_cast<File*>(App::project().file(fileId)); edited && !taken(createdSlotFileIds_) && !taken(createdDrillFileIds_)) {
+            target = fileId;
+            // Имя, данное в дереве, переживает пересчёт.
+            if(const QString name = edited->programName(); !name.isEmpty()) {
+                gcode->setProgramName(name);
+                gcode->setFileName(name + u'_' + gcode->params().tool().nameEnc());
+            }
+        }
+    }
+    if(target > -1)
+        App::project().replaceFile(target, gcode);
+    else
+        target = App::project().addFile(gcode);
+    created[toolId] = target;
+}
+
 std::vector<RowRef> Form::rowRefs(const std::vector<int>& indexes) const {
     std::vector<RowRef> refs;
     if(!model) return refs;
     const auto& rows = model->data();
     for(int i: indexes)
         if(0 <= i && std::cmp_less(i, rows.size()))
-            refs.emplace_back(rows[i].name.join(u'|'), rows[i].toolId, rows[i].useForCalc);
+            // Сюда приходят только посчитанные строки, а свою галку каждая уже
+            // потеряла: расчёт её снимает. Читать её из модели нельзя.
+            refs.emplace_back(rows[i].name.join(u'|'), rows[i].toolId, true);
     return refs;
 }
 
@@ -713,7 +732,8 @@ void Form::editFile(GCode::File* file_) {
             const bool mine = it != byName.end();
             if(mine && it->second->toolId > Tool::ID::Null)
                 model->setToolId(static_cast<int>(i), it->second->toolId);
-            model->setCreate(static_cast<int>(i), mine && it->second->useForCalc);
+            // useForCalc не смотрим: в прежних проектах он всегда записан снятым.
+            model->setCreate(static_cast<int>(i), mine);
         }
         header->onChecked();
     }
