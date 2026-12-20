@@ -1155,9 +1155,10 @@ bool MainWindow::saveFile(const QString& fileName) {
 
 void MainWindow::setCurrentFile(const QString& fileName) {
     suggestedName_.clear();
-    if(fileName.isEmpty())
-        setWindowTitle(tr("Untitled") + u".g2g[*]"_s);
     project_->setName(fileName);
+    // Явный заголовок Qt предпочитает windowFilePath, поэтому имя проекта
+    // ставим сами -- иначе так и стояло бы «Untitled».
+    setWindowTitle(strippedName(project_->name()) + u"[*]"_s);
     project_->setModified(false);
     setWindowModified(false);
     if(!project_->isUntitled())
