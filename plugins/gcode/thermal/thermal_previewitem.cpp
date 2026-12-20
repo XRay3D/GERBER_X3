@@ -239,6 +239,7 @@ void PreviewItem::redraw() {
     }
     // cut: кольцо режется спицами КАК ПУТЬ -- прежний AddOpenSubject.
     previewPaths = Geo::clipOpen(Geo::ClipType_::Difference, cashedPath, bridge_);
+    prepareGeometryChange(); // габарит считается по painterPath
     painterPath = previewPaths.toPath();
     if(isEmpty == -1)
         isEmpty = previewPaths.empty();
