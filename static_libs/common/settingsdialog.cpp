@@ -25,7 +25,7 @@
 const int gridColor = 100;
 
 const QColor defaultColor[GuiColors::Count]{
-    QColor(),                                     // Background
+    QColor(Qt::black),                            // Background
     QColor(255, 255, 0, 120),                     // Pin
     QColor(Qt::gray),                             // CutArea
     QColor(gridColor, gridColor, gridColor, 50),  // Grid1
@@ -33,23 +33,24 @@ const QColor defaultColor[GuiColors::Count]{
     QColor(gridColor, gridColor, gridColor, 200), // Grid10
     QColor(),                                     // Hole
     QColor(0, 255, 0, 120),                       // Home
-    QColor(Qt::black),                            // ToolPath
+    QColor(Qt::white),                            // ToolPath
     QColor(255, 0, 0, 120),                       // Zero
     QColor(Qt::red)                               // G0
 };
 
-const QString colorName[GuiColors::Count]{
-    QObject::tr("Background"),
-    QObject::tr("Pin"),
-    QObject::tr("CutArea"),
-    QObject::tr("Grid 0.1"),
-    QObject::tr("Grid 0.5"),
-    QObject::tr("Grid 1.0"),
-    QObject::tr("Hole"),
-    QObject::tr("Home"),
-    QObject::tr("ToolPath"),
-    QObject::tr("Zero"),
-    QObject::tr("G0"),
+// Переводятся на месте вывода: при загрузке библиотеки переводчика ещё нет.
+const char* const colorName[GuiColors::Count]{
+    QT_TRANSLATE_NOOP("QObject", "Background"),
+    QT_TRANSLATE_NOOP("QObject", "Pin"),
+    QT_TRANSLATE_NOOP("QObject", "CutArea"),
+    QT_TRANSLATE_NOOP("QObject", "Grid 0.1"),
+    QT_TRANSLATE_NOOP("QObject", "Grid 0.5"),
+    QT_TRANSLATE_NOOP("QObject", "Grid 1.0"),
+    QT_TRANSLATE_NOOP("QObject", "Hole"),
+    QT_TRANSLATE_NOOP("QObject", "Home"),
+    QT_TRANSLATE_NOOP("QObject", "ToolPath"),
+    QT_TRANSLATE_NOOP("QObject", "Zero"),
+    QT_TRANSLATE_NOOP("QObject", "G0"),
 };
 
 ////////////////////////////////////////////////////////////////////////////
@@ -71,7 +72,7 @@ SettingsDialog::SettingsDialog(QWidget* parent, int tab)
 
     for(int i{}; i < GuiColors::Count; ++i) {
         ui.formLayout->setWidget(i, QFormLayout::FieldRole, new ColorSelector{App::settings().guiColor_[i], defaultColor[i], ui.gbxColor});
-        ui.formLayout->setWidget(i, QFormLayout::LabelRole, new QLabel{colorName[i] + u":"_s, ui.gbxColor});
+        ui.formLayout->setWidget(i, QFormLayout::LabelRole, new QLabel{QObject::tr(colorName[i]) + u":"_s, ui.gbxColor});
     }
 
     connect(ui.cbxFontSize, &QComboBox::currentTextChanged, [](const QString& fontSize) {
