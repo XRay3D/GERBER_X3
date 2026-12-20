@@ -86,15 +86,18 @@ void Shape::rebuild() {
 
         // Указатель — в начале координат: его позиция добавляется позже
         // простым сдвигом, чтобы кэш не инвалидировался при перемещении.
+        // Точка привязки встаёт туда ДО растяжения и поворота, поэтому при
+        // любом угле и X/Y остаётся на месте. Читать снизу вверх.
         QTransform transform;
-        transform.translate(-bRect.left() * scale, 0);
-        transform.translate(handlePt.x() * scale, handlePt.y() * scale);
         if(!qFuzzyIsNull(txtData.angle)) transform.rotate(txtData.angle);
+        transform.scale(scale * (txtData.xy / 100.), scale);
+        transform.translate(handlePt.x(), handlePt.y());
         if(txtData.side == Bottom) {
-            transform.translate((bRect.right() + bRect.left()) * scale, 0);
-            transform.scale(-scale * (txtData.xy / 100.), -scale);
+            transform.translate(bRect.right(), 0);
+            transform.scale(-1, -1);
         } else {
-            transform.scale(+scale * (txtData.xy / 100.), -scale);
+            transform.translate(-bRect.left(), 0);
+            transform.scale(+1, -1);
         }
 
         // Контуры глифов объединяются в точном домене: перекрытия букв уходят,
