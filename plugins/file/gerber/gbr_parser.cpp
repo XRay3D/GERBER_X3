@@ -1073,7 +1073,12 @@ bool Parser::parseCircularInterpolation(const QString& gLine) {
         = ctre::match<ptrnCircularInterpolation>(std::u16string_view{gLine});
     if(!whole) return false;
 
-    if(!cg && state_.gCode() != G02 && state_.gCode() != G03) return false;
+    // Режим построения (Gerber 2024.05, 2.7) меняют только G01/G02/G03 и он
+    // держится до явной смены: выбор апертуры, G04, G36/G37, G54, G74/G75 между
+    // G02/G03 и дугой его не отменяют, поэтому последний G-код здесь не годится.
+    const auto mode = cg ? (int(CtreCapTo(cg)) == G02 ? ClockwiseCircular : CounterClockwiseCircular)
+                         : state_.interpolation();
+    if(mode != ClockwiseCircular && mode != CounterClockwiseCircular) return false;
     double x{}, y{}, i{}, j{};
     cx ? parseNumber(CtreCapTo(cx), x, FormatDir::X)
        : x = state_.curPos().x();
@@ -1084,26 +1089,8 @@ bool Parser::parseCircularInterpolation(const QString& gLine) {
     // Set operation code if provided
     if(cd)
         state_.setDCode(static_cast<Operation>(CtreCapTo(cd).toInt()));
-    int gc = cg ? int(CtreCapTo(cg)) : state_.gCode();
-    switch(gc) {
-    case G02:
-        state_.setInterpolation(ClockwiseCircular);
-        state_.setGCode(G02);
-        break;
-    case G03:
-        state_.setInterpolation(CounterClockwiseCircular);
-        state_.setGCode(G03);
-        break;
-    default:
-        if(state_.interpolation() != ClockwiseCircular && state_.interpolation() != CounterClockwiseCircular) {
-            qWarning() << u"Found arc without circular interpolation mode defined. (%1)"_s.arg(lineNum_);
-            qWarning() << QString(gLine);
-            state_.setCurPos({x, y});
-            state_.setGCode(G01);
-            return false;
-        }
-        break;
-    }
+    state_.setInterpolation(mode);
+    state_.setGCode(mode == ClockwiseCircular ? G02 : G03);
 
     if(state_.quadrant() == Undef) {
         qWarning() << u"Found arc without preceding quadrant specification G74 or G75. (%1)"_s.arg(lineNum_);
