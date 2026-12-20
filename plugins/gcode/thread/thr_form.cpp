@@ -176,7 +176,9 @@ void Form::initToolTable() {
     auto cornerButton = ui->toolTable->findChild<QAbstractButton*>();
     header = new Header{Qt::Vertical, ui->toolTable};
     ui->toolTable->setVerticalHeader(header);
-    ui->toolTable->setItemDelegateForColumn(Model::Correction, new Delegate{this});
+    auto* delegate = new Delegate{this};
+    ui->toolTable->setItemDelegateForColumn(Model::Correction, delegate);
+    ui->toolTable->setItemDelegateForColumn(Model::HoleDiameter, delegate);
     checkBox = new QCheckBox{cornerButton ? static_cast<QWidget*>(cornerButton) : ui->toolTable};
     checkBox->setFocusPolicy(Qt::NoFocus);
     if(cornerButton)
