@@ -224,11 +224,16 @@ void ExSettingsTab::readSettings(MySettings& settings) {
     format_.decimal = settings.getValue(sbxDecimal, format_.decimal);
     format_.integer = settings.getValue(sbxInteger, format_.integer);
 
-    format_.unitMode = static_cast<UnitMode>(settings.getValue(rbInches, bool(format_.unitMode == Inches)));
-    format_.unitMode = static_cast<UnitMode>(settings.getValue(rbMillimeters, bool(format_.unitMode == Millimeters)));
+    // Режим -- состояние ВТОРОЙ кнопки пары (Inches = 0, Millimeters = 1), как и
+    // в writeSettings. Умолчания обеих берутся до присваивания: иначе без
+    // сохранённых ключей режим переворачивался при каждом чтении.
+    const bool millimeters = format_.unitMode == Millimeters;
+    settings.getValue(rbInches, !millimeters);
+    format_.unitMode = static_cast<UnitMode>(settings.getValue(rbMillimeters, millimeters));
 
-    format_.zeroMode = static_cast<ZeroMode>(settings.getValue(rbLeading, bool(format_.zeroMode == LeadingZeros)));
-    format_.zeroMode = static_cast<ZeroMode>(settings.getValue(rbTrailing, bool(format_.zeroMode == TrailingZeros)));
+    const bool trailing = format_.zeroMode == TrailingZeros;
+    settings.getValue(rbLeading, !trailing);
+    format_.zeroMode = static_cast<ZeroMode>(settings.getValue(rbTrailing, trailing));
 
     // parseZeroMode_ = settings.getValue(leParseZero, parseZeroMode_);
     // parseUnitMode_ = settings.getValue(leParseUnit, parseUnitMode_);
