@@ -42,7 +42,7 @@ std::pair<Geo::Polyline, Geo::Polyline> splitAt(const Geo::Polyline& path, doubl
 
 Hump splitBridge(const Geo::Polyline& piece, double rampLen);
 
-// Куски пути по кругам мостов, сцепленные в порядке обхода. Пустым не бывает:
+// Куски пути по кругам мостов в порядке обхода. Пустым не бывает:
 // путь, не задетый мостами, -- один небриджевый кусок; целиком под мостом --
 // один бриджевый.
 std::vector<Piece> chainPieces(const Geo::Polyline& path, const Geo::Polygons& region);

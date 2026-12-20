@@ -113,6 +113,19 @@ using ClipType_ = BooleanOp_::ClipType;
 Polylines clipOpen(ClipType_ clipType, const Polylines& paths, const Polygons& region)
     pre(clipType == BooleanOp_::Intersection || clipType == BooleanOp_::Difference);
 
+// Та же резка, но без потерь и с сохранённым порядком: ВСЕ куски пути, внутри
+// региона и снаружи, вперемежку -- так, как их проходит инструмент. Конец
+// каждого куска и есть начало следующего, стороны чередуются. Обрезок короче
+// exitWeldTolerance здесь не выбрасывается, а достаётся соседу: дырок в пути
+// не бывает. Замкнутый путь начинается с первой перемены стороны, конец
+// последнего куска совпадает с началом первого; не тронутый границей путь
+// возвращается одним куском, как есть.
+struct PathPiece {
+    Polyline path;
+    bool inside{};
+};
+std::vector<PathPiece> splitByRegion(const Polyline& path, const Polygons& region);
+
 //------------------------------------------------------------------------------
 // Нормализация «чертёжной» геометрии.
 //
