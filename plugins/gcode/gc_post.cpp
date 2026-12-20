@@ -258,10 +258,11 @@ QString Post::renderText(const std::vector<QString>& lines) const {
     int n = lineNumbers_.start;
     for(const QString& line: lines) {
         if(line.isEmpty()) continue;
-        // Строки, которые нумеровать нельзя: '%', комментарии и уже
-        // пронумерованные постом (N99999 у Heidenhain).
-        const bool numbered = line.size() > 1 && line[0].toUpper() == u'N' && line[1].isDigit();
-        if(lineNumbers_.enabled && !line.startsWith(u'%') && !numbered && !isComment(line)) {
+        // Строки, которые нумеровать нельзя: '%', комментарии, уже
+        // пронумерованные постом (N99999 у Heidenhain) и номер программы:
+        // стойка ищет O0001 в начале строки (Fanuc, Haas).
+        auto isWord = [&line](QChar letter) { return line.size() > 1 && line[0].toUpper() == letter && line[1].isDigit(); };
+        if(lineNumbers_.enabled && !line.startsWith(u'%') && !isWord(u'N') && !isWord(u'O') && !isComment(line)) {
             str += u'N' + QString::number(n) + u' ';
             n += lineNumbers_.step;
         }
