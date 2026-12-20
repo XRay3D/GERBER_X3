@@ -151,6 +151,7 @@ void Form::computePaths() {
     gcp.setSide(GCode::Outer);
     gcp.tools.push_back(tool);
     gcp.params[GCode::Params::Depth] = dsbxDepth->value();
+    gcp.params[GCode::Params::FileSide].setValue(srcFile->side());
     gcp.params[Creator::FileId] = srcFile->id();
     gcp.params[Creator::IgnoreCopper] = ui->chbxIgnoreCopper->isChecked();
     fileCount = 1;
