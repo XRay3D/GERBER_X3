@@ -376,7 +376,13 @@ bool Parser::parseRepeat(const QString& line) {
 bool Parser::parseFormat(const QString& line) {
     static const QVector<QString> unitMode({u"INCH"_s, u"METRIC"_s});
     static const QVector<QString> zeroMode({u"LZ"_s, u"TZ"_s});
-    if(auto [whole, C1, CL2] = ctre::match<R"(^(METRIC|INCH).?(LZ|TZ)?$)">(std::u16string_view{line}); whole) {
+    // METRIC,LZ,000.000 -- третье поле задаёт число цифр до и после точки.
+    static constexpr ctll::fixed_string regex{R"(^(METRIC|INCH)(?:.?(LZ|TZ))?(?:,(0+)\.(0+))?.?$)"};
+    if(auto [whole, C1, CL2, integer, decimal] = ctre::match<regex>(std::u16string_view{line}); whole) {
+        if(integer && decimal) {
+            file->format_.integer = static_cast<int>(integer.size());
+            file->format_.decimal = static_cast<int>(decimal.size());
+        }
         if(C1)
             switch(unitMode.indexOf(CtreCapTo(C1))) {
             case Inches     : file->format_.unitMode = Inches; break;
