@@ -86,7 +86,9 @@ void Registry::scan() {
     if(scanned_) return;
     scanned_ = true;
     scanDir(ResourceRoot, false);
-    for(const QString& path: searchPaths_) {
+    for(const QString& searchPath: searchPaths_) {
+        // Абсолютный: по нему потом узнаётся страница открытого адреса (pageAt).
+        const QString path = QFileInfo{searchPath}.absoluteFilePath();
         if(QFileInfo::exists(path + "/help.json"_L1)) {
             addModule(QDir::cleanPath(path), true);
             continue;
@@ -172,7 +174,10 @@ void Registry::parsePages() {
     parsed_ = true;
     for(auto& m: modules_)
         for(const QString& name: m->pages) {
-            Page page{.module = m.get(), .name = name, .file = pageFile(*m, name)};
+            Page page;
+            page.module = m.get();
+            page.name = name;
+            page.file = pageFile(*m, name);
             if(page.file.isEmpty()) {
                 problems_ += u"%1: page %2 not found"_s.arg(m->id, name);
                 continue;

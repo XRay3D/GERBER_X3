@@ -43,7 +43,7 @@ private slots:
         QStringList anchors;
         for(auto& s: sections) anchors += s.anchor;
         QCOMPARE(anchors, (QStringList{u"модуль-а"_s, u"поле-ввода"_s, u"повтор"_s, u"повтор-1"_s}));
-        QCOMPARE(sections[1].keys, (QStringList{u"TestForm/edit"_s, u"TestForm/box"_s}));
+        QCOMPARE(sections[1].keys, (QStringList{u"TestForm/edit"_s, u"TestForm/box"_s, u"QMainWindow/panel"_s}));
         QVERIFY(!sections[1].text.contains(u"help-widget"_s)); // метка -- не текст
         QVERIFY(sections[1].text.contains(u"Здесь вводится значение"_s));
         QVERIFY(sections[0].text.contains(u"ёлка"_s));
@@ -139,6 +139,16 @@ private slots:
         QCOMPARE(Help::topicAt(other), u"help:modb"_s);                       // свойство важнее привязок
         QCOMPARE(Help::topicAt(edit), u"help:modb"_s);
         QVERIFY(Help::topicAt(new QLineEdit{}).isEmpty());
+
+        // Форма в привязанной по имени панели: поле без своей привязки берёт
+        // раздел формы (ближайший), а не панели.
+        QMainWindow main;
+        auto panel = new QWidget{&main};
+        panel->setObjectName(u"panel"_s);
+        auto inner = new TestForm{panel};
+        auto plain = new QLineEdit{new QGroupBox{inner}};
+        QCOMPARE(Help::topicAt(plain), u"help:moda/second.md#второй-раздел"_s);
+        QCOMPARE(Help::topicAt(new QLineEdit{panel}), u"help:moda/index.md#поле-ввода"_s);
 
         auto button = new QToolButton{&form};
         auto action = new QAction{u"Действие"_s, &form};
