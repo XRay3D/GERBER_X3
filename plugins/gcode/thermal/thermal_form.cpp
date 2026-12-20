@@ -92,11 +92,10 @@ Form::Form(GCode::Plugin* plugin)
 Form::~Form() {
     MySettings settings;
     settings.beginGroup(u"Thermal"_s);
-    if(model && model->data_.size()) {
-        settings.setValue("angle", model->thParam().angle);
-        settings.setValue("count", model->thParam().count);
-        settings.setValue("tickness", model->thParam().tickness);
-    }
+    if(model) par = model->thParam();
+    settings.setValue("angle", par.angle);
+    settings.setValue("count", par.count);
+    settings.setValue("tickness", par.tickness);
     settings.setValue(ui->dsbxAreaMax);
     settings.setValue(ui->dsbxAreaMin);
     settings.setValue(ui->chbxIgnoreCopper);
@@ -188,6 +187,7 @@ void Form::hideEvent(QHideEvent* event) { // NOTE clean and hide pr gi
 // setModel() заводит новую модель выделения, а старую не удаляет -- она
 // копилась бы на каждой пересборке вместе со своей связкой onSelectionChanged.
 void Form::setTreeModel(Model* newModel) {
+    if(model) par = model->thParam(); // строка «Все» переживает пересборку и закрытие
     QItemSelectionModel* oldSelection = ui->treeView->selectionModel();
     Model* oldModel = model;
     model = newModel;
