@@ -49,8 +49,13 @@ void SectionENTITIES::parse() {
     // рисуется ещё и напрямую, в исходных координатах блока с масштабом 1:1.
     const size_t first = file->entities_.size();
     while(!code.isMark(u"ENDSEC")) parseEntity(code);
+    int hidden{};
     for(size_t i = first; i < file->entities_.size(); ++i) {
         Entity* entity = file->entities_[i].get();
+        if(entity->hidden) {
+            ++hidden;
+            continue;
+        }
         // 3D-геометрия не рисуется в слой напрямую: она копится в Model3D файла
         // и превращается в проекционные слои-силуэты (File::createProjectionLayers).
         if(auto pl = dynamic_cast<PolyLine*>(entity); pl && pl->isMesh())
@@ -60,6 +65,7 @@ void SectionENTITIES::parse() {
         else
             entity->draw();
     }
+    if(hidden) qInfo() << u"DXF: hidden and paper space entities skipped:"_s << hidden;
 }
 
 Entity* SectionENTITIES::parseEntity(CodeData& code) {

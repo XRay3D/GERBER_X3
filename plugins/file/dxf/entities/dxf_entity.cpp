@@ -140,7 +140,7 @@ void Entity::parse(CodeData& code) {
     case SoftPointerID    : softPointerID = code.string(); break; // 330 //
     case HardOwnerID      : break;                                // 360 //
     case SubclassMarker   : break;                                // 100 //
-    case E67              : break;                                // 67 //
+    case E67              : hidden |= int16_t(code) != 0; break;  // 67 // пространство листа
     case E410             : break;                                // 410 //
     case LayerName        : layerName = code.string(); break;     // 8 //
     case LineType         : break;                                // 6 //
@@ -148,7 +148,7 @@ void Entity::parse(CodeData& code) {
     case ColorNumber      : colorNumber = code; break;            // 62 //
     case LineWeight       : lineWeight = code; break;             // 370 //
     case LineTypeScale    : break;                                // 48 //
-    case Visibility       : break;                                // 60 //
+    case Visibility       : hidden |= int16_t(code) != 0; break;  // 60 //
     case NumberOfBytes    : break;                                // 92 //
     case BinaryChunk      : break;                                // 310 //
     case A24bitColor      : break;                                // 420 //
