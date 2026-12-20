@@ -10,7 +10,6 @@
  *******************************************************************************/
 #include "ex_settingstab.h"
 #include <QtWidgets>
-#include <doublespinbox.h>
 
 namespace Excellon {
 ExSettingsTab::ExSettingsTab(QWidget* parent)
@@ -81,36 +80,11 @@ ExSettingsTab::ExSettingsTab(QWidget* parent)
             hlay->setStretch(2, 1);
         }
 
-        auto grbxOffset = new QGroupBox{gboxDefaulValues};
-        {
-            grbxOffset->setTitle(QApplication::translate("ExcellonDialog", "Offset", nullptr));
-
-            dsbxX = new DoubleSpinBox{grbxOffset};
-            dsbxX->setObjectName(u"dsbxX"_s);
-            dsbxX->setAlignment(Qt::AlignLeading | Qt::AlignLeft | Qt::AlignVCenter);
-            dsbxX->setDecimals(4);
-            dsbxX->setMinimum(-1000.0);
-            dsbxX->setMaximum(1000.0);
-
-            dsbxY = new DoubleSpinBox{grbxOffset};
-            dsbxY->setObjectName(u"dsbxY"_s);
-            dsbxY->setAlignment(Qt::AlignLeading | Qt::AlignLeft | Qt::AlignVCenter);
-            dsbxY->setDecimals(4);
-            dsbxY->setMinimum(-1000.0);
-            dsbxY->setMaximum(1000.0);
-
-            auto formLay = new QFormLayout{grbxOffset};
-            formLay->setContentsMargins(6, 6, 6, 6);
-            formLay->addRow(new QLabel{QApplication::translate("ExcellonDialog", "X:", nullptr), grbxOffset}, dsbxX);
-            formLay->addRow(new QLabel{QApplication::translate("ExcellonDialog", "Y:", nullptr), grbxOffset}, dsbxY);
-        }
-
         auto vlay = new QVBoxLayout{gboxDefaulValues};
         vlay->setContentsMargins(6, 6, 6, 6);
         vlay->addWidget(grbxUnits);
         vlay->addWidget(grbxZeroes);
         vlay->addWidget(grbxFormat);
-        vlay->addWidget(grbxOffset);
         vlayTab->addWidget(gboxDefaulValues);
     }
     if(0) {

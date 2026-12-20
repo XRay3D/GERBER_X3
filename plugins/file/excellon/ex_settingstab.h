@@ -9,8 +9,6 @@ namespace Excellon {
 class ExSettingsTab : public AbstractFileSettings, Settings {
     friend class ExcellonDialog;
 
-    DoubleSpinBox* dsbxX;
-    DoubleSpinBox* dsbxY;
     QRadioButton* rbInches;
     QRadioButton* rbLeading;
     QRadioButton* rbMillimeters;

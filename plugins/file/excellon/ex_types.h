@@ -221,6 +221,41 @@ struct State {
             y = val;
             for(Step& step: steps) step.y.clear();
         }
+        // Относительное перемещение (G91). Каждый сдвиг отдельным шагом рос бы
+        // вместе с файлом в каждом отверстии, поэтому сдвиги одной записи
+        // сводятся в один: единица младшего разряда и сколько их набралось.
+        // Значение числа при любом формате пропорционально его цифрам, пока
+        // длина записи та же, так что пересчёт под другой формат верен.
+        void shiftBy(const QString& dx, const QString& dy) {
+            addUnits(dx, &Step::x);
+            addUnits(dy, &Step::y);
+        }
+
+        void addUnits(QString val, QString Step::* axis) {
+            const bool negative = val.startsWith(u'-');
+            if(negative || val.startsWith(u'+')) val.remove(0, 1);
+            bool ok{};
+            int units = QString{val}.remove(u'.').toInt(&ok);
+            if(ok && !units) return;
+            if(ok) {
+                for(QChar& digit: val)
+                    if(digit != u'.') digit = u'0';
+                val[val.size() - (val.endsWith(u'.') ? 2 : 1)] = u'1';
+            } else if(!val.isEmpty())
+                units = 1; // цифр больше, чем вмещает счётчик -- как есть
+            if(negative) units = -units;
+
+            auto same = [&](const Step& step) {
+                return step.*axis == val && (step.x.isEmpty() || step.y.isEmpty());
+            };
+            if(auto it = r::find_if(steps, same); it != steps.end()) {
+                it->count += units;
+                return;
+            }
+            Step step{.count = units};
+            step.*axis = val;
+            steps.append(step);
+        }
     };
 
     Pos rawPos;

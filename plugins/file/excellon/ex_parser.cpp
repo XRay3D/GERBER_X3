@@ -34,6 +34,7 @@ AbstractFile* Parser::parseFile(const QString& fileName) {
 
     file = new File;
     holesizeOrder_ = false;
+    incremental_ = false;
     file->setFileName(fileName);
     state_.reset(&file->format_);
 
@@ -169,8 +170,15 @@ bool Parser::parseGCode(const QString& line) {
                 state_.path.clear();
                 state_.rawPosList.clear();
                 break;
-            case G90: state_.gCode = G90; break;
-            default : break;
+            case G90:
+                state_.gCode = G90;
+                incremental_ = false;
+                break;
+            case G91:
+                state_.gCode = G91;
+                incremental_ = true;
+                break;
+            default: break;
             }
             return true;
         }
@@ -199,7 +207,8 @@ bool Parser::parseMCode(const QString& line) {
                 state_.path = QPolygonF({state_.pos});
                 break;
             case M16:
-                state_.mCode = M16;
+            case M17: // то же без прижима: паз так же закончен
+                state_.mCode = static_cast<MCode>(CtreCapTo(c1).toInt());
                 state_.wm = RouteMode;
                 state_.rawPosList.append(state_.rawPos);
                 state_.path.append(state_.pos);
@@ -273,14 +282,7 @@ bool Parser::parsePos(const QString& line) {
         if(!X && !Y)
             return false;
 
-        if(X) {
-            state_.rawPos.setX(CtreCapTo(X).toString());
-            parseNumber(CtreCapTo(X), state_.pos.rx());
-        }
-        if(Y) {
-            state_.rawPos.setY(CtreCapTo(Y).toString());
-            parseNumber(CtreCapTo(Y), state_.pos.ry());
-        }
+        moveTo(CtreCapTo(X).toString(), CtreCapTo(Y).toString());
         if(A)
             state_.rawPos.a = CtreCapTo(A).toString();
 
@@ -328,28 +330,12 @@ bool Parser::parseSlot(const QString& line) {
         state_.path.clear();
         state_.rawPosList.clear();
 
-        if(X1) {
-            state_.rawPos.setX(QString{QStringView{X1}});
-            parseNumber(CtreCapTo(X1), state_.pos.rx());
-        }
-
-        if(Y1) {
-            state_.rawPos.setY(QString{QStringView{Y1}});
-            parseNumber(CtreCapTo(Y1), state_.pos.ry());
-        }
+        moveTo(CtreCapTo(X1).toString(), CtreCapTo(Y1).toString());
 
         state_.rawPosList.append(state_.rawPos);
         state_.path.append(state_.pos);
 
-        if(X2) {
-            state_.rawPos.setX(QString{CtreCapTo(X2)});
-            parseNumber(CtreCapTo(X2), state_.pos.rx());
-        }
-
-        if(Y2) {
-            state_.rawPos.setY(QString{CtreCapTo(Y2)});
-            parseNumber(CtreCapTo(Y2), state_.pos.ry());
-        }
+        moveTo(CtreCapTo(X2).toString(), CtreCapTo(Y2).toString());
 
         state_.rawPosList.append(state_.rawPos);
         state_.path.append(state_.pos);
@@ -418,6 +404,26 @@ bool Parser::parseFormat(const QString& line) {
         return true;
     }
     return false;
+}
+
+void Parser::moveTo(const QString& x, const QString& y) {
+    if(!incremental_) {
+        if(!x.isEmpty()) {
+            state_.rawPos.setX(x);
+            parseNumber(x, state_.pos.rx());
+        }
+        if(!y.isEmpty()) {
+            state_.rawPos.setY(y);
+            parseNumber(y, state_.pos.ry());
+        }
+        return;
+    }
+
+    QPointF shift;
+    parseNumber(x, shift.rx());
+    parseNumber(y, shift.ry());
+    state_.pos += shift;
+    state_.rawPos.shiftBy(x, y);
 }
 
 bool Parser::parseNumber(QString Str, double& val) {
