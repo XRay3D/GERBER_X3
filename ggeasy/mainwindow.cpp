@@ -252,6 +252,10 @@ void MainWindow::loadFile(const QString& fileName) {
                 return;
             }
         }
+        // Никто не взялся: файл либо не открылся, либо неизвестного вида.
+        QFile file{fileName};
+        fileError(fileName, file.open(QFile::ReadOnly) ? tr("Unknown file format") : file.errorString());
+        return;
     }
     qDebug() << fileName;
 }
