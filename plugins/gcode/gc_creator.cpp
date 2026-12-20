@@ -158,11 +158,13 @@ void Creator::createGc(Params&& newGcp, std::stop_token token, quint64 run) {
 
     gcp = std::move(newGcp);
 
-    closedSrc = gcp.closedCurves;
-    addRawPaths(Geo::Polylines{gcp.openCurves});
-    supportPss.append_range(gcp.supportCurvess);
-
     try {
+        // Под try и подготовка: склейка контуров тоже бросает Cancelled, а из
+        // рабочего потока исключение выпускать нельзя -- это std::terminate.
+        closedSrc = gcp.closedCurves;
+        addRawPaths(Geo::Polylines{gcp.openCurves});
+        supportPss.append_range(gcp.supportCurvess);
+
         // Габарит проверяется ПЕРВЫМ делом: координаты УП пишутся целыми (см.
         // GCode::Units), и то, что в них не влезло, переполнилось бы молча --
         // фреза уехала бы на другой конец стола. Считать такое незачем.
