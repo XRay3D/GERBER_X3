@@ -345,9 +345,17 @@ Polygons transformed(const Polygons& polygons, const QTransform& tr) {
 
 //------------------------------------------------------------------------------
 
-Polyline operator*(Polyline polyline, const QTransform& tr) { return transform(polyline, tr), polyline; }
+// Параметр возвращается отдельным return: в выражении через запятую он не
+// перемещается, а копируется.
+Polyline operator*(Polyline polyline, const QTransform& tr) {
+    transform(polyline, tr);
+    return polyline;
+}
 Polyline& operator*=(Polyline& polyline, const QTransform& tr) { return transform(polyline, tr); }
-Polylines operator*(Polylines polylines, const QTransform& tr) { return transform(polylines, tr), polylines; }
+Polylines operator*(Polylines polylines, const QTransform& tr) {
+    transform(polylines, tr);
+    return polylines;
+}
 Polylines& operator*=(Polylines& polylines, const QTransform& tr) { return transform(polylines, tr); }
 
 Polygon operator*(const Polygon& polygon, const QTransform& tr) { return transformed(polygon, tr); }
