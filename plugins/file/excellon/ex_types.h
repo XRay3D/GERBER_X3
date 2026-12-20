@@ -191,24 +191,40 @@ struct State {
         path.clear();
         pos = QPointF();
         rawPos.clear();
+        rawPosList.clear();
         toolId = {};
         wm = DrillMode;
     }
     void updatePos();
 
+    // Сдвиги кадра повтора R#X#Y#: сколько раз и на сколько, как в файле.
+    struct Step {
+        QString x;
+        QString y;
+        int count{};
+    };
+
+    // Координаты как в файле. Из них updatePos() пересчитывает положение,
+    // когда пользователь меняет единицы или формат чисел.
     struct Pos {
         QString a;
         QString x;
         QString y;
-        void clear() {
-            a.clear();
-            x.clear();
-            y.clear();
+        QList<Step> steps{};
+        int arc{}; // вершина -- конец дуги G02/G03 радиусом a, иначе 0
+        void clear() { *this = {}; }
+        void setX(const QString& val) {
+            x = val;
+            for(Step& step: steps) step.x.clear();
+        }
+        void setY(const QString& val) {
+            y = val;
+            for(Step& step: steps) step.y.clear();
         }
     };
 
     Pos rawPos;
-    QList<Pos> rawPosList;
+    QList<Pos> rawPosList; // опорные точки path: у дуги -- только её конец
     Format* format = nullptr;
     GCode gCode = G05 /*G_NULL*/;
     MCode mCode = M_NULL;
