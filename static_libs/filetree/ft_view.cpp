@@ -90,7 +90,7 @@ void View::setModel(QAbstractItemModel* model) {
     connect(model_, &Model::rowsInserted, this, &View::updateTree);
     connect(model_, &Model::rowsRemoved, this, &View::updateTree);
     connect(model_, &Model::updateActions, this, &View::updateTree);
-    connect(model_, &Model::select, [this](const QModelIndex& index) {
+    connect(model_, &Model::select, this, [this](const QModelIndex& index) {
         selectionModel()->select(index, QItemSelectionModel::Rows | QItemSelectionModel::ClearAndSelect);
     });
 
