@@ -10,6 +10,7 @@
  *******************************************************************************/
 #include "editor.h"
 #include "doublespinbox.h"
+#include "project.h"
 #include "shape.h"
 
 #include <array>
@@ -118,6 +119,7 @@ bool Model::setData(const QModelIndex& index, const QVariant& value, int role) {
         // Правка одной строки двигает и производные (радиус <-> диаметр, точки):
         // перечитать всю таблицу.
         emit dataChanged(createIndex(0, 0), createIndex(rowCount() - 1, columnCount() - 1));
+        App::project().setChanged();
         return true;
     }
     return {};
