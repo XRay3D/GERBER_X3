@@ -254,7 +254,7 @@ void Creator::createProfile(const Tool& tool, const double depth) {
         makeFinishing();
 
     if(gcp.side() == GCode::On && openSrcPaths.size()) {
-        GCode::mergePolylines(openSrcPaths, App::project().glue());
+        GCode::mergePolylines(openSrcPaths, App::project().glue(), true);
         GCode::sortByProximity(openSrcPaths, App::home().pos() + App::zero().pos());
         // Каждый открытый путь -- своя группа: одна врезка, один проход.
         returnPss.append_range(openSrcPaths | v::as_rvalue | v::transform(intoOwnGroup));

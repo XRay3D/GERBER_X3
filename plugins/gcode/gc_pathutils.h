@@ -52,7 +52,7 @@ NestingForest nestingForest(const Geo::Polylines& contours);
 // собирается по even-odd (Geo::normalize), а не только маршруту инструмента.
 // Свою склейку в плагине не писать: сращивать куски -- только
 // Geo::Polyline::append, иначе теряется прогиб (дуга) первого сегмента куска.
-void mergePolylines(Geo::Polylines& polylines, double maxDist);
+void mergePolylines(Geo::Polylines& polylines, double maxDist, bool loops = false); // loops -- см. Geo::stitch
 
 // Жадный обход «от ближайшего к ближайшему»: каждый следующий путь тот, чьё
 // начало ближе к концу предыдущего. Не оптимум коммивояжёра, но именно так
