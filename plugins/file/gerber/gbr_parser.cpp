@@ -245,8 +245,14 @@ void Parser::parseLines(const QString& gerberLines, const QString& fileName) {
             delete file;
         } else {
 
-            if(attFile.function_ && attFile.function_->side_() == Attr::AbstrFileFunc::Side::Bot)
+            // Сторона, названная в самом файле (X2), главнее догадки по имени:
+            // имя вида "bottom_view_top.gbr" не должно её переспорить.
+            using FileSide = Attr::AbstrFileFunc::Side;
+            const auto side = attFile.function_ ? attFile.function_->side_() : FileSide::Null;
+            if(side == FileSide::Bot)
                 file->setSide(Bottom);
+            else if(side == FileSide::Top)
+                file->setSide(Top);
             else if(file->shortName().contains(u"bot"_s, Qt::CaseInsensitive))
                 file->setSide(Bottom);
             else if(file->shortName().contains(u".gb"_s, Qt::CaseInsensitive)
@@ -697,6 +703,7 @@ void Parser::reset() {
     nets_.clear();
     skipped_.clear();
     attAper = {};
+    attFile = {}; // иначе сторона и назначение слоя достались бы следующему файлу
     components.clear();
     abSrIdStack_.clear();
     abSrIdStack_.push({WorkingType::Normal, 0});
