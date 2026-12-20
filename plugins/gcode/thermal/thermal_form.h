@@ -47,6 +47,7 @@ private:
     Ui::ThermalForm* ui;
 
     void updateThermalGi();
+    AbstractFile* sourceFile() const;
 
     std::vector<std::shared_ptr<AbstractThermPrGi>> items_;
     PreviewGiMap thPaths;

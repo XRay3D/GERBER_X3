@@ -55,6 +55,9 @@ Form::Form(GCode::Plugin* plugin)
     connect(ui->chbxPath, &QCheckBox::toggled, this, &Form::updateThermalGi);
     connect(ui->chbxPour, &QCheckBox::toggled, this, &Form::updateThermalGi);
     connect(ui->toolHolder, &ToolSelectorForm::updateName, this, &Form::updateName);
+    // Глубина задаёт диаметр V-фрезы: без перерисовки перемычки остались бы от
+    // прежнего кольца, новое не пересекли, и пад вырезало бы целиком.
+    connect(dsbxDepth, &DepthForm::valueChanged, this, &Form::onDsbxDepthValueChanged);
     connect(ui->treeView, &QTreeView::clicked, ui->treeView, qOverload<const QModelIndex&>(&QTreeView::edit));
 
     connect(ui->dsbxAreaMin, &QDoubleSpinBox::editingFinished, this, &Form::onDsbxAreaMinEditingFinished);
@@ -112,7 +115,7 @@ void Form::updateFiles() {
     for(auto file: App::project().files()) {
         auto gos = file->getDataForGC(criterias, GCType::Profile, true);
         if(gos.size())
-            ui->cbxFile->addItem(file->icon(), file->shortName(), QVariant::fromValue(file));
+            ui->cbxFile->addItem(file->icon(), file->shortName(), file->id());
     }
 
     if(ui->cbxFile->count())
@@ -123,6 +126,13 @@ void Form::updateFiles() {
     connect(ui->cbxFile, &QComboBox::currentIndexChanged, this, &Form::updateThermalGi);
 }
 
+// В списке id, а не указатели: файл могли закрыть или перечитать с диска, пока
+// форма открыта.
+AbstractFile* Form::sourceFile() const {
+    const QVariant id = ui->cbxFile->currentData();
+    return id.isValid() ? App::project().file(id.toInt()) : nullptr;
+}
+
 void Form::onNameTextChanged(const QString& arg1) { fileName_ = arg1; }
 
 void Form::computePaths() {
@@ -130,8 +140,12 @@ void Form::computePaths() {
         tool.errorMessageBox(this);
         return;
     }
-    auto* srcFile = ui->cbxFile->currentData().value<AbstractFile*>();
-    if(!srcFile) return; // нет ни одного подходящего файла
+    AbstractFile* srcFile = sourceFile();
+    if(!srcFile) return; // нет ни одного подходящего файла или его закрыли
+
+    // Вопросы о совпавшем имени и то, какую УП заменить, -- до расчёта: свой
+    // gcp форма собирает сама, мимо getNewGcpWithGi().
+    if(!resolveFileName()) return;
 
     gcp = {};
 
@@ -184,7 +198,7 @@ void Form::setTreeModel(Model* newModel) {
 }
 
 void Form::updateThermalGi() {
-    auto file = ui->cbxFile->currentData(Qt::UserRole).value<AbstractFile*>();
+    AbstractFile* file = sourceFile();
     if(!file)
         return;
     // Ниже крутится processEvents: флажки и поля формы при этом живы и снова
@@ -316,7 +330,7 @@ void Form::editFile(GCode::File* file) {
     if(auto it = gcp.params.find(Creator::FileId); it != gcp.params.end()) {
         const auto id = static_cast<int32_t>(it->second.toInt());
         for(int i{}; i < ui->cbxFile->count(); ++i)
-            if(auto* f = ui->cbxFile->itemData(i).value<AbstractFile*>(); f && f->id() == id) {
+            if(ui->cbxFile->itemData(i).toInt() == id) {
                 ui->cbxFile->setCurrentIndex(i);
                 break;
             }

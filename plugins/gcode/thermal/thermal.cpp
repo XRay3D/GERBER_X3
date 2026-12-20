@@ -59,7 +59,13 @@ void Creator::createThermal(AbstractFile* file, const Tool& tool, const double d
         std::vector<Geo::Polygon> copper;
         for(auto go: graphicObjects | v::filter([allCopper](auto* go) { return allCopper || go->positive(); }))
             copper.append_range(go->fill.all());
-        frame = Geo::Inflate(Geo::Polygons{std::span<const Geo::Polygon>{copper}}, toolDiameter - 0.01);
+        // graphicObjects() отдаёт медь в координатах файла, а пады пришли уже
+        // сдвинутыми (getDataForGC): переносим рамку туда же, до офсета --
+        // масштаб файла не должен задевать запас на радиус фрезы.
+        Geo::Polygons solid{std::span<const Geo::Polygon>{copper}};
+        if(const QTransform t = file->transform(); !t.isIdentity())
+            solid = Geo::transformed(solid, t);
+        frame = Geo::Inflate(solid, toolDiameter - 0.01);
 
         // Спицы уже в своём размере -- их не раздувать; и тоже одним слиянием.
         std::vector<Geo::Polygon> spokes;
