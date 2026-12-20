@@ -323,6 +323,12 @@ Polygons::Polygons(const Polylines& contours) {
     }
 }
 
+Polygons Cgal::parity(std::vector<GPoly> contours) {
+    Polygons region;
+    xorAll(region.impl().exact, std::move(contours));
+    return region;
+}
+
 bool Polygons::empty() const { return impl_->exact.is_empty(); }
 
 std::size_t Polygons::size() const { return impl_->exact.number_of_polygons_with_holes(); }

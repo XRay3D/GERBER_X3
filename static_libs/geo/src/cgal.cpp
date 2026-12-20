@@ -756,16 +756,19 @@ void parallelFor(std::size_t count, const std::function<void(std::size_t)>& body
 
 // Куски бывают двух видов -- голые контуры и целые тела с дырками, -- а
 // разбор один и тот же: у General_polygon_set_2 join() принимает и то и
-// другое. Отсюда шаблон с двумя тонкими обёртками ниже.
-template <typename Part>
-void joinAllImpl(PolySet& region, std::vector<Part> parts) {
+// другое. Операция тоже параметр: дереву годится любая, которой всё равно,
+// как расставлены скобки и в каком порядке идут куски, -- объединение и XOR.
+// merge(region, begin, end) сливает в region пачку кусков,
+// merge(region, other) -- соседний регион.
+template <typename Part, typename Merge>
+void mergeAllImpl(PolySet& region, std::vector<Part> parts, const Merge& merge) {
     if(parts.empty()) return;
 
     const std::size_t n = parts.size();
     const unsigned workers = workerCount();
     const std::size_t chunks = std::min(chunksPerWorker * workers, n / minChunkSize);
     if(chunks < 2) {
-        region.join(parts.begin(), parts.end());
+        merge(region, parts.begin(), parts.end());
         return;
     }
     // Вложенность (вызов из тела parallelFor) дерево слияний НЕ гасит,
@@ -799,7 +802,7 @@ void joinAllImpl(PolySet& region, std::vector<Part> parts) {
             const std::size_t from = n * i / chunks, to = n * (i + 1) / chunks;
             try {
                 checkCancelled();
-                chunk(i).join(parts.begin() + from, parts.begin() + to);
+                merge(chunk(i), parts.begin() + from, parts.begin() + to);
             } catch(...) {
                 failures[i] = std::current_exception();
             }
@@ -824,7 +827,7 @@ void joinAllImpl(PolySet& region, std::vector<Part> parts) {
                 if(failures[i] || failures[i + step]) return;
                 try {
                     checkCancelled();
-                    chunk(i).join(chunk(i + step));
+                    merge(chunk(i), chunk(i + step));
                 } catch(...) {
                     failures[i] = std::current_exception();
                 }
@@ -835,12 +838,30 @@ void joinAllImpl(PolySet& region, std::vector<Part> parts) {
         if(failure) std::rethrow_exception(failure);
 }
 
+namespace {
+
+struct Join {
+    void operator()(PolySet& region, auto begin, auto end) const { region.join(begin, end); }
+    void operator()(PolySet& region, const PolySet& other) const { region.join(other); }
+};
+
+struct Xor {
+    void operator()(PolySet& region, auto begin, auto end) const { region.symmetric_difference(begin, end); }
+    void operator()(PolySet& region, const PolySet& other) const { region.symmetric_difference(other); }
+};
+
+} // namespace
+
 void joinAll(PolySet& region, std::vector<GPoly> parts) {
-    joinAllImpl(region, std::move(parts));
+    mergeAllImpl(region, std::move(parts), Join{});
 }
 
 void joinAll(PolySet& region, std::vector<GPolyWH> parts) {
-    joinAllImpl(region, std::move(parts));
+    mergeAllImpl(region, std::move(parts), Join{});
+}
+
+void xorAll(PolySet& region, std::vector<GPoly> parts) {
+    mergeAllImpl(region, std::move(parts), Xor{});
 }
 
 namespace {

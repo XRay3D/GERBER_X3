@@ -213,6 +213,39 @@ private slots:
             QCOMPARE(body.holes().size(), body.area() > 100.0 ? std::size_t{4} : std::size_t{0});
     }
 
+    // Слой в сотни контуров собирается деревом слияний, а не цепочкой XOR --
+    // результат обязан быть тем же: вложенные, пересекающиеся, с общими
+    // рёбрами и повторённые контуры вперемешку.
+    void evenOddTreeMatchesChain() {
+        Polylines input;
+        for(int x{}; x < 16; ++x)
+            for(int y{}; y < 16; ++y) {
+                const double left = x * 10.0, bottom = y * 10.0;
+                input.push_back(rect(left, bottom, 10, 10, (x + y) % 2)); // общие рёбра
+                Polyline hole = circle(6.0);
+                translate(hole, {left + 5, bottom + 5});
+                input.push_back(hole); // вложенный
+                if(x % 3 == 0) input.push_back(rect(left + 4, bottom + 4, 9.5, 3, false)); // внахлёст
+                if(y % 4 == 0) input.push_back(hole.reversed());                           // повтор
+            }
+        input.push_back(rect(-5, -5, 170, 170, true));
+
+        Polygons chain;
+        for(const Polyline& contour: input) {
+            // повторы -- только окружности с отрицательным обходом
+            if(contour.size() == 2 && contour.signedArea() < 0) continue;
+            Polyline body = contour;
+            if(body.signedArea() < 0) body.reverse();
+            chain ^= Polygons{Polylines{body}};
+        }
+        const Polygons tree = evenOdd(input);
+        QVERIFY(!tree.empty());
+        QCOMPARE(tree.size(), chain.size());
+        QCOMPARE(tree.contours().size(), chain.contours().size());
+        QVERIFY(std::abs(tree.area() - chain.area()) < 1e-6);
+        QVERIFY((tree ^ chain).empty());
+    }
+
     // Габарит платы в DXF -- десяток отдельных LINE и ARC.
     void stitchClosesCutContour() {
         Polylines pieces{

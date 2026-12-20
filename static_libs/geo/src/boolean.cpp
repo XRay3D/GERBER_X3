@@ -3,8 +3,8 @@
 // дуг проходят операции неизменными, дискретизации нет вовсе.
 //
 // Здесь нет ни одного вызова CGAL напрямую: всё выражается операциями
-// региона (|, &, -, ^) и разложением офсета в сумму Минковского с кругом
-// (geo/src/offsetcapsules.h).
+// региона (|, &, -, ^), разложением офсета в сумму Минковского с кругом
+// (geo/src/offsetcapsules.h) и деревом слияний из cgal.h.
 
 #include "geo/boolean.h"
 #include "cgal.h" // parallelFor
@@ -281,42 +281,49 @@ bool sameContour(const Polyline& a, const Polyline& b, double tolerance) {
 } // namespace
 
 Polygons evenOdd(const Polylines& contours) {
-    // Сперва отбор годных тел, и только потом XOR: дубликаты надо отсеять до
-    // счёта чётности, иначе контур, нарисованный ДВАЖДЫ (обычный мусор
-    // чертежа -- новая линия обведена поверх старой), взаимно уничтожился бы:
-    // два накрытия -- пустота. Для чертежа же это всё одна линия, поэтому из
-    // совпадающих контуров остаётся один; нечётные копии безвредны и так, но
-    // правило одно на всех -- так предсказуемее.
-    Polylines bodies;
-    for(const Polyline& contour: contours) {
+    // Годные тела -- в точный домен, в несколько потоков: контуры друг о
+    // друге ничего не знают.
+    Polylines bodies(contours.size());
+    std::vector<std::optional<Cgal::GPoly>> exact(contours.size());
+    Cgal::parallelFor(contours.size(), [&](std::size_t i) {
+        const Polyline& contour = contours[i];
         // Порога по числу вершин здесь быть не может: в bulge-виде окружность
         // -- это ДВЕ вершины с прогибом 1 (полный оборот прогибом не
         // выражается, см. Geo::circle), и «меньше трёх -- не контур» выкидывало
-        // бы ровно её. Годность решает isExactContour ниже.
-        if(!contour.isClosed() || contour.size() < 2) continue;
+        // бы ровно её. Годность решает toGPoly: вырожденный и самокасающийся
+        // контуры он не берёт.
+        if(!contour.isClosed() || contour.size() < 2) return;
         // Ориентация не значит НИЧЕГО: каждый контур входит телом, а дырки
         // получаются сами -- вложенный контур накрывает точку второй раз.
-        Polyline body = contour;
-        if(body.signedArea() < 0) body.reverse();
-        if(!isExactContour(body)) continue; // вырожденный или самокасающийся
+        bodies[i] = contour;
+        if(bodies[i].signedArea() < 0) bodies[i].reverse();
+        exact[i] = Cgal::toGPoly(bodies[i]);
+    });
 
-        // Допуск дубликата -- сварочный допуск выхода из точного домена: чьи
-        // вершины неотличимы на выходе, те и есть одна линия.
-        auto seenAlready = [&body](const Polyline& seen) {
-            return sameContour(seen, body, exitWeldTolerance);
-        };
-        if(std::ranges::any_of(bodies, seenAlready)) continue;
-
-        bodies.push_back(std::move(body));
-        checkCancelled(); // сверка с уже отобранными квадратична
-    }
-
-    Polygons region;
-    for(Polyline& body: bodies) {
-        region ^= Polygons{Polylines{std::move(body)}};
+    // Дубликаты отсеиваются до счёта чётности, иначе контур, нарисованный
+    // ДВАЖДЫ (обычный мусор чертежа -- новая линия обведена поверх старой),
+    // взаимно уничтожился бы: два накрытия -- пустота. Для чертежа же это всё
+    // одна линия, поэтому из совпадающих контуров остаётся первый; нечётные
+    // копии безвредны и так, но правило одно на всех -- так предсказуемее.
+    //
+    // Допуск дубликата -- сварочный допуск выхода из точного домена: чьи
+    // вершины неотличимы на выходе, те и есть одна линия. У таких контуров и
+    // самая левая вершина общая с тем же допуском, поэтому сверять нужно лишь
+    // соседей по ней, а не всех со всеми.
+    std::vector<Cgal::GPoly> parts;
+    std::multimap<double, std::size_t> seen; // левый край -> индекс тела
+    for(std::size_t i{}; i < bodies.size(); ++i) {
+        if(!exact[i]) continue;
+        const Polyline& body = bodies[i];
+        const double left = std::ranges::min(body | std::views::transform([](const Vertex& v) { return v.x(); }));
+        const std::ranges::subrange near{seen.lower_bound(left - exitWeldTolerance), seen.upper_bound(left + exitWeldTolerance)};
+        auto seenAlready = [&](std::size_t j) { return sameContour(bodies[j], body, exitWeldTolerance); };
+        if(std::ranges::any_of(near | std::views::values, seenAlready)) continue;
+        seen.emplace(left, i);
+        parts.push_back(std::move(*exact[i]));
         checkCancelled();
     }
-    return region;
+    return Cgal::parity(std::move(parts));
 }
 
 Polylines splitSelfTouching(const Polyline& contour) {
