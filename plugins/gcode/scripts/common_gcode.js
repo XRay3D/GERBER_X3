@@ -128,6 +128,8 @@ function millingProfileTile(file, pathss, depths) {
 // independently computed regions (e.g. two nearby drilled pads) with no
 // guarantee their boundaries actually touch -- dragging the tool through
 // whatever solid stock sits between them at full depth breaks it.
+// An open path (Voronoi bridges) is cut back and forth on alternate depth
+// passes: returning to its start in a straight line would cut across the copper.
 function millingPocketTile(file, pathss, depths) {
     var toolDiameter = file.toolDiameter;
     var prevPt = pathss[0][0][0];
@@ -138,18 +140,21 @@ function millingPocketTile(file, pathss, depths) {
         var paths = pathss[i];
         for (var d = 0; d < depths.length; d++) {
             for (var j = 0; j < paths.length; j++) {
-                var pt = paths[j][0];
+                var path = paths[j];
+                var last = path[path.length - 1];
+                var back = !path.closed && (d & 1) !== 0;
+                var pt = back ? last : path[0];
                 var dx = pt.x - prevPt.x;
                 var dy = pt.y - prevPt.y;
                 if (i !== prevI || Math.sqrt(dx * dx + dy * dy) > toolDiameter * 3) {
                     file.endPath();
                     file.startPath(pt.x, pt.y);
                 }
-                prevPt = pt;
+                prevPt = path.closed ? pt : (back ? path[0] : last); // where the tool ends up
                 prevI = i;
                 file.addLine(file.formatted([file.g1(), file.fmtX(pt.x), file.fmtY(pt.y)]));
                 plungeTo(file, depths[d]);
-                appendLines(file, file.savePathLines(i, j, false, 0, 0));
+                appendLines(file, file.savePathLines(i, j, back, 0, 0));
             }
         }
     }
