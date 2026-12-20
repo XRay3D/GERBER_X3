@@ -168,6 +168,7 @@ std::vector<PathMove> gcvParseProgram(const QString& text) {
 
         std::optional<double> word[GcvWordCount];
         bool hasMotionWord{};
+        bool machineCoords{}; // G53 -- только на этот кадр
 
         std::u16string_view data{line};
         for(auto [whole, letter, number]: ctre::search_all<wordPattern>(data)) {
@@ -187,6 +188,7 @@ std::vector<PathMove> gcvParseProgram(const QString& text) {
                 case 190: plane = 2; break;
                 case 200: unit = 25.4; break;
                 case 210: unit = 1.; break;
+                case 530: machineCoords = true; break;
                 case 900: absolute = true; break;
                 case 901: absoluteArcCenter = true; break;
                 case 910: absolute = false; break;
@@ -204,7 +206,9 @@ std::vector<PathMove> gcvParseProgram(const QString& text) {
             }
         }
 
-        if(motion < 0 || !hasMotionWord) continue;
+        // Где нуль станка относительно детали, просмотр не знает: такое
+        // перемещение не рисуем, а позицию считаем прежней.
+        if(motion < 0 || !hasMotionWord || machineCoords) continue;
 
         QVector3D target = pos;
         for(int axis{}; axis < 3; ++axis)
