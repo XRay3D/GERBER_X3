@@ -20,6 +20,7 @@
 namespace Dxf {
 
 void MText::parse(CodeData& code) {
+    bool columns{};
     do {
         data.push_back(code);
         switch(code.code()) {
@@ -37,19 +38,24 @@ void MText::parse(CodeData& code) {
         case ExtrusionDirectionX                                   : break;                                 // 210 Направление выдавливания (необязательно; значение по умолчанию = 0, 0, 1)
         case ExtrusionDirectionY                                   : break;                                 // 220 // 220, 230 Файл DXF: значения Y и Z для направления выдавливания (необязательно)
         case ExtrusionDirectionZ                                   : break;                                 // 230 //
-        case XAxisDirectionVector                                  : break;                                 // 11 Вектор направления осиX( в МСК)
-        case YAxisDirectionVector                                  : break;                                 // 21 // 21, 31 Файл DXF: значения Y и Z вектора направления оси X (в МСК)
+        case XAxisDirectionVector                                  : direction.rx() = code; break;                                 // 11 Вектор направления осиX( в МСК)
+        case YAxisDirectionVector                                  : direction.ry() = code; break;                                 // 21 // 21, 31 Файл DXF: значения Y и Z вектора направления оси X (в МСК)
         case ZAxisDirectionVector                                  : break;                                 // 31 //
         case HorizontalWidthOfTheCharactersThatMakeUpTheMtextEntity: break;                                 // 42 Горизонтальная ширина символов, образующих объект многострочного текста. Это значение всегда будет меньше либо равно значению группового кода 41 (только для чтения; игнорируется, если указано)
         case VerticalHeightOfTheMtextEntity                        : break;                                 // 43 Вертикальная высота объекта многострочного текста (только для чтения; игнорируется, если указано)
-        case RotationAngleInRadians                                : rotation = code; break;                // 50 ?????????? // 50 Угол поворота в радианах ??????????
+        case RotationAngle                                         :                                        // 50 Угол поворота, а после описания столбцов -- их высота
+            if(!columns) rotation = code;
+            break;
         case MtextLineSpacingStyle                                 : break;                                 // 73 Стиль межстрочного интервала многострочного текста (необязательно):
         case MtextLineSpacingFactor                                : break;                                 // 44 Коэффициент межстрочного интервала многострочного текста (необязательно):
         case BackgroundFillSetting                                 : break;                                 // 90 Настройка заливки фона:
         case FillBoxScale                                          : break;                                 // 45 Масштаб рамки заливки (необязательно):
         case BackgroundFillColor                                   : break;                                 // 63 Цвет заливки фона (необязательно):
         case TransparencyOfBackgroundFillColor                     : break;                                 // 441 Прозрачность цвета заливки фона (не поддерживается)
-        case ColumnType                                            : break;                                 // 75 Тип столбца
+        case EmbeddedObject: // столбцы в новых версиях: те же коды значат там другое
+            while(code.code() != 0) code = sp->nextCode();
+            return;
+        case ColumnType                                            : columns = true; break;                                 // 75 Тип столбца
         case ColumnCount                                           : break;                                 // 76 Число столбцов
         case ColumnFlowReversed                                    : break;                                 // 78 Обратный порядок столбцов
         case ColumnAutoheight                                      : break;                                 // 79 Автоматическая высота столбцов
@@ -183,9 +189,7 @@ DxfGo MText::toGo() const {
 
     QTransform m;
     m.translate(insertionPoint.x(), insertionPoint.y());
-    // Групповой код 50 у MTEXT — угол поворота в радианах (в отличие от большинства
-    // других сущностей DXF, где код 50 задаётся в градусах), а QTransform::rotate() ждёт градусы.
-    m.rotate(qRadiansToDegrees(rotation));
+    m.rotate(direction.isNull() ? rotation : qRadiansToDegrees(std::atan2(direction.y(), direction.x())));
     m.scale(scaleX, -scaleY);
 
     return {id, {}, textFill(m.map(path))};

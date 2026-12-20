@@ -26,6 +26,7 @@ public:
     DxfGo toGo() const override;
 
     enum DataEnum {
+        EmbeddedObject = 101,      // 101 Встроенный объект, дальше чужие коды
         SubclassMarker = 100,      // 100 Маркер подкласса (AcDbMText)
         InsertionPointPointX = 10, // 10 Точка вставки        // Файл DXF: значение X; приложение: 3D-точка
         InsertionPointPointY = 20, // 20, 30 Файл DXF: значение Y и Z для точки вставки
@@ -48,7 +49,7 @@ public:
         ZAxisDirectionVector = 31,
         HorizontalWidthOfTheCharactersThatMakeUpTheMtextEntity = 42, // 42 Горизонтальная ширина символов, образующих объект многострочного текста. Это значение всегда будет меньше либо равно значению группового кода 41 (только для чтения; игнорируется, если указано)
         VerticalHeightOfTheMtextEntity = 43,                         // 43 Вертикальная высота объекта многострочного текста (только для чтения; игнорируется, если указано)
-        RotationAngleInRadians = 50,                                 // 50 Угол поворота в радианах
+        RotationAngle = 50,                                          // 50 Угол поворота; в справке -- радианы, в файлах -- градусы
         MtextLineSpacingStyle = 73,                                  // 73 Стиль межстрочного интервала многострочного текста (необязательно):
         // 1 = AtLeast (tallerCharactersWillOverride)  =  ,// 1 = не менее (более высокие символы переопределяют значение)
         // 2 = Exact (tallerCharactersWillNotOverride)  =  ,// 2 = точно (более высокие символы не переопределяют значение)
@@ -99,7 +100,8 @@ public:
     QString textString;               // Dxf::MText::TextString DC(1, Str u"T1\\PT2"_s)
     QString textStyleName;            // Dxf::MText::TextStyleName DC(7, Str u"_Default_"_s)
     QPointF insertionPoint;           // Dxf::MText::InsertionPointPointX DC(10, Dou 235)
-    double rotation{};                // Dxf::MText::RotationAngleInRadians DC(50, Dou 135)
+    QPointF direction;                // Dxf::MText::XAxisDirectionVector DC(11, 21) -- главнее rotation
+    double rotation{};                // Dxf::MText::RotationAngle DC(50, Dou 135), градусы
     double nominalTextHeight{};       // Dxf::MText::NominalTextHeight DC(40, Dou 2.54)
     double referenceRectangleWidth{}; // Dxf::MText::ReferenceRectangleWidth DC(41, Dou 1)
     int16_t attachmentPoint{};        // Dxf::MText::AttachmentPoint DC(71, I16 9)
