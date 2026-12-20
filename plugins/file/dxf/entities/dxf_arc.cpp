@@ -14,6 +14,7 @@
 #include "section/dxf_entities.h"
 #include "settings.h"
 #include <QGraphicsEllipseItem>
+#include <cmath>
 
 #include <QPainter>
 
@@ -47,7 +48,11 @@ DxfGo Arc::toGo() const {
     // вычисляется по кратчайшему углу, а берётся согласно спецификации.
     const double a1 = qDegreesToRadians(startAngle);
     double sweep = qDegreesToRadians(endAngle) - a1;
-    while(sweep <= 0.0) sweep += 2.0 * pi;
+    // Не циклом: прибавка к огромному числу его не меняет, и цикл не кончился бы.
+    if(sweep <= 0.0)
+        sweep = std::fmod(sweep, 2.0 * pi) + 2.0 * pi;
+    else if(sweep > 2.0 * pi + 1.0e-9) // углы записаны с лишними оборотами
+        sweep = std::fmod(sweep, 2.0 * pi);
 
     // Geo::arc режет размах на куски не длиннее полуокружности: прогиб
     // почти полного оборота уходит в бесконечность.

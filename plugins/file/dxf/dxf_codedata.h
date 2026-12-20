@@ -14,6 +14,7 @@
 #include <QDebug>
 #include <QObject>
 #include <QVariant>
+#include <cmath>
 #include <concepts>
 #include <variant>
 
@@ -58,10 +59,15 @@ public:
                     return QString::number(val);
                 else return val;
             },
-            [](std::floating_point auto val) -> To {
+            [this](std::floating_point auto val) -> To {
                 if constexpr(std::is_same_v<To, QString>)
                     return QString::number(val);
-                else return val;
+                else {
+                    // "inf" и "nan" разбираются как числа, но строить по ним нечего.
+                    if(!std::isfinite(val))
+                        throw u"Not a finite number: code %1, raw %2, line %3!"_s.arg(code_).arg(strVal).arg(lineNum);
+                    return val;
+                }
             },
             [](const QString& val) -> To {
                 if constexpr(!std::is_same_v<To, QString>)

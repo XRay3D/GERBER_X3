@@ -23,7 +23,13 @@ void SectionBLOCKS::parse() {
     while(hasNext()) {
         code = nextCode();
         if(!code.isMark(u"BLOCK")) continue;
-        auto block = new Block{blocks, this};
+        Block* block{};
+        try {
+            block = new Block{blocks, this};
+        } catch(const QString& error) { // дальше -- со следующей метки BLOCK
+            qWarning().noquote() << u"DXF: block skipped: %1"_s.arg(error);
+            continue;
+        }
         if(!block->blockName.isEmpty()) {
             delete std::exchange(blocks[block->blockName], block); // имя повторилось -- верен последний
         } else { // вставить такой блок всё равно некому
