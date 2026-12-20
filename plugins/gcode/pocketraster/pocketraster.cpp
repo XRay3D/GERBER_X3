@@ -69,20 +69,9 @@ void Creator::createRaster(const Tool& tool, const double depth, const double an
             r::for_each(profilePaths, &Geo::Polyline::reverse);
     }
 
-    switch(prPass) {
-    case NoProfilePass: returnPss.insert(returnPss.begin(), returnPs); break;
-    case First:
-        if(!profilePaths.empty())
-            returnPss.insert(returnPss.begin(), profilePaths);
-        returnPss.insert(returnPss.begin(), returnPs);
-        break;
-    case Last:
-        returnPss.insert(returnPss.begin(), returnPs);
-        if(!profilePaths.empty())
-            returnPss.push_back(profilePaths);
-        break;
-    default: break;
-    }
+    returnPss.push_back(std::move(returnPs));
+    if(!profilePaths.empty())
+        returnPss.insert(prPass == First ? returnPss.begin() : returnPss.end(), std::move(profilePaths));
 
     for(auto&& paths: returnPss)
         std::erase_if(paths, [](auto&& path) { return path.size() < 2; });
@@ -150,6 +139,8 @@ void Creator::createRasterAccLaser(const Tool& tool, const double depth, const d
     if(!qFuzzyIsNull(angle)) // поворот обратно
         Geo::rotate(laserPath, -angle, center);
 
+    // Растр здесь всегда первый, и при First тоже: включать ли луч на отрезке,
+    // решает чётность его номера в первой группе (см. File::createGiLaser).
     returnPss.push_back(std::move(laserPath));
 
     if(!profilePaths.empty() && prPass != NoProfilePass) {
