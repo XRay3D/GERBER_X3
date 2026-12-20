@@ -45,8 +45,13 @@ private:
     Geo::Polygons solidBodies() const;
 
     // Обход детали по внешнему контуру -- снаружи и не фиксированными шагами.
-    // Петли кладёт в returnPs, возвращает заметённую ими полосу.
-    Geo::Polygons outerContourPass();
+    // Петли кладёт в returnPs; swept -- заметённая ими полоса, keepOut --
+    // куда после них нельзя вести центр той же фрезы.
+    struct ContourPass {
+        Geo::Polygons swept;
+        Geo::Polygons keepOut;
+    };
+    ContourPass outerContourPass();
 
     // Общая область заливки: врезка по телам в несколько потоков, вычет
     // выбранного одной разностью.
