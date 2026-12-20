@@ -167,6 +167,9 @@ void Form::computePaths() {
     gcp.params[GCode::Params::FileSide].setValue(srcFile->side());
     gcp.params[Creator::FileId] = srcFile->id();
     gcp.params[Creator::IgnoreCopper] = ui->chbxIgnoreCopper->isChecked();
+    // Медь уходит в расчёт копией: сам файл можно закрыть, пока он идёт.
+    gcp.keepOut = srcFile->keepOut(ui->chbxIgnoreCopper->isChecked());
+    gcp.keepOutTransform = srcFile->transform();
     fileCount = 1;
     emit createToolpath(&gcp);
 }

@@ -300,12 +300,12 @@ void File::setVisible(bool visible) {
 // Заливка СЛОЯ, а не его объектов: телом или дыркой контур делает соседство с
 // другими контурами слоя. Скрытый слой -- не медь, как и для остальных УП.
 // Полярности у DXF нет, поэтому ignoreCopper снимает запрет целиком.
-Geo::Polygons File::keepOut(bool ignoreCopper) const {
+std::vector<Geo::Polygon> File::keepOut(bool ignoreCopper) const {
     if(ignoreCopper) return {};
     std::vector<Geo::Polygon> copper;
     for(const auto& [name, layer]: layers_)
         if(layer->isVisible()) copper.append_range(layer->groupedCurves_.all());
-    return Geo::Polygons{std::span<const Geo::Polygon>{copper}};
+    return copper;
 }
 
 std::vector<GraphicObject> File::getDataForGC(std::span<Criteria> criterias, GCType gcType, bool test) const {

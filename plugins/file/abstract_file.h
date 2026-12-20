@@ -98,8 +98,9 @@ public:
     QString lines2() const;
     virtual std::vector<const GraphicObject*> graphicObjects() const;
     // Медь, которую нельзя задеть, обрабатывая соседний пад, -- в координатах
-    // файла. ignoreCopper -- одноимённая настройка термобарьеров.
-    virtual Geo::Polygons keepOut(bool ignoreCopper) const;
+    // файла. ignoreCopper -- одноимённая настройка термобарьеров. Отдаётся
+    // копиями и без слияния: забирают её в GUI-потоке, а сливают в рабочем.
+    virtual std::vector<Geo::Polygon> keepOut(bool ignoreCopper) const;
 
     enum Group {
         CopperGroup,
@@ -202,14 +203,11 @@ inline QString AbstractFile::lines2() const {
 
 inline std::vector<const GraphicObject*> AbstractFile::graphicObjects() const { return {}; }
 
-inline Geo::Polygons AbstractFile::keepOut(bool ignoreCopper) const {
-    // Медь собирается ОДНИМ конструктором (параллельное дерево слияний в
-    // joinAll), а не цепочкой |=: пообъектное объединение -- квадратичное
-    // число точных свипов, на плотном гербере это зависание.
+inline std::vector<Geo::Polygon> AbstractFile::keepOut(bool ignoreCopper) const {
     std::vector<Geo::Polygon> copper;
     for(const GraphicObject* go: graphicObjects())
         if(!ignoreCopper || go->positive()) copper.append_range(go->fill.all());
-    return Geo::Polygons{std::span<const Geo::Polygon>{copper}};
+    return copper;
 }
 
 inline void AbstractFile::initFrom(AbstractFile* file) {

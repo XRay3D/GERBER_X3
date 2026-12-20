@@ -21,6 +21,7 @@
 #include <QColor>
 #include <QDebug>
 #include <QMap>
+#include <QTransform>
 #include <QVariant>
 #include <algorithm>
 #include <cmath>
@@ -292,6 +293,10 @@ public:
     // Траектории -- наборы линий, сгруппированные по проходам, а не регионы.
     std::vector<Geo::Polylines> supportCurvess;
     std::vector<Geo::Polylines> toolPathss;
+    // Медь, которую нельзя задеть (термобарьеры), в координатах файла, и
+    // перенос её на плату. Нужна только на время расчёта.
+    [[= Serial::skip]] std::vector<Geo::Polygon> keepOut;
+    [[= Serial::skip]] QTransform keepOutTransform;
 
     const Geo::Polygons& pocketAreaCurves() const { return closedCurves; }
     void setPocketAreaCurves(Geo::Polygons&& arg) { closedCurves = std::move(arg); }

@@ -13,8 +13,6 @@
 #include "gc_creator.h"
 #include "gc_file.h"
 
-class AbstractFile;
-
 namespace Thermal {
 
 constexpr auto THERMAL = "Thermal"_hash32;
@@ -27,7 +25,7 @@ public:
     static inline const QString IgnoreCopper = u"IgnoreCopper"_s;
 
 private:
-    void createThermal(AbstractFile* file, const Tool& tool, const double depth);
+    void createThermal(const Tool& tool, const double depth);
 
 protected:
     void create() override; // Creator interface
