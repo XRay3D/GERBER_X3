@@ -48,12 +48,9 @@ inline void death_signal(int signum) {
         case SIGABRT: return "SIGABRT"sv;
         case SIGFPE : return "SIGFPE"sv;
         case SIGILL : return "SIGILL"sv;
-        case SIGINT : return "SIGINT"sv;
         case SIGSEGV: return "SIGSEGV"sv;
-        case SIGTERM: return "SIGTERM"sv;
 #ifdef _MSVC_LANG
         case SIGABRT_COMPAT: return "SIGABRT_COMPAT"sv; // MSVC ONLY?
-        case SIGBREAK      : return "SIGBREAK"sv;       // MSVC ONLY?
 #endif
         default: return "signal"sv;
         }
@@ -126,11 +123,10 @@ inline void stacktraceAndOutput() {
     signal(SIGABRT, death_signal);
     signal(SIGFPE, death_signal);
     signal(SIGILL, death_signal);
-    signal(SIGINT, death_signal);
     signal(SIGSEGV, death_signal);
-    signal(SIGTERM, death_signal);
+    // SIGINT, SIGTERM и SIGBREAK -- просьба завершиться, а не падение: ни стека,
+    // ни файла с ним не нужно, хватает обработки по умолчанию.
 #ifdef _MSVC_LANG
     signal(SIGABRT_COMPAT, death_signal); // MSVC ONLY?
-    signal(SIGBREAK, death_signal);       // MSVC ONLY?
 #endif
 }
