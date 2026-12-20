@@ -118,6 +118,7 @@ protected:
     void showEvent(QShowEvent* event) override {
         updateFiles();
         createdSlotFileIds_.clear();
+        if(event->spontaneous()) return GCode::Form::showEvent(event); // окно развернули: таблица цела
         createdDrillFileIds_.clear();
         // Базовая, а не event->accept(): в GCode::Form::showEvent сбрасывается
         // режим правки, иначе форма молча перепишет УП из прошлого сеанса.

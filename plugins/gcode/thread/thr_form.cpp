@@ -512,6 +512,7 @@ void Form::computePaths() {
 void Form::updateName() { }
 
 void Form::hideEvent(QHideEvent* event) { // NOTE clean and hide pr gi
+    if(event->spontaneous()) return; // окно программы свернули: форма ещё понадобится
     // setModel не удаляет ни модель, ни её selectionModel -- удаляем сами.
     QItemSelectionModel* oldSelection = ui->toolTable->selectionModel();
     ui->toolTable->setModel(nullptr);

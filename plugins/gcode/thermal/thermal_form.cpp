@@ -179,6 +179,7 @@ void Form::updateName() {
 }
 
 void Form::hideEvent(QHideEvent* event) { // NOTE clean and hide pr gi
+    if(event->spontaneous()) return; // окно программы свернули: форма ещё понадобится
     setTreeModel(nullptr);
     items_.clear();
     event->accept();
