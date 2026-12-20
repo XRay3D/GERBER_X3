@@ -1095,6 +1095,7 @@ bool Parser::parseAttributes(const QString& gLine) {
                 case Comp::Component::Mnt:
                 case Comp::Component::Ftp:
                 case Comp::Component::PgN:
+                case Comp::Component::PgD:
                 case Comp::Component::Hgt:
                 case Comp::Component::LbN:
                 case Comp::Component::LbD:

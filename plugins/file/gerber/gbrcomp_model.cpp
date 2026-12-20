@@ -132,7 +132,7 @@ QVariant sModel::headerData(int section, Qt::Orientation orientation, int role) 
                               "name");
         case 6: /* <field> Package description. */
             return GbrObj::tr("Package\n"
-                              "name");
+                              "description");
         case 7: /* <decimal> Height, in the unit of the file. */
             return GbrObj::tr("Height");
         default: return {};
