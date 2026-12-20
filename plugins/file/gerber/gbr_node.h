@@ -23,6 +23,7 @@ class Node : public FileTree::Node {
     static void repaint(FileTree::Node* parent);
     Qt::CheckState current_ = Qt::Unchecked;
     File* file;
+    QObject alive_; // с ним отменяется отложенная раскраска удалённого узла
 
 public:
     explicit Node(File* file);

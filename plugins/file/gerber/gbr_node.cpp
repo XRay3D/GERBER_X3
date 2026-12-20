@@ -32,6 +32,7 @@
 namespace Gerber {
 
 void Node::repaint(FileTree::Node* parent) {
+    if(!parent) return;
     const int count = parent->childCount();
     for(int i{}; i < count; ++i) {
         auto node = static_cast<Node*>(parent->child(i));
@@ -46,13 +47,13 @@ void Node::repaint(FileTree::Node* parent) {
 Node::Node(File* file)
     : FileTree::Node(FileTree::File)
     , file(file) {
-    QTimer::singleShot(500, [this] { repaint(parent_); });
+    QTimer::singleShot(500, &alive_, [this] { repaint(parent_); });
 }
 
 Node::~Node() {
     if(auto* netList = NetList::existing()) netList->fileClosed(file->id());
     App::project().deleteFile(file->id());
-    QTimer::singleShot(500, [parent = parent(), this] { repaint(parent); });
+    QTimer::singleShot(500, [parent = parent()] { repaint(parent); });
 }
 
 bool Node::setData(const QModelIndex& index, const QVariant& value, int role) {
