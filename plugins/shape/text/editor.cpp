@@ -265,9 +265,13 @@ void Editor::remove(Shapes::AbstractShape* shape) {
 
 void Editor::reset() {
     if(!isVisible() || shapes.empty()) return;
-    resetFl = true;
-
     for(auto* shape: shapes) shape->save();
+    load();
+}
+
+void Editor::load() {
+    if(!isVisible() || shapes.empty()) return;
+    resetFl = true;
 
     cbxFont->setFontFilters(
         QFontComboBox::ScalableFonts
@@ -317,14 +321,17 @@ void Editor::reset() {
     resetFl = false;
 }
 
+// Закрыли без «Применить» -- правка отменяется. Свёрнутое окно программы редактор
+// не закрывает.
 void Editor::hideEvent(QHideEvent* event) {
+    if(event->spontaneous()) return QWidget::hideEvent(event);
     for(auto* shape: shapes | filter) shape->restore();
     QWidget::hideEvent(event);
 }
 
 void Editor::showEvent(QShowEvent* event) {
     QWidget::showEvent(event);
-    reset();
+    if(!event->spontaneous()) reset();
 }
 
 } // namespace ShTxt

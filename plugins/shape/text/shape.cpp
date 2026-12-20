@@ -159,12 +159,16 @@ bool Shape::setData(const QModelIndex& index, const QVariant& value, int role) {
             return true;
         case Qt::EditRole:
             setText(value.toString());
+            iDataCopy.text = txtData.text;
+            editedInTree();
             return true;
         }
         break;
     case FileTree::Column::Side:
         if(role == Qt::EditRole) {
             setSide(static_cast<Side>(value.toBool()));
+            iDataCopy.side = txtData.side;
+            editedInTree();
             return true;
         }
         break;
@@ -226,10 +230,12 @@ Shape::ShapeData Shape::loadData() {
     return txtData;
 }
 
+void Shape::editedInTree() { static_cast<Plugin*>(plugin)->editor()->load(); }
+
 void Shape::save() { iDataCopy = txtData; }
 
 void Shape::restore() {
-    txtData = std::move(iDataCopy);
+    txtData = iDataCopy;
     redraw();
 }
 
