@@ -442,10 +442,15 @@ void Form::computePaths() {
         const int rowIndex = i++; // счётчик строк -- по каждой строке, не только по отмеченным
         if(row.toolId > Tool::ID{} && row.useForCalc) {
             pathsMap[row.toolId].toolsApertures.push_back(i);
+            int skipped{};
             for(auto& item: row.items) {
                 if(!item->isUsed()) continue;
+                if(item->isSlot()) { // резьбу в вытянутом отверстии не нарезать
+                    ++skipped;
+                    continue;
+                }
                 const QPointF center{item->pos()};
-                const double radius{item->sourceDiameter() * 0.5 + row.correction};
+                const double radius{(item->sourceDiameter() + row.correction) * 0.5}; // поправка -- на диаметр
                 const double holeRadius{row.holeDiameter * 0.5};
                 pathsMap[row.toolId].paths.push_back(Geo::Polyline{
                     Geo::Vertex{center},
@@ -453,6 +458,7 @@ void Form::computePaths() {
                     Geo::Vertex{QPointF{center.x(), center.y() + holeRadius}}
                 });
             }
+            if(skipped) qWarning().noquote() << tr("Threading: %1 slot(s) skipped in row \"%2\"").arg(skipped).arg(row.name.join(u' '));
             model->setCreate(rowIndex, false); // строка ушла в расчёт -- снять отметку
         }
     }
