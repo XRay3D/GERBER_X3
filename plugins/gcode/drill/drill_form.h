@@ -13,6 +13,10 @@
 #include "drill_file.h"
 #include "gc_form.h"
 #include "gc_plugin.h"
+#include <QApplication>
+#include <QComboBox>
+#include <QLabel>
+#include <QVBoxLayout>
 #include <deque>
 
 namespace Ui {
@@ -138,6 +142,38 @@ public:
     uint32_t type() const override { return DRILLING; }
     AbstractFile* loadFile(std::string_view json) const override { return Serial::load<File>(json); }
     std::string_view typeName() const override { return Serial::typeNameOf<File>(); }
+
+    // AbstractFilePlugin interface
+    AbstractFileSettings* createSettingsTab(QWidget* parent) override {
+        class Tab : public AbstractFileSettings {
+            QComboBox* cbxDrillRetract;
+
+        public:
+            Tab(QWidget* parent)
+                : AbstractFileSettings{parent} {
+                setWindowTitle(QApplication::translate("DrillSettings", "Drilling"));
+                cbxDrillRetract = new QComboBox{this};
+                cbxDrillRetract->setObjectName(u"cbxDrillRetract"_s);
+                // Порядок -- как в GCode::Settings::DrillRetract.
+                cbxDrillRetract->addItem(QApplication::translate("DrillSettings", "Full retract above the board (chip removal)"));
+                cbxDrillRetract->addItem(QApplication::translate("DrillSettings", "Short retract in the hole (chip breaking)"));
+
+                auto layout = new QVBoxLayout{this};
+                layout->setContentsMargins(6, 6, 6, 6);
+                layout->addWidget(new QLabel{QApplication::translate("DrillSettings", "Between drilling passes:"), this});
+                layout->addWidget(cbxDrillRetract);
+                layout->addStretch();
+            }
+            ~Tab() override = default;
+            void readSettings(MySettings& settings) override {
+                App::gcSettings().drillRetract_ = settings.getValue(cbxDrillRetract, App::gcSettings().drillRetract_);
+            }
+            void writeSettings(MySettings& settings) override {
+                App::gcSettings().drillRetract_ = settings.setValue(cbxDrillRetract);
+            }
+        };
+        return new Tab{parent};
+    }
 };
 
 } // namespace Drilling

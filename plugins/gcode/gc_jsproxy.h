@@ -52,6 +52,7 @@ class GcFileProxy : public QObject {
     Q_PROPERTY(double threadPitch READ threadPitch CONSTANT FINAL)       // Tool::passDepth() repurposed as thread pitch P
     Q_PROPERTY(double threadHoleDiam READ threadHoleDiam CONSTANT FINAL) // Tool::holeDiam(), pre-machined hole/rod diameter m
     Q_PROPERTY(bool spiralRamp READ spiralRamp CONSTANT FINAL)           // ramp down along the contour instead of plunging
+    Q_PROPERTY(bool fullRetract READ fullRetract CONSTANT FINAL)         // drilling: leave the hole between passes (plugin setting)
     Q_PROPERTY(bool circle READ circle CONSTANT FINAL)                   // add a full circle pass at thread bottom
     Q_PROPERTY(bool chamfer READ chamfer CONSTANT FINAL)                 // cut a chamfer with the thread mill after threading
     Q_PROPERTY(int starts READ starts CONSTANT FINAL)                    // number of thread starts N (multi-start thread)
@@ -77,6 +78,7 @@ public:
     QJSValue toolObject() const;
     bool laser() const;
     bool spiralRamp() const;
+    bool fullRetract() const;
     double toolDiameter() const;
     double toolLength() const;
     double toolOneTurnCut() const;

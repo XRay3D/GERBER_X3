@@ -182,4 +182,27 @@
         <translation>Инструмент</translation>
     </message>
 </context>
+<context>
+    <name>DrillSettings</name>
+    <message>
+        <location filename="drill_form.h"/>
+        <source>Drilling</source>
+        <translation>Сверление</translation>
+    </message>
+    <message>
+        <location filename="drill_form.h"/>
+        <source>Full retract above the board (chip removal)</source>
+        <translation>Полный вывод над платой (удаление стружки)</translation>
+    </message>
+    <message>
+        <location filename="drill_form.h"/>
+        <source>Short retract in the hole (chip breaking)</source>
+        <translation>Короткий отскок в отверстии (ломка стружки)</translation>
+    </message>
+    <message>
+        <location filename="drill_form.h"/>
+        <source>Between drilling passes:</source>
+        <translation>Между проходами сверления:</translation>
+    </message>
+</context>
 </TS>
