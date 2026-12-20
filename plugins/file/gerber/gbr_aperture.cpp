@@ -508,10 +508,11 @@ Geo::Polyline ApMacro::drawOutlineRegularPolygon(const std::vector<double>& mod)
     }
     polygon.close();
 
+    Geo::translate(polygon, center);
+
+    // Поворот -- вокруг начала координат макроса, а не центра многоугольника.
     if(mod.size() > RotationAngle && mod[RotationAngle] != 0.0)
         Geo::rotate(polygon, mod[RotationAngle]);
-
-    Geo::translate(polygon, center);
 
     return polygon;
 }
