@@ -51,19 +51,22 @@ public:
 private:
     Ui::DrillForm* ui;
     class Model* model = nullptr;
-    class AbstractFile* file = nullptr;
+    int32_t sourceId() const;
+    class AbstractFile* sourceFile() const;
     class Header* header;
     class QCheckBox* checkBox;
     GCType worckType = GCType::Drill;
     GCode::SideOfMilling side = GCode::Inner;
-    // УП, пересчитанные за текущий показ формы: id проекта по toolId, чтобы
-    // повторный Create ЗАМЕНЯЛ их, а не плодил дубли. Две карты, а не одна --
+    // УП, пересчитанные за текущий показ формы: id проекта по источнику (файл из
+    // cbxFile) и инструменту, чтобы повторный Create ЗАМЕНЯЛ их, а не плодил
+    // дубли. Тем же сверлом по другому файлу -- другая УП. Две карты, а не одна --
     // ветка пазов (worckType == Drill) и ветка простых отверстий ("other",
     // тот же worckType) считают НЕЗАВИСИМЫЕ pathsMap и могут за один клик дать
     // по файлу на один toolId из каждой; смешивать их id в одном ключе нельзя.
     // Сбрасываются в showEvent() -- после закрытия/переоткрытия формы снова add-new.
-    std::map<Tool::ID, int32_t> createdSlotFileIds_;
-    std::map<Tool::ID, int32_t> createdDrillFileIds_;
+    using CreatedFiles = std::map<std::pair<int32_t, Tool::ID>, int32_t>;
+    CreatedFiles createdSlotFileIds_;
+    CreatedFiles createdDrillFileIds_;
 
     void initToolTable();
 
@@ -97,15 +100,17 @@ protected:
     // Положить УП сверловки в проект: вместо посчитанной за этот показ формы
     // для того же инструмента (created), вместо открытой на правку, а если нет
     // ни той, ни другой -- новой.
-    void storeFile(File* gcode, std::map<Tool::ID, int32_t>& created);
+    void storeFile(File* gcode, CreatedFiles& created);
     // Строки текущего прогона: их нечем передать через Creator, поэтому лежат
     // здесь между emit createToolpath и приходом файла.
     std::vector<RowRef> pendingRows_;
+    int32_t srcFileId_ = -1; // источник текущего прогона
     // Очередь прогонов Profile/Pocket: по одному на инструмент.
     struct Job {
         GCType type;
         GCode::Params gcp;
         std::vector<RowRef> rows;
+        int32_t srcFileId;
     };
     std::deque<Job> jobs_;
     void startNextJob();
