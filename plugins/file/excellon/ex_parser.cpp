@@ -167,6 +167,9 @@ bool Parser::parseGCode(const QString& line) {
             case G05:
                 state_.gCode = G05;
                 state_.wm = DrillMode;
+                // Подвод G00 перед возвратом к сверлению -- не паз.
+                state_.path.clear();
+                state_.rawPosList.clear();
                 break;
             case G90: state_.gCode = G90; break;
             default : break;
@@ -273,11 +276,11 @@ bool Parser::parsePos(const QString& line) {
             return false;
 
         if(X) {
-            state_.rawPos.x = CtreCapTo(X).toString();
+            state_.rawPos.setX(CtreCapTo(X).toString());
             parseNumber(CtreCapTo(X), state_.pos.rx());
         }
         if(Y) {
-            state_.rawPos.y = CtreCapTo(Y).toString();
+            state_.rawPos.setY(CtreCapTo(Y).toString());
             parseNumber(CtreCapTo(Y), state_.pos.ry());
         }
         if(A)
@@ -288,10 +291,19 @@ bool Parser::parsePos(const QString& line) {
         case RouteMode:
             switch(state_.gCode) {
             case G00:
-            case G01: state_.path.append(state_.pos); break;
+            case G01:
+                state_.path.append(state_.pos);
+                state_.rawPosList.append(state_.rawPos);
+                break;
             case G02:
-            case G03: circularRout(); break;
-            default : break;
+            case G03: {
+                double radius{};
+                parseNumber(state_.rawPos.a, radius);
+                arcTo(state_.path, state_.pos, radius, state_.gCode);
+                state_.rawPosList.append(state_.rawPos);
+                state_.rawPosList.last().arc = state_.gCode;
+            } break;
+            default: break;
             }
             break;
         }
@@ -319,12 +331,12 @@ bool Parser::parseSlot(const QString& line) {
         state_.rawPosList.clear();
 
         if(X1) {
-            state_.rawPos.x = QString{QStringView{X1}};
+            state_.rawPos.setX(QString{QStringView{X1}});
             parseNumber(CtreCapTo(X1), state_.pos.rx());
         }
 
         if(Y1) {
-            state_.rawPos.y = QString{QStringView{Y1}};
+            state_.rawPos.setY(QString{QStringView{Y1}});
             parseNumber(CtreCapTo(Y1), state_.pos.ry());
         }
 
@@ -332,12 +344,12 @@ bool Parser::parseSlot(const QString& line) {
         state_.path.append(state_.pos);
 
         if(X2) {
-            state_.rawPos.x = QString{CtreCapTo(X2)};
+            state_.rawPos.setX(QString{CtreCapTo(X2)});
             parseNumber(CtreCapTo(X2), state_.pos.rx());
         }
 
         if(Y2) {
-            state_.rawPos.y = QString{CtreCapTo(Y2)};
+            state_.rawPos.setY(QString{CtreCapTo(Y2)});
             parseNumber(CtreCapTo(Y2), state_.pos.ry());
         }
 
@@ -364,8 +376,12 @@ bool Parser::parseRepeat(const QString& line) {
         QPointF p;
         parseNumber(CtreCapTo(CL2), p.rx());
         parseNumber(CtreCapTo(C3), p.ry());
+        state_.rawPos.steps.emplaceBack(CtreCapTo(CL2).toString(), CtreCapTo(C3).toString());
         for(int i{}; i < count; ++i) {
             state_.pos += p;
+            // Не через сохранённую ссылку: список общий с уже добавленными
+            // отверстиями, отделяет его только обращение через last().
+            ++state_.rawPos.steps.last().count;
             file->append(Hole(state_, file));
         }
         return true;
@@ -439,36 +455,33 @@ bool Parser::parseNumber(QString Str, double& val) {
     return flag;
 }
 
-void Parser::circularRout() {
+void Parser::arcTo(QPolygonF& path, QPointF end, double radius, GCode gCode) {
+    if(path.isEmpty()) { // дуге не от чего начаться
+        path.append(end);
+        return;
+    }
 
-    double radius{};
-    parseNumber(state_.rawPos.a, radius);
+    const QPointF start = path.last();
+    const QLineF chord{start, end};
+    // Радиус в файле округлён, и у полуокружности он бывает чуть короче
+    // половины хорды: корень из отрицательного дал бы NaN вместо дуги.
+    const double l = chord.length() * 0.5;
+    const double d = std::sqrt(std::max(radius * radius - l * l, 0.0));
+    if(qFuzzyIsNull(l)) return;
 
-    auto CalcCircleCenter = [this](QPointF a, QPointF b, float r) {
-        // находим центр отрезка ab
-        QPointF c = (a + b) / 2;
-        // находим перпендикуляр, нормируем его
-        QPointF n = QLineF(QPointF(), a - b).normalVector().unitVector().p2();
-        // n = new Vector2{n.y, -n.x}; //поворот на 90 градусов ;)
-        // находим высоту искомого центра на отрезок
-        double l = QLineF(QPointF(), a - b).length() / 2;
-        double d = sqrt(r * r - l * l);
-        // находм две точки
-        QPointF x1 = c + n * d;
-        QPointF x2 = c - n * d;
-        return state_.gCode == G03 ? (x1) : (x2);
-    };
+    // Перпендикуляр к хорде: центр лежит на нём по одну или другую сторону.
+    const QPointF n = QLineF(QPointF(), start - end).normalVector().unitVector().p2();
+    const QPointF center = chord.center() + n * (gCode == G03 ? d : -d);
 
-    QPointF center(CalcCircleCenter(state_.path.last(), state_.pos, radius));
-    state_.path.append(arc(state_.path.last(), state_.pos, center));
-    state_.path.last() = state_.pos;
+    path.append(arc(start, end, center, gCode));
+    path.last() = end;
 }
 
-QPolygonF Parser::arc(QPointF p1, QPointF p2, QPointF center) {
+QPolygonF Parser::arc(QPointF p1, QPointF p2, QPointF center, GCode gCode) {
     double radius = sqrt(pow((center.x() - p1.x()), 2) + pow((center.y() - p1.y()), 2));
     double start = atan2(p1.y() - center.y(), p1.x() - center.x());
     double stop = atan2(p2.y() - center.y(), p2.x() - center.x());
-    auto arc = [this](const QPointF& center, double radius, double start, double stop) {
+    auto arc = [gCode](const QPointF& center, double radius, double start, double stop) {
         const double da_sign[4]{0, 0, -1.0, +1.0};
         QPolygonF points;
 
@@ -476,14 +489,14 @@ QPolygonF Parser::arc(QPointF p1, QPointF p2, QPointF center) {
         // времён, когда дуга считалась в целых единицах Clipper.
         const int intSteps = App::settings().clpCircleSegments(radius); // MinStepsPerCircle;
 
-        if(state_.gCode == G02 && stop >= start)
+        if(gCode == G02 && stop >= start)
             stop -= 2.0 * pi;
-        else if(state_.gCode == G03 && stop <= start)
+        else if(gCode == G03 && stop <= start)
             stop += 2.0 * pi;
 
         double angle = qAbs(stop - start);
         double steps = std::max(static_cast<int>(ceil(angle / (2.0 * pi) * intSteps)), 2);
-        double delta_angle = da_sign[state_.gCode] * angle * 1.0 / steps;
+        double delta_angle = da_sign[gCode] * angle * 1.0 / steps;
         for(int i{}; i < steps; i++) {
             double theta = start + delta_angle * (i + 1);
             points.push_back(QPointF(

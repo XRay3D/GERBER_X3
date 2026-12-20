@@ -24,6 +24,8 @@ public:
     explicit Parser(class AbstractFilePlugin* const afp);
     AbstractFile* parseFile(const QString& fileName);
     static double parseNumber(QString Str, const State& state);
+    // Дуга радиуса radius от последней точки path до end, ломаной.
+    static void arcTo(QPolygonF& path, QPointF end, double radius, GCode gCode);
 
 private:
     bool parseComment(QString line);
@@ -36,9 +38,7 @@ private:
     bool parseFormat(const QString& line);
     bool parseNumber(QString Str, double& val);
 
-    void circularRout();
-
-    QPolygonF arc(QPointF p1, QPointF p2, QPointF center);
+    static QPolygonF arc(QPointF p1, QPointF p2, QPointF center, GCode gCode);
 
     Tools::iterator toolIt{};
 
