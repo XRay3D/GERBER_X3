@@ -119,7 +119,7 @@ public:
 
     // Project
     bool save(const QString& fileName);
-    const QString& lastError() const { return lastError_; } // причина последнего неудачного save()
+    const QString& lastError() const { return lastError_; } // причина последнего неудачного save()/open()
     bool open(const QString& fileName);
     void close();
 

@@ -202,7 +202,17 @@ void MainWindow::loadFile(const QString& fileName) {
     lastPath = QFileInfo(fileName).absolutePath();
     if(fileName.endsWith(u".g2g"_s)) {
         if(closeProject()) {
-            project_->open(fileName);
+            if(!project_->open(fileName)) {
+                // Проект остаётся безымянным: с именем непрочитанного файла
+                // следующее же «Сохранить» молча записало бы пустой проект
+                // поверх оригинала.
+                setCurrentFile({});
+                statusBar()->showMessage(Project::tr("Project loading error"), 5000);
+                if(!App::isDebug()) // headless/отладочный прогон не блокировать модальным окном
+                    QMessageBox::warning(this, Project::tr("Project loading error"),
+                        QDir::toNativeSeparators(fileName) + u"\n\n"_s + project_->lastError());
+                return;
+            }
             setCurrentFile(fileName);
             ui.treeView->selectionModel()->select(ui.treeView->model()->index(0, 0), QItemSelectionModel::Select);
             return;
