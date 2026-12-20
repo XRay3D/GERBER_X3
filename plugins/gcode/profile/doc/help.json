@@ -1,0 +1,7 @@
+{
+    "id": "gcprofile",
+    "title": "Профиль",
+    "group": "Обработки",
+    "order": 210,
+    "pages": ["index.md", "bridges.md"]
+}

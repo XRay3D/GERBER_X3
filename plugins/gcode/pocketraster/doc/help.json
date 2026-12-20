@@ -1,0 +1,7 @@
+{
+    "id": "gcpocketraster",
+    "title": "Карман растровый",
+    "group": "Обработки",
+    "order": 230,
+    "pages": ["index.md"]
+}

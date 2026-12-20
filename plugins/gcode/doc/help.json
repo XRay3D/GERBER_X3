@@ -1,0 +1,7 @@
+{
+    "id": "gcode",
+    "title": "Обработки: общее",
+    "group": "Обработки",
+    "order": 200,
+    "pages": ["index.md", "form.md", "tree.md", "save.md", "properties.md", "viewer3d.md", "settings.md", "posts.md", "scripts.md"]
+}

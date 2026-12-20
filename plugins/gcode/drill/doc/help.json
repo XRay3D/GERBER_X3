@@ -1,0 +1,7 @@
+{
+    "id": "gcdrill",
+    "title": "Сверловка",
+    "group": "Обработки",
+    "order": 240,
+    "pages": ["index.md"]
+}

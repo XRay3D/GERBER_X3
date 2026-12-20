@@ -1,0 +1,7 @@
+{
+    "id": "gcthread",
+    "title": "Резьба",
+    "group": "Обработки",
+    "order": 280,
+    "pages": ["index.md"]
+}

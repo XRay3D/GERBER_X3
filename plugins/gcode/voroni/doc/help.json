@@ -1,0 +1,7 @@
+{
+    "id": "gcvoroni",
+    "title": "Вороной",
+    "group": "Обработки",
+    "order": 270,
+    "pages": ["index.md"]
+}

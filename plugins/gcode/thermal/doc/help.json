@@ -1,0 +1,7 @@
+{
+    "id": "gcthermal",
+    "title": "Термоизоляция",
+    "group": "Обработки",
+    "order": 250,
+    "pages": ["index.md"]
+}
