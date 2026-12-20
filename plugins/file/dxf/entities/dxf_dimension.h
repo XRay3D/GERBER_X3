@@ -20,7 +20,7 @@ struct Dimension final : Entity {
     using Entity::Entity;
 
     Type type() const override { return Type::DIMENSION; }
-    void draw(const InsertEntity* const i = nullptr) const override;
+    void draw(const Placement* outer = nullptr) const override;
     DxfGo toGo() const override { return {}; }
     void parse(CodeData& code) override;
 

@@ -24,12 +24,20 @@ void Dimension::parse(CodeData& code) {
     } while(code.code() != 0);
 }
 
-void Dimension::draw(const InsertEntity* const i) const {
-    Blocks& blocks = sp->file->blocks();
-    if(!blocks.contains(blockName))
+void Dimension::draw(const Placement* outer) const {
+    const Blocks& blocks = sp->file->blocks();
+    const auto it = blocks.find(blockName);
+    if(it == blocks.end()) return;
+    if(outer && outer->contains(blockName)) {
+        qWarning() << u"DXF: dimension block inserts itself, skipped:"_s << blockName;
         return;
-    for(Entity* entity: blocks[blockName]->entities)
-        entity->draw(i);
+    }
+    // Блок размера начерчен уже на своём месте, сдвигать его не надо.
+    Placement at = outer ? *outer : Placement{};
+    at.blockName = blockName;
+    at.outer = outer;
+    for(const Entity* entity: it->second->entities)
+        entity->draw(&at);
 }
 
 } // namespace Dxf

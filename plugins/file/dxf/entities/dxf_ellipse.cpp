@@ -38,8 +38,8 @@ void Ellipse::parse(CodeData& code) {
         case EndpointOfMajorAxisZ       : break;                                 // 31 // 21, 31 Файл DXF: значения Y и Z для конечной точки главной оси относительно центральной точки (в МСК)
 
         case ExtrusionDirectionX        :        // 210
-        case ExtrusionDirectionY        :        // 220
-        case ExtrusionDirectionZ        : break; // 230 //
+        case ExtrusionDirectionY        : break; // 220
+        case ExtrusionDirectionZ        : fromBelow = double(code) < 0.0; break; // 230 //
 
         case RatioOfMinorAxisToMajorAxis: ratioOfMinorAxisToMajorAxis = code; break; // 40 Соотношение малой и главной осей
 
@@ -58,7 +58,9 @@ DxfGo Ellipse::toGo() const {
     if(qFuzzyIsNull(majorLen) || qFuzzyIsNull(ratioOfMinorAxisToMajorAxis))
         return {};
 
-    const double minorLen = majorLen * ratioOfMinorAxisToMajorAxis;
+    // Центр и большая ось заданы в МСК, но малая отсчитывается от направления
+    // выдавливания: у начерченного "снизу" дуга идёт в другую сторону.
+    const double minorLen = majorLen * ratioOfMinorAxisToMajorAxis * (fromBelow ? -1.0 : 1.0);
     const double rotation = std::atan2(EndpointOfMajorAxis.y(), EndpointOfMajorAxis.x());
     const double cosR = std::cos(rotation);
     const double sinR = std::sin(rotation);

@@ -83,9 +83,9 @@ Entity::Entity(SectionParser* sp)
 
 Entity::~Entity() { }
 
-void Entity::draw(const InsertEntity* const i) const {
+void Entity::draw(const Placement* at) const {
     try {
-        drawUnchecked(i);
+        drawUnchecked(at);
     } catch(const Geo::Cancelled&) {
         throw; // отмена пользователем, ловим ДО std::exception
     } catch(const QString& error) {
@@ -95,19 +95,26 @@ void Entity::draw(const InsertEntity* const i) const {
     }
 }
 
-void Entity::drawUnchecked(const InsertEntity* const i) const {
-    if(i) {
-        for(int r{}; r < i->rowCount; ++r) {
-            for(int c{}; c < i->colCount; ++c) {
-                QPointF tr{r * i->rowSpacing, c * i->colSpacing};
-                DxfGo go(toGo());
-                i->transform(go, tr);
-                i->attachToLayer(std::move(go));
-            }
-        }
-    } else {
-        attachToLayer(toGo());
+void Entity::drawUnchecked(const Placement* at) const {
+    DxfGo go(toGo());
+
+    QTransform transform = at ? at->transform : QTransform{};
+    if(extrusionZ < 0.0) transform.scale(-1.0, 1.0); // ОСК -> МСК
+
+    if(!transform.isIdentity()) {
+        go.path *= transform;
+        go.fill *= transform;
+        if(auto* diameter = std::any_cast<double>(&go.raw))
+            *diameter *= std::sqrt(std::abs(transform.determinant()));
     }
+    if(!std::isnan(go.pos.x())) go.pos = transform.map(go.pos);
+    else if(at) go.pos = at->pos;
+
+    if(at) {
+        go.setScale(at->scaleX, at->scaleY);
+        go.setRotation(at->rotationAngle);
+    }
+    attachToLayer(std::move(go), at && at->layerName != u"0"_s ? at->layerName : layerName);
 }
 
 void Entity::parse(CodeData& code) {
@@ -175,15 +182,15 @@ QColor Entity::color() const {
     return QColor(255, 0, 255, 100);
 }
 
-void Entity::attachToLayer(DxfGo&& go) const {
+void Entity::attachToLayer(DxfGo&& go, const QString& name) const {
     if(sp == nullptr)
         throw DxfObj::tr("SectionParser is null!");
     else if(sp->file == nullptr)
         throw DxfObj::tr("File in SectionParser is null!");
-    else if(sp->file->layer(layerName) == nullptr)
-        throw DxfObj::tr("Layer '%1' not found in file!").arg(layerName);
+    else if(sp->file->layer(name) == nullptr)
+        throw DxfObj::tr("Layer '%1' not found in file!").arg(name);
 
-    sp->file->layer(layerName)->addGraphicObject(std::move(go));
+    sp->file->layer(name)->addGraphicObject(std::move(go));
 }
 
 Entity::DataEnum Entity::toDataEnum(const QString& key) {

@@ -20,7 +20,7 @@ struct Dummy final : Entity {
     Dummy(SectionParser* sp, Type type = NULL_ENT);
 
     // Entity interface
-    void draw(const InsertEntity* const) const override;
+    void draw(const Placement*) const override;
     void parse(CodeData& code) override;
     Type type() const override { return NULL_ENT; }
     DxfGo toGo() const override {

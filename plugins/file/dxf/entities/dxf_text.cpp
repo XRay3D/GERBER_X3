@@ -39,7 +39,7 @@ void Text::parse(CodeData& code) {
         case SecondAlignmentPointZ: break;
         case ExtrusionDirectionX  : break;
         case ExtrusionDirectionY  : break;
-        case ExtrusionDirectionZ  : break;
+        case ExtrusionDirectionZ  : extrusionZ = code; break;
         default                   : Entity::parse(code);
         }
         code = sp->nextCode();
