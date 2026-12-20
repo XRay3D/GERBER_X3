@@ -102,7 +102,7 @@ void Form::updateName() {
     // ui->rbNormal->setChecked(true);
     // ui->rbFast->setEnabled(tool.type() == Tool::Laser);
     ui->dsbxHathStep->setMinimum(ui->toolHolder->tool().diameter());
-    leName->setText(names[side]);
+    setDefaultName(names[side]);
 }
 
 void Form::updatePixmap() {

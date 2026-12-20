@@ -84,7 +84,7 @@ void Form::computePaths() {
 }
 
 void Form::updateName() {
-    leName->setText(tr("Voronoi"));
+    setDefaultName(tr("Voronoi"));
     setWidth(0.0);
 }
 

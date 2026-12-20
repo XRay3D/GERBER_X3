@@ -159,7 +159,7 @@ void Form::computePaths() {
 }
 
 void Form::updateName() {
-    leName->setText(names[side]);
+    setDefaultName(names[side]);
     updateBridges();
 }
 

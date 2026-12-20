@@ -173,7 +173,7 @@ void Form::computePaths() {
 
 void Form::updateName() {
     tool = ui->toolHolder->tool();
-    leName->setText(tr("Thermal"));
+    setDefaultName(tr("Thermal"));
     redraw();
 }
 

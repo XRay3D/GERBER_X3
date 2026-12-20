@@ -399,6 +399,7 @@ void Form::editFile(File* file) {
     // тот перебил бы его именем по умолчанию для выбранной стороны.
     fileName_ = file->programName();
     leName->setText(fileName_);
+    autoName_.clear();
 
     restoreContext(file);
 }
@@ -613,6 +614,14 @@ QString Form::uniqueProgramName(QString name) const {
     return candidate;
 }
 
+void Form::setDefaultName(const QString& name) {
+    const QString previous = std::exchange(defaultName_, name);
+    if(!editMode_) return leName->setText(name);
+    if(previous.isEmpty() || !fileName_.startsWith(previous)) return;
+    autoName_ = name + fileName_.sliced(previous.size()); // хвост -- номер «(2)»
+    leName->setText(autoName_);
+}
+
 bool Form::resolveFileName() {
     // Три кнопки по образцу MainWindow::maybeSave(): две осмысленных и отмена.
     auto ask = [this](const QString& text, const QString& first, const QString& second) {
@@ -638,7 +647,10 @@ bool Form::resolveFileName() {
             replacedIds_ = programIds(origName);
             return true;
         }
-        switch(ask(tr("Toolpath \"%1\" is open for editing, but the name has been changed to \"%2\".")
+        // Имя сменилось само, вслед за стороной: спрашивать не о чем.
+        if(orig && target == autoName_)
+            replacedIds_ = programIds(origName);
+        else switch(ask(tr("Toolpath \"%1\" is open for editing, but the name has been changed to \"%2\".")
                        .arg(origName, target),
             tr("Rename"), tr("Save as New"))) {
         case 0: // переименовать: заменяем те же файлы, но под новым именем
