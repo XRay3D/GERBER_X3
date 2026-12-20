@@ -389,7 +389,7 @@ Geo::Polylines File::mirrorAndOffsetCurves(const QPointF& offset, Geo::Polylines
 
     if(side_ == Bottom) {
         const double k = Gi::Pin::minX() + Gi::Pin::maxX();
-        if(toolType() != Tool::Laser) r::for_each(curves, &Geo::Polyline::reverse);
+        if(reverseOnMirror()) r::for_each(curves, &Geo::Polyline::reverse);
         for(Geo::Vertex& v: v::join(curves)) {
             v.rx() = -v.x() + k;
             v.bulge = -v.bulge; // зеркало разворачивает обход дуги
