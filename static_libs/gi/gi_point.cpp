@@ -142,11 +142,7 @@ void Marker::resetPos(bool flUpdateRect) {
         place(App::settings().mkrZeroPos(), App::settings().mkrZeroOffset());
 
     updateGCPForm();
-
-    if(type_ == Home)
-        App::project().setHomePos(pos());
-    else
-        App::project().setZeroPos(pos());
+    GCode::regenerateGCodeFiles(); // при перетаскивании -- один раз, по отпусканию
 }
 
 void Marker::setPosX(double x) {

@@ -379,6 +379,7 @@ bool MainWindow::closeProject() {
         App::fileModel().closeProject();
         setCurrentFile(QString());
         project_->close();
+        if(App::gcPropertiesFormPtr()) App::gcPropertiesForm().load();
         // ui.grView->scene()->clear();
         return true;
     }
