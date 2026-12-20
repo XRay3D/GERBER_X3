@@ -170,10 +170,13 @@ Geo::Polygons Creator::solidBodies() const {
 // Фиксированные шаги -- другое дело: там витки и так обходят деталь кругом,
 // туда этот проход не идёт.
 //
-// Возвращает заметённую полосу: её вычитают из поля, чтобы фреза не прошла по
-// одному месту дважды. Изнутри детали проходу этому места нет -- там первая
-// петля заливки и есть обход по контуру.
-Geo::Polygons Creator::outerContourPass() {
+// Возвращает заметённую полосу и то, куда фрезе после неё незачем: эрозия
+// полосы на радиус -- места, где снимать уже нечего, -- и шаг заливки в обе
+// стороны от самой траектории. Одной эрозии мало: от полосы шириной в диаметр
+// она оставляет саму линию, нулевой площади, и первый виток заливки ложился
+// точно на уже пройденный контур. Изнутри детали проходу этому места нет --
+// там первая петля заливки и есть обход по контуру.
+Creator::ContourPass Creator::outerContourPass() {
     if(gcp.side() != GCode::Outer || closedSrc.empty()) return {};
 
     Geo::Polylines loops;
@@ -184,7 +187,9 @@ Geo::Polygons Creator::outerContourPass() {
     // Заметённое -- полоса шириной в диаметр вдоль самой траектории. Раздуть
     // петлю как область здесь нельзя: она ТЕЛО, и внутри неё лежит деталь, к
     // которой фреза не прикасалась.
-    Geo::Polygons band = Geo::Polygons{loops}.boundaryBand(dOffset);
+    const Geo::Polygons track{loops};
+    ContourPass pass{.swept = track.boundaryBand(dOffset), .keepOut = track.boundaryBand(std::min(stepOver, toolDiameter))};
+    pass.keepOut |= Geo::Inflate(pass.swept, -toolDiameter);
 
     // Материал у этой петли ВНУТРИ: это обход детали, а не стенка кармана. Для
     // stacking() сторону материала выражает ориентация контура (см. там же),
@@ -194,7 +199,7 @@ Geo::Polygons Creator::outerContourPass() {
         loop.reverse();
 
     returnPs.append_range(std::move(loops));
-    return band;
+    return pass;
 }
 
 // Общая область заливки: тела, врезанные на радиус, минус уже выбранное, с
@@ -248,6 +253,7 @@ void Creator::createFixedSteps(const Tool& tool, const double depth, int steps) 
     dOffset = toolDiameter * 0.5;
     stepOver = tool.stepover();
 
+    Geo::Polygons cutArea;
     if(gcp.side() == GCode::Inner) {
         const std::vector<Geo::Polygon>& bodies = groupedPaths(GCode::Grouping::Copper);
         setMax(bodies.size());
@@ -259,18 +265,27 @@ void Creator::createFixedSteps(const Tool& tool, const double depth, int steps) 
                 Geo::Polygons{body}, -stepOver, steps, -toolDiameter));
             incCurrent();
         }
+        cutArea = Geo::Inflate(returnPs, toolDiameter);
     } else {
         setMax(1);
         setCurrent();
         // Снаружи петли идут ОТ детали наружу и сами кончиться не могут:
         // ограничение по числу шагов здесь единственное.
-        returnPs.append_range(concentricLoops(
-            closedSrc, +stepOver, steps, +toolDiameter));
+        //
+        // Первая петля обходит саму деталь, и материал, край которого она
+        // оставляет, у неё ВНУТРИ -- как в outerContourPass, отсюда разворот.
+        // У остальных он снаружи: там ещё не снятое поле.
+        returnPs = concentricLoops(closedSrc, +stepOver, 1, +toolDiameter);
+        r::for_each(returnPs, &Geo::Polyline::reverse);
+        if(steps > 1)
+            returnPs.append_range(concentricLoops(
+                closedSrc, +stepOver, steps - 1, +toolDiameter + 2.0 * stepOver));
+        cutArea = Geo::Inflate(closedSrc, 2.0 * (toolDiameter + stepOver * (steps - 1))) - closedSrc;
         incCurrent();
     }
 
     if(returnPs.empty()) return; // пустой файл отправит createGc
-    finishPocket(tool, Geo::Inflate(returnPs, toolDiameter));
+    finishPocket(tool, std::move(cutArea));
 }
 
 void Creator::createStdFull(const Tool& tool, const double depth) {
@@ -283,10 +298,7 @@ void Creator::createStdFull(const Tool& tool, const double depth) {
 
     // Снаружи первым идёт обход детали по контуру, и заливка начинается уже за
     // заметённой им полосой.
-    Geo::Polygons cutArea = outerContourPass();
-    const Geo::Polygons forbidden = cutArea.empty()
-        ? Geo::Polygons{}
-        : Geo::Inflate(cutArea, -toolDiameter);
+    auto [cutArea, forbidden] = outerContourPass();
 
     // dbgPaths(cutArea.contours(), {});
 
@@ -360,15 +372,14 @@ void Creator::createMultiTool(const std::vector<Tool>& tools, double depth) {
         // Обход детали по контуру достаётся САМОЙ ШИРОКОЙ фрезе -- она идёт
         // первой, и поле у самой детали её же и ждёт. Прочим там делать
         // нечего: заметённую полосу они обходят, как и всё уже выбранное.
-        Geo::Polygons cutArea = tIdx == 0 ? outerContourPass() : Geo::Polygons{};
+        auto [cutArea, keepOut] = tIdx == 0 ? outerContourPass() : ContourPass{};
         incCurrent();
 
         // Куда нельзя вести ЦЕНТР этой фрезы: вглубь уже выбранного, отступив
         // от его края на радиус. Ближе к краю фреза ещё снимает материал.
-        const Geo::Polygons obstacles = cleared | cutArea;
-        const Geo::Polygons forbidden = obstacles.empty()
-            ? Geo::Polygons{}
-            : Geo::Inflate(obstacles, -toolDiameter);
+        const Geo::Polygons forbidden = cleared.empty()
+            ? std::move(keepOut)
+            : Geo::Inflate(cleared, -toolDiameter);
 
         // Последней фрезе мелочь оставляем: дочищать после неё уже некому.
         Geo::Polylines fill;
