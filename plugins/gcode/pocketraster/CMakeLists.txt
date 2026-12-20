@@ -48,3 +48,6 @@ target_include_directories(${PROJECT_NAME}
 target_link_libraries(${PROJECT_NAME} PRIVATE gc_pocketraster)
 
 target_setup_translations(${PROJECT_NAME} ${HEADERS} ${SOURCES} ${UIS})
+
+# Справка модуля -- doc/ (ресурсы :/help/gcpocketraster/).
+help_add_module(${PROJECT_NAME})

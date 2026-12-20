@@ -1,0 +1,7 @@
+{
+    "id": "gchatching",
+    "title": "Штриховка",
+    "group": "Обработки",
+    "order": 260,
+    "pages": ["index.md"]
+}

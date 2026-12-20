@@ -38,3 +38,6 @@ target_include_directories(${PROJECT_NAME}
 target_link_libraries(${PROJECT_NAME} PRIVATE gc_pocketoffset gc_profile)
 
 target_setup_translations(${PROJECT_NAME} ${HEADERS} ${SOURCES} ${UIS})
+
+# Справка модуля -- doc/ (ресурсы :/help/gcdrill/).
+help_add_module(${PROJECT_NAME})

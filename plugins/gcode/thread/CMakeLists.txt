@@ -44,3 +44,6 @@ target_include_directories(${PROJECT_NAME}
 # на "multiple definition" -- символы уже экспортированы из libggcore.dll.
 
 target_setup_translations(${PROJECT_NAME} ${HEADERS} ${SOURCES} ${UIS})
+
+# Справка модуля -- doc/ (ресурсы :/help/gcthread/).
+help_add_module(${PROJECT_NAME})
