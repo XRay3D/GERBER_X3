@@ -261,13 +261,16 @@ class TransformDialog : public QDialog {
         ScY
     };
     DoubleSpinBox* dsbx[5];
-    std::vector<AbstractFile*> files_;
-    std::unordered_map<AbstractFile*, Transform> backup;
+    // id, а не указатели: файл, изменившийся на диске, перечитывается и при
+    // открытом окне -- под тем же id встаёт другой объект.
+    std::map<int32_t, Transform> backup;
+    QPushButton* okButton{};
+
+    void apply(int32_t id, const Transform& transform);
 
 public:
-    TransformDialog(std::vector<AbstractFile*>&& files, QWidget* parent = nullptr)
-        : QDialog{parent}
-        , files_{std::move(files)} {
+    TransformDialog(const std::vector<AbstractFile*>& files, QWidget* parent = nullptr)
+        : QDialog{parent} {
 
         setMaximumSize(0, 0);
         setWindowTitle(tr("Affine Transform"));
@@ -288,7 +291,7 @@ public:
         // layout.addRow(new QWidget{&d), &button};
         resize({0, 0});
 
-        auto transform = files_.front()->transform();
+        auto transform = files.front()->transform();
 
         dsbx[Ang]->setValue(transform.angle);
         dsbx[TrX]->setValue(transform.translate.x());
@@ -296,8 +299,8 @@ public:
         dsbx[ScX]->setValue(transform.scale.x());
         dsbx[ScY]->setValue(transform.scale.y());
 
-        for(auto* file: files_)
-            backup.try_emplace(file, file->transform());
+        for(auto* file: files)
+            backup.try_emplace(file->id(), file->transform());
 
         for(auto& dsbx: dsbx)
             connect(dsbx, &QDoubleSpinBox::valueChanged, this, &TransformDialog::setTransform);
@@ -306,6 +309,8 @@ public:
         buttonBox->setObjectName(u"buttonBox"_s);
         buttonBox->setOrientation(Qt::Horizontal);
         buttonBox->setStandardButtons(QDialogButtonBox::Cancel | QDialogButtonBox::Ok);
+
+        okButton = buttonBox->button(QDialogButtonBox::Ok);
 
         connect(buttonBox, &QDialogButtonBox::accepted, this, &TransformDialog::accept);
         connect(buttonBox, &QDialogButtonBox::rejected, this, &TransformDialog::reject);
@@ -328,13 +333,18 @@ public:
             .translate{dsbx[TrX]->value(), dsbx[TrY]->value()},
             .scale{dsbx[ScX]->value(), dsbx[ScY]->value()},
         };
-        for(auto* file: files_)
-            file->setTransform(transform);
+        // Нулевой масштаб схлопывает файл в точку. Набирая "0.5", через ноль
+        // проходят, поэтому он не исправляется, а просто не применяется.
+        const bool valid = !qFuzzyIsNull(transform.scale.x()) && !qFuzzyIsNull(transform.scale.y());
+        okButton->setEnabled(valid);
+        if(!valid) return;
+        for(int32_t id: backup | std::views::keys)
+            apply(id, transform);
     };
 
     void reject() override {
-        for(auto&& [file, transform]: backup)
-            file->setTransform(transform);
+        for(auto&& [id, transform]: backup)
+            apply(id, transform);
         QDialog::reject();
     }
 };

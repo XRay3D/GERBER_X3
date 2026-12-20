@@ -203,7 +203,11 @@ double Item::scaleFactor() const {
     // Раньше здесь был обход scene() -> views() -> front() -> transform() на
     // КАЖДЫЙ вызов. Вид публикует масштаб сам, при смене трансформации.
     double scale = App::viewScaleFactor();
-    if(file_) scale /= std::min(file_->transform().scale.x(), file_->transform().scale.y());
+    if(file_) {
+        const QPointF fileScale = file_->transform().scale; // со знаком: минус -- зеркало
+        if(const double k = std::min(std::abs(fileScale.x()), std::abs(fileScale.y())); !qFuzzyIsNull(k))
+            scale /= k;
+    }
     return scale;
 }
 
