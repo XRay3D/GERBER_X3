@@ -37,12 +37,16 @@ private:
     bool parseRepeat(const QString& line);
     bool parseFormat(const QString& line);
     bool parseNumber(QString Str, double& val);
+    // Координаты кадра, отсутствующая -- пустая строка: в абсолютном режиме
+    // (G90) это место, в относительном (G91) -- сдвиг от текущего.
+    void moveTo(const QString& x, const QString& y);
 
     static QPolygonF arc(QPointF p1, QPointF p2, QPointF center, GCode gCode);
 
     // Список "; Holesize" задаёт инструменты без команд T: отверстия идут по
     // порядку списка, а M00 между ними переходит к следующему.
     bool holesizeOrder_{};
+    bool incremental_{}; // между G91 и G90
 
 protected:
     File* file = nullptr;
