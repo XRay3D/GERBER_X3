@@ -138,11 +138,13 @@ void View::contextMenuEvent(QContextMenuEvent* event) {
         if(auto selectedRows{selectionModel()->selectedRows().toVector()}; selectedRows.count() > 1) {
             menu.addSeparator();
             // TODO rename Action in future.
-            menu.addAction(QIcon::fromTheme(u"edit-delete"_s), tr("Delete Selected"), [selectedRows, this]() mutable {
-                r::sort(selectedRows, std::greater{}, &QModelIndex::row);
-                for(auto&& index: selectedRows)
-                    model_->removeRow(index.row(), index.parent());
-            });
+            // Индексы -- постоянные: с последней УП уходит и папка программы,
+            // а строки под ней сдвигаются.
+            menu.addAction(QIcon::fromTheme(u"edit-delete"_s), tr("Delete Selected"),
+                [rows = QList<QPersistentModelIndex>{selectedRows.begin(), selectedRows.end()}, this] {
+                    for(auto&& index: rows)
+                        if(index.isValid()) model_->removeRow(index.row(), index.parent());
+                });
         }
         {
             auto selectedRows{selectionModel()->selectedRows().toVector()};
@@ -188,9 +190,11 @@ void View::mouseDoubleClickEvent(QMouseEvent* event) {
     if(menuIndex_.column() != Column::NameColorVisible)
         return edit(menuIndex_), void(); // «Сторона» и «Тип» -- выпадающие списки
 
-    // Файловый узел: его родитель -- папка типа, лежащая строкой в корне.
-    if(menuIndex_.parent().row() > -1) {
-        if(static_cast<Node*>(menuIndex_.internalPointer())->doubleClicked(this)) return;
+    // Файловый узел: его родитель -- папка типа, лежащая строкой в корне, или
+    // папка программы в ней. Сами папки раскрываются, как обычно.
+    auto* node = static_cast<Node*>(menuIndex_.internalPointer());
+    if(menuIndex_.parent().row() > -1 && node->type_ != Type::Folder) {
+        if(node->doubleClicked(this)) return;
         return hideOther();
     }
 
