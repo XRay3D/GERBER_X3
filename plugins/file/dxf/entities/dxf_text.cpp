@@ -10,10 +10,12 @@
  *******************************************************************************/
 #include "dxf_text.h"
 #include "dxf_file.h"
+#include "dxf_textutils.h"
 #include "settings.h"
 #include "tables/dxf_style.h"
 
 #include <QFont>
+#include <QtMath>
 
 namespace Dxf {
 
@@ -111,9 +113,12 @@ DxfGo Text::toGo() const {
     case Left   : break;                                  // 0
     case Center : offset.rx() -= size.width() / 2; break; // 1
     case Right  : offset.rx() -= size.width(); break;     // 2
-    case Aligned: break;                                  // 3
-    case MiddleH: break;                                  // 4
-    case Fit    : break;                                      // 5
+    case Aligned: break;                                  // 3, вписывается ниже
+    case MiddleH:                                         // 4, середина и по ширине, и по высоте
+        offset.rx() -= size.width() / 2;
+        if(verticalJustType == Baseline) offset.ry() += (ascent - descent) / 2;
+        break;
+    case Fit: break; // 5, вписывается ниже
     }
 
     switch(verticalJustType) {
@@ -121,6 +126,16 @@ DxfGo Text::toGo() const {
     case Bottom  : offset.ry() -= descent; break;                // 1
     case MiddleV : offset.ry() += (ascent - descent) / 2; break; // 2
     case Top     : offset.ry() += ascent; break;                      // 3
+    }
+
+    // Текст, растянутый между двумя точками, начинается в первой и идёт ко
+    // второй. «Параллельно» тянет и высоту, «вписать» -- только ширину.
+    double angle = rotation > 360 ? rotation * 0.01 : rotation;
+    const bool stretched = horizontalJustType == Aligned || horizontalJustType == Fit;
+    if(const QLineF base{pt1, pt2}; stretched && !base.isNull() && size.width() > 0.0) {
+        scaleX = base.length() / size.width();
+        if(horizontalJustType == Aligned) scaleY = scaleX;
+        angle = qRadiansToDegrees(std::atan2(base.dy(), base.dx()));
     }
 
     if(textGenerationFlag & MirroredInX)
@@ -133,16 +148,15 @@ DxfGo Text::toGo() const {
 
     // Вторая точка выравнивания значима только при нестандартном выравнивании
     // (не "слева по базовой линии"); иначе в качестве точки вставки берётся первая точка.
-    const QPointF anchor = (horizontalJustType != Left || verticalJustType != Baseline) ? pt2 : pt1;
+    const bool useSecond = !stretched && (horizontalJustType != Left || verticalJustType != Baseline);
+    const QPointF anchor = useSecond ? pt2 : pt1;
 
     QTransform m;
     m.translate(anchor.x(), anchor.y());
-    m.rotate(rotation > 360 ? rotation * 0.01 : rotation);
+    m.rotate(angle);
     m.scale(scaleX, -scaleY);
 
-    DxfGo go{id, {}, Geo::Polygons{Geo::fromPath(m.map(path))}};
-    return go;
-    return {};
+    return {id, {}, textFill(m.map(path))};
 }
 
 } // namespace Dxf
