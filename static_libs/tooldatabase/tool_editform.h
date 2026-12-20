@@ -60,6 +60,7 @@ private:
 
     void updateName();
     void updateWarn();
+    void updateRates(); // подачи по съёму за оборот, если они с ним связаны
     void setChanged(bool fl = true);
     void setVisibleToolWidgets(bool visible);
     void setupToolWidgets(int type);

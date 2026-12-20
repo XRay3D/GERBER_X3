@@ -36,6 +36,11 @@ ToolDatabase::ToolDatabase(QWidget* parent, std::span<const Tool::Type> types)
     });
 
     connect(ui->treeView, &ToolTreeView::itemSelected, [this](ToolItem* item) {
+        if(!item) { // удалён последний: форма не должна держать его указатель
+            ui->buttonBox->button(QDialogButtonBox::Ok)->setEnabled(types_.empty());
+            ui->toolEdit->setItem(nullptr);
+            return;
+        }
         if(item->isTool())
             tool_ = item->tool();
         ui->buttonBox->button(QDialogButtonBox::Ok)->setEnabled((item->isTool() && r::contains(types_, item->tool().type())) || types_.empty());

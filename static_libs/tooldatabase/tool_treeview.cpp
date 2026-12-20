@@ -34,7 +34,8 @@ ToolTreeView::ToolTreeView(QWidget* parent)
 }
 
 void ToolTreeView::newGroup() {
-    QModelIndex index = selectionModel()->currentIndex();
+    // Дети есть только у столбца 0, а текущей бывает любая ячейка строки.
+    QModelIndex index = selectionModel()->currentIndex().siblingAtColumn(0);
     if(index.data(Qt::UserRole).toInt())
         index = index.parent();
     if(!model_->insertRows(0, 1, index))
@@ -45,7 +46,7 @@ void ToolTreeView::newGroup() {
 }
 
 void ToolTreeView::newTool() {
-    QModelIndex index = selectionModel()->currentIndex();
+    QModelIndex index = selectionModel()->currentIndex().siblingAtColumn(0);
     if(index.data(Qt::UserRole).toInt())
         index = index.parent();
     if(!model_->insertRows(index.data(Qt::UserRole + 1).toInt(), 1, index))
@@ -102,9 +103,9 @@ void ToolTreeView::updateActions() {
     buttons_[Delete]->setEnabled(!selectionModel()->selection().isEmpty());
     if(item) {
         buttons_[Copy]->setEnabled(item->isTool());
-        emit itemSelected(item);
     } else
         buttons_[Copy]->setEnabled(false);
+    emit itemSelected(item);
     expandAll();
 }
 
