@@ -193,7 +193,7 @@ int main(int argc, char* argv[]) {
     std::vector<std::string_view> cli{
         std::from_range, std::span{argv + 1, static_cast<size_t>(argc > 0 ? argc - 1 : 0)}
     };
-    mainWin.cli(cli);
+    const bool scripted = mainWin.cli(cli);
 
     for(const QString& fileName: parser.positionalArguments())
         mainWin.loadFile(fileName);
@@ -209,6 +209,14 @@ int main(int argc, char* argv[]) {
     // уже после show(), и валится драйвер обычно именно там. Снять маркер
     // раньше -- значит не заметить падение и загрузиться так же в следующий раз.
     QTimer::singleShot(5000, &mainWin, [] { OpenGlCheck::markStartupSucceeded(); });
+
+    // О новой версии -- только человеку: не сценарию из командной строки и не
+    // прогону без экрана (offscreen/minimal), чтобы проверки не ходили в сеть.
+    // Явно заданный GGEASY_UPDATE_URL -- просьба проверить и без экрана.
+    const auto platform = QGuiApplication::platformName();
+    const bool headless = platform == u"offscreen"_s || platform == u"minimal"_s;
+    if(!scripted && (!headless || qEnvironmentVariableIsSet("GGEASY_UPDATE_URL")))
+        mainWin.checkForUpdates();
 
     int retCode = app.exec();
     // Вышли штатно раньше таймера -- драйвер не падал, понижать режим не за что.

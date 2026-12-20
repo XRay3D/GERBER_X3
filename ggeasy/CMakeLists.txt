@@ -66,6 +66,7 @@ find_package(
     COMPONENTS Core
                Gui
                LinguistTools
+               Network
                OpenGL
                OpenGLWidgets
                PrintSupport
@@ -101,6 +102,7 @@ target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(
     ${PROJECT_NAME}
     PRIVATE ggcore
+            Qt6::Network
             Qt6::PrintSupport
             Qt6::Widgets
             Qt6::OpenGLWidgets)
@@ -188,7 +190,8 @@ elseif(UNIX) # LINUX
             -extraDataOut /bin
             -qmake "${QT_QMAKE_EXECUTABLE}"
             -libDir "${OUTPUT_DIRECTORY},${CXX_RUNTIME_DIR},/usr/lib64"
-            -extraPlugin "${QT_PLUGINS_DIR}/platforms"
+            # tls -- HTTPS для проверки обновлений.
+            -extraPlugin "${QT_PLUGINS_DIR}/platforms,${QT_PLUGINS_DIR}/tls"
             # GL-библиотеки -- драйверные, их таскать нельзя: забандленный
             # libOpenGL падал на _glapi_tls_Current, на целевой машине они
             # берутся из системы.

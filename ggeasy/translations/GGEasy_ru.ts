@@ -702,6 +702,31 @@ Public License instead of this License.  But first, please read
         <source>OK!</source>
         <translation></translation>
     </message>
+    <message>
+        <location filename="../aboutform.ui" line="52"/>
+        <source>Updates: checking…</source>
+        <translation>Обновления: проверка…</translation>
+    </message>
+    <message>
+        <location filename="../aboutform.ui" line="68"/>
+        <source>Check for updates at startup</source>
+        <translation>Проверять обновления при запуске</translation>
+    </message>
+    <message>
+        <location filename="../aboutform.cpp" line="43"/>
+        <source>Updates: could not check (%1). &lt;a href=&quot;%2&quot;&gt;Releases&lt;/a&gt;</source>
+        <translation>Обновления: проверить не удалось (%1). &lt;a href=&quot;%2&quot;&gt;Выпуски&lt;/a&gt;</translation>
+    </message>
+    <message>
+        <location filename="../aboutform.cpp" line="46"/>
+        <source>Updates: &lt;b&gt;%1&lt;/b&gt; is out. &lt;a href=&quot;%2&quot;&gt;Download&lt;/a&gt;</source>
+        <translation>Обновления: вышла &lt;b&gt;%1&lt;/b&gt;. &lt;a href=&quot;%2&quot;&gt;Скачать&lt;/a&gt;</translation>
+    </message>
+    <message>
+        <location filename="../aboutform.cpp" line="49"/>
+        <source>Updates: this is the latest version (%1).</source>
+        <translation>Обновления: это последняя версия (%1).</translation>
+    </message>
 </context>
 <context>
     <name>ColorSelector</name>
@@ -2469,6 +2494,26 @@ Do you want to save your changes?</source>
     <message>
         <source>MainWindow</source>
         <translation type="vanished">GGEasy</translation>
+    </message>
+    <message>
+        <location filename="../mainwindow.cpp" line="414"/>
+        <source>New version</source>
+        <translation>Новая версия</translation>
+    </message>
+    <message>
+        <location filename="../mainwindow.cpp" line="415"/>
+        <source>GGEasy %1 is out (you have %2).&lt;br&gt;&lt;br&gt;&lt;a href=&quot;%3&quot;&gt;Release page&lt;/a&gt; · &lt;a href=&quot;%4&quot;&gt;All releases&lt;/a&gt;</source>
+        <translation>Вышла GGEasy %1 (у вас %2).&lt;br&gt;&lt;br&gt;&lt;a href=&quot;%3&quot;&gt;Страница выпуска&lt;/a&gt; · &lt;a href=&quot;%4&quot;&gt;Все выпуски&lt;/a&gt;</translation>
+    </message>
+    <message>
+        <location filename="../mainwindow.cpp" line="421"/>
+        <source>The check at startup can be turned off in «Help › About».</source>
+        <translation>Проверку при запуске можно выключить в «Помощь › О G2G».</translation>
+    </message>
+    <message>
+        <location filename="../mainwindow.cpp" line="422"/>
+        <source>Open page</source>
+        <translation>Открыть страницу</translation>
     </message>
 </context>
 <context>
@@ -4269,6 +4314,14 @@ Would you like to continue?</source>
     <message>
         <source>The width must be larger than the tool diameter!</source>
         <translation type="vanished">Ширина должна быть больше диаметра инструмента!</translation>
+    </message>
+</context>
+<context>
+    <name>UpdateCheck</name>
+    <message>
+        <location filename="../updatecheck.cpp" line="103"/>
+        <source>no release in the reply</source>
+        <translation>в ответе нет выпуска</translation>
     </message>
 </context>
 </TS>

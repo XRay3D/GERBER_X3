@@ -14,6 +14,7 @@
 #include "mainwindow.h"
 
 #include "aboutform.h"
+#include "updatecheck.h"
 #include "abstract_file.h"
 #include "abstract_fileplugin.h"
 #include "gc_plugin.h"
@@ -34,6 +35,7 @@
 #include <QPrintPreviewDialog>
 #include <QPrinter>
 #include <QSaveFile>
+#include <QDesktopServices>
 // #include <QtWidgets>
 
 // static auto PointConverter = QMetaType::registerConverter(&Point::toString); NOTE
@@ -396,6 +398,35 @@ bool MainWindow::saveAs() {
 void MainWindow::about() {
     AboutForm a(this);
     a.exec();
+}
+
+void MainWindow::checkForUpdates() {
+    if(!UpdateCheck::enabled()) return;
+    auto* check = new UpdateCheck{this};
+    connect(check, &UpdateCheck::finished, this, [this, check](const UpdateCheck::Result& res) {
+        check->deleteLater();
+        // Неудачная проверка при запуске молчит: нет сети -- не повод для окна.
+        QSettings settings;
+        settings.beginGroup(u"Updates"_s);
+        if(!res.newer || res.tag == settings.value(u"announced"_s).toString()) return;
+        settings.setValue(u"announced"_s, res.tag);
+        // Не модальное: работа с проектом не прерывается.
+        auto* box = new QMessageBox{QMessageBox::Information, tr("New version"),
+            tr("GGEasy %1 is out (you have %2).<br><br><a href=\"%3\">Release page</a> · "
+               "<a href=\"%4\">All releases</a>")
+                .arg(res.tag.toHtmlEscaped(), qApp->applicationVersion(), res.url, releasesUrl()),
+            QMessageBox::Close, this};
+        box->setTextFormat(Qt::RichText);
+        box->setTextInteractionFlags(Qt::TextBrowserInteraction);
+        box->setInformativeText(tr("The check at startup can be turned off in «Help › About»."));
+        QPushButton* open = box->addButton(tr("Open page"), QMessageBox::AcceptRole);
+        connect(open, &QPushButton::clicked, this, [url = res.url] { QDesktopServices::openUrl(QUrl{url}); });
+        box->setAttribute(Qt::WA_DeleteOnClose);
+        // show(), не open(): open() делает окно модальным к главному.
+        box->setModal(false);
+        box->show();
+    });
+    check->start();
 }
 
 bool MainWindow::closeProject() {

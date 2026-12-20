@@ -47,6 +47,29 @@
     </widget>
    </item>
    <item>
+    <widget class="QLabel" name="lblUpdates">
+     <property name="text">
+      <string>Updates: checking…</string>
+     </property>
+     <property name="textFormat">
+      <enum>Qt::RichText</enum>
+     </property>
+     <property name="openExternalLinks">
+      <bool>true</bool>
+     </property>
+     <property name="textInteractionFlags">
+      <set>Qt::TextBrowserInteraction</set>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QCheckBox" name="chbxCheckUpdates">
+     <property name="text">
+      <string>Check for updates at startup</string>
+     </property>
+    </widget>
+   </item>
+   <item>
     <widget class="QPlainTextEdit" name="txtLicense">
      <property name="maximumSize">
       <size>

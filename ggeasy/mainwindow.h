@@ -333,6 +333,8 @@ private:
     bool saveAs();
 
     void about();
+    // Спросить GitHub о новом выпуске; о найденном -- сообщение, один раз на выпуск.
+    void checkForUpdates();
     bool closeProject();
 
     void initWidgets();
@@ -397,6 +399,8 @@ private:
 private:
     bool saveFile(const QString& fileName);
     void setCurrentFile(const QString& fileName);
+    // Сценарий из командной строки. true -- была хоть одна команда (прогон
+    // без участия человека: проверку обновлений не делаем).
     bool cli(std::span<std::string_view> commands = {});
 
     // QWidget interface

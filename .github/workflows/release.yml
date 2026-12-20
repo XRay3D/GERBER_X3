@@ -203,11 +203,12 @@ jobs:
           mkdir -p "$OUT"
           cp -r "$BIN_DIR"/* "$OUT"/
 
-          # Qt-плагины (platforms/xcb, imageformats, iconengines/svg, styles)
-          # складываем в тот же plugins/, что и плагины приложения, и
+          # Qt-плагины (platforms/xcb, imageformats, iconengines/svg, styles,
+          # tls -- HTTPS проверки обновлений) складываем в тот же plugins/,
+          # что и плагины приложения, и
           # переключаем поиск Qt туда через qt.conf. Плагины приложения
           # грузятся по явному пути, подкаталоги Qt им не мешают.
-          for d in platforms styles imageformats iconengines; do
+          for d in platforms styles imageformats iconengines tls; do
             [ -d "$QT_PLUGINS/$d" ] && cp -r "$QT_PLUGINS/$d" "$OUT/plugins/"
           done
           printf '[Paths]\nPlugins = plugins\nTranslations = translations\n' \

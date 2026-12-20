@@ -197,5 +197,11 @@ bool MainWindow::cli(std::span<std::string_view> commands) {
     // if (0)
     // QTimer::singleShot(time , this,[this] { toolpathActions[GCode::Drill]->toggle(); });
 
-    return {};
+    // Команды сценария, которые узнали (одни лишь имена файлов -- не сценарий).
+    auto scripted = [](std::string_view cmd) {
+        return r::any_of(std::array{"SaveProject="sv, "OpenProject="sv, "Post="sv, "SaveGCode="sv},
+                   [cmd](std::string_view prefix) { return cmd.starts_with(prefix); })
+            || cmd == "Quit"sv;
+    };
+    return r::any_of(commandsMap, requested) || r::any_of(commands, scripted);
 }
