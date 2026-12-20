@@ -882,13 +882,17 @@ void MainWindow::createActionsShape() {
             action->setChecked(true);
             action->setProperty("ggSkipInsert", QVariant{});
         });
-        connect(action, &QAction::toggled, [shPlugin = shPlugin, this, action](bool checked) {
+        auto startInsert = [shPlugin = shPlugin, this] {
+            connect(ui.grView, &GraphicsView::mouseClickL, shPlugin, &Shapes::Plugin::addPoint, Qt::UniqueConnection);
+            connect(ui.grView, &GraphicsView::mouseClickR, shPlugin, &Shapes::Plugin::finalizeShape, Qt::UniqueConnection);
+            connect(ui.grView, &GraphicsView::mouseMove, shPlugin, &Shapes::Plugin::updPoint, Qt::UniqueConnection);
+        };
+        // Подсвеченную двойным щелчком кнопку нажатие уже не переключает: в
+        // exclusive-группе toggled не придёт, а triggered придёт.
+        connect(action, &QAction::triggered, this, startInsert);
+        connect(action, &QAction::toggled, [shPlugin = shPlugin, this, action, startInsert](bool checked) {
             if(checked) {
-                if(!action->property("ggSkipInsert").toBool()) {
-                    connect(ui.grView, &GraphicsView::mouseClickL, shPlugin, &Shapes::Plugin::addPoint);
-                    connect(ui.grView, &GraphicsView::mouseClickR, shPlugin, &Shapes::Plugin::finalizeShape);
-                    connect(ui.grView, &GraphicsView::mouseMove, shPlugin, &Shapes::Plugin::updPoint);
-                }
+                if(!action->property("ggSkipInsert").toBool()) startInsert();
                 setDockWidget(shPlugin->editor());
             } else {
                 shPlugin->finalizeShape();
