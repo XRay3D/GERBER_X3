@@ -49,7 +49,8 @@ private:
             if(auto* sh = App::project().shape(id)) // фигуру могли уже удалить
                 std::swap(sh->handles, hs),
                     sh->curHandle = {},
-                    sh->AbstractShape::redraw(); // set pos to zero
+                    sh->AbstractShape::redraw(), // set pos to zero
+                    App::project().setChanged();
     }
 
     // id, а не указатель: команда живёт в стеке дольше фигуры.
@@ -351,7 +352,7 @@ void AbstractShape::updateHandleShape() {
 
 void AbstractShape::mouseDoubleClickEvent(QGraphicsSceneMouseEvent* event) {
     QGraphicsItem::mouseDoubleClickEvent(event);
-    if(isEditable() && inHandle(event->pos()) && handleDoubleClick(*curHandle)) return;
+    if(isEditable() && inHandle(event->pos()) && handleDoubleClick(*curHandle)) return App::project().setChanged();
     App::shapePlugin(type())->requestEditor();
 }
 
@@ -438,6 +439,7 @@ void AbstractShape::contextMenuEvent(QGraphicsSceneContextMenuEvent* event) {
                     (as->handles[idx].*set)(val);
                     as->curHandle = as->handles.data() + idx;
                     as->redraw();
+                    App::project().setChanged();
                 });
                 return ds;
             };

@@ -10,6 +10,7 @@
  *******************************************************************************/
 #include "editor.h"
 #include "doublespinbox.h"
+#include "project.h"
 #include "shape.h"
 
 #include <QtWidgets>
@@ -153,6 +154,7 @@ void Editor::updateText() {
     for(auto* shape: shapes | filter) {
         shape->txtData.text = text;
         shape->redraw();
+        App::project().setChanged();
     }
 }
 
@@ -165,6 +167,7 @@ void Editor::updateFont() {
     for(auto* shape: shapes | filter) {
         shape->txtData.font = font;
         shape->redraw();
+        App::project().setChanged();
     }
 }
 
@@ -173,6 +176,7 @@ void Editor::updateAngle() {
     for(auto* shape: shapes | filter) {
         shape->txtData.angle = dsbxAngle->value();
         shape->redraw();
+        App::project().setChanged();
     }
 }
 
@@ -181,6 +185,7 @@ void Editor::updateHeight() {
     for(auto* shape: shapes | filter) {
         shape->txtData.height = dsbxHeight->value();
         shape->redraw();
+        App::project().setChanged();
     }
 }
 
@@ -189,6 +194,7 @@ void Editor::updateXY() {
     for(auto* shape: shapes | filter) {
         shape->txtData.xy = dsbxXY->value();
         shape->redraw();
+        App::project().setChanged();
     }
 }
 
@@ -197,6 +203,7 @@ void Editor::updateX() {
     for(auto* shape: shapes | filter) {
         shape->handles.front().setX(dsbxX->value());
         shape->redraw();
+        App::project().setChanged();
     }
 }
 
@@ -205,6 +212,7 @@ void Editor::updateY() {
     for(auto* shape: shapes | filter) {
         shape->handles.front().setY(dsbxY->value());
         shape->redraw();
+        App::project().setChanged();
     }
 }
 
@@ -226,6 +234,7 @@ void Editor::updateCenterAlign() {
     for(auto* shape: shapes | filter) {
         shape->txtData.handleAlign = handleAlign;
         shape->redraw();
+        App::project().setChanged();
     }
 }
 
@@ -235,6 +244,7 @@ void Editor::updateSide() {
     for(auto* shape: shapes | filter) {
         shape->txtData.side = static_cast<Side>(cbxSide->currentIndex());
         shape->redraw();
+        App::project().setChanged();
     }
 }
 

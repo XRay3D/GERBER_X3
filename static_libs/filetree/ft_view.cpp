@@ -157,8 +157,9 @@ void View::contextMenuEvent(QContextMenuEvent* event) {
                             [](auto&& index) { return App::project().file(index.data(FileTree::Id).toInt()); })
                         | v::filter(
                             [](auto&& file) { return file != nullptr; });
-                    if(!r::empty(files))
-                        TransformDialog({files.begin(), files.end()}, this).exec();
+                    if(!r::empty(files)
+                        && TransformDialog({files.begin(), files.end()}, this).exec() == QDialog::Accepted)
+                        App::project().setChanged();
                 });
             }
         }

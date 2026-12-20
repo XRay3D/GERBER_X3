@@ -10,6 +10,7 @@
  *******************************************************************************/
 #include "editor.h"
 #include "doublespinbox.h"
+#include "project.h"
 #include "shape.h"
 
 #include <array>
@@ -112,6 +113,7 @@ bool Model::setData(const QModelIndex& index, const QVariant& value, int role) {
 
         emit dataChanged(createIndex(0, 0), createIndex(rowCount() - 1, columnCount() - 1));
 
+        App::project().setChanged();
         return true;
     }
     return {};
@@ -175,7 +177,7 @@ Editor::Editor(Shapes::Plugin* plugin)
         connect(closedAction, &QAction::toggled, this, [this](bool checked) {
             if(resetFl) return;
             for(auto* shape: model->shapes)
-                if(shape->isSelected()) shape->setClosed(checked);
+                if(shape->isSelected()) shape->setClosed(checked), App::project().setChanged();
         });
         auto toolButton = new QToolButton{this};
         toolButton->setIconSize({24, 24});
