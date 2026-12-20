@@ -48,6 +48,9 @@ QString preprocess(QString markdown, bool markers) {
     static const QRegularExpression binding{uR"re(^[ \t]*<!--\s*help-widget:([^>]*?)-->[ \t]*$)re"_s,
         QRegularExpression::MultilineOption};
     markdown.replace(binding, markers ? u"\n"_s + MarkerBegin + MarkerTag + u"\\1\n"_s : QString{});
+    // Прочие комментарии (заметки авторов) -- не текст страницы.
+    static const QRegularExpression comment{uR"re(<!--.*?-->)re"_s, QRegularExpression::DotMatchesEverythingOption};
+    markdown.replace(comment, QString{});
     return markdown;
 }
 

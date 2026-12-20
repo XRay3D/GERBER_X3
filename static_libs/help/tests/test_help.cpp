@@ -58,6 +58,13 @@ private slots:
         QCOMPARE(doc.toPlainText().trimmed(), u"А\nтекст"_s);
     }
 
+    void preprocessDropsComments() {
+        const QString md = u"# А\n<!-- снимок: x.png -->\nтекст <!-- заметка\nавтора --> дальше\n"_s;
+        QTextDocument doc;
+        doc.setMarkdown(Help::preprocess(md));
+        QCOMPARE(doc.toPlainText().trimmed(), u"А\nтекст  дальше"_s);
+    }
+
     void links() {
         QFile file{QFINDTESTDATA("data/a/doc/ru/index.md")};
         QVERIFY(file.open(QIODevice::ReadOnly));
