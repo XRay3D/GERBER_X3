@@ -70,6 +70,8 @@ public:
     void add(Shapes::AbstractShape* shape) override;
     void remove(Shapes::AbstractShape* shape) override;
     void updateData() override { reset(); }
+    // Координат здесь нет, а reset() сдвинул бы точку отмены правок.
+    void geometryChanged() override { }
 
     void reset();
     // Поля -- по выбранному тексту; точка отмены прежняя.

@@ -18,6 +18,7 @@
 #include <QPropertyAnimation>
 #include <QStyleOptionGraphicsItem>
 #include <QTimer>
+#include <map>
 
 namespace Shapes {
 
@@ -45,13 +46,16 @@ struct UndoMove final : QUndoCommand {
 
 private:
     void swapHandles() {
+        std::map<Plugin*, AbstractShape*> touched; // редактор один на тип фигур
         for(auto&& [id, hs, closed]: undo_)
             if(auto* sh = App::project().shape(id)) // фигуру могли уже удалить
                 std::swap(sh->handles, hs),
                     std::swap(sh->closed, closed),
                     sh->curHandle = {},
                     sh->AbstractShape::redraw(), // set pos to zero
+                    touched[sh->plugin] = sh,
                     App::project().setChanged();
+        for(auto [plugin, sh]: touched) sh->notifyEditor();
     }
 
     // id, а не указатель: команда живёт в стеке дольше фигуры.
@@ -356,6 +360,10 @@ void AbstractShape::updateHandleShape() {
     r::for_each(handles, addEllipse);
 }
 
+void AbstractShape::notifyEditor() const {
+    if(auto* editor = plugin->editor(); editor && editor->isVisible()) editor->geometryChanged();
+}
+
 // QGraphicsItem interface /////////////////////////////////////////////////////
 
 void AbstractShape::mouseDoubleClickEvent(QGraphicsSceneMouseEvent* event) {
@@ -400,16 +408,16 @@ void AbstractShape::mouseMoveEvent(QGraphicsSceneMouseEvent* event) {
             AbstractShape::redraw();
         }
     }
-    if(auto editor = App::shapePlugin(type())->editor();
-        editor && editor->isVisible()) {
-        auto tw = editor->findChild<QTableView*>();
-        if(tw) tw->reset();
-    }
+    // Пока фигуру таскают целиком, ручки прежние: сдвиг вносит UndoMove.
+    if(moveFlag < 0) notifyEditor();
 }
 
 void AbstractShape::hoverEnterEvent(QGraphicsSceneHoverEvent* event) {
     QGraphicsItem::hoverEnterEvent(event);
+    if(scale() == handleScale_) return;
+    prepareGeometryChange(); // ручки входят в boundingRect()
     updateHandleShape();
+    update();
 }
 
 QVariant AbstractShape::itemChange(GraphicsItemChange change, const QVariant& value) {
@@ -451,6 +459,7 @@ void AbstractShape::contextMenuEvent(QGraphicsSceneContextMenuEvent* event) {
                     // новый угол: прежний номер -- у новой средней ручки, и
                     // каждая следующая цифра добавляла бы ещё по углу.
                     if(as->curHandle) idx = as->curHandle - as->handles.data();
+                    as->notifyEditor();
                     App::project().setChanged();
                 });
                 return ds;

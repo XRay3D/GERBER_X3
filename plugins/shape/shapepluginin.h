@@ -23,6 +23,9 @@ struct Editor : QWidget {
     virtual void add(class AbstractShape* shape) = 0;
     virtual void remove(class AbstractShape* shape) = 0;
     virtual void updateData() = 0;
+    // Выделенную фигуру изменили мимо редактора: мышью, отменой, координатами
+    // ручки. Выбор фигур прежний -- новы только числа и, может быть, их набор.
+    virtual void geometryChanged() { updateData(); }
 };
 
 class GGCORE_EXPORT Plugin : public QObject, public PluginData {
