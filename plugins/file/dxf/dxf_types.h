@@ -20,6 +20,7 @@
 #include <QVariant>
 
 #include <map>
+#include <memory>
 #include <mutex>
 #include <numbers>
 #include <vector>
@@ -70,7 +71,7 @@ using HeaderData = std::map<QString, std::map<int, QVariant>>;
 using Layers = std::map<QString, Layer*>;
 using Sections = std::map<int, SectionParser*>;
 using Styles = std::map<QString, Style*>;
-using Tables = std::map<int, QVector<AbstractTable*>>;
+using Tables = std::map<int, std::vector<std::unique_ptr<AbstractTable>>>;
 
 struct SettingsData {
     QString defaultFont{u"Arial"_s};

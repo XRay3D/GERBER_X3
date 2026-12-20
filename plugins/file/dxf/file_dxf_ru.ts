@@ -201,29 +201,71 @@ type</source>
 <context>
     <name>SettingsDialog</name>
     <message>
-        <location filename="dxf_settingstab.cpp" line="75"/>
+        <location filename="dxf_settingstab.cpp" line="70"/>
+        <source>3D projections</source>
+        <translation>Проекции 3D</translation>
+    </message>
+    <message>
+        <location filename="dxf_settingstab.cpp" line="72"/>
+        <source>For files with 3D geometry (polyface/polygon mesh, 3DFACE) a layer is created
+per checked side, containing the silhouette of the model seen from that side.</source>
+        <translation>Для файлов с трёхмерной геометрией (сети polyface/polygon, 3DFACE) на каждую
+отмеченную сторону создаётся слой с силуэтом модели, видимым с этой стороны.</translation>
+    </message>
+    <message>
+        <location filename="dxf_settingstab.cpp" line="84"/>
+        <source>Top:</source>
+        <translation>Сверху:</translation>
+    </message>
+    <message>
+        <location filename="dxf_settingstab.cpp" line="85"/>
+        <source>Bottom:</source>
+        <translation>Снизу:</translation>
+    </message>
+    <message>
+        <location filename="dxf_settingstab.cpp" line="86"/>
+        <source>Front:</source>
+        <translation>Спереди:</translation>
+    </message>
+    <message>
+        <location filename="dxf_settingstab.cpp" line="87"/>
+        <source>Back:</source>
+        <translation>Сзади:</translation>
+    </message>
+    <message>
+        <location filename="dxf_settingstab.cpp" line="88"/>
+        <source>Right:</source>
+        <translation>Справа:</translation>
+    </message>
+    <message>
+        <location filename="dxf_settingstab.cpp" line="89"/>
+        <source>Left:</source>
+        <translation>Слева:</translation>
+    </message>
+    <message>
+        <location filename="dxf_settingstab.cpp" line="108"/>
         <source>Font</source>
-        <translation type="unfinished"></translation>
+        <translation>Шрифт</translation>
     </message>
     <message>
-        <location filename="dxf_settingstab.cpp" line="77"/>
+        <location filename="dxf_settingstab.cpp" line="110"/>
         <source>Bold:</source>
-        <translation type="unfinished"></translation>
+        <translation>Жирный:</translation>
     </message>
     <message>
-        <location filename="dxf_settingstab.cpp" line="78"/>
+        <location filename="dxf_settingstab.cpp" line="111"/>
         <source>Default Font:</source>
-        <translation type="unfinished"></translation>
+        <translation>Шрифт по умолчанию:</translation>
     </message>
     <message>
-        <location filename="dxf_settingstab.cpp" line="79"/>
+        <location filename="dxf_settingstab.cpp" line="112"/>
         <source>Italic:</source>
-        <translation type="unfinished"></translation>
+        <translation>Курсив:</translation>
     </message>
     <message>
-        <location filename="dxf_settingstab.cpp" line="80"/>
+        <location filename="dxf_settingstab.cpp" line="113"/>
         <source>Override declared fonts in DXF:</source>
-        <translation type="unfinished"></translation>
+        <translation>Переопределить объявленные шрифты в DXF:</translation>
     </message>
 </context>
 </TS>
