@@ -64,9 +64,11 @@ AbstractFile* Plugin::parseFile(const QString& fileName, uint32_t type_) {
     // короткое имя не уникально (два detail.dxf из разных папок делили бы одну).
     emit fileProgress(fileName, int(data.count('\n')) + 1, 0);
 
-    auto getCode = [&in, &codes, &line, this] {
+    QString ahead; // прочитанная наперёд строка кода
+    bool hasAhead{};
+    auto getCode = [&, this] {
         // Code
-        QString strCode(in.readLine());
+        QString strCode(std::exchange(hasAhead, false) ? std::move(ahead) : in.readLine());
         // Пустой хвост: файл кончился без EOF, ставим его сами.
         if(in.atEnd() && strCode.trimmed().isEmpty()) {
             codes.emplace_back(0, u"EOF"_s, line);
@@ -81,9 +83,15 @@ AbstractFile* Plugin::parseFile(const QString& fileName, uint32_t type_) {
         QString strValue(in.readLine());
         file_->lines().push_back(strValue);
         int multi{};
-        while(strValue.endsWith(u"\\P"_s)) {
-            file_->lines().emplace_back(in.readLine());
-            strValue.append(u'\n' + file_->lines().back());
+        // Значение -- одна строка. Но встречаются файлы, где MTEXT после \P
+        // перенесён на следующую; её выдаёт то, что это не групповой код.
+        while(strValue.endsWith(u"\\P"_s) && !in.atEnd()) {
+            ahead = in.readLine();
+            bool isCode;
+            ahead.toInt(&isCode);
+            if(hasAhead = isCode; hasAhead) break;
+            file_->lines().push_back(ahead);
+            strValue.append(u'\n' + ahead);
             ++multi;
         }
         codes.emplace_back(code, strValue, line);
