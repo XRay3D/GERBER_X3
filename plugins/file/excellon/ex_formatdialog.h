@@ -22,7 +22,7 @@ class File;
 class FormatDialog : public QDialog {
     Q_OBJECT
     static inline bool showed_;
-    bool accepted;
+    bool accepted{};
 
 public:
     explicit FormatDialog(Excellon::File* file);

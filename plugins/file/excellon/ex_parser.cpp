@@ -33,7 +33,7 @@ AbstractFile* Parser::parseFile(const QString& fileName) {
         return nullptr;
 
     file = new File;
-    toolIt = file->tools_.end();
+    holesizeOrder_ = false;
     file->setFileName(fileName);
     state_.reset(&file->format_);
 
@@ -116,10 +116,8 @@ bool Parser::parseComment(QString line) {
                 matchTool) { // tool
                 qDebug() << __FUNCTION__ << tool << diam;
                 const int tCode = static_cast<int>(CtreCapTo(tool).toDouble());
-                if(toolIt == file->tools_.end()) {
-                    toolIt = file->tools_.begin();
-                    state_.toolId = tCode; // state_.tCode = file->tools_.firstKey();
-                }
+                if(!std::exchange(holesizeOrder_, true))
+                    state_.toolId = tCode;
                 file->tools_[tCode] = CtreCapTo(diam).toDouble() * (file->format_.unitMode == Inches ? (0.0254 * 1 / 25.4) : 1.0);
                 // file->tools_[tCode] *= 0.0254 * (1.0 / 25.4);
             }
@@ -188,12 +186,11 @@ bool Parser::parseMCode(const QString& line) {
         if(auto [whole, c1] = ctre::match<regex>(std::u16string_view{line}); whole) {
             switch(CtreCapTo(c1).toInt()) {
             case M00: {
-                // auto tools = file->tools_;
-                // QList<int> keys;
-                // std::transform(begin(tools), end(tools), std::back_inserter(keys), [](auto& pair) { return pair.first; });
-                // if (keys.indexOf(state_.toolId) < (keys.size() - 1))
-                // state_.toolId = keys[keys.indexOf(state_.toolId) + 1];
-                state_.toolId = (++toolIt)->first;
+                // При командах T это лишь остановка станка, а после последнего
+                // инструмента из списка переходить не к чему.
+                if(!holesizeOrder_) break;
+                if(auto next = file->tools_.upper_bound(state_.toolId); next != file->tools_.end())
+                    state_.toolId = next->first;
             } break;
             case M15:
                 state_.mCode = M15;
@@ -245,6 +242,7 @@ bool Parser::parseTCode(const QString& line) {
         static constexpr ctll::fixed_string regex2{R"(^.+C(\d*\.?\d+).*$)"};
         if(auto [whole, tool, cfs1, diam1, cfs2, diam2, cfs3, diam3] = ctre::match<regex>(std::u16string_view{line}); whole) {
             state_.toolId = CtreCapTo(tool).toInt();
+            holesizeOrder_ = false; // инструмент выбирают команды T, а не M00
             if(auto [whole, diam] = *ctre::search_all<regex2>(std::u16string_view{line}).begin(); whole) {
                 file->tools_[state_.toolId] = CtreCapTo(diam).toDouble();
                 return true;

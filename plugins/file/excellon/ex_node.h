@@ -12,15 +12,21 @@
 
 #include "ft_node.h"
 
+#include <QPointer>
+
 class ExcellonDialog;
 
 namespace Excellon {
 
 class File;
+class FormatDialog;
 
 class Node : public FileTree::Node {
     friend class File;
     File* file;
+    QPointer<FormatDialog> formatDialog_;
+    // Диалог держит файл по указателю, поэтому закрывается раньше него.
+    void closeFormatDialog();
 
 public:
     explicit Node(File* file);
