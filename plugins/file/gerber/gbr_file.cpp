@@ -95,7 +95,8 @@ std::vector<GraphicObject> File::getDataForGC(std::span<Criteria> criterias, GCT
                         drillDiameter = ap.drillDiameter();
                     else
                         drillDiameter = ap.minSize();
-                    drillDiameter *= std::min(transform_.scale.x(), transform_.scale.y());
+                    // Отрицательный масштаб -- зеркало, размера он не меняет.
+                    drillDiameter *= std::min(std::abs(transform_.scale.x()), std::abs(transform_.scale.y()));
                     name += QObject::tr(", drill Ø%1mm").arg(drillDiameter);
                     g.raw = drillDiameter;
                 } break;
