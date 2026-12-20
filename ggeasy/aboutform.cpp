@@ -10,6 +10,7 @@
  ********************************************************************************/
 #include "aboutform.h"
 #include "ui_aboutform.h"
+#include "updatecheck.h"
 #include <QDesktopServices>
 using namespace Qt::Literals;
 
@@ -31,6 +32,23 @@ AboutForm::AboutForm(QWidget* parent)
     ui->lblAbout->setText(ui->lblAbout->text().arg(/*qApp->applicationVersion()*/ str));
     connect(ui->cmdOk_2, &QPushButton::clicked, this, &AboutForm::accept);
     connect(ui->lblAbout, &QLabel::linkActivated, [](const QString& link) { QDesktopServices::openUrl(QUrl{link}); });
+
+    ui->chbxCheckUpdates->setChecked(UpdateCheck::enabled());
+    connect(ui->chbxCheckUpdates, &QCheckBox::toggled, this, &UpdateCheck::setEnabled);
+
+    // Здесь спрашиваем всегда: человек открыл окно сам и ждёт ответа.
+    auto* check = new UpdateCheck{this};
+    connect(check, &UpdateCheck::finished, this, [this](const UpdateCheck::Result& res) {
+        if(!res.ok)
+            ui->lblUpdates->setText(tr("Updates: could not check (%1). <a href=\"%2\">Releases</a>")
+                    .arg(res.error.toHtmlEscaped(), releasesUrl()));
+        else if(res.newer)
+            ui->lblUpdates->setText(tr("Updates: <b>%1</b> is out. <a href=\"%2\">Download</a>")
+                    .arg(res.tag.toHtmlEscaped(), res.url));
+        else
+            ui->lblUpdates->setText(tr("Updates: this is the latest version (%1).").arg(res.tag.toHtmlEscaped()));
+    });
+    check->start();
 }
 
 AboutForm::~AboutForm() { delete ui; }
