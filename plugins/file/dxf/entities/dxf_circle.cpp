@@ -29,7 +29,7 @@ void Circle::parse(CodeData& code) {
         case Radius             : radius = code; break;
         case ExtrusionDirectionX: break;
         case ExtrusionDirectionY: break;
-        case ExtrusionDirectionZ: break;
+        case ExtrusionDirectionZ: extrusionZ = code; break;
         default                 : Entity::parse(code);
         }
         code = sp->nextCode();

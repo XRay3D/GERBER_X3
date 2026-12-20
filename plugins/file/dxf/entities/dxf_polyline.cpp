@@ -27,6 +27,7 @@ void PolyLine::parse(CodeData& code) {
             case PolylineFlag: polylineFlags = code; break;
             case VertexCountM: vertexCountM = code; break;
             case VertexCountN: vertexCountN = code; break;
+            case ExtrusionDirectionZ: extrusionZ = code; break;
             default          : Entity::parse(code);
             }
         } else {

@@ -43,6 +43,7 @@ struct Ellipse final : Entity {
 
     double startParameter{};
     double endParameter{};
+    bool fromBelow{}; // выдавливание (0, 0, -1)
     double ratioOfMinorAxisToMajorAxis{};
     QPointF CenterPoint;
     QPointF EndpointOfMajorAxis;

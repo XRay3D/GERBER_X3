@@ -117,7 +117,7 @@ void LwPolyline::parse(CodeData& code) {
             break;
         case ExtrusionDirectionX: break;
         case ExtrusionDirectionY: break;
-        case ExtrusionDirectionZ: break;
+        case ExtrusionDirectionZ: extrusionZ = code; break;
         default                 : Entity::parse(code);
         }
         code = sp->nextCode();
@@ -130,7 +130,7 @@ DxfGo LwPolyline::toGo() const {
     if(startWidth || endWidth)
         qWarning("TODO startWidth | endWidth");
 
-    if(polylineFlag == Closed
+    if((polylineFlag & Closed)
         && poly.size() == 2
         && qFuzzyCompare(poly.front().bulge, 1.)
         && qFuzzyCompare(poly.back().bulge, 1.)) {
@@ -156,7 +156,7 @@ DxfGo LwPolyline::toGo() const {
         poly | v::transform([](const Segment& v) { return Geo::Vertex{v, v.bulge}; }),
     };
 
-    if(polylineFlag == Closed) curve.close();
+    if(polylineFlag & Closed) curve.close();
 
     // Замкнутая полилиния -- это ТЕЛО, которое она ограничивает, а не штрих
     // вдоль неё: у чертежа ширина линии (код 43) чаще всего нулевая, и

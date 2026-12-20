@@ -14,20 +14,39 @@
 
 namespace Dxf {
 
+/////////////////////////////////////////////////////
+/// \brief Placement -- место вставки блока в чертеже.
+/// Вложенные вставки складываются: transform ведёт из координат блока сразу в
+/// координаты чертежа, outer -- вставка снаружи.
+///
+struct Placement {
+    QTransform transform;
+    QPointF pos;                // точка вставки в чертеже
+    QString layerName = u"0"_s; // "0" -- элементы остаются в своих слоях
+    QString blockName;
+    const Placement* outer = nullptr;
+    double scaleX = 1.0;
+    double scaleY = 1.0;
+    double rotationAngle{};
+
+    // Блок вставлен в самого себя (хотя бы через другие) -- рисовать нельзя.
+    bool contains(const QString& name) const {
+        return blockName == name || (outer && outer->contains(name));
+    }
+};
+
 struct InsertEntity final : Entity {
     InsertEntity(Blocks& blocks, SectionParser* sp);
 
     // Entity interface
 public:
-    void draw(const InsertEntity* const i = nullptr) const override;
+    void draw(const Placement* outer = nullptr) const override;
     void parse(CodeData& code) override;
     Type type() const override { return Type::INSERT; }
     DxfGo toGo() const override {
         qWarning("%s NOT IMPLEMENTED!", __PRETTY_FUNCTION__);
         return {};
     }
-
-    void transform(DxfGo& item, QPointF tr) const;
 
     enum DataEnum {
         SubclassMrker = 100,       // Subclass marker (AcDbBlockReference)
@@ -54,7 +73,6 @@ public:
     Blocks& blocks;
     QString blockName; // Block name
     QPointF insPos;    // Точка вставки (в ОСК). Файл DXF: значение X; приложение: 3D-точка
-    mutable QPointF basePoint;
     double scaleX = 1; // Масштабный коэффициент по оси X(необязательно; значение по умолчанию = 1)
     double scaleY = 1; // Масштабный коэффициент по оси Y (необязательно; значение по умолчанию = 1)
     double rotationAngle{};

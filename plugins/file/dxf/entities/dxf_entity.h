@@ -23,6 +23,7 @@
 namespace Dxf {
 
 struct InsertEntity;
+struct Placement;
 
 class File;
 
@@ -86,8 +87,9 @@ public:
     SectionParser* sp = nullptr;
     Entity(SectionParser* sp);
     virtual ~Entity();
-    virtual void draw(const InsertEntity* const i = nullptr) const;
-    void drawUnchecked(const InsertEntity* const i) const;
+    // at -- куда попадает содержимое блока; nullptr -- элемент лежит в чертеже сам.
+    virtual void draw(const Placement* at = nullptr) const;
+    void drawUnchecked(const Placement* at) const;
 
     virtual void parse(CodeData& code);
     virtual Type type() const = 0;
@@ -96,7 +98,7 @@ public:
     static QString typeName(int key);
     QString name() const;
     QColor color() const;
-    void attachToLayer(DxfGo&& go) const;
+    void attachToLayer(DxfGo&& go, const QString& name) const;
 
     QString layerName;
     QString handle;
@@ -104,6 +106,10 @@ public:
     double lineWeight{};
     int16_t colorNumber{};
     int32_t id{};
+    // Z направления выдавливания. Отрицательный -- элемент начерчен "снизу",
+    // и X его координат (ОСК) смотрит в обратную сторону. Заполняют только те
+    // элементы, чьи координаты заданы в ОСК.
+    double extrusionZ{1.0};
 
 #ifdef QT_DEBUG
     static constexpr double u = 10.;
