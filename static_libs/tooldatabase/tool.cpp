@@ -43,7 +43,7 @@ QString Tool::nameEnc() const {
 }
 
 double Tool::getDiameter(double depth) const {
-    if(type() == Engraver && depth > 0.0 && angle() > 0.0 && angle() <= 90.0) {
+    if(type() == Engraver && depth > 0.0 && angle() > 0.0 && angle() < 180.0) {
         double a = qDegreesToRadians(90 - angle() / 2);
         double d = depth * cos(a) / sin(a);
         return d * 2 + diameter();
@@ -53,7 +53,9 @@ double Tool::getDiameter(double depth) const {
 
 double Tool::getDepth() const {
     switch(data.type) {
-    case Tool::Drill   : return data.diameter * 0.5 * tan(qDegreesToRadians((180.0 - data.angle) * 0.5));
+    case Tool::Drill: // без угла (0) или с плоским торцом (180) конуса нет
+        if(data.angle <= 0.0 || data.angle >= 180.0) return 0.0;
+        return data.diameter * 0.5 * tan(qDegreesToRadians((180.0 - data.angle) * 0.5));
     case Tool::EndMill :
     case Tool::Engraver:
     default            : return 0.0;
