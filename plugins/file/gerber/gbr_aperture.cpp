@@ -238,6 +238,22 @@ void ApMacro::draw() {
         CenterLine = 21,
     };
 
+    // Сколько чисел обязано быть у примитива; угол поворота всюду последний и
+    // необязательный. Примитивы вне списка не поддерживаются.
+    auto isValid = [](const std::vector<double>& mod) {
+        if(!r::all_of(mod, [](double val) { return std::isfinite(val); })) return false;
+        switch(static_cast<int>(mod[0])) {
+        case Circle               : return mod.size() >= 5;
+        case OutlineCustomPolygon : return mod.size() >= 3 && mod[2] >= 3 && mod[2] * 2 + 3 <= mod.size();
+        case OutlineRegularPolygon: return mod.size() >= 6 && mod[2] >= 3 && mod[2] <= 12;
+        case Moire                : return mod.size() >= 9;
+        case Thermal              : return mod.size() >= 6 && mod[4] >= 0.0 && mod[3] > mod[4] && mod[5] < mod[3] / std::numbers::sqrt2;
+        case VectorLine           : return mod.size() >= 7;
+        case CenterLine           : return mod.size() >= 6;
+        default                   : return false;
+        }
+    };
+
     VarMap macroCoefficients{coefficients_};
     using pair = std::pair<bool, Geo::Polyline>;
     std::vector<pair> items;
@@ -249,7 +265,7 @@ void ApMacro::draw() {
         for(auto&& [name, value]: macroCoefficients)
             js.globalObject().setProperty(name, value);
         for(QString& var: modifiers_) {
-            if(var.at(0) == u'0') // Skip Comment
+            if(var.isEmpty() || var.at(0) == u'0') // Skip Comment
                 continue;
 
             std::vector<double> mod;
@@ -274,15 +290,20 @@ void ApMacro::draw() {
                 }
             }
 
-            if(mod.size() < 2)
+            if(mod.empty() || static_cast<int>(mod[0]) == Comment)
                 continue;
+
+            // Негодный примитив пропускается, остальные рисуются: один битый
+            // макрос не должен уносить с собой всю апертуру.
+            if(!isValid(mod)) {
+                qWarning().noquote() << u"Macro %1: bad primitive skipped: %2"_s.arg(macro_, var);
+                continue;
+            }
 
             const bool exposure = !qFuzzyIsNull(mod[1]);
             Geo::Polyline path;
 
             switch(static_cast<int>(mod[0])) {
-            case Comment:
-                continue;
             case Circle               : path = drawCircle(mod); break;
             case OutlineCustomPolygon : path = drawOutlineCustomPolygon(mod); break;
             case OutlineRegularPolygon: path = drawOutlineRegularPolygon(mod); break;
@@ -458,8 +479,6 @@ Geo::Polyline ApMacro::drawOutlineRegularPolygon(const std::vector<double>& mod)
     };
 
     const int num = static_cast<int>(mod[NumberOfVertices]);
-    if(3 > num || num > 12)
-        throw GbrObj::tr("Bad outline (regular polygon) macro!");
 
     // Именно double: радиус здесь в миллиметрах, и целочисленный тип,
     // оставшийся от uScale, обращал любой реальный многоугольник в точку.
@@ -494,9 +513,6 @@ void ApMacro::drawThermal(const std::vector<double>& mod) {
         GapThickness,
         RotationAngle
     };
-
-    if(mod[OuterDiameter] <= mod[InnerDiameter] || mod[InnerDiameter] < 0.0 || mod[GapThickness] >= (mod[OuterDiameter] / qPow(2.0, 0.5)))
-        throw GbrObj::tr("Bad thermal macro!");
 
     // Именно double: диаметры здесь в миллиметрах, и целочисленный тип,
     // оставшийся от uScale, обращал термал в 1 мм на любом реальном размере.

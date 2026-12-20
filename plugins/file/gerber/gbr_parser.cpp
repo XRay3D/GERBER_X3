@@ -185,44 +185,52 @@ void Parser::parseLines(const QString& gerberLines, const QString& fileName) {
                 // прогресса: чаще незачем, а проверка не бесплатна.
                 Geo::checkCancelled();
             }
-            auto dummy = [](const QString& gLine) -> bool {
-                static constexpr ctll::fixed_string ptrnDummy{R"(^%(.{2})(.+)\*%$)"};
-                if(auto [whole, id, par] = ctre::match<ptrnDummy>(std::u16string_view{gLine}); whole) ///*regexp.match(gLine)); match.hasMatch()*/) {
-                    return true;
+            auto parseLine = [&gerberLine, this] {
+                auto dummy = [](const QString& gLine) -> bool {
+                    static constexpr ctll::fixed_string ptrnDummy{R"(^%(.{2})(.+)\*%$)"};
+                    if(auto [whole, id, par] = ctre::match<ptrnDummy>(std::u16string_view{gLine}); whole) ///*regexp.match(gLine)); match.hasMatch()*/) {
+                        return true;
+                    return false;
+                };
+
+                switch(gerberLine.front().unicode()) {
+                case u'%':
+                    if(parseAttributes(gerberLine)) return true;
+                    if(parseAperture(gerberLine)) return true;
+                    if(parseApertureBlock(gerberLine)) return true;
+                    if(parseApertureMacros(gerberLine)) return true;
+                    if(parseFormat(gerberLine)) return true;
+                    if(parseStepRepeat(gerberLine)) return true;
+                    if(parseTransformations(gerberLine)) return true;
+                    if(parseUnitMode(gerberLine)) return true;
+                    if(parseImagePolarity(gerberLine)) return true;
+                    if(parseLoadName(gerberLine)) return true;
+                    if(dummy(gerberLine)) return true;
+                    [[fallthrough]];
+                case u'D': [[fallthrough]];
+                case u'G':
+                    if(parseDCode(gerberLine)) return true;
+                    if(parseGCode(gerberLine)) return true;
+                    [[fallthrough]];
+                case u'M':
+                    if(parseEndOfFile(gerberLine)) return true;
+                    [[fallthrough]];
+                case u'X': [[fallthrough]];
+                case u'Y':
+                default:
+                    if(parseLineInterpolation(gerberLine)) return true;
+                    if(parseCircularInterpolation(gerberLine)) return true;
+                }
                 return false;
             };
 
-            switch(gerberLine.front().unicode()) {
-            case u'%':
-                if(parseAttributes(gerberLine)) continue;
-                if(parseAperture(gerberLine)) continue;
-                if(parseApertureBlock(gerberLine)) continue;
-                if(parseApertureMacros(gerberLine)) continue;
-                if(parseFormat(gerberLine)) continue;
-                if(parseStepRepeat(gerberLine)) continue;
-                if(parseTransformations(gerberLine)) continue;
-                if(parseUnitMode(gerberLine)) continue;
-                if(parseImagePolarity(gerberLine)) continue;
-                if(parseLoadName(gerberLine)) continue;
-                if(dummy(gerberLine)) continue;
-                [[fallthrough]];
-            case u'D': [[fallthrough]];
-            case u'G':
-                if(parseDCode(gerberLine)) continue;
-                if(parseGCode(gerberLine)) continue;
-                [[fallthrough]];
-            case u'M':
-                if(parseEndOfFile(gerberLine)) continue;
-                [[fallthrough]];
-            case u'X': [[fallthrough]];
-            case u'Y':
-            default:
-                if(parseLineInterpolation(gerberLine)) continue;
-                if(parseCircularInterpolation(gerberLine)) continue;
-            }
+            // Сбой в одной строке -- не повод терять весь слой: строка
+            // пропускается с записью в журнал, разбор идёт дальше.
+            bool parsed{};
+            if(!guarded([&] { parsed = parseLine(); }) || parsed) continue;
 
             // Line didn`t match any pattern. Warn user.
-            qWarning() << u"Line ignored (%1): '"_s + gerberLine + u"'"_s.arg(lineNum_);
+            qWarning() << u"Line ignored (%1): '%2'"_s.arg(lineNum_).arg(gerberLine);
         } // End of file parsing
 
         qDebug()
@@ -352,6 +360,7 @@ std::vector<QString> Parser::cleanAndFormatFile(QString data) {
             gerberLines.emplace_back(val);
         }
     };
+    bool lonePercent{};
     for(QString& line: data
             .replace(u'\r', u'\n')
             .replace(u"\n\n"_s, u"\n"_s)
@@ -363,6 +372,19 @@ std::vector<QString> Parser::cleanAndFormatFile(QString data) {
             continue;
         if(line == u'*')
             continue;
+
+        // Одинокий '%' закрывает блок, начатый строками выше. Вне блока он
+        // открывает новый, только если дальше идёт команда из двух букв
+        // (FS, MO, AD...): иначе блок забрал бы себе все данные до
+        // следующего '%'.
+        if(line == u'%') {
+            lonePercent = state == Data;
+            lastLineClose(state, lastLine);
+            state = Data;
+            continue;
+        }
+        if(std::exchange(lonePercent, false) && line.size() > 1 && line[0].isLetter() && line[1].isLetter())
+            line.prepend(u'%');
 
         if(line.startsWith(u'%') && line.endsWith(u'%') && line.size() > 1) {
             lastLineClose(state, lastLine);
@@ -468,7 +490,46 @@ bool Parser::parseNumber(QString Str, /*PType*/ double& val, FormatDir dir) {
     return flag;
 }
 
+void Parser::skipped(const QString& reason) {
+    if(skipped_.contains(reason)) return;
+    skipped_.insert(reason);
+    qWarning().noquote() << u"%1, line %2 skipped: %3"_s.arg(file->shortName()).arg(lineNum_).arg(reason);
+}
+
+bool Parser::guarded(auto&& f) {
+    try {
+        f();
+        return true;
+    } catch(const Geo::Cancelled&) {
+        throw; // отмена пользователем -- не сбой, ловим ДО std::exception
+    } catch(const QString& e) {
+        skipped(e);
+    } catch(const std::exception& e) {
+        skipped(QString::fromUtf8(e.what()));
+    }
+    return false;
+}
+
 void Parser::addPath() {
+    if(!guarded([this] { storePath(); })) resetStep();
+}
+
+void Parser::addFlash() {
+    if(!guarded([this] { storeFlash(); })) resetStep();
+}
+
+AbstractAperture* Parser::aperture() {
+    auto& apertures = file->apertures_;
+    if(auto it = apertures.find(state_.aperture()); it != apertures.end() && it->second)
+        return it->second.get();
+
+    QString str;
+    for(const auto& [ap, apPtr]: apertures)
+        str += QString::number(ap) + u", "_s;
+    throw GbrObj::tr("Aperture %1 not found! Available %2").arg(state_.aperture()).arg(str);
+}
+
+void Parser::storePath() {
     if(path_.size() < 2) {
         resetStep();
         return;
@@ -560,16 +621,9 @@ void Parser::addPath() {
     resetStep();
 } // namespace Gerber
 
-void Parser::addFlash() {
+void Parser::storeFlash() {
     state_.setType(Aperture);
-    if(!file->apertures_.contains(state_.aperture()) && file->apertures_[state_.aperture()].get() == nullptr) {
-        QString str;
-        for(const auto& [ap, apPtr]: file->apertures_)
-            str += QString::number(ap) + u", "_s;
-        throw GbrObj::tr("Aperture %1 not found! Available %2").arg(state_.aperture()).arg(str);
-    }
-
-    AbstractAperture* ap = file->apertures_[state_.aperture()].get();
+    AbstractAperture* ap = aperture();
     ap->setUsed();
     Geo::Polygons paths(ap->draw(state_, abSrIdStack_.top().workingType != WorkingType::ApertureBlock));
     ////////////////////////////////// Draw Drill //////////////////////////////////
@@ -641,6 +695,7 @@ void Parser::reset() {
     aperFunctionMap.clear();
     netIds_.clear();
     nets_.clear();
+    skipped_.clear();
     attAper = {};
     components.clear();
     abSrIdStack_.clear();
@@ -695,17 +750,9 @@ QPointF Parser::parsePosition(const QString& xyStr) {
 }
 
 Geo::Polygons Parser::createLine() {
-    if(file->apertures_.contains(state_.aperture()) && file->apertures_[state_.aperture()].get())
-        file->apertures_[state_.aperture()].get()->setUsed();
     Geo::Polygons solution;
-    if(!file->apertures_.contains(state_.aperture())) {
-        QString str;
-        for(const auto& [ap, apPtr]: file->apertures_)
-            str += QString::number(ap) + u", "_s;
-        throw GbrObj::tr("Aperture %1 not found! Available %2").arg(state_.aperture()).arg(str);
-    }
-
-    AbstractAperture* ap = file->apertures_[state_.aperture()].get();
+    AbstractAperture* ap = aperture();
+    ap->setUsed();
     if(ap->type() == Rectangle) {
         auto rect = static_cast<ApRectangle*>(ap);
         const double sc = state_.scaling();
@@ -759,6 +806,12 @@ bool Parser::parseAperture(const QString& gLine) {
         int aperture{CtreCapTo(apId)};
         auto paramList{CtreCapTo(paramList_).toString().split(u'X')};
         double hole{}, rotation{};
+        // Размер овала и число вершин многоугольника обязательны: без них
+        // апертуры нет, и всё нарисованное ею пропустит aperture().
+        auto require = [&](int count) {
+            if(paramList.size() < count)
+                throw u"Aperture %1: %2 parameters expected"_s.arg(aperture).arg(count);
+        };
         auto& apertures = file->apertures_;
         if(apType.size() == 1) {
             switch(*apType.data()) {
@@ -775,11 +828,13 @@ bool Parser::parseAperture(const QString& gLine) {
                 apertures.try_emplace(aperture, std::make_shared<ApRectangle>(toDouble(paramList[0]), toDouble(paramList[1]), hole, file));
                 break;
             case u'O': // Obround
+                require(2);
                 if(paramList.size() > 2)
                     hole = toDouble(paramList[2]);
                 apertures.try_emplace(aperture, std::make_shared<ApObround>(toDouble(paramList[0]), toDouble(paramList[1]), hole, file));
                 break;
             case u'P': // Polygon
+                require(2);
                 if(paramList.length() > 2)
                     rotation = toDouble(paramList[2], false, false);
                 if(paramList.length() > 3)
@@ -806,10 +861,15 @@ bool Parser::parseApertureBlock(const QString& gLine) {
         = ctre::match<ptrnApertureBlock>(std::u16string_view{gLine});
         whole) {
         abSrIdStack_.push({WorkingType::ApertureBlock, int(CtreCapTo(id))});
-        file->apertures_.try_emplace(abSrIdStack_.top().apertureBlockId, std::make_shared<ApBlock>(file));
+        // Номер, уже занятый обычной апертурой, переходит к блоку: apBlock()
+        // приводит тип без проверки.
+        if(auto& ap = file->apertures_[abSrIdStack_.top().apertureBlockId]; !ap || ap->type() != Block)
+            ap = std::make_shared<ApBlock>(file);
         return true;
     }
     if(gLine == u"%AB*%"_s) {
+        if(abSrIdStack_.top().workingType != WorkingType::ApertureBlock)
+            throw u"%AB*% without an open block"_s;
         addPath();
         abSrIdStack_.pop();
         return true;
