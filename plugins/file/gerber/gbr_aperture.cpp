@@ -356,8 +356,11 @@ void ApMacro::draw() {
         auto rect = paths_.boundingRect();
         const double x = rect.width();
         const double y = rect.height();
-        size_ = std::sqrt(x * x + y * y);
-        minSize_ = std::min(x, y);
+        // Тело макроса -- в единицах файла (см. AbstractAperture::draw), а
+        // размеры наружу отдаются в миллиметрах, как у прочих апертур.
+        const double k = file_->format().unitMode == Inches ? 25.4 : 1.0;
+        size_ = std::sqrt(x * x + y * y) * k;
+        minSize_ = std::min(x, y) * k;
     }
 }
 
