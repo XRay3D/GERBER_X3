@@ -48,7 +48,14 @@ void SectionTABLES::parse() {
                 case AbstractTable::VPORT       : /* tables[type].append(new VPort{this});*/ break;
                 }
                 if(tables.contains(type)) {
-                    tables[type].last()->parse(code);
+                    try {
+                        tables[type].last()->parse(code);
+                    } catch(const QString& error) {
+                        // Запись остаётся с тем, что прочитать успели: на слой и
+                        // стиль ссылаются объекты чертежа.
+                        qWarning().noquote() << u"DXF: table record damaged: %1"_s.arg(error);
+                        while(code.code() != 0) code = nextCode();
+                    }
                     if(type == AbstractTable::LAYER) {
                         // Слоями, откуда бы они ни взялись, владеет файл.
                         auto layer = static_cast<Layer*>(tables[type].takeLast());
