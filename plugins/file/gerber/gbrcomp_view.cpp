@@ -27,7 +27,7 @@ sView::sView(QWidget* parent)
 
 sView::~sView() {
     if(item)
-        item->setSelected(false);
+        item->setHighlighted(false);
 }
 
 void sView::setFile(int fileId) {
@@ -43,7 +43,7 @@ void sView::setFile(int fileId) {
                 color = node->item->brush().color();
                 node->item->setBrush(Qt::white);
                 item = node->component.componentitem();
-                item->setSelected(true);
+                item->setHighlighted(true);
                 App::grView().fitInView(node->item->boundingRect());
             }
         }
@@ -52,7 +52,7 @@ void sView::setFile(int fileId) {
             auto node = reinterpret_cast<sNode*>(deselected.indexes().front().internalPointer());
             if(node->item) {
                 node->item->setBrush(color);
-                node->component.componentitem()->setSelected(false);
+                node->component.componentitem()->setHighlighted(false);
             }
         }
     });

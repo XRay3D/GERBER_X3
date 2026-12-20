@@ -215,8 +215,11 @@ void GraphicsView::zoomFit() {
 
 void GraphicsView::zoomToSelected() {
     QRectF rect;
-    for(const QGraphicsItem* item: scene()->selectedItems())
-        if(!isGuide(item)) rect |= item->sceneBoundingRect();
+    for(const QGraphicsItem* item: scene()->selectedItems()) {
+        if(isGuide(item)) continue;
+        auto* gi = dynamic_cast<const Gi::Item*>(item);
+        rect |= gi ? gi->contentRect() : item->sceneBoundingRect();
+    }
     if(rect.isEmpty()) return;
     fitInView(rect);
 }

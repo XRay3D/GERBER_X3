@@ -33,7 +33,7 @@ sNode::sNode(const Component& component)
     // Без опорной точки компонента на плате нет -- только строка в списке.
     : item(component.componentitem()
               ? Dialog::scene()->addRect(
-                    component.componentitem()->boundingRect(),
+                    component.componentitem()->shape().boundingRect(), // корпус, без подписей
                     Qt::NoPen,
                     component.componentitem()->file()->color())
               : nullptr)

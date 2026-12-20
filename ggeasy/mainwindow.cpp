@@ -426,8 +426,10 @@ void MainWindow::initWidgets() {
 static QRectF pageRect(const QList<QGraphicsItem*>& items) {
     QRectF rect;
     for(const QGraphicsItem* item: items)
-        if(item->isVisible() && item->type() != Gi::Type::Guide && !item->boundingRect().isNull())
-            rect |= item->sceneBoundingRect();
+        if(item->isVisible() && item->type() != Gi::Type::Guide && !item->boundingRect().isNull()) {
+            auto* gi = dynamic_cast<const Gi::Item*>(item);
+            rect |= gi ? gi->contentRect() : item->sceneBoundingRect();
+        }
     return rect;
 }
 
