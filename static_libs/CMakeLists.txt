@@ -24,3 +24,5 @@ add_subdirectory(gi)
 add_subdirectory(graphicsview)
 add_subdirectory(common)
 add_subdirectory(tooldatabase)
+# Окно справки (только Qt) и help_add_module() для справки модулей.
+add_subdirectory(help)

@@ -30,7 +30,8 @@ set(GGCORE_LIBS
     filetree
     file_plugins
     gcode
-    shape)
+    shape
+    apphelp)
 
 add_library(${PROJECT_NAME} SHARED ggcore_dummy.cpp)
 
