@@ -696,7 +696,12 @@ void Parser::storeFlash() {
     }
     if(aperFunctionMap.contains(state_.aperture()) && !refDes.isEmpty()) {
         switch(aperFunctionMap[state_.aperture()].function_->function) {
-        case Attr::Aperture::ComponentPin : components[refDes].pins().back().pos = state_.curPos(); break;
+        case Attr::Aperture::ComponentPin: {
+            // %TO.P необязателен: вывод без него -- безымянный, по одному на вспышку.
+            auto& pins = components[refDes].pins();
+            if(pins.empty() || (pins.back().number.isEmpty() && !pins.back().pos.isNull())) pins.emplace_back();
+            pins.back().pos = state_.curPos();
+        } break;
         case Attr::Aperture::ComponentMain: components[refDes].setReferencePoint(state_.curPos()); break;
         default                           : break;
         }
