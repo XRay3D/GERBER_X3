@@ -478,9 +478,11 @@ bool Parser::parseNumber(QString Str, /*PType*/ double& val, FormatDir dir) {
             sign = -1;
         }
 
-        if(Str.count(u'.'))
-            Str.setNum(Str.split(u'.').first().toInt()
-                + u"0.%1"_s.arg(Str.split(u'.').last()).toDouble());
+        // Число с точкой -- уже значение: формат файла к нему не относится.
+        if(Str.contains(u'.')) {
+            val = toDouble(Str, true) * sign;
+            return true;
+        }
 
         while(Str.length() < maxLen) {
             switch(file->format().zeroOmisMode) {
@@ -826,7 +828,8 @@ bool Parser::parseAperture(const QString& gLine) {
                 throw u"Aperture %1: %2 parameters expected"_s.arg(aperture).arg(count);
         };
         auto& apertures = file->apertures_;
-        if(apType.size() == 1) {
+        // Имя из одной буквы бывает и у макроса; занятых стандартом -- четыре.
+        if(apType.size() == 1 && u"CROP"_s.contains(*apType.data())) {
             switch(*apType.data()) {
             case u'C': // Circle
                 if(paramList.size() > 1)
@@ -921,6 +924,9 @@ bool Parser::parseTransformations(const QString& gLine) {
             state_.setRotating(CtreCapTo(val));
             return true;
         case trScale:
+            // След до команды нарисован в прежнем масштабе, а масштаб берётся
+            // при его сохранении. Контура области масштаб не касается.
+            if(state_.region() == Off) addPath();
             state_.setScaling(CtreCapTo(val));
             return true;
         }
@@ -1148,10 +1154,10 @@ bool Parser::parseCircularInterpolation(const QString& gLine) {
 
     static constexpr ctll::fixed_string ptrnCircularInterpolation{
         R"(^(?:G0?([23]))?)"
-        R"(X?([\+\-]?\d+)*)"
-        R"(Y?([\+\-]?\d+)*)"
-        R"(I?([\+\-]?\d+)*)"
-        R"(J?([\+\-]?\d+)*)"
+        R"((?:X([\+\-]?\d*\.?\d+))?)"
+        R"((?:Y([\+\-]?\d*\.?\d+))?)"
+        R"((?:I([\+\-]?\d*\.?\d+))?)"
+        R"((?:J([\+\-]?\d*\.?\d+))?)"
         R"([^D]*(?:D0?([12]))?\*$)"};
     auto [whole, cg, cx, cy, ci, cj, cd]
         = ctre::match<ptrnCircularInterpolation>(std::u16string_view{gLine});
@@ -1164,10 +1170,12 @@ bool Parser::parseCircularInterpolation(const QString& gLine) {
                          : state_.interpolation();
     if(mode != ClockwiseCircular && mode != CounterClockwiseCircular) return false;
     double x{}, y{}, i{}, j{};
-    cx ? parseNumber(CtreCapTo(cx), x, FormatDir::X)
-       : x = state_.curPos().x();
-    cy ? parseNumber(CtreCapTo(cy), y, FormatDir::Y)
-       : y = state_.curPos().y();
+    // В относительной записи (%FSLI) координаты -- сдвиг от текущей точки.
+    const bool absolute = file->format().coordValueNotation == AbsoluteNotation;
+    if(cx) parseNumber(CtreCapTo(cx), x, FormatDir::X);
+    if(cy) parseNumber(CtreCapTo(cy), y, FormatDir::Y);
+    if(!cx || !absolute) x += state_.curPos().x();
+    if(!cy || !absolute) y += state_.curPos().y();
     parseNumber(CtreCapTo(ci), i, FormatDir::X);
     parseNumber(CtreCapTo(cj), j, FormatDir::Y);
     // Set operation code if provided

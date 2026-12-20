@@ -73,7 +73,7 @@ double AbstractAperture::size() {
 // вычитает его из апертуры сам (см. Parser::addFlash).
 Geo::Polyline AbstractAperture::drawDrill(const State& state) {
     if(qFuzzyIsNull(drillDiam_)) return {};
-    return Geo::circle(drillDiam_, state.curPos());
+    return Geo::circle(drillDiam_ * state.scaling(), state.curPos());
 }
 
 /////////////////////////////////////////////////////
