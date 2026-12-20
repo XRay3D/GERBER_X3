@@ -21,6 +21,7 @@ class DoubleSpinBox : public QDoubleSpinBox {
     mutable std::optional<double> value_; // результат последнего validate()
     std::optional<double> savedStep_;     // шаг формы на время точного режима (Shift/Ctrl)
     void updateToolTip();
+    void restoreStep();
 
 public:
     explicit DoubleSpinBox(QWidget* parent = nullptr);
@@ -42,4 +43,5 @@ public:
 protected:
     void keyPressEvent(QKeyEvent* event) override;
     void keyReleaseEvent(QKeyEvent* event) override;
+    void focusOutEvent(QFocusEvent* event) override;
 };
