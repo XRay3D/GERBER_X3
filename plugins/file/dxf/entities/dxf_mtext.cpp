@@ -10,6 +10,7 @@
  *******************************************************************************/
 #include "dxf_mtext.h"
 #include "dxf_file.h"
+#include "dxf_textutils.h"
 #include "settings.h"
 #include "tables/dxf_style.h"
 
@@ -30,8 +31,8 @@ void MText::parse(CodeData& code) {
         case ReferenceRectangleWidth                               : referenceRectangleWidth = code; break; // 41 Ширина ссылочного прямоугольника
         case AttachmentPoint                                       : attachmentPoint = code; break;         // 71 Точки вставки:
         case DrawingDirection                                      : drawingDirection = code; break;        // 72 Направление чертежа:
-        case TextString                                            : textString = code.string(); break;     // 1 Текстовая строка. Если длина текстовой строки меньше 250 символов, все символы отображаются в группе с кодом 1. Если длина текстовой строки больше 250 символов, строка делится на фрагменты по 250 символов, которые отображаются в одном или нескольких кодах группы 3. Если используются коды группы 3, последняя группа — это группа 1, которая содержит менее 250 символов
-        case AdditionalText                                        : break;                                 // 3 Дополнительный текст (всегда в виде фрагментов по 250 символов) (необязательно)
+        case TextString                                            : textString += code.string(); break;    // 1 Текстовая строка. Если длина текстовой строки меньше 250 символов, все символы отображаются в группе с кодом 1. Если длина текстовой строки больше 250 символов, строка делится на фрагменты по 250 символов, которые отображаются в одном или нескольких кодах группы 3. Если используются коды группы 3, последняя группа — это группа 1, которая содержит менее 250 символов
+        case AdditionalText                                        : textString += code.string(); break;    // 3 Дополнительный текст (всегда в виде фрагментов по 250 символов) (необязательно)
         case TextStyleName                                         : textStyleName = code.string(); break;  // 7 Имя стиля текста (СТАНДАРТ, если не указано) (необязательно)
         case ExtrusionDirectionX                                   : break;                                 // 210 Направление выдавливания (необязательно; значение по умолчанию = 0, 0, 1)
         case ExtrusionDirectionY                                   : break;                                 // 220 // 220, 230 Файл DXF: значения Y и Z для направления выдавливания (необязательно)
@@ -73,9 +74,7 @@ DxfGo MText::toGo() const {
     double scaleX = {};
     double scaleY = {};
 
-    QString text{textString};
-    text.replace(u"\\P"_s, u"\n"_s);
-    QStringList list(text.split(u';').back().split(u'\n'));
+    const QStringList list(plainMText(textString).split(u'\n'));
     QFont font;
     QPointF offset;
     QSizeF size;
@@ -123,7 +122,7 @@ DxfGo MText::toGo() const {
         case TopLeft     : return offset += {0, size.height() - descent};                     // вверху слева
         case TopCenter   : return offset += {-size.width() / 2, size.height() - descent};     // вверху по центру
         case TopRight    : return offset += {-size.width(), size.height() - descent};         // вверху справа
-        case MiddleLeft  : return offset += {0., -descent};                                   // посередине слева
+        case MiddleLeft  : return offset += {0, size.height() / 2 - descent};                  // посередине слева
         case MiddleCenter: return offset += {-size.width() / 2, size.height() / 2 - descent}; // посередине по центру
         case MiddleRight : return offset += {-size.width(), size.height() / 2 - descent};     // посередине справа
         case BottomLeft  : return offset;                                                     // снизу слева;
@@ -189,8 +188,7 @@ DxfGo MText::toGo() const {
     m.rotate(qRadiansToDegrees(rotation));
     m.scale(scaleX, -scaleY);
 
-    DxfGo go{id, {}, Geo::Polygons{Geo::fromPath(m.map(path))}};
-    return go;
+    return {id, {}, textFill(m.map(path))};
 }
 
 } // namespace Dxf
