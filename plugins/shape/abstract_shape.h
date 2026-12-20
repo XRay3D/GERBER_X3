@@ -122,6 +122,7 @@ protected:
 
     // Paths paths_;
     void updateHandleShape();
+    void notifyEditor() const; // ручки изменены мимо редактора -- таблице перечитать их
 
     // QGraphicsItem interface
     void mouseDoubleClickEvent(QGraphicsSceneMouseEvent* event) override;

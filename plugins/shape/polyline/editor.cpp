@@ -97,6 +97,7 @@ bool Model::setData(const QModelIndex& index, const QVariant& value, int role) {
         if(r::empty(sh)) return {};
 
         double val = value.toDouble();
+        const int rows = rowCount();
 
         for(auto* shape: sh) {
             if(shape->handles.size() <= size_t(index.row())) continue;
@@ -107,11 +108,14 @@ bool Model::setData(const QModelIndex& index, const QVariant& value, int role) {
             shape->curHandle = {};
         }
 
-        // Правка одной строки двигает и производные (радиус <-> диаметр, точки):
-
-        // перечитать всю таблицу.
-
-        emit dataChanged(createIndex(0, 0), createIndex(rowCount() - 1, columnCount() - 1));
+        // Правка одной строки двигает и соседние средние ручки -- перечитать
+        // всю таблицу. Угол, севший на соседний, сливается с ним, а средняя
+        // ручка делит сегмент: строк становится другое число, и номер этой уже
+        // у другой ручки -- поле ввода закрывается вместе со сбросом.
+        if(rowCount() != rows)
+            refresh();
+        else
+            emit dataChanged(createIndex(0, 0), createIndex(rowCount() - 1, columnCount() - 1));
 
         App::project().setChanged();
         return true;
