@@ -108,28 +108,32 @@ SettingsTab::~SettingsTab() { }
 
 void SettingsTab::readSettings(MySettings& settings) {
     settings.beginGroup(u"Dxf"_s);
-    defaultFont_ = settings.getValue(fcbxDxfDefaultFont, u"Arial"_s);
-    boldFont_ = settings.getValue(chbxBoldFont, false);
-    italicFont_ = settings.getValue(chbxItalicFont, false);
-    overrideFonts_ = settings.getValue(chbxOverrideFonts, false);
-    views_ = {};
+    SettingsData data;
+    data.defaultFont = settings.getValue(fcbxDxfDefaultFont, u"Arial"_s);
+    data.boldFont = settings.getValue(chbxBoldFont, false);
+    data.italicFont = settings.getValue(chbxItalicFont, false);
+    data.overrideFonts = settings.getValue(chbxOverrideFonts, false);
+    data.views = {};
     for(int i{}; i < int(View::Count); ++i)
         if(settings.getValue(chbxView[i], bool(AllViews & viewBit(View(i)))))
-            views_ |= viewBit(View(i));
+            data.views |= viewBit(View(i));
     settings.endGroup();
+    setData(std::move(data));
 }
 
 void SettingsTab::writeSettings(MySettings& settings) {
     settings.beginGroup(u"Dxf"_s);
-    defaultFont_ = settings.setValue(fcbxDxfDefaultFont);
-    boldFont_ = settings.setValue(chbxBoldFont);
-    italicFont_ = settings.setValue(chbxItalicFont);
-    overrideFonts_ = settings.setValue(chbxOverrideFonts);
-    views_ = {};
+    SettingsData data;
+    data.defaultFont = settings.setValue(fcbxDxfDefaultFont);
+    data.boldFont = settings.setValue(chbxBoldFont);
+    data.italicFont = settings.setValue(chbxItalicFont);
+    data.overrideFonts = settings.setValue(chbxOverrideFonts);
+    data.views = {};
     for(int i{}; i < int(View::Count); ++i)
         if(settings.setValue(chbxView[i]))
-            views_ |= viewBit(View(i));
+            data.views |= viewBit(View(i));
     settings.endGroup();
+    setData(std::move(data));
 }
 
 } // namespace Dxf

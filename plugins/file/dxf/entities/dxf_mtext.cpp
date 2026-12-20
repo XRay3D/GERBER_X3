@@ -80,16 +80,17 @@ DxfGo MText::toGo() const {
     double scaleY = {};
 
     const QStringList list(plainMText(textString).split(u'\n'));
+    const SettingsData& settings = sp->file->settings();
     QFont font;
     QPointF offset;
     QSizeF size;
     if(sp->file->styles().contains(textStyleName)) {
         Style* style = sp->file->styles()[textStyleName];
         font = style->font;
-        if(Settings::overrideFonts()) {
-            font.setFamily(Settings::defaultFont());
-            font.setBold(Settings::boldFont());
-            font.setItalic(Settings::italicFont());
+        if(settings.overrideFonts) {
+            font.setFamily(settings.defaultFont);
+            font.setBold(settings.boldFont);
+            font.setItalic(settings.italicFont);
         }
         QFontMetricsF fm{font};
         // offset.ry() -= fmf.descent();
@@ -105,11 +106,11 @@ DxfGo MText::toGo() const {
                 scaleY = -scaleY;
         }
     } else {
-        font.setFamily(Settings::defaultFont());
+        font.setFamily(settings.defaultFont);
         font.setPointSize(100);
-        if(Settings::overrideFonts()) {
-            font.setBold(Settings::boldFont());
-            font.setItalic(Settings::italicFont());
+        if(settings.overrideFonts) {
+            font.setBold(settings.boldFont);
+            font.setItalic(settings.italicFont);
         }
         QFontMetricsF fm{font};
         // offset.ry() -= fmf.descent();
