@@ -139,7 +139,7 @@ public:
 
     // QAbstractItemDelegate interface
     QWidget* createEditor(QWidget* parent, const QStyleOptionViewItem& /*option*/, const QModelIndex& index) const override {
-        auto* dsbx = new QDoubleSpinBox{parent};
+        auto* dsbx = new DoubleSpinBox{parent};
 
         switch(index.row()) {
         case Shape::Point1:

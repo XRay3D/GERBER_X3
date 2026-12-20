@@ -127,7 +127,7 @@ public:
 
     // QAbstractItemDelegate interface
     QWidget* createEditor(QWidget* parent, const QStyleOptionViewItem& /*option*/, const QModelIndex& index) const override {
-        auto* dsbx = new QDoubleSpinBox{parent};
+        auto* dsbx = new DoubleSpinBox{parent};
         index.row() >= Shape::PtCount
             ? dsbx->setRange(0, +10000)
             : dsbx->setRange(-10000, +10000);
