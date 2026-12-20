@@ -12,6 +12,9 @@ cmake_minimum_required(VERSION 4.0)
 
 # static lib
 #
+# Окно справки (только Qt) и help_add_module() -- раньше всех, кто держит doc/.
+add_subdirectory(help)
+
 # geo -- точная геометрия на CGAL. static_libs/geometry (старая, на Clipper2)
 # снесена; алиас оставлен -- на имя "geometry" всё ещё линкуются некоторые
 # CMakeLists.txt (в т.ч. у отключённых plugins/file/gerber2 и
@@ -24,5 +27,3 @@ add_subdirectory(gi)
 add_subdirectory(graphicsview)
 add_subdirectory(common)
 add_subdirectory(tooldatabase)
-# Окно справки (только Qt) и help_add_module() для справки модулей.
-add_subdirectory(help)

@@ -66,8 +66,11 @@ std::vector<Section> sections(const QTextDocument& doc) {
         }
         if(const int level = block.blockFormat().headingLevel(); level > 0) {
             out.back().end = block.position();
-            Section s{.level = level, .title = text.trimmed(), .position = block.position()};
+            Section s;
+            s.level = level;
+            s.title = text.trimmed();
             s.anchor = headingAnchor(s.title);
+            s.position = block.position();
             if(const int n = used[s.anchor]++) s.anchor += u'-' + QString::number(n);
             out.push_back(std::move(s));
             continue;

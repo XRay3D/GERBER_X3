@@ -3,7 +3,7 @@
 Вступление со словом ёлка и ссылкой на [второй раздел](second.md#второй-раздел).
 
 ## Поле ввода
-<!-- help-widget: TestForm/edit TestForm/box -->
+<!-- help-widget: TestForm/edit TestForm/box QMainWindow/panel -->
 
 Здесь вводится значение. Ёлка растёт.
 

@@ -146,20 +146,24 @@ QString topicAt(QWidget* widget, QPoint globalPos) {
     for(QWidget* w = widget; w; w = w->parentWidget())
         if(QString t = topic(w); !t.isEmpty()) return t;
 
-    // Привязки из справки: "<Класс предка>/<objectName>" от ближайшего
-    // именованного виджета вверх, потом форма целиком -- "<Класс>".
+    // Привязки из справки -- ближайшая вверх по родителям: у каждого виджета
+    // сначала "<Класс предка>/<objectName>", потом форма целиком -- "<Класс>".
+    // Поле формы без своей привязки берёт раздел формы, а не панели, в
+    // которой форма лежит (у той тоже может быть привязка по имени).
     const auto& bindings = Registry::instance().bindings();
     if(bindings.isEmpty()) return {};
-    if(action && !action->objectName().isEmpty())
-        for(QWidget* a = widget; a; a = a->parentWidget())
-            if(auto it = bindings.find(className(a) + u'/' + action->objectName()); it != bindings.end()) return *it;
+    auto byName = [&bindings](const QWidget* w, const QString& name) -> QString {
+        if(name.isEmpty()) return {};
+        for(const QWidget* a = w; a; a = a->parentWidget())
+            if(auto it = bindings.find(className(a) + u'/' + name); it != bindings.end()) return *it;
+        return {};
+    };
+    if(action)
+        if(QString t = byName(widget, action->objectName()); !t.isEmpty()) return t;
     for(QWidget* w = widget; w; w = w->parentWidget()) {
-        if(w->objectName().isEmpty()) continue;
-        for(QWidget* a = w->parentWidget(); a; a = a->parentWidget())
-            if(auto it = bindings.find(className(a) + u'/' + w->objectName()); it != bindings.end()) return *it;
-    }
-    for(QWidget* w = widget; w; w = w->parentWidget())
+        if(QString t = byName(w->parentWidget(), w->objectName()); !t.isEmpty()) return t;
         if(auto it = bindings.find(className(w)); it != bindings.end()) return *it;
+    }
     return {};
 }
 
