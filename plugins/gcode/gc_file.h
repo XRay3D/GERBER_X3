@@ -53,6 +53,10 @@ protected:
     QString strPlungeFeed() const { return u'F' + formatValue(plungeRate()); }
     QString strSpindle() const { return u'S' + formatValue(spindleSpeed()); }
 
+    // Холостой ли ход -- кривая [i][j] из gcp.toolPathss. Такую станок проходит
+    // на рабочей подаче, но с выключенным лучом (разгон, перелёт через дырку,
+    // переход между строками).
+    virtual bool isIdle(size_t /*i*/, size_t /*j*/) const { return false; }
 
     // Имя, которое дал программе пользователь (текст поля Name в форме), без
     // суффикса инструмента. Отдельно от name_, потому что тот работает на две
@@ -204,7 +208,8 @@ protected:
     [[= Serial::skip]] bool lastWritten[SpaceG]{};
     [[= Serial::skip]] QString lastValues[SpaceG];
 
-    std::vector<QString> savePath(const Geo::Polyline& srcCurve, double perimeter = {}, double depth = {});
+    // idle -- холостой ход: те же строки, но с нулевой мощностью.
+    std::vector<QString> savePath(const Geo::Polyline& srcCurve, double perimeter = {}, double depth = {}, bool idle = {});
 
     QString formated(const std::vector<Word>& data);
     // Готовые слова из JS-скрипта. Координатные разбираются обратно в число
@@ -257,7 +262,7 @@ protected:
     // Контекст для функций поста.
     Post::Context postContext();
     // Одна дуга в текущем диалекте (I/J, R или хордами).
-    void arcLines(std::vector<QString>& lines, const Geo::Vertex& fr, const Geo::Vertex& to, const Geo::Arc& arc, double zFrom, double zTo);
+    void arcLines(std::vector<QString>& lines, const Geo::Vertex& fr, const Geo::Vertex& to, const Geo::Arc& arc, double zFrom, double zTo, const Word& power);
 
     // AbstractFile interfaces
     // initFrom не переопределяется: базовая реализация переносит ровно то, что

@@ -273,8 +273,13 @@ File::File()
 File::File(GCode::Params&& newGcp)
     : GCode::File{std::move(newGcp)} { }
 
+bool File::isFastLaser() const {
+    const auto fast = gcp.params.find(Creator::Fast);
+    return toolType() == Tool::Laser && fast != gcp.params.end() && fast->second.toBool();
+}
+
 void File::createGi() {
-    if(toolType() == Tool::Laser)
+    if(isFastLaser())
         createGiLaser();
     else
         createGiRaster();

@@ -154,7 +154,7 @@ public:
     // смещение тайла и вывод произвольной полилинии тем же savePath.
     const std::vector<Geo::Polylines>& cachedPathss() const { return cachedPathss_; }
     QPointF offset() const { return offset_; }
-    QJSValue linesFor(const Geo::Polyline& curve, double perimeter, double depth);
+    QJSValue linesFor(const Geo::Polyline& curve, double perimeter, double depth, bool idle = {});
     File* file() const { return file_; }
     QJSEngine* engine() const { return engine_; }
 

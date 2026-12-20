@@ -181,11 +181,11 @@ QJSValue GcFileProxy::savePathLines(int pi, int ci, bool rev, double perimeter, 
     if(ci < 0 || ci >= static_cast<int>(paths.size())) return {};
 
     const Geo::Polyline& orig = paths[static_cast<size_t>(ci)];
-    return linesFor(rev ? orig.reversed() : orig, perimeter, depth);
+    return linesFor(rev ? orig.reversed() : orig, perimeter, depth, file_->isIdle(pi, ci));
 }
 
-QJSValue GcFileProxy::linesFor(const Geo::Polyline& curve, double perimeter, double depth) {
-    auto lines = file_->savePath(curve, perimeter, depth);
+QJSValue GcFileProxy::linesFor(const Geo::Polyline& curve, double perimeter, double depth, bool idle) {
+    auto lines = file_->savePath(curve, perimeter, depth, idle);
     QJSValue arr = engine_->newArray(static_cast<uint>(lines.size()));
     for(uint i{}; i < lines.size(); ++i)
         arr.setProperty(i, lines[i]);
