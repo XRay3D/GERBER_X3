@@ -9,7 +9,7 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  *******************************************************************************/
 #include "editor.h"
-#include "doublespinbox.h"
+#include "celldelegate.h"
 #include "project.h"
 #include "shape.h"
 
@@ -119,40 +119,17 @@ bool Model::setData(const QModelIndex& index, const QVariant& value, int role) {
     return {};
 }
 
-class Delegate : public QStyledItemDelegate {
-    mutable DoubleSpinBox* dsbx{};
-    mutable double last{};
-
+class Delegate : public Shapes::CellDelegate {
 public:
-    Delegate(QObject* parent)
-        : QStyledItemDelegate{parent} { }
-    ~Delegate() override = default;
+    using CellDelegate::CellDelegate;
 
     // QAbstractItemDelegate interface
     QWidget* createEditor(QWidget* parent, const QStyleOptionViewItem& /*option*/, const QModelIndex& /*index*/) const override {
-        dsbx = new DoubleSpinBox{parent};
-        connect(dsbx, &DoubleSpinBox::valueChanged, this, &Delegate::emitCommitData);
-        return dsbx;
-    }
-
-    void setEditorData(QWidget* editor, const QModelIndex& index) const override {
-        dsbx = static_cast<DoubleSpinBox*>(editor);
+        auto* dsbx = new DoubleSpinBox{parent};
         dsbx->setRange(-10000, +10000);
         dsbx->setDecimals(3);
-        auto set = index.data(Qt::EditRole).value<std::set<double>>();
-        if(!set.empty()) dsbx->setValue(*set.begin());
-        // Сравниваем с тем, что спинбокс реально показал (после округления и
-        // обрезки диапазоном), иначе уход фокуса записал бы округлённое значение.
-        last = dsbx->value();
+        return track(dsbx);
     }
-
-    void setModelData(QWidget* editor, QAbstractItemModel* model, const QModelIndex& index) const override {
-        auto* box = static_cast<DoubleSpinBox*>(editor);
-        if(qFuzzyCompare(last, box->value())) return;
-        model->setData(index, box->value());
-    }
-
-    void emitCommitData() { emit commitData(qobject_cast<QWidget*>(sender())); }
 };
 
 //////////////////////////////////////////

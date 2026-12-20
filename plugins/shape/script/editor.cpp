@@ -9,7 +9,7 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  *******************************************************************************/
 #include "editor.h"
-#include "doublespinbox.h"
+#include "celldelegate.h"
 #include "project.h"
 #include "shape.h"
 
@@ -134,19 +134,16 @@ bool Model::setData(const QModelIndex& index, const QVariant& value, int role) {
 
 //////////////////////////////////////////
 /// Delegate
-class Delegate : public QStyledItemDelegate {
+class Delegate : public Shapes::CellDelegate {
     Model* model_;
-    mutable QDoubleSpinBox* dsbx{};
-    mutable double last{};
 
 public:
     Delegate(Model* model, QObject* parent)
-        : QStyledItemDelegate{parent}
+        : CellDelegate{parent}
         , model_{model} { }
-    ~Delegate() override = default;
 
     QWidget* createEditor(QWidget* parent, const QStyleOptionViewItem& /*option*/, const QModelIndex& index) const override {
-        dsbx = new DoubleSpinBox{parent};
+        auto* dsbx = new DoubleSpinBox{parent};
         if(auto* def = model_->defAt(index.row())) {
             dsbx->setRange(def->min, def->max);
             dsbx->setSingleStep(def->step);
@@ -155,25 +152,8 @@ public:
             dsbx->setRange(-10000, +10000);
             dsbx->setDecimals(3);
         }
-        connect(dsbx, &DoubleSpinBox::valueChanged, this, &Delegate::emitCommitData);
-        return dsbx;
+        return track(dsbx);
     }
-
-    void setEditorData(QWidget* editor, const QModelIndex& index) const override {
-        dsbx = static_cast<QDoubleSpinBox*>(editor);
-        auto set = index.data(Qt::EditRole).value<std::set<double>>();
-        if(!set.empty()) dsbx->setValue(*set.begin());
-        last = dsbx->value();
-    }
-
-    void setModelData(QWidget* editor, QAbstractItemModel* model, const QModelIndex& index) const override {
-        dsbx = static_cast<QDoubleSpinBox*>(editor);
-        if(qFuzzyCompare(last, dsbx->value())) return;
-        last = dsbx->value();
-        model->setData(index, dsbx->value());
-    }
-
-    void emitCommitData() { emit commitData(qobject_cast<QWidget*>(sender())); }
 };
 
 //////////////////////////////////////////

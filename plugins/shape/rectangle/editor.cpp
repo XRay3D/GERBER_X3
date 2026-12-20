@@ -9,7 +9,7 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  *******************************************************************************/
 #include "editor.h"
-#include "doublespinbox.h"
+#include "celldelegate.h"
 #include "project.h"
 #include "shape.h"
 
@@ -174,41 +174,19 @@ bool Model::setData(const QModelIndex& index, const QVariant& value, int role) {
 // }
 //};
 
-class Delegate : public QStyledItemDelegate {
-    mutable QDoubleSpinBox* dsbx{};
-    mutable double last{};
-
+class Delegate : public Shapes::CellDelegate {
 public:
-    Delegate(QObject* parent)
-        : QStyledItemDelegate{parent} { }
-    ~Delegate() override = default;
+    using CellDelegate::CellDelegate;
 
     // QAbstractItemDelegate interface
     QWidget* createEditor(QWidget* parent, const QStyleOptionViewItem& /*option*/, const QModelIndex& index) const override {
-        dsbx = new QDoubleSpinBox{parent};
+        auto* dsbx = new QDoubleSpinBox{parent};
         index.row() >= Shape::PtCount
             ? dsbx->setRange(0, +10000)
             : dsbx->setRange(-10000, +10000);
         dsbx->setDecimals(3);
-        connect(dsbx, &DoubleSpinBox::valueChanged, this, &Delegate::emitCommitData);
-        return dsbx;
+        return track(dsbx);
     }
-
-    void setEditorData(QWidget* editor, const QModelIndex& index) const override {
-        dsbx = static_cast<QDoubleSpinBox*>(editor);
-        // Пустое множество -- ни одной выделенной фигуры (идёт рисование).
-        if(auto set = index.data(Qt::EditRole).value<std::set<double>>(); !set.empty())
-            dsbx->setValue(*set.begin());
-        last = dsbx->value();
-    }
-
-    void setModelData(QWidget* editor, QAbstractItemModel* model, const QModelIndex& index) const override {
-        dsbx = static_cast<QDoubleSpinBox*>(editor);
-        if(qFuzzyCompare(last, dsbx->value())) return;
-        model->setData(index, dsbx->value());
-    }
-
-    void emitCommitData() { emit commitData(qobject_cast<QWidget*>(sender())); }
 };
 
 //////////////////////////////////////////
