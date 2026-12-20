@@ -70,6 +70,11 @@ private slots:
     void closedRingCutByStrip();
     void closedRingUntouched();
     void closedRingInsideRegion();
+    void splitKeepsOrder();
+    void splitClosedRing();
+    void splitThroughSamePoint();
+    void splitShortRunJoinsNeighbour();
+    void splitUntouched();
 };
 
 void ClipOpenTest::segmentThroughSquare() {
@@ -207,6 +212,79 @@ void ClipOpenTest::closedRingInsideRegion() {
     const Polylines inside = clipOpen(BooleanOp_::Intersection, ring, big);
     QVERIFY(samePath(inside, ring));
     QVERIFY(inside.front().closed);
+}
+
+namespace {
+
+// Куски -- это сам путь: встык, стороны чередуются, длина сохранена.
+void verifyPieces(const std::vector<PathPiece>& pieces, const Polyline& path) {
+    double length{};
+    for(std::size_t i{}; i < pieces.size(); ++i) {
+        length += pieces[i].path.perimeter();
+        if(i + 1 == pieces.size()) break;
+        QVERIFY(distance(pieces[i].path.back(), pieces[i + 1].path.front()) < lengthTolerance);
+        QVERIFY(pieces[i].inside != pieces[i + 1].inside);
+    }
+    QVERIFY(std::abs(length - path.perimeter()) < 1e-6);
+    if(path.closed && pieces.size() > 1)
+        QVERIFY(distance(pieces.back().path.back(), pieces.front().path.front()) < lengthTolerance);
+}
+
+} // namespace
+
+void ClipOpenTest::splitKeepsOrder() {
+    const Polyline path = openSeg({-20, 0}, {20, 0});
+    const auto pieces = splitByRegion(path, rectRegion(-10, -10, 10, 10));
+    QCOMPARE(pieces.size(), 3u);
+    QVERIFY(!pieces[0].inside && pieces[1].inside && !pieces[2].inside);
+    QVERIFY(distance(pieces[0].path.front(), {-20, 0}) < lengthTolerance);
+    verifyPieces(pieces, path);
+}
+
+void ClipOpenTest::splitClosedRing() {
+    // Шов кольца внутри региона: кусок через шов не должен распасться.
+    const Polyline ring = circle(20.0);
+    const QPointF seam = ring.front();
+    const auto pieces = splitByRegion(ring, Polygons{Polylines{circle(4.0, seam)}});
+    QCOMPARE(pieces.size(), 2u);
+    QVERIFY(pieces[0].inside != pieces[1].inside);
+    verifyPieces(pieces, ring);
+}
+
+void ClipOpenTest::splitThroughSamePoint() {
+    // «Восьмёрка»: путь дважды проходит через центр, и граница региона -- тоже
+    // через него. По совпадению концов такие куски не упорядочить.
+    const Polyline path{Vertex(-10, -10), Vertex(10, 10), Vertex(10, -10), Vertex(-10, 10)};
+    const auto pieces = splitByRegion(path, rectRegion(0, -20, 20, 20));
+    QCOMPARE(pieces.size(), 3u);
+    QVERIFY(!pieces[0].inside && pieces[1].inside && !pieces[2].inside);
+    verifyPieces(pieces, path);
+}
+
+void ClipOpenTest::splitShortRunJoinsNeighbour() {
+    // Заход в регион короче допуска: отдельным куском не становится, но и
+    // дыры в пути не оставляет.
+    const double w = exitWeldTolerance / 4;
+    const Polyline path{Vertex(-10, 0), Vertex(0, 0), Vertex(0, w), Vertex(-10, w)};
+    const auto pieces = splitByRegion(path, rectRegion(-w, -10, 10, 10));
+    QCOMPARE(pieces.size(), 1u);
+    verifyPieces(pieces, path);
+}
+
+void ClipOpenTest::splitUntouched() {
+    const Polyline ring = circle(20.0);
+    const auto outside = splitByRegion(ring, rectRegion(30, 30, 40, 40));
+    QCOMPARE(outside.size(), 1u);
+    QVERIFY(!outside.front().inside);
+    QVERIFY(samePath({outside.front().path}, {ring}));
+
+    const auto inside = splitByRegion(ring, rectRegion(-20, -20, 20, 20));
+    QCOMPARE(inside.size(), 1u);
+    QVERIFY(inside.front().inside);
+    QVERIFY(samePath({inside.front().path}, {ring}));
+
+    QCOMPARE(splitByRegion(ring, {}).size(), 1u);
+    QVERIFY(splitByRegion({}, rectRegion(-1, -1, 1, 1)).empty());
 }
 
 QTEST_APPLESS_MAIN(ClipOpenTest)
