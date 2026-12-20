@@ -11,6 +11,8 @@
 #include "gbr_aperture.h"
 #include "gbr_file.h"
 
+#include "geo/cancel.h"
+
 #include <QDebug>
 #include <QLineF>
 #include <QtQml/QJSEngine>
@@ -330,6 +332,8 @@ void ApMacro::draw() {
 
             items.emplace_back(exposure, path, Geo::Polygons{});
         }
+    } catch(const Geo::Cancelled&) {
+        throw; // загрузку отменили: макрос ни при чём
     } catch(...) {
         qWarning() << u"Macro draw error"_s;
         throw u"Macro draw error"_s;
