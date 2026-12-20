@@ -328,9 +328,7 @@ void Form::on_cbxFileCurrentIndexChanged() {
 
 void Form::on_doubleClicked(const QModelIndex& current) {
     if(current.column() == 1) {
-        std::vector<Tool::Type> tools;
-        // FIXME       tools = model->isSlot(current.row()) ? std::vector<Tool::Type> {Tool::EndMill} : ((worckType == GCType::Profile || worckType == GCType::Pocket) ? std::vector<Tool::Type> {Tool::Drill, Tool::EndMill, Tool::Engraver, Tool::Laser} : std::vector<Tool::Type> {Tool::Drill, Tool::EndMill});
-        ToolDatabase tdb(this, tools);
+        ToolDatabase tdb{this, std::array{Tool::ThreadMill}};
         if(tdb.exec()) {
             const Tool tool(tdb.tool());
             model->setToolId(current.row(), tool.id());
