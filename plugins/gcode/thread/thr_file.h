@@ -51,6 +51,10 @@ public:
         }
         itemGroup()->setVisible(true);
     }
+
+protected:
+    // Кривая -- тройка меток {центр, M/2, d/2}, threading.js читает их по месту.
+    bool reverseOnMirror() const override { return false; }
 };
 
 } // namespace Threading
