@@ -113,16 +113,24 @@ GraphicsView::GraphicsView(QWidget* parent)
     ::setCursor(vRuler);
 
     // add items to grid layout
-    QPushButton* corner = new QPushButton{App::settings().isBanana() ? u"I"_s : u"M"_s, this};
-    connect(corner, &QPushButton::clicked, this, [corner, this](bool fl) {
+    QPushButton* corner = new QPushButton{this};
+    auto showUnit = [corner](bool fl) {
         corner->setText(fl ? u"I"_s : u"M"_s);
         corner->setToolTip(fl ? u"Banana"_s : u"Metric"_s);
+    };
+    connect(corner, &QPushButton::clicked, this, [showUnit, this](bool fl) {
+        showUnit(fl);
         App::settings().setBanana(fl);
         viewport()->update(); // сменился шаг сетки -- она в drawForeground
         hRuler->update();
         vRuler->update();
     });
     corner->setCheckable(true);
+    // App::settings() ещё не прочитаны (их читает SettingsDialog уже после
+    // создания окна) -- берём сохранённое напрямую, как и OpenGL ниже.
+    const bool inch = QSettings{}.value(u"inch"_s).toBool();
+    corner->setChecked(inch);
+    showUnit(inch);
     corner->setFixedSize(Ruler::Breadth, Ruler::Breadth);
 
     // add grid layout

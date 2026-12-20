@@ -729,6 +729,7 @@ void MainWindow::createActionsService() {
     // Snap to grid
     serviceMenu->addAction(action = toolpathToolBar->addAction(QIcon::fromTheme(u"snap-to-grid"_s), tr("Snap to grid"), [](bool checked) { App::settings().setSnap(checked); }));
     action->setCheckable(true);
+    action->setChecked(App::settings().snap());
     // Separator
     serviceMenu->addAction(toolpathToolBar->addSeparator());
     serviceMenu->addAction(action = toolpathToolBar->addAction(QIcon::fromTheme(u"ruller-on"_s), tr("Ruller"), ui.grView, &GraphicsView::setRuler));

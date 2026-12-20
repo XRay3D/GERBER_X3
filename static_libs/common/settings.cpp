@@ -110,7 +110,9 @@ double AppSettings::gridStep(double scale) const {
 }
 bool AppSettings::isBanana() const { return banana_; }
 double AppSettings::lenUnit() const { return banana_ ? 25.4 : 1.0; }
-void AppSettings::setBanana(bool val) { banana_ = val; }
+// Переключают их с панели, а не из окна настроек: пишем сразу, иначе окно при
+// открытии вернуло бы прежнее значение с диска.
+void AppSettings::setBanana(bool val) { QSettings{}.setValue(u"inch"_s, banana_ = val); }
 
 QPointF AppSettings::getSnappedPos(QPointF pt, Qt::KeyboardModifiers mod) {
     if(bool(mod & Qt::ALT) ^ snap_) {
@@ -121,7 +123,7 @@ QPointF AppSettings::getSnappedPos(QPointF pt, Qt::KeyboardModifiers mod) {
     return pt;
 }
 
-void AppSettings::setSnap(bool val) { snap_ = val; }
+void AppSettings::setSnap(bool val) { QSettings{}.setValue(u"snap"_s, snap_ = val); }
 bool AppSettings::snap() const { return snap_; }
 
 #if 0
