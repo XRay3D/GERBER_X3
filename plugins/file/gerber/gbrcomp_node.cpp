@@ -111,7 +111,8 @@ QVariant sNode::data(const QModelIndex& index, int role) const {
         return {};
     }
 
-    static const QStringList mountType(GbrObj::tr("TH|SMD|BGA|Other").split(u'|'));
+    // порядок -- как в Component::MountType
+    static const QStringList mountType(GbrObj::tr("TH|SMD|Fiducial|Other|BGA").split(u'|'));
     if(role == Qt::DisplayRole) {
         switch(index.column()) {
         case 0: /* <field> Manufacturer. */

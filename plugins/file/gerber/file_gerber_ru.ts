@@ -34,8 +34,8 @@
     </message>
     <message>
         <location filename="gbrcomp_node.cpp" line="111"/>
-        <source>TH|SMD|BGA|Other</source>
-        <translation>TH|SMD|BGA|Другой</translation>
+        <source>TH|SMD|Fiducial|Other|BGA</source>
+        <translation>TH|SMD|Репер|Другой|BGA</translation>
     </message>
     <message>
         <location filename="gbrcomp_model.cpp" line="37"/>
@@ -78,10 +78,16 @@ name</source>
     </message>
     <message>
         <location filename="gbrcomp_model.cpp" line="131"/>
-        <location filename="gbrcomp_model.cpp" line="134"/>
         <source>Package
 name</source>
         <translation>Имя
+корпуса</translation>
+    </message>
+    <message>
+        <location filename="gbrcomp_model.cpp" line="134"/>
+        <source>Package
+description</source>
+        <translation>Описание
 корпуса</translation>
     </message>
     <message>

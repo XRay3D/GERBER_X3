@@ -15,8 +15,8 @@ namespace Gerber::Comp {
 
 bool Component::setMountType(const QString& key) {
     int val = staticMetaObject.enumerator(0).keyToValue(key.toUtf8().data());
-    mount_ = static_cast<MountType>(val);
-    return val > -1 ? true : false;
+    mount_ = val > -1 ? static_cast<MountType>(val) : Other;
+    return val > -1;
 }
 
 int Component::value1(const QString& key) { return staticMetaObject.enumerator(1).keyToValue(key.toUtf8().mid(0, 1).data()); }
@@ -44,6 +44,9 @@ bool Component::setData(int key, const QStringList& data) {
         return true;
     case Component::PgN:
         package_.name = data.last();
+        return true;
+    case Component::PgD:
+        package_.description = data.last();
         return true;
     case Component::Hgt:
         height_ = data.last().toDouble(&fl);
