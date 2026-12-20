@@ -143,6 +143,7 @@ public:
     const Layer layer;
     const Side side;
     const Type type;
+    virtual Side side_() const override { return side; }
 };
 /////////////////////////////////////////////////////
 /// \brief The ArrayDrawing struct
