@@ -44,6 +44,15 @@ inline constexpr double weldTolerance = 1e-9;
 // (самокасание -- см. реализацию).
 std::optional<GPoly> toGPoly(const Polyline& poly);
 
+// Капсула офсета (offsetcapsules.h) -> точный контур. Не собравшаяся капсула
+// не пропускается: на её месте в полосе осталась бы щель, и фреза подошла бы к
+// меди ближе радиуса. Вместо неё идёт многоугольник вокруг неё же, шире не
+// больше чем на exitWeldTolerance. std::nullopt -- только у капсулы без площади.
+std::optional<GPoly> capsuleToGPoly(const Polyline& capsule);
+
+// Объединение капсул. Живёт в polygon.cpp, как и parity.
+Polygons unite(const Polylines& capsules);
+
 // Параллельный обход [0, count): body(i) вызывается ровно раз для каждого
 // i, в неопределённом порядке и из разных потоков. Тело обязано писать
 // только в СВОЮ ячейку общих данных -- синхронизации здесь нет никакой.

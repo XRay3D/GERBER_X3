@@ -262,6 +262,17 @@ Polygons::Polygons(std::initializer_list<Polygon> polygons) {
         if(!polygon.empty() && polygon.isInverted()) impl_->exact.difference(polygon.impl().exact);
 }
 
+namespace {
+
+// Кусок без площади. Неограниченный сюда не относится: площади у него нет по
+// другой причине -- она бесконечна.
+bool isSliver(const Polygon& polygon) {
+    constexpr double degenerateArea = weldTolerance * weldTolerance;
+    return !polygon.isUnbounded() && std::abs(polygon.area()) < degenerateArea;
+}
+
+} // namespace
+
 Polygons::Polygons(std::span<const Polygon> polygons) {
     // Тела -- одним объединением на всю пачку (многопоточным), пустоты --
     // следом и тоже разом: вычитать надо из уже собранного, иначе пустота,
@@ -278,12 +289,10 @@ Polygons::Polygons(std::span<const Polygon> polygons) {
     // предупреждает -- корёжит всю принимающую арену, а не только сам
     // сливер: получившийся регион заливается там, где должна была остаться
     // дырка. Дешевле выбросить его заранее, чем разбираться потом.
-    constexpr double degenerateArea = weldTolerance * weldTolerance;
-
     std::vector<GPolyWH> solids, voids;
     solids.reserve(polygons.size());
     for(const Polygon& polygon: polygons)
-        if(!polygon.empty() && std::abs(polygon.area()) >= degenerateArea)
+        if(!polygon.empty() && !isSliver(polygon))
             (polygon.isInverted() ? voids : solids).push_back(polygon.impl().exact);
 
     joinAll(impl_->exact, std::move(solids));
@@ -326,6 +335,20 @@ Polygons::Polygons(const Polylines& contours) {
 Polygons Cgal::parity(std::vector<GPoly> contours) {
     Polygons region;
     xorAll(region.impl().exact, std::move(contours));
+    return region;
+}
+
+Polygons Cgal::unite(const Polylines& capsules) {
+    std::vector<std::optional<GPoly>> exact(capsules.size());
+    parallelFor(capsules.size(), [&](std::size_t i) { exact[i] = capsuleToGPoly(capsules[i]); });
+
+    std::vector<GPoly> parts;
+    parts.reserve(exact.size());
+    for(std::optional<GPoly>& part: exact)
+        if(part) parts.push_back(std::move(*part));
+
+    Polygons region;
+    joinAll(region.impl().exact, std::move(parts));
     return region;
 }
 
@@ -452,10 +475,12 @@ Polygon translated(const Polygon& polygon, QPointF offset) {
 }
 
 Polygons translated(const Polygons& polygons, QPointF offset) {
-    Polygons result;
-    for(const Polygon& polygon: polygons)
-        result.impl().exact.join(translated(polygon, offset).impl().exact);
-    return result;
+    // Конструктором, а не join по одному: он отсеивает сливеры разбиения, на
+    // которых join портит всю область.
+    std::vector<Polygon> parts;
+    parts.reserve(polygons.size());
+    for(const Polygon& polygon: polygons) parts.push_back(translated(polygon, offset));
+    return Polygons{std::span<const Polygon>{parts}};
 }
 
 // ---------------------------------------------------------------------------
