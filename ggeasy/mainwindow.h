@@ -321,6 +321,10 @@ private:
     class LoadProgressDialog* loadProgress_ = nullptr;
     // Какой плагин разбирает какой файл -- ему и адресуется отмена.
     QMap<QString, class AbstractFilePlugin*> loadingBy_;
+    // Загрузки, брошенные при закрытии проекта: сколько ещё не отчиталось.
+    // Их результат в следующий проект не попадает.
+    QMap<QString, int> abandoned_;
+    void abandonLoading();
     LoadProgressDialog* loadProgress();
     void cancelLoading(const QString& fileName);
 
