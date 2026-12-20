@@ -4,7 +4,6 @@ namespace Dxf {
 
 void SeqEnd::parse(CodeData& code) {
     do {
-        data.push_back(code);
         switch(code.code()) {
         default: Entity::parse(code);
         }

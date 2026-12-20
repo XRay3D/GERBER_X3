@@ -71,7 +71,6 @@ struct Block {
     QString blockDescription;
     QPointF basePoint;
     QString xrefPathName;
-    Codes bData;
     Entities entities;
     Blocks& blocks;
 };

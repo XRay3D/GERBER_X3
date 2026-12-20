@@ -44,7 +44,6 @@ public:
 
     virtual Type type() const = 0;
 
-    Codes data;
     SectionParser* sp = nullptr;
     File* file_ = nullptr;
 

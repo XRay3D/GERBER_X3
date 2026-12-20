@@ -15,7 +15,6 @@ namespace Dxf {
 
 void Dimension::parse(CodeData& code) {
     do {
-        data.push_back(code);
         switch(code.code()) {
         case BlockName: blockName = code.string(); break;
         default       : Entity::parse(code);

@@ -18,7 +18,6 @@
 
 // void AppId::parse(CodeData& code) {
 // do {
-// data.push_back(code);
 // code = sp->nextCode();
 // switch (code.code()) {
 // case SubclassMarker:

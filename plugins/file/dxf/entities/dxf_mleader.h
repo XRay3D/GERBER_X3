@@ -20,7 +20,6 @@ struct MLeader final : Entity {
 
     void parse(CodeData& code) override {
         do {
-            data.push_back(code);
             code = sp->nextCode();
         } while(code.code() != 0);
     }

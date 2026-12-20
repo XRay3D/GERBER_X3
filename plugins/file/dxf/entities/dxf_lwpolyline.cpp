@@ -97,7 +97,6 @@ namespace Dxf {
 void LwPolyline::parse(CodeData& code) {
     Segment pt;
     do {
-        data.push_back(code);
         switch(static_cast<DataEnum>(code.code())) {
         case SubclassMrker      : break;
         case NumberOfVertices   : numberOfVertices = code; break;

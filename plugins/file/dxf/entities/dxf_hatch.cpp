@@ -19,7 +19,6 @@ namespace Dxf {
 
 void Hatch::parse(CodeData& code) {
     do {
-        data.push_back(code);
         switch(code.code()) {
         case SubclassMarker                : break; // 100
         case ElevationPointX               : break; // 10

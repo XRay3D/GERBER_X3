@@ -46,6 +46,8 @@ File::File()
 }
 
 File::~File() {
+    for(const auto& [k, v]: layers_)
+        delete v;
     for(auto [k, v]: sections_)
         delete v;
     for(const auto& [k, v]: blocks_)

@@ -22,7 +22,6 @@ namespace Dxf {
 void MText::parse(CodeData& code) {
     bool columns{};
     do {
-        data.push_back(code);
         switch(code.code()) {
         case SubclassMarker                                        : break;                                 // 100 Маркер подкласса (AcDbMText)
         case InsertionPointPointX                                  : insertionPoint.rx() = code; break;     // 10 // Файл DXF: значение X; приложение: 3D-точка
