@@ -257,7 +257,7 @@ protected:
     // Контекст для функций поста.
     Post::Context postContext();
     // Одна дуга в текущем диалекте (I/J, R или хордами).
-    void arcLines(std::vector<QString>& lines, const Geo::Vertex& fr, const Geo::Vertex& to, const Geo::Arc& arc);
+    void arcLines(std::vector<QString>& lines, const Geo::Vertex& fr, const Geo::Vertex& to, const Geo::Arc& arc, double zFrom, double zTo);
 
     // AbstractFile interfaces
     // initFrom не переопределяется: базовая реализация переносит ровно то, что
