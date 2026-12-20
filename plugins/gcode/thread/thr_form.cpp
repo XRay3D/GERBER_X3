@@ -112,6 +112,17 @@ Criteria criterias[]{
     },
 };
 
+// В списке id, а не указатели: файл могли закрыть или перечитать с диска, пока
+// форма открыта. У кругов, нарисованных в проекте, файла нет.
+enum : int32_t { ShapesId = -1 };
+
+int32_t Form::sourceId() const {
+    const QVariant id = ui->cbxFile->currentData();
+    return id.isValid() ? id.toInt() : ShapesId - 1;
+}
+
+AbstractFile* Form::sourceFile() const { return sourceId() < 0 ? nullptr : App::project().file(sourceId()); }
+
 void Form::updateFiles() {
     disconnect(ui->cbxFile, &QComboBox::currentIndexChanged, this, &Form::on_cbxFileCurrentIndexChanged);
     ui->cbxFile->clear();
@@ -119,11 +130,11 @@ void Form::updateFiles() {
     for(auto file: App::project().files()) {
         auto gos = file->getDataForGC(criterias, GCType::Drill, true);
         if(gos.size())
-            ui->cbxFile->addItem(file->icon(), file->shortName(), QVariant::fromValue(file));
+            ui->cbxFile->addItem(file->icon(), file->shortName(), file->id());
     }
 
     if(auto shapes = App::project().shapes(::Gi::Type::ShCircle); shapes.size()) {
-        ui->cbxFile->addItem(shapes.front()->icon(), shapes.front()->name(), QVariant::fromValue(shapes));
+        ui->cbxFile->addItem(shapes.front()->icon(), shapes.front()->name(), ShapesId);
     }
 
     if(ui->cbxFile->count())
@@ -205,8 +216,7 @@ void Form::initToolTable() {
 }
 
 void Form::on_cbxFileCurrentIndexChanged() {
-    auto execFile = [this] {
-        if(!App::project().contains(file)) return;
+    auto execFile = [this](AbstractFile* file) {
         // auto peview = std::any_cast<Preview>(App::filePlugin(int(file->type()))->getDataForGC(file, plugin));
         // auto peview = ui->cbxFile->currentData().value<mvector<const GraphicObject*>>();
         // for (auto* var : peview)
@@ -246,7 +256,8 @@ void Form::on_cbxFileCurrentIndexChanged() {
         }
     };
     auto execShapes = [this] {
-        auto shapes = ui->cbxFile->currentData(Qt::UserRole).value<std::vector<Shapes::AbstractShape*>>();
+        // Список -- свежий: с заполнения cbxFile фигуры могли удалить.
+        const auto shapes = App::project().shapes(::Gi::Type::ShCircle);
 
         using Key = std::pair<QString, double>;
         using Val = std::vector<Shapes::AbstractShape*>;
@@ -285,9 +296,8 @@ void Form::on_cbxFileCurrentIndexChanged() {
         model = qobject_cast<Model*>(ui->toolTable->model());
     };
     try {
-        file = ui->cbxFile->currentData(Qt::UserRole).value<AbstractFile*>();
-        if(file) execFile();
-        else execShapes();
+        if(AbstractFile* file = sourceFile()) execFile(file);
+        else if(sourceId() == ShapesId) execShapes();
         App::grView().scene()->update();
     } catch(const std::exception& exc) {
         return rollback(exc.what());
@@ -481,17 +491,18 @@ void Form::computePaths() {
             gcode->setFileName(
                 App::toolHolder().tool(usedToolId).nameEnc()
                 + u"_T"_s + indexes(pathsMap[usedToolId].toolsApertures));
-            if(file) gcode->setSide(file->side());
+            if(auto* file = sourceFile()) gcode->setSide(file->side());
 
             // Повторный Create для уже пересчитанного в этом показе формы
             // инструмента -- заменить его УП на месте (тот же id/узел дерева),
             // а не плодить дубли; при первом Create или после переоткрытия
             // формы (createdFileIds_ сброшен в showEvent) -- завести новую.
-            auto it = createdFileIds_.find(usedToolId);
+            const std::pair key{sourceId(), usedToolId};
+            auto it = createdFileIds_.find(key);
             if(it != createdFileIds_.end() && App::project().file(it->second))
                 App::project().replaceFile(it->second, gcode);
             else
-                createdFileIds_[usedToolId] = App::project().addFile(gcode);
+                createdFileIds_[key] = App::project().addFile(gcode);
         }
     }
 

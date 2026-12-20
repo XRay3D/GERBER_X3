@@ -128,6 +128,17 @@ Criteria criterias[]{
     },
 };
 
+// В списке id, а не указатели: файл могли закрыть или перечитать с диска, пока
+// форма открыта. У кругов, нарисованных в проекте, файла нет.
+enum : int32_t { ShapesId = -1 };
+
+int32_t Form::sourceId() const {
+    const QVariant id = ui->cbxFile->currentData();
+    return id.isValid() ? id.toInt() : ShapesId - 1;
+}
+
+AbstractFile* Form::sourceFile() const { return sourceId() < 0 ? nullptr : App::project().file(sourceId()); }
+
 void Form::updateFiles() {
     disconnect(ui->cbxFile, &QComboBox::currentIndexChanged, this, &Form::on_cbxFileCurrentIndexChanged);
     ui->cbxFile->clear();
@@ -135,11 +146,11 @@ void Form::updateFiles() {
     for(auto file: App::project().files()) {
         auto gos = file->getDataForGC(criterias, GCType::Drill, true);
         if(gos.size())
-            ui->cbxFile->addItem(file->icon(), file->shortName(), QVariant::fromValue(file));
+            ui->cbxFile->addItem(file->icon(), file->shortName(), file->id());
     }
 
     if(auto shapes = App::project().shapes(::Gi::Type::ShCircle); shapes.size()) {
-        ui->cbxFile->addItem(shapes.front()->icon(), shapes.front()->name(), QVariant::fromValue(shapes));
+        ui->cbxFile->addItem(shapes.front()->icon(), shapes.front()->name(), ShapesId);
     }
 
     if(ui->cbxFile->count())
@@ -220,8 +231,7 @@ void Form::initToolTable() {
 }
 
 void Form::on_cbxFileCurrentIndexChanged() {
-    auto execFile = [this] {
-        if(!App::project().contains(file)) return;
+    auto execFile = [this](AbstractFile* file) {
         // auto peview = std::any_cast<Preview>(App::filePlugin(int(file->type()))->getDataForGC(file, plugin));
         // auto peview = ui->cbxFile->currentData().value<std::vector<const GraphicObject*>>();
         // for (auto* var : peview)
@@ -262,7 +272,8 @@ void Form::on_cbxFileCurrentIndexChanged() {
         }
     };
     auto execShapes = [this] {
-        auto shapes = ui->cbxFile->currentData(Qt::UserRole).value<std::vector<Shapes::AbstractShape*>>();
+        // Список -- свежий: с заполнения cbxFile фигуры могли удалить.
+        const auto shapes = App::project().shapes(::Gi::Type::ShCircle);
 
         using Key = std::pair<QString, double>;
         using Val = std::vector<Shapes::AbstractShape*>;
@@ -301,9 +312,8 @@ void Form::on_cbxFileCurrentIndexChanged() {
         model = qobject_cast<Model*>(ui->toolTable->model());
     };
     try {
-        file = ui->cbxFile->currentData(Qt::UserRole).value<AbstractFile*>();
-        if(file) execFile();
-        else execShapes();
+        if(AbstractFile* file = sourceFile()) execFile(file);
+        else if(sourceId() == ShapesId) execShapes();
         App::grView().scene()->update();
     } catch(const std::exception& exc) {
         return rollback(exc.what());
@@ -473,6 +483,7 @@ void Form::startNextJob() {
     Job job = std::move(jobs_.front());
     jobs_.pop_front();
     pendingRows_ = std::move(job.rows);
+    srcFileId_ = job.srcFileId;
     gcp = std::move(job.gcp);
     if(job.type == GCType::Profile)
         setCreator(new Profile::Creator);
@@ -484,6 +495,7 @@ void Form::startNextJob() {
 
 void Form::computePaths() {
     jobs_.clear();
+    AbstractFile* const file = sourceFile();
     auto indexes = [](const auto& range) {
         QString indexes;
         for(int32_t id: range) {
@@ -535,7 +547,7 @@ void Form::computePaths() {
                 auto* gcode = new File{std::move(params)};
                 gcode->setRows(rowRefs(data.toolsApertures));
                 gcode->setWorckType(static_cast<int>(worckType));
-                gcode->setSrcFileId(file ? file->id() : -1);
+                gcode->setSrcFileId(file ? file->id() : ShapesId);
                 gcode->setFileName(
                     App::toolHolder().tool(usedToolId).nameEnc()
                     + u"_T"_s + indexes(data.toolsApertures));
@@ -623,14 +635,14 @@ void Form::computePaths() {
 
                 gcode->setRows(rowRefs(val.toolsApertures));
                 gcode->setWorckType(static_cast<int>(worckType));
-                gcode->setSrcFileId(file ? file->id() : -1);
+                gcode->setSrcFileId(file ? file->id() : ShapesId);
                 gcode->setFileName(App::toolHolder().tool(toolId).nameEnc() + /*type_ +*/ indexes(val.toolsApertures));
                 if(file) gcode->setSide(file->side());
 
                 storeFile(gcode, createdDrillFileIds_);
             }
             if(val.paths.size() && (worckType == GCType::Profile || worckType == GCType::Pocket)) {
-                Job job{.type = worckType, .gcp = {}, .rows = rowRefs(val.toolsApertures)};
+                Job job{.type = worckType, .gcp = {}, .rows = rowRefs(val.toolsApertures), .srcFileId = file ? file->id() : ShapesId};
                 job.gcp.setConvent(ui->rbConventional->isChecked());
                 job.gcp.setSide(worckType == GCType::Profile ? side : GCode::Inner);
                 job.gcp.tools = {App::toolHolder().tool(toolId)};
@@ -646,10 +658,10 @@ void Form::computePaths() {
     QTimer::singleShot(1, Qt::CoarseTimer, [this] { header->onChecked(); });
 }
 
-void Form::storeFile(File* gcode, std::map<Tool::ID, int32_t>& created) {
-    const auto toolId = gcode->params().tool().id();
+void Form::storeFile(File* gcode, CreatedFiles& created) {
+    const CreatedFiles::key_type key{sourceId(), gcode->params().tool().id()};
     int32_t target = -1;
-    if(auto it = created.find(toolId); it != created.end() && App::project().file(it->second))
+    if(auto it = created.find(key); it != created.end() && App::project().file(it->second))
         target = it->second;
     else if(editMode_) {
         // Занятую в этом же прогоне не трогаем: инструментов могло стать больше,
@@ -668,7 +680,7 @@ void Form::storeFile(File* gcode, std::map<Tool::ID, int32_t>& created) {
         App::project().replaceFile(target, gcode);
     else
         target = App::project().addFile(gcode);
-    created[toolId] = target;
+    created[key] = target;
 }
 
 std::vector<RowRef> Form::rowRefs(const std::vector<int>& indexes) const {
@@ -688,7 +700,7 @@ void Form::fileHandler(GCode::File* file_) {
     if(auto* drillFile = dynamic_cast<File*>(file_); drillFile) {
         drillFile->setRows(std::move(pendingRows_));
         drillFile->setWorckType(static_cast<int>(worckType));
-        drillFile->setSrcFileId(file ? file->id() : -1);
+        drillFile->setSrcFileId(srcFileId_);
     }
     pendingRows_.clear();
     GCode::Form::fileHandler(file_);
@@ -714,8 +726,7 @@ void Form::editFile(GCode::File* file_) {
     // чем сопоставлять. Смена индекса перестраивает модель синхронно.
     if(drillFile->srcFileId() > -1)
         for(int i{}; i < ui->cbxFile->count(); ++i)
-            if(auto* f = ui->cbxFile->itemData(i, Qt::UserRole).value<AbstractFile*>();
-                f && f->id() == drillFile->srcFileId()) {
+            if(ui->cbxFile->itemData(i).toInt() == drillFile->srcFileId()) {
                 ui->cbxFile->setCurrentIndex(i);
                 break;
             }
