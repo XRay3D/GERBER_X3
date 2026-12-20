@@ -416,16 +416,24 @@ void MainWindow::initWidgets() {
     setUnifiedTitleAndToolBarOnMac(true);
 }
 
+// Что попадёт на лист: видимое содержимое там, где оно стоит на сцене. Файл
+// или фигура могут быть сдвинуты, и собственный прямоугольник объекта про это
+// не знает. Направляющие -- разметка вида.
+static QRectF pageRect(const QList<QGraphicsItem*>& items) {
+    QRectF rect;
+    for(const QGraphicsItem* item: items)
+        if(item->isVisible() && item->type() != Gi::Type::Guide && !item->boundingRect().isNull())
+            rect |= item->sceneBoundingRect();
+    return rect;
+}
+
 void MainWindow::printDialog() {
     QPrinter printer{QPrinter::HighResolution};
     QPrintPreviewDialog preview{&printer, this};
     connect(&preview, &QPrintPreviewDialog::paintRequested, [](QPrinter* pPrinter) {
         // ScopedTrue sTrue(App::app_->drawPdf_);
         // NOTE App::setDrawPdf(true);
-        QRectF rect;
-        for(QGraphicsItem* item: App::grView().items())
-            if(item->isVisible() && !item->boundingRect().isNull())
-                rect |= item->boundingRect();
+        const QRectF rect = pageRect(App::grView().scene()->items());
         QSizeF size(rect.size());
 
         QMarginsF margins{10, 10, 10, 10};
@@ -452,10 +460,7 @@ void MainWindow::renderPdf() {
 
     App::setDrawPdf(true);
 
-    QRectF rect;
-    for(QGraphicsItem* item: ui.grView->scene()->items())
-        if(item->isVisible() && !item->boundingRect().isNull())
-            rect |= item->boundingRect();
+    const QRectF rect = pageRect(ui.grView->scene()->items());
 
     // QRectF rect(ui.grView->scene()->itemsBoundingRect());
     // QRectF rect {App::layoutFrames().boundingRect()};
