@@ -44,6 +44,9 @@ DepthForm::DepthForm(QString&& groupName_, QWidget* parent)
         }
     });
 
+    // Толщины правят и при открытой форме -- в свойствах проекта.
+    connect(&App::project(), &Project::changed, this, &DepthForm::updateThickness);
+
     MySettings settings;
     settings.beginGroup(groupName);
     settings.getValue("dsbxDepth", value_);
@@ -63,11 +66,15 @@ DepthForm::~DepthForm() {
     settings.endGroup();
 }
 
-void DepthForm::showEvent(QShowEvent* event) {
+void DepthForm::updateThickness() {
     if(rbCopper->isChecked())
         dsbx->setValue(App::project().copperThickness());
     else if(rbBoard->isChecked())
         dsbx->setValue(App::project().boardThickness());
+}
+
+void DepthForm::showEvent(QShowEvent* event) {
+    updateThickness();
     QWidget::showEvent(event);
 }
 
