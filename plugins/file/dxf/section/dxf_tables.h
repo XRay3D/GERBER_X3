@@ -33,7 +33,7 @@ class Layer;
 
 struct SectionTABLES final : SectionParser {
     SectionTABLES(File* file, Codes::iterator from, Codes::iterator to);
-    ~SectionTABLES();
+    ~SectionTABLES() override = default;
 
     // Section interface
     void parse() override;

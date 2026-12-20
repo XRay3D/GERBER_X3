@@ -19,13 +19,6 @@ SectionTABLES::SectionTABLES(File* file, Codes::iterator from, Codes::iterator t
     parse();
 }
 
-SectionTABLES::~SectionTABLES() {
-    for(const auto& [k, v]: tables) {
-        (void)k;
-        qDeleteAll(v);
-    }
-}
-
 void SectionTABLES::parse() {
     do {
         CodeData code(nextCode());
@@ -40,16 +33,16 @@ void SectionTABLES::parse() {
                 case AbstractTable::APPID       : /* tables[type].append(new AppId{this});*/ break;
                 case AbstractTable::BLOCK_RECORD: /* tables[type].append(new BlockRecord{this});*/ break;
                 case AbstractTable::DIMSTYLE    : /* tables[type].append(new DimStyle{this});*/ break;
-                case AbstractTable::LAYER       : tables[type].append(new Layer{this}); break;
+                case AbstractTable::LAYER       : tables[type].emplace_back(new Layer{this}); break;
                 case AbstractTable::LTYPE       : /* tables[type].append(new LType{this});*/ break;
-                case AbstractTable::STYLE       : tables[type].append(new Style{this}); break;
+                case AbstractTable::STYLE       : tables[type].emplace_back(new Style{this}); break;
                 case AbstractTable::UCS         : /* tables[type].append(new UCS{this});*/ break;
                 case AbstractTable::VIEW        : /* tables[type].append(new View{this});*/ break;
                 case AbstractTable::VPORT       : /* tables[type].append(new VPort{this});*/ break;
                 }
                 if(tables.contains(type)) {
                     try {
-                        tables[type].last()->parse(code);
+                        tables[type].back()->parse(code);
                     } catch(const QString& error) {
                         // Запись остаётся с тем, что прочитать успели: на слой и
                         // стиль ссылаются объекты чертежа.
@@ -58,7 +51,8 @@ void SectionTABLES::parse() {
                     }
                     if(type == AbstractTable::LAYER) {
                         // Слоями, откуда бы они ни взялись, владеет файл.
-                        auto layer = static_cast<Layer*>(tables[type].takeLast());
+                        auto layer = static_cast<Layer*>(tables[type].back().release());
+                        tables[type].pop_back();
                         delete std::exchange(layers[layer->name()], layer);
                     }
                 } else {
