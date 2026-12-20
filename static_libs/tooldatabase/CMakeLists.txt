@@ -27,3 +27,6 @@ target_include_directories(${PROJECT_NAME} PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 target_link_libraries(${PROJECT_NAME} PRIVATE Qt6::Widgets common)
 
 target_setup_translations(${PROJECT_NAME} ${HEADERS} ${SOURCES} ${UIS})
+
+# Справка модуля -- doc/ (ресурсы :/help/tooldatabase/).
+help_add_module(${PROJECT_NAME})
