@@ -417,6 +417,7 @@ void Project::deleteShape(int32_t id) {
         if(shapes_.contains(id)) {
             shapes_.erase(id);
             setChanged();
+            if(auto* view = App::grViewPtr()) view->scheduleSceneRectUpdate();
         } else
             qWarning() << u"Error id"_s << id << u"AbstractShape not found"_s;
     } catch(const std::exception& ex) {
@@ -631,6 +632,8 @@ int Project::addShape(Shapes::AbstractShape* const shape) {
     shapes_.try_emplace(newId, shape); // NOTE destroy on filetree model
     App::fileModel().addShape(shape);
     setChanged();
+    // Как у файлов: фигура за краем сцены -- дальше края вид не прокрутить.
+    if(auto* view = App::grViewPtr()) view->scheduleSceneRectUpdate();
     return newId;
 }
 
