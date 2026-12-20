@@ -92,7 +92,9 @@ public:
     void setMsg(const QString& text);
     QString message() const;
 
-    std::vector<Gi::Error*> items;
+    // Найденные checkMilling места. Владеет ими тот, кто забрал; не забранные
+    // (расчёт отменили раньше, чем форма их показала) удаляет сам Creator.
+    std::vector<Gi::Error*> takeErrors();
 
     // Идёт проверка фрезеруемости. Ставит расчётный поток, читает GUI.
     std::atomic_bool checkMillingFl{};
@@ -149,6 +151,7 @@ private:
     // будит его из continueCalc. Поля именно ЭТОГО Creator'а, а не общие на
     // всех: форм с расчётом может идти несколько разом.
     std::mutex mutex;
+    std::vector<Gi::Error*> items; // под mutex
     // _any: ждёт и стоп-токен прогона -- отмена или ~Form будят поток сами,
     // даже если ответ «Continue/Break» так и не пришёл.
     std::condition_variable_any cv;

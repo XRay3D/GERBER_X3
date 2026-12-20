@@ -95,7 +95,15 @@ void Creator::reset() {
     stepOver = 0.0;
 }
 
-Creator::~Creator() { Progress::reset(); }
+Creator::~Creator() {
+    qDeleteAll(takeErrors());
+    Progress::reset();
+}
+
+std::vector<Gi::Error*> Creator::takeErrors() {
+    std::lock_guard lk{mutex};
+    return std::exchange(items, {});
+}
 
 std::vector<Geo::Polygon>& Creator::groupedPaths(Grouping group, double margin, bool skipFrame) {
     Timer t{"grouping"};
@@ -309,7 +317,8 @@ void Creator::isContinueCalc() {
     std::unique_lock lk{mutex};
     // Отмена будит и без ответа; дальше поток упрётся в Geo::checkCancelled.
     cv.wait(lk, stopToken_, [this] { return answered_; });
-    items.clear();
+    lk.unlock();
+    qDeleteAll(takeErrors());
 }
 
 // Мьютекс тут обязателен: без него «answered_ = true» может лечь между
@@ -336,6 +345,7 @@ bool Creator::checkMilling(SideOfMilling side) {
 
     const QString last{message()};
     setMsg(tr("Check milling for errors"));
+    qDeleteAll(takeErrors()); // остались, если прошлую проверку отменили на полпути
 
     // Морфологическое открытие: сжать на диаметр инструмента и раздуть обратно.
     // Что при этом не восстановилось -- туда фреза не входит. Обе операции
@@ -349,7 +359,9 @@ bool Creator::checkMilling(SideOfMilling side) {
     const double testArea = toolDiameter * toolDiameter * (1.0 - std::numbers::pi / 4.0);
 
     auto report = [this](const Geo::Polygon& polygon) {
-        items.push_back(new Gi::Error{polygon.contours(), polygon.area()});
+        auto* item = new Gi::Error{polygon.contours(), polygon.area()};
+        std::lock_guard lk{mutex};
+        items.push_back(item);
     };
 
     switch(side) {
