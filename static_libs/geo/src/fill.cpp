@@ -14,6 +14,7 @@
 #include <cmath>
 #include <list>
 #include <optional>
+#include <ranges>
 
 namespace Geo {
 
@@ -21,21 +22,27 @@ namespace {
 
 // Змейка по габариту: строки через step, соединители за левым/правым краем
 // (запас 1 мм), чтобы в регион попадали только горизонтальные куски.
+//
+// Строки стоят симметрично по высоте, и зазор до края -- не больше половины
+// шага. Строк столько, сколько шагов НЕПОЛНЫХ в высоте, но не меньше одной: в
+// области уже шага она идёт посередине. Ровно на границу строка не встаёт --
+// резка там неустойчива, и строка могла бы пропасть.
+//
+// К нечётному числу добавляется ещё одна, уже за областью: змейка должна
+// вернуться к левому краю, чтобы замкнуться гребёнкой.
 std::optional<Polyline> calcZigzag(QRectF rect, double step) {
-    const double o = 1.0 - std::fmod(rect.height(), step) * 0.5; // центровка строк
-    rect.adjust(-1.0, -o, +1.0, +o);
+    const double height = rect.height();
+    if(!(height > 0.0) || !std::isfinite(height)) return std::nullopt;
+    const int rows = std::max(1, static_cast<int>(std::ceil(height / step - 1e-9)));
+    const double top = rect.top() + (height - (rows - 1) * step) * 0.5;
+    rect.adjust(-1.0, 0.0, +1.0, 0.0);
     Polyline zigzag;
-    bool fl{};
-    for(double y = rect.top(); y <= rect.bottom() || fl; fl = !fl, y += step) {
-        if(!fl) {
-            zigzag.emplace_back(rect.left(), y);
-            zigzag.emplace_back(rect.right(), y);
-        } else {
-            zigzag.emplace_back(rect.right(), y);
-            zigzag.emplace_back(rect.left(), y);
-        }
+    for(int row{}; row < rows + rows % 2; ++row) {
+        const double y = top + row * step;
+        const bool back = row % 2;
+        zigzag.emplace_back(back ? rect.right() : rect.left(), y);
+        zigzag.emplace_back(back ? rect.left() : rect.right(), y);
     }
-    if(zigzag.empty()) return std::nullopt;
     // Замыкающее ребро гребёнки должно пройти ещё левее соединителей.
     zigzag.front().rx() -= step;
     zigzag.back().rx() -= step;
@@ -48,26 +55,21 @@ std::optional<Polyline> calcZigzag(QRectF rect, double step) {
 // боустрофедон.
 Polylines calcScanLines(const Polygons& region, const Polyline& zigzag) {
     Polylines sl = clipOpen(BooleanOp_::Intersection, {zigzag}, region);
-    if(sl.empty()) return sl;
+    auto rowY = [](const Polyline& p) { return p.front().y(); };
+    auto rowX = [](const Polyline& p) { return p.front().x(); };
 
-    std::ranges::sort(sl, {}, [](const Polyline& p) { return p.front().y(); }); // vertical sort
+    std::ranges::sort(sl, {}, rowY); // vertical sort
 
-    double start = sl.front().front().y();
-    bool fl = {};
-    for(size_t i{}, last{}; i < sl.size(); ++i) {
-        if(auto y = sl[i].front().y(); y != start || i - 1 == sl.size()) {
-
-            fl ? std::ranges::sort(sl.begin() + last, sl.begin() + i, {}, [](const Polyline& p) { return p.front().x(); }) :           // horizontal sort
-                std::ranges::sort(sl.begin() + last, sl.begin() + i, std::greater(), [](const Polyline& p) { return p.front().x(); }); // horizontal sort
-
-            for(size_t k = last; k < i; ++k) // fix direction
-                if(fl ^ (sl[k].front().x() < sl[k].back().x()))
-                    sl[k].reverse();
-
-            start = y;
-            fl = !fl;
-            last = i;
-        }
+    bool toRight{};
+    for(auto&& row: sl | std::views::chunk_by([rowY](const Polyline& l, const Polyline& r) { return rowY(l) == rowY(r); })) {
+        for(Polyline& piece: row) // fix direction
+            if(toRight != (piece.front().x() < piece.back().x()))
+                piece.reverse();
+        if(toRight) // horizontal sort
+            std::ranges::sort(row, {}, rowX);
+        else
+            std::ranges::sort(row, std::greater{}, rowX);
+        toRight = !toRight;
     }
     return sl;
 }
@@ -145,11 +147,9 @@ Polylines merge(Polylines&& scanLines, Polylines&& frames) {
     return merged;
 }
 
-} // namespace
-
-Polylines zigzagFill(const Polygons& region, double step, double angle) {
-    if(region.empty() || step <= 0.0) return {};
-
+// Одно связное тело. Каждому -- своя змейка: общая на весь регион центрировалась
+// бы по общему габариту, и узкий остров мог бы попасть между её строк.
+Polylines fillOne(const Polygon& region, double step, double angle) {
     // Регион подставляется ПОД горизонтальную змейку: поворачиваются его
     // контуры (bulge-вид поворот переживает точно по форме), а регион для
     // резки пересобирается из них.
@@ -172,6 +172,16 @@ Polylines zigzagFill(const Polygons& region, double step, double angle) {
     Polylines merged = merge(std::move(scanLines), std::move(frames));
     if(!qFuzzyIsNull(angle)) rotate(merged, -angle);
     return merged;
+}
+
+} // namespace
+
+Polylines zigzagFill(const Polygons& region, double step, double angle) {
+    if(step <= 0.0) return {};
+    Polylines fill;
+    for(const Polygon& polygon: region)
+        fill.append_range(fillOne(polygon, step, angle));
+    return fill;
 }
 
 } // namespace Geo

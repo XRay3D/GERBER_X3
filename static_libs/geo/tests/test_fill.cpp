@@ -47,6 +47,8 @@ private slots:
     void squareCoverage();
     void holeSplitsRows();
     void angleRotatesRows();
+    void rowsAreCentered();
+    void narrowRegionsGetRow();
     void roundedRegionKeepsBoundaryArcs();
 };
 
@@ -111,6 +113,38 @@ void FillTest::angleRotatesRows() {
     // Строки встали вертикально; горизонтальных осталось всего ничего.
     QVERIFY(directedLength(fill, 90.0) > 300.0);
     QVERIFY(directedLength(fill, 0.0) < 50.0);
+}
+
+// Высоты строк -- горизонтальных сегментов змейки внутри региона.
+static std::vector<double> rowLevels(const Polylines& fill, double bottom, double top) {
+    std::vector<double> ys;
+    for(const Polyline& p: fill)
+        for(std::size_t i{}; i + 1 < p.size(); ++i)
+            if(const double y = p[i].y(); std::abs(y - p[i + 1].y()) < 1e-9 && y > bottom + 1e-6 && y < top - 1e-6)
+                ys.push_back(y);
+    std::ranges::sort(ys);
+    return ys;
+}
+
+void FillTest::rowsAreCentered() {
+    for(auto [height, step]: {std::pair{5.0, 0.8}, {2.0, 0.7}, {0.45, 0.3}, {18.0, 1.0}, {0.5, 0.5}}) {
+        const std::vector ys = rowLevels(zigzagFill(Polygons{Polylines{rect(0, 0, 10, height)}}, step), 0.0, height);
+        QVERIFY(!ys.empty());
+        QVERIFY(std::abs(ys.front() - (height - ys.back())) < 1e-6); // зазоры равны
+        QVERIFY(ys.front() <= step * 0.5 + 1e-6);
+    }
+}
+
+void FillTest::narrowRegionsGetRow() {
+    for(auto [height, step]: {std::pair{1.2, 3.0}, {0.3, 0.7}, {0.1, 1.5}}) {
+        const std::vector ys = rowLevels(zigzagFill(Polygons{Polylines{rect(0, 0, 10, height)}}, step), 0.0, height);
+        QCOMPARE(ys.size(), 1u);
+        QVERIFY(std::abs(ys.front() - height * 0.5) < 1e-6);
+    }
+    // Узкий остров рядом с большим: строка есть и в нём.
+    const Polygons both{Polylines{rect(0, 0, 10, 10), rect(20, 4.1, 30, 4.3)}};
+    const Polylines fill = zigzagFill(both, 1.0);
+    QVERIFY(std::ranges::any_of(fill, [](const Polyline& p) { return p.front().x() > 15.0; }));
 }
 
 QTEST_APPLESS_MAIN(FillTest)
