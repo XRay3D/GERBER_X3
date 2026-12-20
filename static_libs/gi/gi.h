@@ -145,6 +145,11 @@ public:
     // В координатах сцены: transform() без pos() давал габарит сдвинутого элемента на старом месте.
     QRectF fillBoundingRect() const { return shape_.toFillPolygon(sceneTransform()).boundingRect(); }
 
+    // Габарит самого содержимого на сцене -- чтобы вписать его в лист или в
+    // окно. У элементов с экранными подписями boundingRect() шире: в нём запас
+    // под подписи на самом мелком масштабе.
+    virtual QRectF contentRect() const { return sceneBoundingRect(); }
+
     // Общий каркас отрисовки. Наследники из static_libs/gi реализуют
     // paintGeometry()/paintHighlight() и не трогают paint().
     //
