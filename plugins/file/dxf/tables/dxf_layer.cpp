@@ -59,7 +59,7 @@ int Layer::colorNumber() const { return colorNumber_; }
 
 const GraphicObjects& Layer::graphicObjects() const { return graphicObjects_; }
 
-void Layer::addGraphicObject(DxfGo&& go) { graphicObjects_.emplace_back(go); }
+void Layer::addGraphicObject(DxfGo&& go) { graphicObjects_.emplace_back(std::move(go)); }
 
 QColor Layer::color() const {
     return itemsType_ == ItemsType::Normal ? colorNorm_ : colorPath_;
