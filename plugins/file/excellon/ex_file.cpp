@@ -91,6 +91,8 @@ FileTree::Node* File::node() {
 std::vector<GraphicObject> File::getDataForGC(std::span<Criteria> criterias, GCType /*gcType*/, bool test) const {
     std::vector<GraphicObject> retData;
     const QTransform t = transform_.toQTransform();
+    // Отрицательный масштаб -- зеркало, размера он не меняет (как у Gerber).
+    const double scale = std::min(std::abs(transform_.scale.x()), std::abs(transform_.scale.y()));
     for(const Excellon::Hole& hole: *this) {
         // Диаметр -- уже в миллиметрах: у дюймового файла tool() пересчитывает
         // сам, а сырой tools_ отдал бы дюймы, и сверло уехало бы в 25.4 раза.
@@ -104,9 +106,10 @@ std::vector<GraphicObject> File::getDataForGC(std::span<Criteria> criterias, GCT
             go.path = Geo::Polyline{hole.state.path};
             go.fill = Geo::Inflate(Geo::Polylines{go.path}, diam);
         }
-        go.name = u"T%1|Ø%2"_s.arg(+hole.state.toolId).arg(diam);
+        // Заливку растянет go * t, а эти двое от него не меняются.
+        go.name = u"T%1|Ø%2"_s.arg(+hole.state.toolId).arg(diam * scale);
         go.type = GraphicObject::FlStamp;
-        go.raw = diam;
+        go.raw = diam * scale;
 
         auto transformedGo = go * t;
         for(auto&& criterion: criterias)
