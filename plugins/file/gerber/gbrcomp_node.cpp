@@ -30,10 +30,13 @@ sNode::sNode(const QString& name)
 }
 
 sNode::sNode(const Component& component)
-    : item(Dialog::scene()->addRect(
-          component.componentitem()->boundingRect(),
-          Qt::NoPen,
-          component.componentitem()->file()->color()))
+    // Без опорной точки компонента на плате нет -- только строка в списке.
+    : item(component.componentitem()
+              ? Dialog::scene()->addRect(
+                    component.componentitem()->boundingRect(),
+                    Qt::NoPen,
+                    component.componentitem()->file()->color())
+              : nullptr)
     , component{component}
     , name{} {
 }
