@@ -213,7 +213,21 @@ void MainWindow::loadFile(const QString& fileName) {
                         QDir::toNativeSeparators(fileName) + u"\n\n"_s + project_->lastError());
                 return;
             }
-            setCurrentFile(fileName);
+            if(const auto& skipped = project_->skipped(); skipped.isEmpty())
+                setCurrentFile(fileName);
+            else {
+                // Прочитано не всё: проект отвязан от файла, иначе «Сохранить»
+                // молча стёрло бы непрочитанное.
+                setCurrentFile({});
+                const QFileInfo fi{fileName};
+                suggestedName_ = fi.path() + u'/' + fi.completeBaseName() + u"_copy.g2g"_s;
+                statusBar()->showMessage(tr("The project was not loaded completely"), 5000);
+                if(!App::isDebug())
+                    QMessageBox::warning(this, tr("The project was not loaded completely"),
+                        tr("%1\n\nThese elements could not be loaded:\n%2\n\n"
+                           "The project is left without a name so that saving does not erase them from the file.")
+                            .arg(QDir::toNativeSeparators(fileName), skipped.join(u'\n')));
+            }
             ui.treeView->selectionModel()->select(ui.treeView->model()->index(0, 0), QItemSelectionModel::Select);
             return;
         }

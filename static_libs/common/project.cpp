@@ -207,6 +207,11 @@ bool Project::save(const QString& fileName) {
 
 bool Project::open(const QString& fileName) {
     lastError_.clear();
+    skipped_.clear();
+    auto skip = [this](std::string_view type, const QString& reason) {
+        skipped_ << (type.empty() ? reason : QString::fromUtf8(type) + u": "_s + reason);
+        qWarning() << "Project::open: skipped" << skipped_.back();
+    };
     QFile file{fileName};
     if(!file.open(QFile::ReadOnly)) {
         lastError_ = file.errorString();
@@ -243,14 +248,14 @@ bool Project::open(const QString& fileName) {
             if(!root["files"].get_array().get(arr))
                 for(auto elem: arr) {
                     simdjson::ondemand::value v;
-                    if(elem.get(v)) continue;
+                    if(elem.get(v)) { skip({}, tr("damaged element")); continue; }
                     std::string_view slice; // сырой текст элемента — им же кормится плагин
-                    if(simdjson::to_json_string(v).get(slice)) continue;
+                    if(simdjson::to_json_string(v).get(slice)) { skip({}, tr("damaged element")); continue; }
                     Serial::Parsed peek{slice};
                     simdjson::ondemand::object obj;
-                    if(peek.error || peek.doc.get_object().get(obj)) continue;
+                    if(peek.error || peek.doc.get_object().get(obj)) { skip({}, tr("damaged element")); continue; }
                     std::string_view typeName;
-                    if(obj["type"].get_string().get(typeName)) continue;
+                    if(obj["type"].get_string().get(typeName)) { skip({}, tr("element without a type")); continue; }
                     const uint32_t type = md5::hash32(typeName);
                     AbstractFile* loaded{};
                     bool isFilePlugin{};
@@ -259,11 +264,11 @@ bool Project::open(const QString& fileName) {
                     else if(App::filePlugins().contains(type))
                         loaded = App::filePlugin(type)->loadFile(slice), isFilePlugin = true;
                     else { // неизвестный тип: элемент просто пропускается
-                        qWarning() << "unknown file type" << QLatin1StringView{typeName};
+                        skip(typeName, tr("no plugin for this type"));
                         continue;
                     }
                     if(!loaded) {
-                        qCritical() << "loadFile failed" << QLatin1StringView{typeName};
+                        skip(typeName, tr("could not be read"));
                         continue;
                     }
                     std::shared_ptr<AbstractFile> filePtr{loaded};
@@ -279,14 +284,14 @@ bool Project::open(const QString& fileName) {
             if(!root["shapes"].get_array().get(arr))
                 for(auto elem: arr) {
                     simdjson::ondemand::value v;
-                    if(elem.get(v)) continue;
+                    if(elem.get(v)) { skip({}, tr("damaged element")); continue; }
                     std::string_view slice;
-                    if(simdjson::to_json_string(v).get(slice)) continue;
+                    if(simdjson::to_json_string(v).get(slice)) { skip({}, tr("damaged element")); continue; }
                     Serial::Parsed peek{slice};
                     simdjson::ondemand::object obj;
-                    if(peek.error || peek.doc.get_object().get(obj)) continue;
+                    if(peek.error || peek.doc.get_object().get(obj)) { skip({}, tr("damaged element")); continue; }
                     std::string_view typeName;
-                    if(obj["type"].get_string().get(typeName)) continue;
+                    if(obj["type"].get_string().get(typeName)) { skip({}, tr("element without a type")); continue; }
                     // У шейпов type() — маленький int (Gi::Type), не хэш имени:
                     // плагин ищется сканом реестра по typeName.
                     Shapes::Plugin* plugin{};
@@ -296,7 +301,7 @@ bool Project::open(const QString& fileName) {
                             break;
                         }
                     if(!plugin) { // неизвестный тип: элемент просто пропускается
-                        qWarning() << "unknown shape type" << QLatin1StringView{typeName};
+                        skip(typeName, tr("no plugin for this type"));
                         continue;
                     }
                     try {
@@ -304,9 +309,9 @@ bool Project::open(const QString& fileName) {
                         shape->deserialize(slice);
                         shapes_.emplace(shape->id(), shape);
                     } catch(const std::exception& ex) {
-                        qCritical() << QLatin1StringView{typeName} << ex.what();
+                        skip(typeName, QString::fromUtf8(ex.what()));
                     } catch(...) {
-                        qCritical();
+                        skip(typeName, tr("could not be read"));
                     }
                 }
         }
