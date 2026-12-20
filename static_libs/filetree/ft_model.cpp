@@ -263,6 +263,10 @@ bool Model::removeRows(int row, int count, const QModelIndex& index) {
         item->remove(row);
     endRemoveRows();
     resetInternalData();
+    // Папка программы (УП на несколько инструментов) без УП не нужна, а меню,
+    // чтобы убрать её руками, у неё нет. Папки типов лежат в корне и остаются.
+    if(!item->childCount() && item->type_ == Type::Folder && item->parent() && item->parent() != rootItem)
+        removeNode(item);
     return true;
 }
 
