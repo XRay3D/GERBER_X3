@@ -148,13 +148,19 @@ void View::contextMenuEvent(QContextMenuEvent* event) {
             auto selectedRows{selectionModel()->selectedRows().toVector()};
             if(selectedRows.empty())
                 selectedRows.push_back(menuIndex_);
-            auto file = App::project().file(selectedRows.front().data(FileTree::Id).toInt());
-            if(file) {
+            // id фигур и файлов нумеруются независимо: искать файл можно только
+            // по строке файла, иначе под id фигуры найдётся посторонний.
+            auto fileOf = [](const QModelIndex& index) -> AbstractFile* {
+                const auto type = static_cast<Node*>(index.internalPointer())->type_;
+                return type == Type::File || type == Type::SubFile
+                    ? App::project().file(index.data(FileTree::Id).toInt())
+                    : nullptr;
+            };
+            if(r::any_of(selectedRows, fileOf)) {
                 menu.addSeparator();
-                menu.addAction(QIcon::fromTheme({}), tr("Transform"), [selectedRows, this]() mutable {
+                menu.addAction(QIcon::fromTheme({}), tr("Transform"), [selectedRows, fileOf, this]() mutable {
                     auto files = selectedRows
-                        | v::transform(
-                            [](auto&& index) { return App::project().file(index.data(FileTree::Id).toInt()); })
+                        | v::transform(fileOf)
                         | v::filter(
                             [](auto&& file) { return file != nullptr; });
                     if(!r::empty(files)
