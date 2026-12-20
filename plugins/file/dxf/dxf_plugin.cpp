@@ -37,7 +37,7 @@ AbstractFile* Plugin::parseFile(const QString& fileName, uint32_t type_) {
     if(type_ != type()) return nullptr;
     QFile file{fileName};
     if(!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        qWarning() << file.errorString();
+        emit fileError(fileName, file.errorString());
         return nullptr;
     }
 

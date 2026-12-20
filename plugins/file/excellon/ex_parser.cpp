@@ -29,8 +29,10 @@ Parser::Parser(AbstractFilePlugin* const afp)
 
 AbstractFile* Parser::parseFile(const QString& fileName) {
     QFile file_{fileName};
-    if(!file_.open(QFile::ReadOnly | QFile::Text))
+    if(!file_.open(QFile::ReadOnly | QFile::Text)) {
+        emit afp->fileError(fileName, file_.errorString());
         return nullptr;
+    }
 
     file = new File;
     holesizeOrder_ = false;
