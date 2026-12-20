@@ -562,7 +562,8 @@ public:
         else
             return {-k, sceneRect.top(), k * 2, sceneRect.height()};
     }
-    void paint(QPainter* painter, const QStyleOptionGraphicsItem* /*option*/, QWidget* /*widget*/) override {
+    void paint(QPainter* painter, const QStyleOptionGraphicsItem* /*option*/, QWidget* widget) override {
+        if(!widget) return; // печать и PDF: рисуется сцена, а не вид
         painter->fillRect(boundingRect(), Qt::magenta);
     }
 
