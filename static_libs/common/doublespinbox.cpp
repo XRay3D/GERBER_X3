@@ -103,8 +103,9 @@ bool DoubleSpinBox::eventFilter(QObject* watched, QEvent* event) {
         lineEdit()->setSelection(0, lineEdit()->text().length() - suffix().length());
     } else if(this == watched && (event->type() == QEvent::KeyRelease || event->type() == QEvent::KeyPress)) {
         auto key = static_cast<QKeyEvent*>(event)->key();
-        // Delete в конце числа съел бы суффикс.
-        if(key == Qt::Key_Delete
+        // Delete в конце числа съел бы суффикс. Выделенному это не грозит:
+        // щелчок выделяет число без суффикса и оставляет курсор в его конце.
+        if(key == Qt::Key_Delete && !lineEdit()->hasSelectedText()
             && lineEdit()->cursorPosition() == (lineEdit()->text().length() - suffix().length()))
             return true;
     }
@@ -139,11 +140,20 @@ void DoubleSpinBox::keyReleaseEvent(QKeyEvent* event) {
     // Отпускание самого модификатора приходит ещё с ним в modifiers().
     const bool modifierReleased = event->key() == Qt::Key_Shift || event->key() == Qt::Key_Control
         || !(event->modifiers() & (Qt::ShiftModifier | Qt::ControlModifier));
-    if(savedStep_ && modifierReleased) {
-        setSingleStep(*savedStep_);
-        savedStep_.reset();
-    }
+    if(modifierReleased) restoreStep();
     QDoubleSpinBox::keyReleaseEvent(event);
+}
+
+// Отпускание модификатора достанется уже другому полю (Shift+Tab, Ctrl+...).
+void DoubleSpinBox::focusOutEvent(QFocusEvent* event) {
+    restoreStep();
+    QDoubleSpinBox::focusOutEvent(event);
+}
+
+void DoubleSpinBox::restoreStep() {
+    if(!savedStep_) return;
+    setSingleStep(*savedStep_);
+    savedStep_.reset();
 }
 
 double DoubleSpinBox::valueFromText(const QString& /*text*/) const {
