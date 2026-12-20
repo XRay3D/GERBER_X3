@@ -24,7 +24,7 @@
 
 Окно запоминает свой размер и последнюю открытую вкладку.
 
-<!-- снимок: ggeasy-settings-ui.png — окно «Настройки», вкладка «Пользовательский интерфейс» -->
+![Вкладка «Пользовательский интерфейс» окна «Настройки»](images/ggeasy-settings-ui.png)
 
 ## Вкладка «Пользовательский интерфейс»
 <!-- help-widget: SettingsDialog/tabGui SettingsDialog/groupBox -->
@@ -79,7 +79,7 @@
 ## Вкладка «Утилиты»
 <!-- help-widget: SettingsDialog/tabUtils -->
 
-<!-- снимок: ggeasy-settings-utils.png — окно «Настройки», вкладка «Утилиты» -->
+![Вкладка «Утилиты» окна «Настройки»](images/ggeasy-settings-utils.png)
 
 ### Авто-размещение для булавок и маркеров
 <!-- help-widget: SettingsDialog/groupBox_5 -->
