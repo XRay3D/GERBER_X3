@@ -18,6 +18,7 @@
 #include "geo/util.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace PocketRaster {
 
@@ -95,10 +96,10 @@ void Creator::createRasterAccLaser(const Tool& tool, const double depth, const d
     case GCode::On   : return;
     }
 
-    // Кадры экспозиции: все группы разом, сжатые на пол-луча (луч тоньше
-    // фрезы, delta у Inflate -- полная ширина, граница уезжает на половину).
+    // Кадры экспозиции: все группы разом, сжатые на радиус луча, чтобы край
+    // засветки лёг по контуру (delta у Inflate -- полная ширина).
     const Geo::Polygons frames = Geo::Inflate(
-        Geo::Polygons{std::span<const Geo::Polygon>{groupedPss}}, -dOffset);
+        Geo::Polygons{std::span<const Geo::Polygon>{groupedPss}}, -toolDiameter);
     Geo::Polylines profilePaths = frames.contours();
     if(profilePaths.empty()) return;
 
@@ -118,14 +119,15 @@ void Creator::createRasterAccLaser(const Tool& tool, const double depth, const d
 
     Geo::Polyline zPath;
     { // create "snake"
-        auto y = rect.top();
-        while(y < rect.bottom()) {
-            zPath.emplace_back(rect.left(), y);
-            zPath.emplace_back(rect.right(), y);
-            y += stepOver;
-            zPath.emplace_back(rect.right(), y);
-            zPath.emplace_back(rect.left(), y);
-            y += stepOver;
+        // Строки симметрично по высоте, как в Geo::zigzagFill: вставшая ровно
+        // на границу при резке пропадает, и край остался бы незасвеченным.
+        const int rows = std::max(1, static_cast<int>(std::ceil(rect.height() / stepOver - 1e-9)));
+        const double top = rect.center().y() - (rows - 1) * stepOver / 2;
+        for(int row{}; row < rows; ++row) {
+            const double y = top + row * stepOver;
+            const bool back = row % 2;
+            zPath.emplace_back(back ? rect.right() : rect.left(), y);
+            zPath.emplace_back(back ? rect.left() : rect.right(), y);
         }
     }
 
