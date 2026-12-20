@@ -56,7 +56,7 @@ void InsertEntity::draw(const Placement* outer) const {
             at.scaleY = scaleY * (outer ? outer->scaleY : 1.0);
             at.rotationAngle = rotationAngle + (outer ? outer->rotationAngle : 0.0);
             for(const Entity* entity: block.entities)
-                entity->draw(&at);
+                if(!entity->hidden) entity->draw(&at);
         }
     }
 }

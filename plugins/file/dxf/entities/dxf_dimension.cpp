@@ -37,7 +37,7 @@ void Dimension::draw(const Placement* outer) const {
     at.blockName = blockName;
     at.outer = outer;
     for(const Entity* entity: it->second->entities)
-        entity->draw(&at);
+        if(!entity->hidden) entity->draw(&at);
 }
 
 } // namespace Dxf
