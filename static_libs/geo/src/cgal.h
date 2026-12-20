@@ -18,6 +18,10 @@
 
 class QPainterPath;
 
+namespace Geo {
+class Polygons;
+}
+
 namespace Geo::Cgal {
 using K = CGAL::Exact_predicates_exact_constructions_kernel;
 using Traits = CGAL::Gps_circle_segment_traits_2<K>;
@@ -79,6 +83,15 @@ Polyline toPolyline(const GPoly& pgn);
 // известна точно, и терять её незачем.
 void joinAll(PolySet& region, std::vector<GPoly> parts);
 void joinAll(PolySet& region, std::vector<GPolyWH> parts);
+
+// То же деревом и теми же потоками, но XOR: точка внутри, если её накрыло
+// нечётное число контуров. Цепочка region ^= контур прогоняет через каждую
+// операцию весь накопленный слой, то есть квадратична по числу контуров.
+void xorAll(PolySet& region, std::vector<GPoly> parts);
+
+// Регион из контуров по чётности накрытия (xorAll). Живёт в polygon.cpp:
+// устройство Polygons::Impl видно только там.
+Polygons parity(std::vector<GPoly> contours);
 
 // Перенос ТОЧНОГО тела на (dx, dy) -- БЕЗ выхода в double и обратно. Прямые
 // сдвигаются по коэффициентам, окружности -- по центру, концы кривых -- по
