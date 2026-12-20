@@ -423,6 +423,8 @@ void Form::editFile(GCode::File* file) {
     // не остаться, поэтому ставим как есть, не разыскивая по id.
     if(!gcp.tools.empty()) ui->toolHolder->setTool(gcp.tool());
 
+    rb_clicked(); // setChecked не шлёт clicked: сторону и направление снимаем сами
+
     ui->cbxSpiral->setChecked(gcp.spiralRamp());
 
     auto value = [&gcp](const QString& key) {

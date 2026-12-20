@@ -199,6 +199,8 @@ void Form::editFile(GCode::File* file) {
     for(size_t i{}; i < qty; ++i) holders[i]->setTool(gcp.tools[i]);
     if(qty) ui->sbxToolQty->setValue(static_cast<int>(qty));
 
+    rb_clicked(); // setChecked не шлёт clicked: сторону и направление снимаем сами
+
     if(auto it = gcp.params.find(Creator::OffsetSteps); it != gcp.params.end())
         ui->sbxSteps->setValue(static_cast<int>(it->second.toInt()));
 
