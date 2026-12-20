@@ -79,16 +79,17 @@ DxfGo Text::toGo() const {
     double scaleX{1};
     double scaleY{1};
 
+    const SettingsData& settings = sp->file->settings();
     QFont font;
     QPointF offset;
     QSizeF size;
     if(sp->file->styles().contains(textStyleName)) {
         Style* style = sp->file->styles()[textStyleName];
         font = style->font;
-        if(Settings::overrideFonts()) {
-            font.setFamily(Settings::defaultFont());
-            font.setBold(Settings::boldFont());
-            font.setItalic(Settings::italicFont());
+        if(settings.overrideFonts) {
+            font.setFamily(settings.defaultFont);
+            font.setBold(settings.boldFont);
+            font.setItalic(settings.italicFont);
         }
         QFontMetricsF fm{font};
         scaleX = scaleY = std::max(style->fixedTextHeight, textHeight) / fm.capHeight();
@@ -96,11 +97,11 @@ DxfGo Text::toGo() const {
         descent = fm.descent();
         size = fm.size(0, text);
     } else {
-        font.setFamily(Settings::defaultFont());
+        font.setFamily(settings.defaultFont);
         font.setPointSize(100);
-        if(Settings::overrideFonts()) {
-            font.setBold(Settings::boldFont());
-            font.setItalic(Settings::italicFont());
+        if(settings.overrideFonts) {
+            font.setBold(settings.boldFont);
+            font.setItalic(settings.italicFont);
         }
         QFontMetricsF fm{font};
         scaleX = scaleY = textHeight / fm.capHeight();

@@ -20,6 +20,7 @@
 #include <QVariant>
 
 #include <map>
+#include <mutex>
 #include <numbers>
 #include <vector>
 
@@ -71,21 +72,33 @@ using Sections = std::map<int, SectionParser*>;
 using Styles = std::map<QString, Style*>;
 using Tables = std::map<int, QVector<AbstractTable*>>;
 
-class Settings {
-protected:
-    static inline QString defaultFont_{u"Arial"_s};
-    static inline bool boldFont_{false};
-    static inline bool italicFont_{false};
-    static inline bool overrideFonts_{false};
+struct SettingsData {
+    QString defaultFont{u"Arial"_s};
+    bool boldFont{};
+    bool italicFont{};
+    bool overrideFonts{};
     // Битовая маска видов (Dxf::viewBit), для которых строятся проекционные слои.
-    static inline uint8_t views_{AllViews};
+    uint8_t views{AllViews};
+};
+
+// Меняет настройки окно, а читает разбор в своём потоке. Поэтому наружу отдаётся
+// только копия целиком: File берёт её при создании, и чертёж от начала до конца
+// разбирается с одними и теми же настройками.
+class Settings {
+    static inline std::mutex mutex_;
+    static inline SettingsData data_;
+
+protected:
+    static void setData(SettingsData&& data) {
+        std::lock_guard lock{mutex_};
+        data_ = std::move(data);
+    }
 
 public:
-    static QString defaultFont() { return defaultFont_; }
-    static bool boldFont() { return boldFont_; }
-    static bool italicFont() { return italicFont_; }
-    static bool overrideFonts() { return overrideFonts_; }
-    static uint8_t views() { return views_; }
+    static SettingsData data() {
+        std::lock_guard lock{mutex_};
+        return data_;
+    }
 };
 
 } // namespace Dxf

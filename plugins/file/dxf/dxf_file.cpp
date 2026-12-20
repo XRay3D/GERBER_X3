@@ -153,7 +153,7 @@ void File::createProjectionLayers() {
 
     for(int i{}; i < int(View::Count); ++i) {
         auto view = View(i);
-        if(!(Settings::views() & viewBit(view))) continue;
+        if(!(settings_.views & viewBit(view))) continue;
 
         Geo::Polygons silhouette = mesh_.project(view);
         if(silhouette.empty()) continue;

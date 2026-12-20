@@ -61,6 +61,9 @@ public:
     void setLayerVisible(const QString& name, bool visible);
     void setLayerItemsType(const QString& name, ItemsType type);
 
+    // Настройки на момент создания файла -- одни на весь его разбор.
+    const SettingsData& settings() const { return settings_; }
+
     Model3D& mesh() { return mesh_; }
     // Создаёт по слою на каждый включённый в настройках вид, кладя туда
     // силуэт 3D-модели с этой стороны. Вызывается один раз после разбора файла;
@@ -75,6 +78,7 @@ private:
     [[= Serial::skip]] Model3D mesh_;
     [[= Serial::skip]] Blocks blocks_;
     [[= Serial::skip]] Styles styles_;
+    [[= Serial::skip]] SettingsData settings_{Settings::data()};
 
     HeaderData header_;
     Layers layers_;

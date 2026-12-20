@@ -54,7 +54,7 @@ void Style::parse(CodeData& code) {
             }
             if(font.family() != code) {
                 qDebug() << font.family();
-                font.setFamily(Settings::defaultFont());
+                font.setFamily(file()->settings().defaultFont);
             }
             break;
         default: AbstractTable::parse(code);
