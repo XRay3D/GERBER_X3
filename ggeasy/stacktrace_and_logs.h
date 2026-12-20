@@ -26,6 +26,24 @@ using namespace std::literals;
 // процесс всё равно умирает, -- а повторный сигнал изнутри (упали, снимая стек)
 // сразу уходит в обработку по умолчанию. В конце сигнал перевзводится штатно:
 // ОС получает настоящий код завершения и core dump.
+inline volatile std::sig_atomic_t deathSignal = 0; // от какого сигнала умираем
+
+#ifdef Q_OS_UNIX
+// Снять стек не вышло за отведённое время: умираем от исходного сигнала, без
+// стека. Он заблокирован, пока его обработчик не вернулся, -- снимаем запрет.
+inline void death_timeout(int) {
+    constexpr std::string_view text{"*** no stacktrace: timeout ***\n"};
+    [[maybe_unused]] auto n = ::write(STDERR_FILENO, text.data(), text.size());
+    const int signum = deathSignal;
+    std::signal(signum, SIG_DFL);
+    sigset_t set;
+    sigemptyset(&set);
+    sigaddset(&set, signum);
+    pthread_sigmask(SIG_UNBLOCK, &set, nullptr);
+    std::raise(signum);
+}
+#endif
+
 inline void death_signal(int signum) {
     static volatile std::sig_atomic_t inHandler = 0;
     if(inHandler) {
@@ -34,6 +52,7 @@ inline void death_signal(int signum) {
         return;
     }
     inHandler = 1;
+    deathSignal = signum;
 
     auto say = [](std::string_view text) {
     #ifdef Q_OS_UNIX
@@ -56,6 +75,18 @@ inline void death_signal(int signum) {
         }
     };
     say("\n*** "sv), say(SIG()), say(" ***\n"sv);
+
+#ifdef Q_OS_UNIX
+    // Упасть могли и внутри malloc -- портят кучу чаще всего именно так. Её
+    // замок тогда держит этот же поток, и первая аллокация ниже встала бы
+    // навсегда: окно висит вместо падения. На весь стек -- несколько секунд.
+    std::signal(SIGALRM, death_timeout);
+    sigset_t alarmSet;
+    sigemptyset(&alarmSet);
+    sigaddset(&alarmSet, SIGALRM);
+    pthread_sigmask(SIG_UNBLOCK, &alarmSet, nullptr);
+    ::alarm(10);
+#endif
 
     // Дальше -- по возможности: аллокации и libbacktrace.
     const std::string str{std::to_string(std::stacktrace::current())};
