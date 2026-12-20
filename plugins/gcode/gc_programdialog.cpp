@@ -135,6 +135,10 @@ void Dialog::setProgram(const QString& text, const QString& windowTitle) {
     // смыслу, и терять место, на которое человек смотрел, незачем.
     const int cursorPos = tbCode->textCursor().position();
 
+    // Новая программа -- камера вписывается в её габариты, и уводить её на
+    // строку с курсором незачем: слежение включаем только после первой
+    // синхронизации. Снять его надо до замены текста -- та сама двигает курсор.
+    centeringArmed_ = false;
     tbCode->setPlainText(text);
 
     const int lineCount = text.count(u'\n') + 3;
@@ -149,9 +153,6 @@ void Dialog::setProgram(const QString& text, const QString& windowTitle) {
         tbCode->setTextCursor(cursor);
     }
 
-    // Новая программа -- камера уже вписана в её габариты, и уводить её на
-    // первую строку незачем: слежение включаем только после первой синхронизации.
-    centeringArmed_ = false;
     if(viewer) viewer->setProgramText(text);
     syncViewerFromText();
     centeringArmed_ = true;

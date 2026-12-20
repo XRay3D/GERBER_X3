@@ -197,7 +197,6 @@ void Form::onAddBridgeClicked() {
         auto* brItem = App::grView().addItem<Gi::Bridge>();
         brItem->setVisible(true);
         brItem->setOpacity(1.0);
-        brItem->setPos(pos); // NOTE сперва встать: snapedPos ищет collidingItems
         brItem->setPos(brItem->snapedPos(pos));
         if(!brItem->ok())
             delete brItem;
@@ -456,7 +455,6 @@ void Form::editFile(GCode::File* file) {
                 auto* brItem = App::grView().addItem<Gi::Bridge>();
                 brItem->setVisible(true);
                 brItem->setOpacity(1.0);
-                brItem->setPos(center); // NOTE сперва встать: snapedPos ищет collidingItems
                 brItem->setPos(brItem->snapedPos(center));
                 if(!brItem->ok())
                     delete brItem;

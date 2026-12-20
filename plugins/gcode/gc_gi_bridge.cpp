@@ -56,7 +56,11 @@ void Bridge::mousePressEvent(QGraphicsSceneMouseEvent* event) {
 // одним хордам: в bulge-домене дуга -- один сегмент, у полуокружности хорда --
 // диаметр, и мост лип не к дуге, а к диаметру.
 QPointF Bridge::snapedPos(const QPointF& pos) {
-    auto col = scene() ? scene()->collidingItems(this) : QList<QGraphicsItem*>{};
+    // Ищем вокруг НОВОГО места: сам мост ещё стоит на старом, и его
+    // collidingItems() отставал бы на шаг -- при быстром движении прилипал бы
+    // к тому, что уже позади, или не находил контура под курсором.
+    auto col = scene() ? scene()->items(pPath.translated(pos)) : QList<QGraphicsItem*>{};
+    col.removeOne(this);
     if(col.isEmpty()) {
         ok_ = false;
         updatePath();
