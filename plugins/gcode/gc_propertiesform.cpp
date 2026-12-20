@@ -80,9 +80,11 @@ PropertiesForm::PropertiesForm(QWidget* parent)
             && ui->dsbxClearence->value() > 0.0
             && ui->dsbxSafeZ->value() > 0.0) {
             regenerateGCodeFiles(); // только принятые значения: с нулями УП не пересобираем
-            committed_ = true; // подтверждено — hideEvent не должен откатывать изменения
+            save();
+            snapshot_ = takeSnapshot(); // подтверждено — hideEvent'у больше нечего откатывать
+            // Панель в доке остаётся на месте: закрой она себя сама, в доке
+            // осталось бы пустое место.
             if(parent) parent->close();
-            else close(); // без родительского диалога (докнутая панель) закрываемся сами
             return;
         }
         if(ui->dsbxCopperThickness->value() == 0.0) ui->dsbxCopperThickness->flicker();
@@ -100,14 +102,24 @@ PropertiesForm::PropertiesForm(QWidget* parent)
 
 PropertiesForm::~PropertiesForm() {
     App::setGCodePropertiesForm(nullptr);
-    save();
     delete ui;
 }
 
 void PropertiesForm::showEvent(QShowEvent* event) {
     QWidget::showEvent(event);
-    committed_ = false;
-    snapshot_ = {
+    if(event->spontaneous()) return; // окно развернули из панели задач
+    sync();
+    snapshot_ = takeSnapshot();
+}
+
+void PropertiesForm::hideEvent(QHideEvent* event) {
+    QWidget::hideEvent(event);
+    if(event->spontaneous()) return;
+    applySnapshot(snapshot_);
+}
+
+PropertiesForm::Snapshot PropertiesForm::takeSnapshot() const {
+    return {
         .safeZ = ui->dsbxSafeZ->value(),
         .clearence = ui->dsbxClearence->value(),
         .plunge = ui->dsbxPlunge->value(),
@@ -123,11 +135,6 @@ void PropertiesForm::showEvent(QShowEvent* event) {
         .zeroX = ui->dsbxZeroX->value(),
         .zeroY = ui->dsbxZeroY->value(),
     };
-}
-
-void PropertiesForm::hideEvent(QHideEvent* event) {
-    QWidget::hideEvent(event);
-    if(!committed_) applySnapshot(snapshot_);
 }
 
 void PropertiesForm::applySnapshot(const Snapshot& s) {
@@ -150,47 +157,72 @@ void PropertiesForm::applySnapshot(const Snapshot& s) {
     ui->dsbxPlunge->setValue(s.plunge);
 }
 
+// Поле меняется вслед за проектом: без сигналов, иначе округлённое полем число
+// ушло бы обратно, а связанные высоты принялись бы подтягивать друг друга.
+static void setSilently(auto* sbx, auto value) {
+    const QSignalBlocker blocker{sbx};
+    sbx->setValue(value);
+}
+
 void PropertiesForm::updatePosDsbxs() {
-    regenerateGCodeFiles();
-    ui->dsbxHomeX->setValue(App::home().pos().x());
-    ui->dsbxHomeY->setValue(App::home().pos().y());
-    ui->dsbxZeroX->setValue(App::zero().pos().x());
-    ui->dsbxZeroY->setValue(App::zero().pos().y());
+    const QPointF home{App::home().pos()}, zero{App::zero().pos()};
+    setSilently(ui->dsbxHomeX, home.x());
+    setSilently(ui->dsbxHomeY, home.y());
+    setSilently(ui->dsbxZeroX, zero.x());
+    setSilently(ui->dsbxZeroY, zero.y());
+    // Метки сдвинули на сцене, а не здесь: закрытие панели их не возвращает.
+    snapshot_.homeX = ui->dsbxHomeX->value();
+    snapshot_.homeY = ui->dsbxHomeY->value();
+    snapshot_.zeroX = ui->dsbxZeroX->value();
+    snapshot_.zeroY = ui->dsbxZeroY->value();
+}
+
+void PropertiesForm::sync() {
+    if(!App::projectPtr()) return;
+    const Project& project = App::project();
+    setSilently(ui->dsbxSpaceX, project.spaceX());
+    setSilently(ui->dsbxSpaceY, project.spaceY());
+    setSilently(ui->sbxStepsX, int(project.stepsX()));
+    setSilently(ui->sbxStepsY, int(project.stepsY()));
+    setSilently(ui->dsbxSafeZ, project.safeZ());
+    setSilently(ui->dsbxClearence, project.clearence());
+    setSilently(ui->dsbxPlunge, project.plunge());
+    setSilently(ui->dsbxThickness, project.boardThickness());
+    setSilently(ui->dsbxCopperThickness, project.copperThickness());
+    setSilently(ui->dsbxGlue, project.glue());
+    if(App::homePtr() && App::zeroPtr()) updatePosDsbxs();
 }
 
 void PropertiesForm::load() {
-    ui->dsbxSpaceX->setValue(App::project().spaceX());
-    ui->dsbxSpaceY->setValue(App::project().spaceY());
-    ui->sbxStepsX->setValue(App::project().stepsX());
-    ui->sbxStepsY->setValue(App::project().stepsY());
-
     MySettings settings;
     settings.beginGroup(u"PropertiesForm"_s);
-    settings.getValue(ui->dsbxSafeZ, 20);
-    settings.getValue(ui->dsbxClearence, 10);
-    settings.getValue(ui->dsbxPlunge, 2);
-    settings.getValue(ui->dsbxThickness, 1);
-    settings.getValue(ui->dsbxCopperThickness, 0.03);
-    settings.getValue(ui->dsbxGlue, 0.05);
+    {
+        const std::array sbxs{ui->dsbxSafeZ, ui->dsbxClearence, ui->dsbxPlunge,
+            ui->dsbxThickness, ui->dsbxCopperThickness, ui->dsbxGlue};
+        for(auto* sbx: sbxs) sbx->blockSignals(true);
+        settings.getValue(ui->dsbxSafeZ, 20);
+        settings.getValue(ui->dsbxClearence, 10);
+        settings.getValue(ui->dsbxPlunge, 2);
+        settings.getValue(ui->dsbxThickness, 1);
+        settings.getValue(ui->dsbxCopperThickness, 0.03);
+        settings.getValue(ui->dsbxGlue, 0.05);
+        for(auto* sbx: sbxs) sbx->blockSignals(false);
+    }
     settings.endGroup();
 
-    ui->dsbxHomeX->setValue(App::home().pos().x());
-    ui->dsbxHomeY->setValue(App::home().pos().y());
+    Project& project = App::project();
+    project.setSafeZ(ui->dsbxSafeZ->value());
+    project.setClearence(ui->dsbxClearence->value());
+    project.setPlunge(ui->dsbxPlunge->value());
+    project.setBoardThickness(ui->dsbxThickness->value());
+    project.setCopperThickness(ui->dsbxCopperThickness->value());
+    project.setGlue(ui->dsbxGlue->value());
 
-    ui->dsbxZeroX->setValue(App::zero().pos().x());
-    ui->dsbxZeroY->setValue(App::zero().pos().y());
-
-    App::project().setSafeZ(ui->dsbxSafeZ->value());
-    App::project().setBoardThickness(ui->dsbxThickness->value());
-    App::project().setCopperThickness(ui->dsbxCopperThickness->value());
-    App::project().setClearence(ui->dsbxClearence->value());
-    App::project().setPlunge(ui->dsbxPlunge->value());
+    sync();
+    snapshot_ = takeSnapshot();
 }
 
 void PropertiesForm::save() {
-    if(App::homePtr()) App::home().setPos(QPointF(ui->dsbxHomeX->value(), ui->dsbxHomeY->value()));
-    if(App::zeroPtr()) App::zero().setPos(QPointF(ui->dsbxZeroX->value(), ui->dsbxZeroY->value()));
-
     MySettings settings;
     settings.beginGroup(u"PropertiesForm"_s);
     settings.setValue(ui->dsbxSafeZ);
@@ -200,12 +232,6 @@ void PropertiesForm::save() {
     settings.setValue(ui->dsbxCopperThickness);
     settings.setValue(ui->dsbxGlue);
     settings.endGroup();
-    if(!App::projectPtr()) return;
-    App::project().setSafeZ(ui->dsbxSafeZ->value());
-    App::project().setBoardThickness(ui->dsbxThickness->value());
-    App::project().setCopperThickness(ui->dsbxCopperThickness->value());
-    App::project().setClearence(ui->dsbxClearence->value());
-    App::project().setPlunge(ui->dsbxPlunge->value());
 }
 
 void PropertiesForm::on_pbResetHome_clicked() {

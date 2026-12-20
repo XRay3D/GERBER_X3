@@ -31,15 +31,17 @@ public:
 
     void updatePosDsbxs();
 
+    // Значения прошлого сеанса -- в проект. Зовётся и при закрытии проекта:
+    // следующий, новый, начинает с них, а не с чисел закрытого.
     void load();
-    void save();
 
 protected:
     // Снимок значений делаем при каждом показе панели, а не только в конструкторе,
-    // т.к. виджет переиспользуется (живёт в QDockWidget) между открытиями.
+    // т.к. виджет переиспользуется (живёт в QDockWidget) между открытиями, а
+    // проект за это время могли сменить.
     void showEvent(QShowEvent* event) override;
-    // Если панель закрыли не через "OK" (committed_ == false), откатываем все поля
-    // формы к снимку — они применяются "живьём" по valueChanged (Project/маркеры).
+    // Изменённое после последнего "OK" откатываем к снимку: поля применяются
+    // "живьём" по valueChanged (Project/маркеры).
     void hideEvent(QHideEvent* event) override;
 
 private slots:
@@ -48,8 +50,6 @@ private slots:
 
 private:
     Ui::GCodePropertiesForm* ui;
-    bool committed_ = false;
-
     struct Snapshot {
         double safeZ{}, clearence{}, plunge{};
         double thickness{}, copperThickness{}, glue{};
@@ -58,7 +58,11 @@ private:
         double homeX{}, homeY{}, zeroX{}, zeroY{};
     } snapshot_;
 
+    Snapshot takeSnapshot() const;
     void applySnapshot(const Snapshot& s);
+    // Показать значения открытого проекта, ничего в него не записывая.
+    void sync();
+    void save(); // запомнить принятые значения для следующих проектов
 };
 
 } // namespace GCode
