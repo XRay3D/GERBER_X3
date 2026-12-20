@@ -46,10 +46,11 @@ void Shape::rebuild() {
                 // потащили среднюю ручку — сегмент делится новым углом
                 const bool tail = curHandle == &handles.back(); // замыкающий сегмент
                 const QPointF next = tail ? handles[1] : curHandle[+1];
-                *curHandle = (curHandle[-1] + *curHandle) / 2;
+                const QPointF corner = *curHandle; // угол -- там, куда потащили
+                *curHandle = (curHandle[-1] + corner) / 2;
                 std::initializer_list<Handle> pts{
-                    {*curHandle,              Handle::Corner},
-                    {(next + *curHandle) / 2, Handle::Adder },
+                    {corner,              Handle::Corner},
+                    {(next + corner) / 2, Handle::Adder },
                 };
                 HIt it{++curHandle};
                 curHandle = handles.insert(it, pts).base();

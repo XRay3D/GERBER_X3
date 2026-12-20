@@ -447,6 +447,10 @@ void AbstractShape::contextMenuEvent(QGraphicsSceneContextMenuEvent* event) {
                     (as->handles[idx].*set)(val);
                     as->curHandle = as->handles.data() + idx;
                     as->redraw();
+                    // Средняя ручка полилинии делит сегмент, и правим мы уже
+                    // новый угол: прежний номер -- у новой средней ручки, и
+                    // каждая следующая цифра добавляла бы ещё по углу.
+                    if(as->curHandle) idx = as->curHandle - as->handles.data();
                     App::project().setChanged();
                 });
                 return ds;
