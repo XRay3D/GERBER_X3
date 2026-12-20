@@ -28,13 +28,15 @@ void Creator::create() {
 }
 
 void Creator::createRaster(const Tool& tool, const double depth, const double angle, const double hatchStep, const int prPass) {
+    toolDiameter = tool.getDiameter(depth);
+
+    // Поле снаружи шире фрезы, иначе вокруг детали она не помещается.
     switch(gcp.side()) {
-    case GCode::Outer: groupedPaths(GCode::Grouping::Cutoff, 1.0); break;
+    case GCode::Outer: groupedPaths(GCode::Grouping::Cutoff, toolDiameter + 1.0); break;
     case GCode::Inner: groupedPaths(GCode::Grouping::Copper); break;
     case GCode::On   : return;
     }
 
-    toolDiameter = tool.getDiameter(depth);
     dOffset = toolDiameter * 0.5;
     stepOver = tool.stepover();
 
