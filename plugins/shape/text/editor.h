@@ -72,6 +72,8 @@ public:
     void updateData() override { reset(); }
 
     void reset();
+    // Поля -- по выбранному тексту; точка отмены прежняя.
+    void load();
 
     ~Editor() override = default;
     // Model* model;

@@ -97,6 +97,8 @@ private:
     void saveData();
     ShapeData loadData();
 
+    // Правка из дерева окончательна: закрытие редактора её не отменяет.
+    void editedInTree();
     void save();
     void restore();
     void ok();
