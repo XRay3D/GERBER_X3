@@ -461,7 +461,7 @@ QObject* File::createJsExtension(GCode::GcFileProxy& proxy, QJSEngine& /*engine*
 }
 
 bool File::hasBridges() const {
-    return toolType != Tool::Laser
+    return toolType() != Tool::Laser
         && !gcp.supportCurvess.empty()
         && gcp.params.contains(Creator::BridgeLen)
         && gcp.params.contains(Creator::BridgeHeight);

@@ -274,7 +274,7 @@ File::File(GCode::Params&& newGcp)
     : GCode::File{std::move(newGcp)} { }
 
 void File::createGi() {
-    if(toolType == Tool::Laser)
+    if(toolType() == Tool::Laser)
         createGiLaser();
     else
         createGiRaster();

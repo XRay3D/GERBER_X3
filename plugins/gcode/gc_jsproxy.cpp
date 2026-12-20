@@ -35,17 +35,17 @@ QJSValue GcFileProxy::toolObject() const {
     return engine_->toScriptValue(json.toVariantMap());
 }
 
-bool GcFileProxy::laser() const { return file_->toolType == Tool::Laser; }
+bool GcFileProxy::laser() const { return file_->toolType() == Tool::Laser; }
 bool GcFileProxy::spiralRamp() const { return file_->gcp.spiralRamp(); }
 double GcFileProxy::toolDiameter() const { return file_->gcp.getToolDiameter(); }
 double GcFileProxy::toolLength() const { return file_->gcp.tool().lenght(); }
 double GcFileProxy::toolOneTurnCut() const { return file_->gcp.tool().oneTurnCut(); }
-double GcFileProxy::feedRate() const { return file_->feedRate; }
-double GcFileProxy::plungeRate() const { return file_->plungeRate; }
-int GcFileProxy::spindleSpeed() const { return file_->spindleSpeed; }
-QString GcFileProxy::strFeed() const { return file_->strFeed; }
-QString GcFileProxy::strPlungeFeed() const { return file_->strPlungeFeed; }
-QString GcFileProxy::strSpindle() const { return file_->strSpindle; }
+double GcFileProxy::feedRate() const { return file_->feedRate(); }
+double GcFileProxy::plungeRate() const { return file_->plungeRate(); }
+int GcFileProxy::spindleSpeed() const { return file_->spindleSpeed(); }
+QString GcFileProxy::strFeed() const { return file_->strFeed(); }
+QString GcFileProxy::strPlungeFeed() const { return file_->strPlungeFeed(); }
+QString GcFileProxy::strSpindle() const { return file_->strSpindle(); }
 bool GcFileProxy::inside() const { return !file_->gcp.params.contains(GCode::Params::Side) || file_->gcp.side() != GCode::Outer; }
 bool GcFileProxy::climb() const { return !file_->gcp.params.contains(GCode::Params::Convent) || !file_->gcp.convent(); }
 bool GcFileProxy::leftHand() const { return file_->gcp.leftHand(); }
