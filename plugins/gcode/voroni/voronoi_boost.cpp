@@ -240,19 +240,7 @@ void VoronoiBoost::boostVoronoi() {
     frame.closed = true;
     segments = Geo::clipOpen(Geo::ClipType_::Intersection, segments, Geo::Polygons{Geo::Polylines{frame}});
 
-    auto clean = [kAngle = 2.0](Geo::Polyline& path) {
-        for(size_t i = 1; i + 1 < path.size(); ++i) {
-            const double a1 = Geo::angleTo(path[i - 1], path[i + 0]);
-            const double a2 = Geo::angleTo(path[i + 0], path[i + 1]);
-            if(std::abs(a1 - a2) < kAngle) {
-                path.erase(path.begin() + static_cast<std::ptrdiff_t>(i));
-                --i;
-            }
-        }
-    };
-
-    r::for_each(segments, clean);
-    r::for_each(segments, clean);
+    for(Geo::Polyline& path: segments) dropKinks(path);
 
     returnPs = std::move(segments);
     returnPs.push_back(frame);
