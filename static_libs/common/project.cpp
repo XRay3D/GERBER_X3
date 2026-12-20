@@ -369,6 +369,8 @@ void Project::close() {
     setSpaceY(0.0);
     isPinsPlaced_ = false;
     isModified_ = false;
+    nextShapeId_ = 0;
+    App::undoStack().clear(); // команды помнят фигуры закрытого проекта по id
     for(auto& fl: pinsUsed_)
         fl = true;
     App::grView().zoom100();
@@ -598,7 +600,8 @@ int Project::addShape(Shapes::AbstractShape* const shape) {
     if(!shape)
         return -1;
     isPinsPlaced_ = false;
-    const int newId = shapes_.size() ? (--shapes_.end())->first + 1 : 0;
+    const int newId = std::max(nextShapeId_, shapes_.size() ? (--shapes_.end())->first + 1 : 0);
+    nextShapeId_ = newId + 1;
     shape->id_ = newId;
     shape->setToolTip(QString::number(newId));
     shape->setZValue(newId);

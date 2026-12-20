@@ -212,6 +212,9 @@ private:
 
     FilesMap files_;
     ShapesMap shapes_;
+    // id удалённой фигуры в пределах проекта не выдаётся повторно: по нему её
+    // помнит стек отмены.
+    int32_t nextShapeId_{};
     ItemMap items_;
 
     QMutex mutex;
