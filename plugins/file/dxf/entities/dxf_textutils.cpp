@@ -30,6 +30,43 @@ Geo::Polygons textFill(const QPainterPath& path) {
     return Geo::BooleanOp(Geo::ClipType_::Union, Geo::FillRule_::NonZero, contours);
 }
 
+namespace {
+
+// Код вида %%c, начинающийся в raw[i]: знак уходит в text, i встаёт на
+// последний символ кода. false -- кода здесь нет.
+bool percentCode(const QString& raw, qsizetype& i, QString& text) {
+    if(i + 2 >= raw.size() || raw[i] != u'%' || raw[i + 1] != u'%') return false;
+    switch(raw[i + 2].toLower().unicode()) {
+    case u'd': text += QChar{0x00B0}; break; // градус
+    case u'p': text += QChar{0x00B1}; break; // плюс-минус
+    case u'c': text += QChar{0x2300}; break; // диаметр
+    case u'%': text += u'%'; break;
+    case u'u': // подчёркивание, надчёркивание, зачёркивание
+    case u'o':
+    case u'k': break;
+    default: { // %%nnn -- код символа
+        bool ok{};
+        const auto code = i + 5 <= raw.size() ? raw.sliced(i + 2, 3).toUShort(&ok) : ushort{};
+        if(!ok || !code) return false;
+        text += QChar{code};
+        i += 4;
+        return true;
+    }
+    }
+    i += 2;
+    return true;
+}
+
+} // namespace
+
+QString plainText(const QString& raw) {
+    QString text;
+    text.reserve(raw.size());
+    for(qsizetype i{}; i < raw.size(); ++i)
+        if(!percentCode(raw, i, text)) text += raw[i];
+    return text;
+}
+
 QString plainMText(const QString& raw) {
     QString text;
     text.reserve(raw.size());
@@ -55,13 +92,7 @@ QString plainMText(const QString& raw) {
             }
             continue;
         }
-        if(c == u'%' && i + 2 < size && raw[i + 1] == u'%') {
-            switch(raw[i + 2].toLower().unicode()) {
-            case u'd': text += QChar{0x00B0}, i += 2; continue; // градус
-            case u'p': text += QChar{0x00B1}, i += 2; continue; // плюс-минус
-            case u'c': text += QChar{0x2300}, i += 2; continue; // диаметр
-            }
-        }
+        if(percentCode(raw, i, text)) continue;
         if(c != u'\\' || i + 1 == size) {
             text += c;
             continue;
