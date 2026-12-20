@@ -124,7 +124,6 @@ void drawBSplineCurve(const Spline& poly, QPainterPath& path) {
 
 void Spline::parse(CodeData& code) {
     do {
-        data.push_back(code);
         switch(static_cast<DataEnum>(code.code())) {
         case SubclassMarker        : break;                                // 100
         case ExtrusionDirectionX   : break;                                // 210
@@ -264,8 +263,10 @@ DxfGo Spline::toGo() const {
         if(weights.size() != ControlPoints.size())
             weights = QVector<double>(ControlPoints.size(), 1.0); // группа 41 отсутствует -> все веса 1 (не рациональный сплайн)
 
-        const double uMin = KnotValues.first();
-        const double uMax = KnotValues.last();
+        // Кривая живёт на [U[p], U[n]]: у периодического сплайна узлы идут и
+        // дальше, но там базисных функций не хватает и точки уходят с кривой.
+        const double uMin = KnotValues[degreeOfTheSplineCurve];
+        const double uMax = KnotValues[ControlPoints.size()];
         if(qFuzzyCompare(uMin, uMax))
             return {};
 
