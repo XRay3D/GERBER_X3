@@ -42,11 +42,15 @@
 
 namespace Drilling {
 
-// Контур паза, расширенный до нужной ширины. delta у Geo::Inflate -- ПОЛНАЯ
-// ширина, а offset здесь задан как смещение кромки, отсюда удвоение. Замыкать
-// контуры руками больше не нужно: из точного домена они приходят замкнутыми.
-Geo::Polylines offset(const Geo::Polyline& path, double offset) {
-    return Geo::Inflate(Geo::Polylines{path}, offset * 2.0).contours();
+// Путь центра фрезы по пазу. slack -- насколько паз шире инструмента: кромка
+// пути отстоит от оси на его половину, а delta у Geo::Inflate -- ПОЛНАЯ ширина,
+// так что это он сам и есть. Паз по ширине инструмента (и уже него) проходится
+// по оси: контура из неё не получить.
+Geo::Polylines slotPaths(const Geo::Polyline& axis, double slack) {
+    if(slack > Geo::exitWeldTolerance)
+        if(auto contours = Geo::Inflate(Geo::Polylines{axis}, slack).contours(); !contours.empty())
+            return contours;
+    return {axis};
 }
 
 /////////////////////////////////////////////
@@ -493,6 +497,7 @@ void Form::computePaths() {
     if(worckType == GCType::Drill) { // slots only
         struct Data {
             Geo::Polylines paths;
+            Geo::Polyline drillPath; // сверлом паз не фрезеруется -- только его концы
             std::vector<int> toolsApertures;
         };
 
@@ -505,11 +510,13 @@ void Form::computePaths() {
                 pathsMap[row.toolId].toolsApertures.push_back(i);
                 for(auto& item: row.items) {
                     if(!item->isUsed()) continue;
-                    if(item->fit(dsbxDepth->value()))
-                        for(Geo::Polyline& path: offset(item->paths().front(), item->sourceDiameter() - App::toolHolder().tool(item->toolId()).diameter()))
-                            pathsMap[row.toolId].paths.push_back(path);
-                    else
-                        pathsMap[row.toolId].paths.push_back(item->paths().front());
+                    const Geo::Polyline axis = item->paths().front();
+                    const Tool& tool = App::toolHolder().tool(row.toolId);
+                    if(tool.type() == Tool::Drill) {
+                        pathsMap[row.toolId].drillPath.emplace_back(QPointF{axis.front()});
+                        pathsMap[row.toolId].drillPath.emplace_back(QPointF{axis.back()});
+                    } else
+                        pathsMap[row.toolId].paths.append_range(slotPaths(axis, item->sourceDiameter() - tool.diameter()));
                 }
                 model->setCreate(i, false);
             }
@@ -517,14 +524,15 @@ void Form::computePaths() {
         }
 
         for(auto& [usedToolId, data]: pathsMap) {
-            if(data.paths.size()) {
-                auto* gcode = new File{
-                    GCode::Params{
-                                  App::toolHolder().tool(usedToolId),
-                                  dsbxDepth->value(),
-                                  std::move(data.paths),
-                                  }
+            const bool milling = data.paths.size();
+            if(milling || data.drillPath.size()) {
+                GCode::Params params{
+                    App::toolHolder().tool(usedToolId),
+                    dsbxDepth->value(),
+                    milling ? std::move(data.paths) : Geo::Polylines{std::move(data.drillPath)},
                 };
+                if(milling) params.params[GCode::Params::SlotMilling] = true;
+                auto* gcode = new File{std::move(params)};
                 gcode->setRows(rowRefs(data.toolsApertures));
                 gcode->setWorckType(static_cast<int>(worckType));
                 gcode->setSrcFileId(file ? file->id() : -1);
