@@ -79,7 +79,9 @@ void File::createGi() {
 void File::initFrom(AbstractFile* file) {
     AbstractFile::initFrom(file);
     setFormat(static_cast<File*>(file)->format());
-    static_cast<Excellon::Node*>(node_)->file = this;
+    auto* node = static_cast<Excellon::Node*>(node_);
+    node->closeFormatDialog(); // прежний файл ещё жив, диалог правит его
+    node->file = this;
 }
 
 FileTree::Node* File::node() {

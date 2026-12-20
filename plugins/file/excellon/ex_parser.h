@@ -40,7 +40,9 @@ private:
 
     static QPolygonF arc(QPointF p1, QPointF p2, QPointF center, GCode gCode);
 
-    Tools::iterator toolIt{};
+    // Список "; Holesize" задаёт инструменты без команд T: отверстия идут по
+    // порядку списка, а M00 между ними переходит к следующему.
+    bool holesizeOrder_{};
 
 protected:
     File* file = nullptr;

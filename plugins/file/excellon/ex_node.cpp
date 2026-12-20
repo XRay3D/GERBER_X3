@@ -28,7 +28,12 @@ Node::Node(File* file)
     , file(file) {
 }
 
-Node::~Node() { App::project().deleteFile(file->id()); }
+Node::~Node() {
+    closeFormatDialog();
+    App::project().deleteFile(file->id());
+}
+
+void Node::closeFormatDialog() { delete formatDialog_; }
 
 bool Node::setData(const QModelIndex& index, const QVariant& value, int role) {
     switch(role) {
@@ -105,7 +110,8 @@ void Node::menu(QMenu& menu, FileTree::View* tv) {
     menu.addSeparator();
     if(!FormatDialog::showed())
         menu.addAction(QIcon::fromTheme(u"configure-shortcuts"_s), QObject::tr("&Edit Format"), [this] {
-            (new FormatDialog{file})->show();
+            formatDialog_ = new FormatDialog{file};
+            formatDialog_->show();
         });
     menu.addSeparator();
     menu.addAction(QIcon::fromTheme(u"document-close"_s), QObject::tr("&Close"), tv, &FileTree::View::closeFile);
