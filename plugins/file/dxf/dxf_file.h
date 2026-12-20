@@ -57,6 +57,10 @@ public:
     void setItemType(int type) override;
     int itemsType() const override;
 
+    // Правка одного слоя -- из дерева и из окна слоёв; обновляет и то и другое.
+    void setLayerVisible(const QString& name, bool visible);
+    void setLayerItemsType(const QString& name, ItemsType type);
+
     Model3D& mesh() { return mesh_; }
     // Создаёт по слою на каждый включённый в настройках вид, кладя туда
     // силуэт 3D-модели с этой стороны. Вызывается один раз после разбора файла;
@@ -80,6 +84,8 @@ private:
 
     // Слой при чтении цепляется к текущему файлу — крюк ДО чтения полей.
     static inline File* crutch;
+
+    void layersChanged();
 
     enum Group {
         CopperGroup,

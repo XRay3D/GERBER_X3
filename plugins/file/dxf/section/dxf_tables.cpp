@@ -29,9 +29,12 @@ SectionTABLES::~SectionTABLES() {
 void SectionTABLES::parse() {
     do {
         CodeData code(nextCode());
-        if(code == u"TABLE"_s) {
-            code = nextCode();
-            do {
+        if(code.isMark(u"TABLE")) {
+            // Заголовок таблицы (имя и число записей) записью не является:
+            // прочитанный как слой, он давал фантомный слой "LAYER".
+            do code = nextCode();
+            while(code.code() != 0);
+            while(!code.isMark(u"ENDTAB")) {
                 auto type = AbstractTable::toType(code);
                 switch(type) {
                 case AbstractTable::APPID       : /* tables[type].append(new AppId{this});*/ break;
@@ -56,7 +59,7 @@ void SectionTABLES::parse() {
                         code = nextCode();
                     } while(code.code() != 0);
                 }
-            } while(code != u"ENDTAB"_s);
+            }
         }
     } while(hasNext());
 }

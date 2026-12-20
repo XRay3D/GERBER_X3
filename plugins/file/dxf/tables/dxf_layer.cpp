@@ -49,6 +49,9 @@ void Layer::parse(CodeData& code) {
         code = sp->nextCode();
     } while(code.code() != 0);
     setColor(dxfColor(colorNumber_));
+    // Выключенный (цвет со знаком минус) и замороженный слой в САПР не виден --
+    // не показываем его и мы, а значит, и в УП он не идёт.
+    visible_ = colorNumber_ >= 0 && !(flags & Frozen);
 }
 
 QString Layer::name() const { return name_; }
