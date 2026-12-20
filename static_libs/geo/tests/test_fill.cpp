@@ -50,6 +50,7 @@ private slots:
     void rowsAreCentered();
     void narrowRegionsGetRow();
     void roundedRegionKeepsBoundaryArcs();
+    void convexRegionKeepsTool();
 };
 
 void FillTest::emptyInputs() {
@@ -103,6 +104,17 @@ void FillTest::roundedRegionKeepsBoundaryArcs() {
             QVERIFY2(p[i].isArc(), qPrintable(QString(u"прямой кусок границы диска в точке (%1, %2)").arg(p[i].x()).arg(p[i].y())));
         }
     QVERIFY(boundarySegments > 0);
+}
+
+// У выпуклого тела змейка идёт строка за строкой, без отрыва. Вторым проходом
+// может оказаться только крайний сегмент диска: его кромка сходится сама в себя.
+void FillTest::convexRegionKeepsTool() {
+    Polyline disc{Vertex(9.0, 0.0, 1.0), Vertex(-9.0, 0.0, 1.0)};
+    disc.closed = true;
+    for(const Polyline& body: {rect(-9, -9, 9, 9), disc})
+        for(double step: {1.0, 0.7, 3.0})
+            for(double angle: {0.0, 30.0, 90.0})
+                QVERIFY(zigzagFill(Polygons{Polylines{body}}, step, angle).size() <= 2);
 }
 
 void FillTest::angleRotatesRows() {

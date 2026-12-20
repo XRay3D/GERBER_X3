@@ -113,26 +113,27 @@ Polylines merge(Polylines&& scanLines, Polylines&& frames) {
     while(bList.begin() != bList.end()) {
         merged.resize(merged.size() + 1);
         auto& path = merged.back();
-        for(auto bit = bList.begin(); bit != bList.end(); ++bit) {
+        // Шаг -- только когда кандидат не подошёл: после склейки конец пути
+        // новый, и перебор идёт заново, начиная с ПЕРВОГО из оставшихся.
+        for(auto bit = bList.begin(); bit != bList.end();) {
             checkCancelled();
-            if(path.empty() || joined(path.back(), bit->front())) {
-                // Polyline::append, не append_range(drop(1)): кусок границы
-                // скруглённого кармана начинается дугой, и её прогиб сидит на
-                // той самой первой вершине.
-                path.append(*bit);
-                bList.erase(bit);
-                for(auto fit = fList.begin(); fit != fList.end(); ++fit) {
-                    if(joined(path.back(), fit->front()) && fit->front().y() < fit->at(1).y()) {
-                        path.append(*fit);
-                        fList.erase(fit);
-                        bit = bList.begin();
-                        break;
-                    }
-                }
-                bit = bList.begin();
+            if(!path.empty() && !joined(path.back(), bit->front())) {
+                ++bit;
+                continue;
             }
-            if(bList.begin() == bList.end())
-                break;
+            // Polyline::append, не append_range(drop(1)): кусок границы
+            // скруглённого кармана начинается дугой, и её прогиб сидит на
+            // той самой первой вершине.
+            path.append(*bit);
+            bList.erase(bit);
+            for(auto fit = fList.begin(); fit != fList.end(); ++fit) {
+                if(joined(path.back(), fit->front()) && fit->front().y() < fit->at(1).y()) {
+                    path.append(*fit);
+                    fList.erase(fit);
+                    break;
+                }
+            }
+            bit = bList.begin();
         }
         for(auto fit = fList.begin(); fit != fList.end(); ++fit) {
             if(joined(path.front(), fit->back()) && fit->front().y() > fit->at(1).y()) {
