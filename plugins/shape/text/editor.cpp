@@ -276,9 +276,8 @@ void Editor::reset() {
         | QFontComboBox::ProportionalFonts);
 
     auto filtered = shapes | filter;
-    auto& first = filtered.empty()
-        ? shapes.front()->txtData
-        : filtered.front()->txtData;
+    Shape* const shape = filtered.empty() ? shapes.front() : filtered.front();
+    auto& first = shape->txtData;
 
     if(qFuzzyIsNull(first.height)) first.height = 10.0;
     if(qFuzzyIsNull(first.xy)) first.xy = 100.0;
@@ -299,6 +298,8 @@ void Editor::reset() {
     dsbxAngle->setValue(first.angle);
     dsbxHeight->setValue(first.height);
     dsbxXY->setValue(first.xy);
+    dsbxX->setValue(shape->handles.front().x());
+    dsbxY->setValue(shape->handles.front().y());
 
     switch(first.handleAlign) {
         // clang-format off
