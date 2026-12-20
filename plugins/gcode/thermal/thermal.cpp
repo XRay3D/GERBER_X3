@@ -21,14 +21,11 @@ Creator::Creator() { }
 
 void Creator::create() {
     createThermal(
-        App::project().file(gcp.params[FileId].toInt()),
         gcp.tools.front(),
         gcp.params[GCode::Params::Depth].toDouble());
 }
 
-void Creator::createThermal(AbstractFile* file, const Tool& tool, const double depth) {
-    if(!file) // файл успели закрыть, пока шёл расчёт
-        return;
+void Creator::createThermal(const Tool& tool, const double depth) {
     toolDiameter = tool.getDiameter(depth);
 
     { // create tool path: изоляционное кольцо -- офсет пада на радиус фрезы
@@ -54,9 +51,13 @@ void Creator::createThermal(AbstractFile* file, const Tool& tool, const double d
       // keepOut() отдаёт медь в координатах файла, а пады пришли уже
       // сдвинутыми (getDataForGC): переносим рамку туда же, до офсета --
       // масштаб файла не должен задевать запас на радиус фрезы.
-        Geo::Polygons solid = file->keepOut(gcp.params[IgnoreCopper].toInt());
-        if(const QTransform t = file->transform(); !t.isIdentity())
-            solid = Geo::transformed(solid, t);
+        //
+        // Слияние -- ОДНИМ конструктором (параллельное дерево в joinAll), а не
+        // цепочкой |=: та квадратична, на плотном гербере это зависание.
+        const auto copper = std::exchange(gcp.keepOut, {});
+        Geo::Polygons solid{std::span<const Geo::Polygon>{copper}};
+        if(!gcp.keepOutTransform.isIdentity())
+            solid = Geo::transformed(solid, gcp.keepOutTransform);
         frame = Geo::Inflate(solid, toolDiameter - 0.01);
 
         // Спицы уже в своём размере -- их не раздувать; и тоже одним слиянием.
