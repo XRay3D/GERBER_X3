@@ -186,11 +186,18 @@ int main(int argc, char* argv[]) {
                     if(!inserted) qWarning() << str << "duplicate plugin type" << plugin->type() << "-- skipped";
                     return inserted ? it->second : nullptr;
                 };
+                // Project::open ищет плагин по хешу имени типа из файла проекта:
+                // разойдись он с type() -- элементы молча не загрузятся.
+                auto checkType = [&str](const AbstractFilePlugin* plugin) {
+                    if(const auto name = plugin->typeName(); !name.empty() && md5::hash32(name) != plugin->type())
+                        qCritical() << str << "type() is not the hash of" << QLatin1StringView{name}
+                                    << "-- its files will not load from projects";
+                };
                 PluginData* pd{};
                 if(auto* gCode = qobject_cast<GCode::Plugin*>(pobj))
-                    pd = registered(App::gCodePlugins(), gCode);
+                    checkType(gCode), pd = registered(App::gCodePlugins(), gCode);
                 else if(auto* file = qobject_cast<AbstractFilePlugin*>(pobj))
-                    pd = registered(App::filePlugins(), file);
+                    checkType(file), pd = registered(App::filePlugins(), file);
                 else if(auto* shape = qobject_cast<Shapes::Plugin*>(pobj))
                     pd = registered(App::shapePlugins(), shape);
                 if(!pd) continue;
