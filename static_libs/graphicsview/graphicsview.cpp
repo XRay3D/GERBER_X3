@@ -738,19 +738,24 @@ void GraphicsView::mouseReleaseEvent(QMouseEvent* event) {
         // setInteractive(true);
         // emit mouseClickR(toScenePos(event));
     } else {
+        toScenePos(event);
         QGraphicsView::mouseReleaseEvent(event);
         emit mouseClickL(toScenePos(event));
     }
 }
 
 void GraphicsView::mouseMoveEvent(QMouseEvent* event) {
-    QGraphicsView::mouseMoveEvent(event);
+    // До базового обработчика: сцена берёт место из scenePos (он привязан к
+    // сетке), и со старым фигура отставала бы от курсора на одно движение.
+    toScenePos(event);
 
     auto dir = pressPos - mapToScene(event->position());
     if(dir.x() > 0 && dir.y() < 0)
         setRubberBandSelectionMode(Qt::IntersectsItemShape);
     else
         setRubberBandSelectionMode(Qt::ContainsItemShape);
+
+    QGraphicsView::mouseMoveEvent(event);
 
     QPoint pt = event->position().toPoint();
     vRuler->setCursorPos(pt);
