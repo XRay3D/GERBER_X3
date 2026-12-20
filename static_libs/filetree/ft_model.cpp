@@ -250,7 +250,10 @@ Qt::ItemFlags Model::flags(const QModelIndex& index) const {
     return getItem(index)->flags(index);
 }
 
-bool Model::removeRows(int row, int count, const QModelIndex& parent) {
+bool Model::removeRows(int row, int count, const QModelIndex& index) {
+    // Дети числятся только за нулевой колонкой (см. parent()). С индексом другой
+    // колонки вид и выделение не нашли бы своих строк и остались с мёртвыми.
+    const QModelIndex parent = index.siblingAtColumn(0);
     if(!parent.isValid() || count <= 0 || row < 0) return false;
     auto* item = static_cast<Node*>(parent.internalPointer());
     if(row + count > item->childCount()) return false;
