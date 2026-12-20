@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <utility>
 
 namespace Geo {
 
@@ -361,6 +362,11 @@ namespace {
 // Кубик Безье, оказавшийся дугой окружности: центр -- пересечение нормалей к
 // касательным в концах, а совпадение проверяется по нескольким точкам самой
 // кривой. nullopt -- не дуга (прямая, почти параллельные нормали, промах).
+//
+// tolerance -- в единицах пути, как и у дробления на отрезки: доля радиуса
+// пропускала у эллипса 100x100.4 промах в 33 мкм при обещанных 5. Но и сама
+// окружность в пути Qt -- кубики, и от настоящей они отходят до 2.73e-4
+// радиуса: на крупной это больше допуска, а дугой она быть обязана.
 std::optional<Arc> arcOfCubic(QPointF start, QPointF ctrl1, QPointF ctrl2, QPointF end,
     double tolerance) {
     const QPointF t0 = ctrl1 - start; // касательная в начале
@@ -381,11 +387,13 @@ std::optional<Arc> arcOfCubic(QPointF start, QPointF ctrl1, QPointF ctrl2, QPoin
         const double u = 1.0 - t;
         return u * u * u * start + 3.0 * u * u * t * ctrl1 + 3.0 * u * t * t * ctrl2 + t * t * t * end;
     };
-    constexpr int samples = 5;
-    for(int i = 1; i <= samples; ++i) {
-        const QPointF pt = at(i / static_cast<double>(samples + 1));
+    constexpr double qtCircleError = 2.8e-4;
+    const double allowed = std::max(tolerance, qtCircleError * radius);
+    constexpr int steps = 6; // последняя проба -- сам конец кривой
+    for(int i = 1; i <= steps; ++i) {
+        const QPointF pt = at(i / static_cast<double>(steps));
         const double d = std::hypot(pt.x() - center.x(), pt.y() - center.y());
-        if(std::abs(d - radius) > tolerance * radius) return {};
+        if(std::abs(d - radius) > allowed) return {};
     }
 
     // Направление -- по знаку поворота от радиуса к касательной в начале.
@@ -419,12 +427,13 @@ Polylines fromPath(const QPainterPath& path, double tolerance) {
     Polyline current;
 
     auto flush = [&] {
-        if(current.size() < 2) return current.clear();
+        if(current.size() < 2) return void(current = {});
         // Путь Qt замыкается повтором первой точки -- ровно то, что убирает close().
         if(static_cast<const QPointF&>(current.front()) == static_cast<const QPointF&>(current.back()))
             current.close();
-        result.emplace_back(std::move(current));
-        current.clear();
+        // Не clear(): флаг замкнутости тот оставляет, и следующий контур
+        // пути, хотя бы и открытый, выходил замкнутым.
+        result.push_back(std::exchange(current, {}));
     };
 
     for(int i{}; i < path.elementCount();) {
