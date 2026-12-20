@@ -51,6 +51,8 @@ struct Color : QColor {
 };
 
 extern const Color dxfColors[];
+// Цвет по номеру ACI. Отрицательный -- тот же цвет у выключенного слоя.
+QColor dxfColor(int number);
 
 class Layer;
 struct AbstractTable;

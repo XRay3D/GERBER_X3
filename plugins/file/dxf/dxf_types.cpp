@@ -271,6 +271,11 @@ constexpr Color dxfColors[]{
     {0.5000, 0.5000, 0.5000}  // 255// { 1.0000, 1.0000, 1.0000 } // 255
 };
 
+QColor dxfColor(int number) {
+    const auto index = static_cast<std::size_t>(std::abs(number));
+    return index < std::size(dxfColors) ? dxfColors[index] : dxfColors[7];
+}
+
 } // namespace Dxf
 
 #include "moc_dxf_types.cpp"

@@ -87,6 +87,7 @@ public:
     Entity(SectionParser* sp);
     virtual ~Entity();
     virtual void draw(const InsertEntity* const i = nullptr) const;
+    void drawUnchecked(const InsertEntity* const i) const;
 
     virtual void parse(CodeData& code);
     virtual Type type() const = 0;

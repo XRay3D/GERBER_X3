@@ -67,6 +67,11 @@ AbstractFile* Plugin::parseFile(const QString& fileName, uint32_t type_) {
     auto getCode = [&in, &codes, &line, this] {
         // Code
         QString strCode(in.readLine());
+        // Пустой хвост: файл кончился без EOF, ставим его сами.
+        if(in.atEnd() && strCode.trimmed().isEmpty()) {
+            codes.emplace_back(0, u"EOF"_s, line);
+            return codes.back();
+        }
         file_->lines().push_back(strCode);
         bool ok;
         auto code(strCode.toInt(&ok));
@@ -83,7 +88,7 @@ AbstractFile* Plugin::parseFile(const QString& fileName, uint32_t type_) {
         }
         codes.emplace_back(code, strValue, line);
         line += 2 + multi;
-        return *(codes.end() - 1);
+        return codes.back();
     };
 
     try {
@@ -98,14 +103,15 @@ AbstractFile* Plugin::parseFile(const QString& fileName, uint32_t type_) {
                 // чаще незачем, а проверка не бесплатна.
                 Geo::checkCancelled();
             }
-        } while(!in.atEnd() || *(codes.end() - 1) != u"EOF"_s);
+            // После EOF читать нечего, даже если в файле остались пустые строки.
+        } while(!codes.back().isMark(u"EOF"));
         codes.shrink_to_fit();
 
         Timer t{"Section Parser"};
 
         for(auto it = codes.begin(), from = codes.begin(), to = codes.begin(); it != codes.end(); ++it) {
-            if(*it == u"SECTION"_s) from = it;
-            if(auto it_ = it + 1; *it == u"ENDSEC"_s && (*it_ == u"SECTION"_s || *it_ == u"EOF"_s)) {
+            if(it->isMark(u"SECTION")) from = it;
+            if(auto it_ = it + 1; it->isMark(u"ENDSEC") && (it_->isMark(u"SECTION") || it_->isMark(u"EOF"))) {
                 // emit fileProgress(file_->shortName(), 0, progressCtr++);
                 to = it;
                 // const auto type = SectionParser::toType(*(from + 1)); // FIXME
@@ -133,7 +139,11 @@ AbstractFile* Plugin::parseFile(const QString& fileName, uint32_t type_) {
                 case SectionParser::THUMBNAILIMAGE:
                     // dxfFile()->sections_[type] = new SectionTHUMBNAILIMAGE{dxfFile(), from, to};
                     continue;
-                default: throw u"Unknowh Section!"_s;
+                default:
+                    // Новые версии добавляют свои секции (ACDSDATA) -- чертежу
+                    // они не нужны.
+                    qWarning().noquote() << file_->shortName() << u"-- section skipped:"_s << code;
+                    continue;
                 }
             }
         }

@@ -42,10 +42,10 @@ SectionParser::SectionType SectionParser::toType(const QString& key) {
 }
 
 const CodeData& SectionParser::nextCode() const {
-    auto& val = *it;
-    ++it;
-    return val;
-    return *(++it);
+    // Сам ENDSEC (to) читать можно: на нём и кончается последний элемент.
+    if(std::distance(it, to) < 0)
+        throw DxfObj::tr("Unexpected end of section!");
+    return *it++;
 }
 
 const CodeData& SectionParser::prevCode() const {

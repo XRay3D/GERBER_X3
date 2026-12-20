@@ -39,8 +39,8 @@ void Circle::parse(CodeData& code) {
 Entity::Type Circle::type() const { return Type::CIRCLE; }
 
 DxfGo Circle::toGo() const {
-    Geo::Polyline path = Geo::circle(radius * 2 + thickness, centerPoint);
-    assert(thickness == 0);
+    // thickness -- высота по Z, на размер круга не влияет
+    Geo::Polyline path = Geo::circle(radius * 2, centerPoint);
     DxfGo go{id, Geo::Polyline{path}, Geo::Polygons{Geo::Polylines{std::move(path)}}};
     go.raw = radius * 2;
     go.name = layerName; // u"T%1|Ø%2"_s.arg(hole.state.toolId).arg(tools_.at(hole.state.toolId)).toUtf8(); // name;
