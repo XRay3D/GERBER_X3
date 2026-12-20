@@ -322,35 +322,13 @@ std::vector<QString> Parser::cleanAndFormatFile(QString data) {
     State state = Data;
     QString lastLine;
 
-    auto gerberLinesAppend = [&gerberLines, &lastLine](State& state, const QString& val) -> void {
-        switch(state) {
-        case Macro:
-            lastLine.push_back(val);
-            if(lastLine.endsWith(u'%')) {
-                gerberLines.emplace_back(lastLine);
-                state = Data;
-            }
-            break;
-        case Param:
-            lastLine.push_back(val);
-            if(lastLine.endsWith(u'%')) {
-                for(QString& tmpline: lastLine.remove(u'%').split(u'*'))
-                    if(!tmpline.isEmpty())
-                        gerberLines.emplace_back(u'%' + tmpline + u"*%"_s);
-                state = Data;
-            }
-            break;
-        case Data: break;
-        }
-    };
-
     auto lastLineClose = [&gerberLines](State state, QString& val) -> void {
         switch(state) {
         case Macro:
             if(!val.endsWith(u'%'))
                 val.push_back(u'%');
             if(!val.endsWith(u"*%"_s))
-                val.insert(val.length() - 2, u'*');
+                val.insert(val.length() - 1, u'*');
             gerberLines.emplace_back(val);
             break;
         case Param:
@@ -361,6 +339,13 @@ std::vector<QString> Parser::cleanAndFormatFile(QString data) {
         case Data: break;
         }
         val.clear();
+    };
+
+    auto gerberLinesAppend = [&lastLine, &lastLineClose](State& state, const QString& val) -> void {
+        lastLine.push_back(val);
+        if(!lastLine.endsWith(u'%')) return;
+        lastLineClose(state, lastLine);
+        state = Data;
     };
 
     auto dataClose = [&gerberLines](const QString& val) -> void {
