@@ -574,6 +574,43 @@ std::optional<GPoly> toGPoly(const Polyline& rawPoly) {
     return std::nullopt;
 }
 
+namespace {
+
+// Многоугольник, целиком накрывающий контур, обойдённый против часовой.
+// Выпуклая дуга заменяется касательными, вогнутая -- хордами: и те и другие
+// лежат с внешней стороны контура, не дальше `excess` от него.
+Polyline circumscribed(const Polyline& contour, double excess) {
+    Polyline out;
+    out.closed = true;
+    for(const auto& [from, to]: segments(contour)) {
+        out.emplace_back(static_cast<const QPointF&>(from));
+        const auto arc = arcOf(from, to, from.bulge);
+        if(!arc) continue;
+        const double step = std::min(pi / 4.0, 2.0 * std::acos(arc->radius / (arc->radius + excess)));
+        const int count = std::max(1, int(std::ceil(std::abs(arc->theta) / step)));
+        if(arc->theta > 0.0) {
+            const double radius = arc->radius / std::cos(arc->theta / count / 2.0);
+            for(int i{}; i < count; ++i) {
+                const double angle = arc->startAngle + arc->theta * (i + 0.5) / count;
+                out.emplace_back(arc->center + QPointF{std::cos(angle), std::sin(angle)} * radius);
+            }
+        } else
+            for(int i = 1; i < count; ++i) out.emplace_back(arc->pointAt(double(i) / count));
+    }
+    return out;
+}
+
+} // namespace
+
+std::optional<GPoly> capsuleToGPoly(const Polyline& capsule) {
+    if(auto exact = toGPoly(capsule)) return exact;
+    if(std::abs(capsule.signedArea()) < weldTolerance * weldTolerance) return std::nullopt; // накрывать нечего
+    auto replacement = toGPoly(circumscribed(capsule, exitWeldTolerance));
+    if(replacement)
+        qWarning("capsuleToGPoly: отброшенный контур -- капсула офсета, вместо неё взят описанный многоугольник");
+    return replacement;
+}
+
 // Куски ОДНОЙ дуги: свип рубит границу по вертикальным касательным, и целая
 // дуга выходит из него двумя-тремя x-монотонными кусками.
 //
@@ -1064,7 +1101,7 @@ std::vector<GPoly> boundaryCapsules(const PolySet& region, double d) {
     // конструкторе региона из контуров: у каждой капсулы свой свип, и друг
     // о друге они ничего не знают.
     std::vector<std::optional<GPoly>> exact(capsules.size());
-    parallelFor(capsules.size(), [&](std::size_t i) { exact[i] = toGPoly(capsules[i]); });
+    parallelFor(capsules.size(), [&](std::size_t i) { exact[i] = capsuleToGPoly(capsules[i]); });
 
     std::vector<GPoly> out;
     out.reserve(capsules.size());

@@ -50,7 +50,7 @@ Polygons grow(Polygons region, const Polylines& boundary, double d) {
         for(Polyline& capsule: capsulesOf(contour, d))
             parts.push_back(std::move(capsule));
     }
-    return region | Polygons{parts};
+    return region | Cgal::unite(parts);
 }
 
 } // namespace
@@ -77,7 +77,7 @@ Polygons Inflate_::operator()(const Polylines& polylines) const {
         if(d <= 0.0) continue;
         for(Polyline& capsule: capsulesOf(poly, d)) parts.push_back(std::move(capsule));
     }
-    return parts.empty() ? region : region | Polygons{parts};
+    return parts.empty() ? region : region | Cgal::unite(parts);
 }
 
 Polygons Inflate_::operator()(const Polygons& region, double delta) const {

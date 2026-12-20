@@ -76,6 +76,7 @@ private slots:
     void erosionThickerThanBodyEmptiesIt();
     void arcSmallerThanOffsetStaysOneArc();
     void shrunkDiscKeepsTwoVertices();
+    void rejectedCapsuleLeavesNoGap();
 };
 
 // Дуга РАДИУСОМ МЕНЬШЕ офсета -- случай, на котором внутренняя окружность
@@ -208,6 +209,17 @@ void InflateTest::shrunkDiscKeepsTwoVertices() {
         QVERIFY(std::abs(std::abs(loop0.back().bulge) - 1.0) < 1e-9);
         QVERIFY(std::abs(loop0.perimeter() - 2.0 * std::numbers::pi * r) < 1e-6);
     }
+}
+
+// Капсула этой дуги в точный домен не собирается: невезучая тройка точек.
+// Прежде она просто выпадала, и полоса вокруг дуги рвалась на её середине.
+void InflateTest::rejectedCapsuleLeavesNoGap() {
+    const Polyline arc{
+        Vertex{265.61281983800558, -61.392169301496168, 0.037386380040878471},
+        Vertex{265.61281259820697, -61.391097975624319}
+    };
+    const QPointF underOuterArc{265.62328675041039, -61.391562880868882}; // на 1 нм внутри
+    QVERIFY(Inflate(Polylines{arc}, 2.0 * 0.010450745428949942).contains(underOuterArc));
 }
 
 QTEST_APPLESS_MAIN(InflateTest)

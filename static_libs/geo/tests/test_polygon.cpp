@@ -70,6 +70,7 @@ private slots:
     void smallHolesSurviveSerialization();
     void spanConstructorKeepsBodyNestedInsideHole();
     void translationPreservesAreaOfComplexArcBoundary();
+    void translationKeepsEveryPart();
 };
 
 void PolygonTest::polygonWithHoleMeasuresBodyOnly() {
@@ -372,6 +373,28 @@ void PolygonTest::translationPreservesAreaOfComplexArcBoundary() {
         QVERIFY(near(moved.area(), before, 1e-9));
         QVERIFY(near(moved.boundingRect().center().x() - thermal.boundingRect().center().x(), offset.x(), 1e-6));
     }
+}
+
+// Перенос не теряет ни кусков, ни дырок -- в том числе куска без внешней
+// границы, у которого нет и площади.
+void PolygonTest::translationKeepsEveryPart() {
+    Polygons region{
+        Polylines{rectangle(4.0, 4.0), rectangle(4.0, 4.0, {10.0, 0.0})}
+    };
+    region -= Polygons{Polylines{circle(1.0)}};
+    const Polygons moved = translated(region, {3.0, -2.0});
+    QCOMPARE(moved.size(), region.size());
+    QCOMPARE(moved.contours().size(), region.contours().size());
+    QVERIFY(near(moved.area(), region.area(), 1e-9));
+
+    Polygons outside = region;
+    outside.invert();
+    const Polygons movedOutside = translated(outside, {3.0, -2.0});
+    QVERIFY(movedOutside.isUnbounded());
+    QCOMPARE(movedOutside.size(), outside.size());
+    QVERIFY(movedOutside.contains({3.0, -2.0}));   // дырка в первом квадрате
+    QVERIFY(!movedOutside.contains({13.0, -2.0})); // второй квадрат
+    QVERIFY(movedOutside.contains({100.0, 100.0}));
 }
 
 void PolygonTest::finelySegmentedContourSurvives() {
