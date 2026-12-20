@@ -38,14 +38,8 @@ void Style::parse(CodeData& code) {
         case BigfontFileName    : break;                                // 4
 
         case ALongValueWhichContainsATruetypeFontsPitchAndFamily_CharacterSet_AndItalicAndBoldFlags: // 1071
-            if((int32_t(code) & 0xA) == 0xA) {
-                font.setBold(false);
-                font.setItalic(false);
-            }
-            if((int32_t(code) & 0x1000020) == 0x1000020)
-                font.setBold(true);
-            if((int32_t(code) & 0x2000030) == 0x2000030)
-                font.setItalic(true);
+            font.setItalic(int32_t(code) & 0x1000000);
+            font.setBold(int32_t(code) & 0x2000000);
             break;
         case FontFamily: // 1000
             font.setPointSize(100);
