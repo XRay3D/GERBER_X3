@@ -570,7 +570,9 @@ int Project::addFile(AbstractFile* file) {
     file->setVisible(true);
     const int32_t id = contains(file->name());
     if(id > -1 && files_[id]->type() == file->type()) {
+        const bool visible = files_[id]->isVisible();
         reload(id, file);
+        file->setVisible(visible); // спрятанный в дереве спрятанным и остаётся
     } else if(file->id() == -1) {
         const int newId = files_.size() ? (--files_.end())->first + 1 : 0;
         file->setId(newId);

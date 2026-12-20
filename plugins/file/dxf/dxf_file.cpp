@@ -114,6 +114,16 @@ void File::initFrom(AbstractFile* file) {
     auto* node = static_cast<Node*>(node_);
     node->closeWindows(); // прежний файл ещё жив, окна смотрят на него
     node->file = this;
+    // Слои, которые прятали или показывали в дереве, остаются как были. У
+    // спрятанного целиком файла их видимость лежит в снимке.
+    const auto* old = static_cast<const File*>(file);
+    for(const auto& [name, layer]: layers_) {
+        if(old->visible_) {
+            if(auto it = old->layers_.find(name); it != old->layers_.end()) layer->setVisible(it->second->isVisible());
+        } else if(auto it = old->layersVisible_.find(name); it != old->layersVisible_.end()) {
+            layer->setVisible(it->second);
+        }
+    }
 }
 
 FileTree::Node* File::node() {
