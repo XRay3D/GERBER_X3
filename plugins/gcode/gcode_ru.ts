@@ -538,6 +538,11 @@
 <context>
     <name>QObject</name>
     <message>
+        <location filename="gc_file.cpp"/>
+        <source>Error in the post-processor script:</source>
+        <translation>Ошибка в скрипте постпроцессора:</translation>
+    </message>
+    <message>
         <location filename="gc_node.cpp" line="145"/>
         <source>&amp;Save Toolpath</source>
         <translation>&amp;Сохранить траекторию</translation>

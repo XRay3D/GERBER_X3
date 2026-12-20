@@ -22,14 +22,18 @@ namespace GCode {
 namespace {
 
 // Одноразовая загрузка файла поста в движок: глобальный объект `post`.
-QJSValue evalPost(QJSEngine& engine, const QString& path) {
+// error -- причина неудачи, с именем файла и строкой.
+QJSValue evalPost(QJSEngine& engine, const QString& path, QString& error) {
+    const QString fileName = QFileInfo{path}.fileName();
     QFile f{path};
     if(!f.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        error = fileName + u": "_s + f.errorString();
         qWarning() << "GCode post: cannot open" << path;
         return {};
     }
     auto result = engine.evaluate(QString::fromUtf8(f.readAll()), path);
     if(result.isError()) {
+        error = fileName + u':' + QString::number(result.property(u"lineNumber"_s).toInt()) + u": "_s + result.toString();
         qWarning() << "GCode post error in" << path
                    << "line" << result.property(u"lineNumber"_s).toInt()
                    << ":" << result.toString();
@@ -37,6 +41,7 @@ QJSValue evalPost(QJSEngine& engine, const QString& path) {
     }
     auto post = engine.globalObject().property(u"post"_s);
     if(!post.isObject()) {
+        error = fileName + u": does not define object `post`"_s;
         qWarning() << "GCode post:" << path << "does not define object `post`";
         return {};
     }
@@ -68,7 +73,8 @@ std::vector<Post::Info> Post::available() {
     for(const QString& fileName: dir.entryList({u"*.js"_s}, QDir::Files, QDir::Name)) {
         Info info{QFileInfo{fileName}.completeBaseName(), {}};
         QJSEngine engine;
-        auto post = evalPost(engine, dir.filePath(fileName));
+        QString error; // неисправный пост в списке остаётся -- под своим id
+        auto post = evalPost(engine, dir.filePath(fileName), error);
         info.name = strOr(post, u"name"_s, info.id);
         list.push_back(std::move(info));
     }
@@ -103,7 +109,9 @@ bool Post::load(const QString& id) {
     // Свежий движок: старые глобалы предыдущего поста не должны просачиваться.
     engine_ = std::make_unique<QJSEngine>();
     engine_->installExtensions(QJSEngine::ConsoleExtension);
-    post_ = evalPost(*engine_, path_);
+    loadError_.clear();
+    callError_.clear();
+    post_ = evalPost(*engine_, path_, loadError_);
     if(!post_.isObject()) {
         qWarning() << "GCode post: falling back to built-in generic defaults";
         return false;
@@ -194,6 +202,9 @@ QStringList Post::callLines(const QString& field, const QJSValue& ctx, const QJS
         if(!extra.isUndefined()) args.push_back(extra);
         value = value.call(args);
         if(value.isError()) {
+            if(callError_.isEmpty()) // первая и есть причина
+                callError_ = id_ + u".js:"_s + QString::number(value.property(u"lineNumber"_s).toInt())
+                    + u": "_s + field + u"(): "_s + value.toString();
             qWarning() << "GCode post" << id_ << field << "error line"
                        << value.property(u"lineNumber"_s).toInt() << ":" << value.toString();
             return {};

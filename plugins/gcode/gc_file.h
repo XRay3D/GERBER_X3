@@ -93,7 +93,10 @@ public:
     static QString getLastDir();
     static void setLastDir(QString dirPath);
 
+    // Причина неудачи -- в saveError(). С неисправным постом УП не пишется вовсе:
+    // в ней не было бы ни единиц, ни включения шпинделя.
     bool save(const QString& name);
+    const QString& saveError() const { return saveError_; }
 
     // Пересобрать lines_ (текст G-кода) из текущих параметров: стороны платы,
     // безопасной высоты, зазора, глубины подвода и т.п. Нужно вызывать сразу же,
@@ -183,6 +186,7 @@ protected:
 
     [[= Serial::skip]] bool formatFlags[KindCount][Size]{};
     [[= Serial::skip]] Code gCode_ = GNull;
+    [[= Serial::skip]] QString saveError_;
     [[= Serial::skip]] QString jsError_; // последняя ошибка скрипта, для комментария в УП
     static void parseFormat(const QString& format, bool (&flags)[Size]);
 
