@@ -93,6 +93,9 @@ qt_add_executable(${PROJECT_NAME} MANUAL_FINALIZATION ${PROJECT_SOURCES})
 
 target_enable_pch(${PROJECT_NAME})
 
+# Справка приложения -- ggeasy/doc (ресурсы :/help/ggeasy/).
+help_add_module(${PROJECT_NAME})
+
 qt_add_lupdate(${PROJECT_NAME} TS_FILES ${TS_FILES} SOURCES ${HEADERS} ${SOURCES} ${UIS})
 qt_add_lrelease(${PROJECT_NAME} TS_FILES ${TS_FILES} QM_FILES_OUTPUT_VARIABLE QM_FILES)
 

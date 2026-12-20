@@ -15,6 +15,8 @@
 
 #include "aboutform.h"
 #include "updatecheck.h"
+#include "gi.h"
+#include "help.h"
 #include "abstract_file.h"
 #include "abstract_fileplugin.h"
 #include "gc_plugin.h"
@@ -721,6 +723,7 @@ void MainWindow::createActionsEdit() {
 
 void MainWindow::createActionsService() {
     serviceMenu = menuBar()->addMenu(tr("&Service"));
+    serviceMenu->setObjectName(u"serviceMenu"_s);
 
     toolpathToolBar = addToolBar(tr("Service"));
     toolpathToolBar->setObjectName(u"tbService"_s);
@@ -785,7 +788,37 @@ void MainWindow::createActionsService() {
 
 void MainWindow::createActionsHelp() {
     helpMenu = menuBar()->addMenu(tr("&Help"));
+    helpMenu->setObjectName(u"helpMenu"_s);
     QAction* action;
+    // Справка: F1 -- по элементу в фокусе, Shift+F1 -- указатель «?».
+    Help::setTitle(tr("GGEasy Help"));
+    Help::setStartTopic(u"help:ggeasy/index.md"_s);
+    Help::installShortcuts(this);
+    // Предмет на сцене -- справка его плагина (файл, УП, фигура).
+    Help::addResolver([](QWidget* widget, QPoint pos) -> QString {
+        auto* view = qobject_cast<QGraphicsView*>(widget ? widget->parentWidget() : nullptr);
+        if(!view || view != &App::grView() || view->viewport() != widget) return {};
+        for(auto* item: view->items(view->viewport()->mapFromGlobal(pos))) {
+            const int type = item->type();
+            if(type >= Gi::Type::ShapeBegin && type < Gi::Type::ShapeEnd)
+                if(auto* plugin = App::shapePlugin(type)) return plugin->helpTopic();
+            if(type < QGraphicsItem::UserType) continue;
+            auto* gi = dynamic_cast<Gi::Item*>(item);
+            if(!gi || !gi->file()) continue;
+            const uint32_t fileType = gi->file()->type();
+            if(auto* plugin = App::filePlugin(fileType)) return plugin->helpTopic();
+            if(auto* plugin = App::gCodePlugin(fileType)) return plugin->helpTopic();
+        }
+        return u"help:ggeasy/view.md"_s;
+    });
+    action = helpMenu->addAction(QIcon::fromTheme(u"help-contents"_s), tr("GGEasy &Help"), this, [this] { Help::show({}, this); });
+    action->setShortcut(QKeySequence::HelpContents);
+    action->setShortcutContext(Qt::WidgetShortcut); // само F1 -- Help::installShortcuts, по элементу
+    action->setStatusTip(tr("Open the help"));
+    action = Help::whatsThisAction(this);
+    helpMenu->addAction(action);
+    zoomToolBar->addAction(action);
+    helpMenu->addSeparator();
     // About
     action = helpMenu->addAction(tr("&About"), this, &MainWindow::about);
     action->setStatusTip(tr("Show the application's About box"));
@@ -857,6 +890,7 @@ void MainWindow::createActionsToolPath() {
     GCode::File::ensureDefaultScripts();
 
     QMenu* menu = menuBar()->addMenu(tr("&Paths"));
+    menu->setObjectName(u"pathsMenu"_s);
 
     toolpathToolBar = addToolBar(tr("Toolpath"));
     toolpathToolBar->setObjectName(u"toolpathToolBar"_s);
@@ -867,6 +901,7 @@ void MainWindow::createActionsToolPath() {
     for(auto& [type, gCodePlugin]: App::gCodePlugins()) {
         auto action = gCodePlugin->addAction(menu, toolpathToolBar);
         action->setCheckable(true);
+        Help::setTopic(action, gCodePlugin->helpTopic());
         actionGroup.addAction(action);
         toolpathActions.try_emplace(type, action);
         connect(gCodePlugin, &GCode::Plugin::setDockWidget, this, &MainWindow::setDockWidget);
@@ -895,6 +930,7 @@ void MainWindow::createActionsShape() {
     for(auto& [type, shPlugin]: App::shapePlugins()) {
         auto action = toolBar->addAction(shPlugin->icon(), shPlugin->name());
         action->setCheckable(true);
+        Help::setTopic(action, shPlugin->helpTopic());
         // Заголовок док-панели берётся из windowTitle редактора, а редактор
         // создаётся раньше, чем плагину подложат description.json -- ставим здесь.
         if(auto* editor = shPlugin->editor()) editor->setWindowTitle(shPlugin->name());
