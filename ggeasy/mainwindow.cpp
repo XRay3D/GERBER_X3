@@ -534,6 +534,9 @@ void MainWindow::loadSettings() {
     restoreGeometry(settings.value(u"geometry"_s, QByteArray()).toByteArray());
     restoreState(settings.value(u"state"_s, QByteArray()).toByteArray());
     lastPath = settings.value(u"lastPath"_s).toString();
+    // restoreState() размер иконок не хранит. Границы -- от испорченного конфига.
+    if(const int size = settings.value(u"iconSize"_s, 24).toInt(); 16 <= size && size <= 256)
+        setIconSize({size, size});
 
     for(auto toolBar: findChildren<QToolBar*>()) {
         settings.beginReadArray(toolBar->objectName());
@@ -557,6 +560,7 @@ void MainWindow::saveSettings() {
     settings.setValue(u"geometry"_s, saveGeometry());
     settings.setValue(u"state"_s, saveState());
     settings.setValue(u"lastPath"_s, lastPath);
+    settings.setValue(u"iconSize"_s, iconSize().width());
     settings.setValue(u"project"_s, project_->name());
     // toolBar actions visible
     for(auto toolBar: findChildren<QToolBar*>()) {
