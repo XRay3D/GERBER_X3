@@ -28,3 +28,6 @@ target_setup_translations(${PROJECT_NAME} ${HEADERS} ${SOURCES})
 foreach(SUBDIRECTORY ${SHAPE_PLUGINS})
     add_subdirectory(${SUBDIRECTORY})
 endforeach()
+
+# Справка модуля -- doc/ (ресурсы :/help/shape/).
+help_add_module(${PROJECT_NAME})

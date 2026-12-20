@@ -38,3 +38,6 @@ target_link_libraries(${PROJECT_NAME} PRIVATE Qt6::Widgets)
 target_link_ggcore(${PROJECT_NAME})
 
 target_setup_translations(${PROJECT_NAME} ${HEADERS} ${SOURCES})
+
+# Справка модуля -- doc/ (ресурсы :/help/shcirclearc/).
+help_add_module(${PROJECT_NAME})

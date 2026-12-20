@@ -1,0 +1,7 @@
+{
+    "id": "shcircle",
+    "title": "Окружность",
+    "group": "Фигуры",
+    "order": 310,
+    "pages": ["index.md"]
+}
