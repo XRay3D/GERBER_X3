@@ -262,11 +262,12 @@ public:
             qApp->setPalette(systemPalette);
         }
 
-        QIcon::setThemeName(
-            App::settings().theme() == DarkTheme
-                    || qApp->palette().text().color().red() > 128
-                ? u"ggeasy-light"_s
-                : u"ggeasy-dark"_s);
+        // ggeasy-light -- тёмные значки для светлого фона, ggeasy-dark -- светлые
+        // для тёмного. Фон -- уже установленной палитры: своей светлой, своей
+        // тёмной или системной (у «Системной» он и решает).
+        QIcon::setThemeName(qApp->palette().window().color().lightness() < 128
+                ? u"ggeasy-dark"_s
+                : u"ggeasy-light"_s);
     }
 
     QUndoStack& undoStack() { return undoStack_; }
