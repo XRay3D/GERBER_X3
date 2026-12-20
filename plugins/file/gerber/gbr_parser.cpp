@@ -1193,9 +1193,11 @@ bool Parser::parseCircularInterpolation(const QString& gLine) {
     switch(state_.dCode()) {
     case D01: break;
     case D02: // Nothing created! Pen Up.
+        // Точка -- до addPath(), как и у прямой: с неё начнётся новый путь.
         state_.setDCode(D01);
-        addPath();
         state_.setCurPos({x, y});
+        addPath();
+        state_.setDCode(D02);
         return true;
     case D03: // Flash should not happen here
         state_.setCurPos({x, y});
