@@ -76,9 +76,7 @@ void Recent::setRecentFilesVisible(bool visible) {
 
 bool Recent::hasRecentFiles() const {
     QSettings settings;
-    const int count = settings.beginReadArray(recentFilesKey);
-    settings.endArray();
-    return count > 0;
+    return !readRecentFiles(settings).isEmpty(); // удалённые с диска меню не показывает
 }
 
 void Recent::prependToRecentFiles(const QString& fileName) {
@@ -110,7 +108,9 @@ void Recent::updateRecentFileActions() {
     for(; i < MaxRecentFiles; ++i)
         recentFileActs[i]->setVisible(false);
 
-    recentFileActs[MaxRecentFiles]->setVisible(count);
+    // Файлы могли пропасть уже при запущенной программе: пункт остаётся, чтобы
+    // подменю не открывалось пустым.
+    recentFileActs[MaxRecentFiles]->setVisible(true);
 }
 
 void Recent::openRecentFile() {
