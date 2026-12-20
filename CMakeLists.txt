@@ -257,6 +257,10 @@ set(CMAKE_AUTOUIC ON)
 
 include_directories(ggeasy)
 
+# ctest из корня сборки: тесты справки, geo (GEO_BUILD_TESTS) и проверка
+# справки модулей.
+enable_testing()
+
 # STATIC LIBS
 add_subdirectory(static_libs)
 
