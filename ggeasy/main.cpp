@@ -245,6 +245,8 @@ int main(int argc, char* argv[]) {
     QTimer::singleShot(5000, &mainWin, [] { OpenGlCheck::markStartupSucceeded(); });
 
     int retCode = app.exec();
+    // Вышли штатно раньше таймера -- драйвер не падал, понижать режим не за что.
+    OpenGlCheck::markStartupSucceeded();
 
     // Плагины на выходе НЕ выгружаются: в сцене и моделях к этому моменту
     // ещё живут объекты с vtable из .so (шейпы, элементы файлов), и dlclose
