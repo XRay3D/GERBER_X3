@@ -63,6 +63,9 @@ protected:
     // Спрашивает пользователя про коллизию имени и переименование при правке.
     // Возвращает false, если тот отказался считать вовсе.
     bool resolveFileName();
+    // Имя по умолчанию для выбранных настроек. У правящейся УП заменяет только
+    // прежнее имя по умолчанию: данное пользователем остаётся.
+    void setDefaultName(const QString& name);
     // Вернуть сцену в состояние, из которого УП считали: видимость файлов по
     // снимку и выделение исходных элементов по Params::GrItems.
     void restoreContext(File* file);
@@ -98,6 +101,8 @@ protected:
     std::vector<int32_t> replacedIds_;
 
     QString fileName_;
+    QString defaultName_; // последнее из setDefaultName
+    QString autoName_;    // в которое правящаяся УП переименовалась сама
 
     QString trOutside{tr("Outside")};
     QString trDepth{tr("Depth:")};

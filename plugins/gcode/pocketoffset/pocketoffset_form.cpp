@@ -130,7 +130,7 @@ void Form::onSbxStepsValueChanged(int arg1) {
 }
 
 void Form::updateName() {
-    leName->setText(names[side]);
+    setDefaultName(names[side]);
 }
 
 void Form::updatePixmap() {

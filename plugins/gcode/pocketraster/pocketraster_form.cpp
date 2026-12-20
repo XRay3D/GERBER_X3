@@ -103,7 +103,7 @@ void Form::updateName() {
         ui->rbNormal->setChecked(true);
     ui->rbFast->setEnabled(tool.type() == Tool::Laser);
 
-    leName->setText(names[side]);
+    setDefaultName(names[side]);
 }
 
 void Form::updatePixmap() {
