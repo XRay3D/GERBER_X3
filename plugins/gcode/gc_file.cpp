@@ -250,12 +250,12 @@ QString File::renderText(const std::vector<QString>& lines) { return App::gcSett
 Post::Context File::postContext() {
     Post& post = App::gcSettings().post();
     Post::Context ctx;
-    ctx.laser = toolType == Tool::Laser;
+    ctx.laser = toolType() == Tool::Laser;
     ctx.name = shortName();
     ctx.programName = programName_;
-    ctx.spindleSpeed = spindleSpeed;
-    ctx.feedRate = feedRate;
-    ctx.plungeRate = plungeRate;
+    ctx.spindleSpeed = spindleSpeed();
+    ctx.feedRate = feedRate();
+    ctx.plungeRate = plungeRate();
     QJsonObject json;
     gcp.tool().write(json);
     ctx.tool = post.engine().toScriptValue(json.toVariantMap());
@@ -297,7 +297,7 @@ void File::initSave() {
 void File::writeHeader() {
     Post& post = App::gcSettings().post();
     lines_.append_range(post.header(postContext()));
-    if(toolType == Tool::Laser)
+    if(toolType() == Tool::Laser)
         lines_.emplace_back(formated({g0(), z(0)})); // Z0 for visible in Candle
     else
         lines_.emplace_back(formated({g0(), z(App::project().safeZ())})); // HomeZ
@@ -340,7 +340,7 @@ void File::addInfo() {
 void File::writeFooter() {
     Post& post = App::gcSettings().post();
     const Post::Context ctx = postContext();
-    if(toolType == Tool::Laser) {
+    if(toolType() == Tool::Laser) {
         lines_.emplace_back(post.laserOff(ctx));
         QPointF home(App::home().pos() - App::zero().pos());
         lines_.emplace_back(formated({g0(), x(home.x()), y(home.y())})); // HomeXY
@@ -355,19 +355,19 @@ void File::writeFooter() {
 FileTree::Node* File::node() { return node_ ? node_ : node_ = new Node{this}; }
 
 void File::startPath(const QPointF& point) {
-    if(toolType == Tool::Laser) {
+    if(toolType() == Tool::Laser) {
         lines_.emplace_back(formated({g0(), x(point.x()), y(point.y()), speed(0)})); // start xy
-        // gCodeText_.push_back(formated({ g1(), strSpindle }));
+        // gCodeText_.push_back(formated({ g1(), strSpindle() }));
     } else {
-        lines_.emplace_back(formated({g0(), x(point.x()), y(point.y()), strSpindle})); // start xy
+        lines_.emplace_back(formated({g0(), x(point.x()), y(point.y()), strSpindle()})); // start xy
         lines_.emplace_back(formated({g0(), z(App::project().plunge())}));             // start plunge
-        lines_.emplace_back(formated({g1(), z(z_ = 0), strPlungeFeed}));               // start z0 surface
+        lines_.emplace_back(formated({g1(), z(z_ = 0), strPlungeFeed()}));               // start z0 surface
         // lastValues[AlwaysF].clear();
     }
 }
 
 void File::endPath() {
-    if(toolType == Tool::Laser) {
+    if(toolType() == Tool::Laser) {
         //
     } else {
         lines_.emplace_back(formated({g0(), z(App::project().clearence())}));
@@ -389,7 +389,7 @@ Geo::Polylines File::mirrorAndOffsetCurves(const QPointF& offset, Geo::Polylines
 
     if(side_ == Bottom) {
         const double k = Gi::Pin::minX() + Gi::Pin::maxX();
-        if(toolType != Tool::Laser) r::for_each(curves, &Geo::Polyline::reverse);
+        if(toolType() != Tool::Laser) r::for_each(curves, &Geo::Polyline::reverse);
         for(Geo::Vertex& v: v::join(curves)) {
             v.rx() = -v.x() + k;
             v.bulge = -v.bulge; // зеркало разворачивает обход дуги
@@ -437,7 +437,7 @@ std::vector<QString> File::savePath(const Geo::Polyline& srcCurve, double perime
         if(auto arc = Geo::arcOf(fr, to, fr.bulge))
             arcLines(lines, fr, to, *arc);
         else
-            lines.emplace_back(formated({g1(), x(to.x()), y(to.y()), z(z_), strFeed, strSpindle}));
+            lines.emplace_back(formated({g1(), x(to.x()), y(to.y()), z(z_), strFeed(), strSpindle()}));
     };
     // Ход, не выражающийся в выводе, ПРОПУСКАЕТСЯ, а не пишется как есть.
     // Сегмент короче единицы вывода (точный домен, переведённый в прогибы,
@@ -477,7 +477,7 @@ std::vector<QString> File::savePath(const Geo::Polyline& srcCurve, double perime
         const Geo::Vertex& start = curve.front();
         if(auto arc = Geo::arcOf(start, curve.back(), start.bulge)) {
             auto [I, J] = arc->center - static_cast<const QPointF&>(start);
-            lines.emplace_back(formated({g(start), x(start.x()), y(start.y()), z(z_), i(I), j(J), strFeed, strSpindle}));
+            lines.emplace_back(formated({g(start), x(start.x()), y(start.y()), z(z_), i(I), j(J), strFeed(), strSpindle()}));
             return lines;
         }
     }
@@ -498,7 +498,7 @@ void File::arcLines(std::vector<QString>& lines, const Geo::Vertex& fr, const Ge
     switch(App::gcSettings().post().arcs()) {
     case Post::Arcs::IJ: {
         auto [I, J] = arc.center - static_cast<const QPointF&>(fr);
-        lines.emplace_back(formated({g(fr), x(to.x()), y(to.y()), z(z_), i(I), j(J), strFeed, strSpindle}));
+        lines.emplace_back(formated({g(fr), x(to.x()), y(to.y()), z(z_), i(I), j(J), strFeed(), strSpindle()}));
         break;
     }
     case Post::Arcs::R: {
@@ -513,7 +513,7 @@ void File::arcLines(std::vector<QString>& lines, const Geo::Vertex& fr, const Ge
             if(auto a = Geo::arcOf(mid, to, mid.bulge)) arcLines(lines, mid, to, *a);
             break;
         }
-        lines.emplace_back(formated({g(fr), x(to.x()), y(to.y()), z(z_), rad(arc.radius), strFeed, strSpindle}));
+        lines.emplace_back(formated({g(fr), x(to.x()), y(to.y()), z(z_), rad(arc.radius), strFeed(), strSpindle()}));
         break;
     }
     case Post::Arcs::Linear: {
@@ -523,7 +523,7 @@ void File::arcLines(std::vector<QString>& lines, const Geo::Vertex& fr, const Ge
         const int n = std::max(1, static_cast<int>(std::ceil(std::abs(arc.theta) / std::max(step, 1e-6))));
         for(int k = 1; k <= n; ++k) {
             const QPointF pt = k == n ? static_cast<const QPointF&>(to) : arc.pointAt(double(k) / n);
-            lines.emplace_back(formated({g1(), x(pt.x()), y(pt.y()), z(z_), strFeed, strSpindle}));
+            lines.emplace_back(formated({g1(), x(pt.x()), y(pt.y()), z(z_), strFeed(), strSpindle()}));
         }
         break;
     }

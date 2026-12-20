@@ -35,16 +35,19 @@ class File : public AbstractFile {
     friend class GcFileProxy;
 
 protected:
-    // Производные от gcp (заполняет конструктор от Params) — не сериализуются,
-    // как и раньше: после загрузки их восстанавливает regenerate().
-    [[= Serial::skip]] double feedRate{};
-    [[= Serial::skip]] double plungeRate{};
-    [[= Serial::skip]] int spindleSpeed{};
-    [[= Serial::skip]] int toolType{};
-    [[= Serial::skip]] QString strFeed;
-    [[= Serial::skip]] QString strPlungeFeed;
-    [[= Serial::skip]] QString strSpindle;
     Params gcp; ////
+
+    // Режимы резания читаются из инструмента, сохранённого вместе с gcp. Копий
+    // в полях быть не должно: они не сериализуются, и у загруженной из проекта
+    // УП regenerate() писал бы нулевые подачи и S0.
+    double feedRate() const { return gcp.feedRate(); }
+    double plungeRate() const { return gcp.plungeRate(); }
+    int spindleSpeed() const { return gcp.spindleSpeed(); }
+    int toolType() const { return gcp.toolType(); }
+    QString strFeed() const { return u'F' + formatValue(feedRate()); }
+    QString strPlungeFeed() const { return u'F' + formatValue(plungeRate()); }
+    QString strSpindle() const { return u'S' + formatValue(spindleSpeed()); }
+
 
     // Имя, которое дал программе пользователь (текст поля Name в форме), без
     // суффикса инструмента. Отдельно от name_, потому что тот работает на две
@@ -59,14 +62,7 @@ protected:
 
 public:
     File(Params&& newGcp)
-        : feedRate{newGcp.feedRate()}
-        , plungeRate{newGcp.plungeRate()}
-        , spindleSpeed{newGcp.spindleSpeed()}
-        , toolType{newGcp.toolType()}
-        , strFeed{u'F' + formatValue(feedRate)}
-        , strPlungeFeed{u'F' + formatValue(plungeRate)}
-        , strSpindle{u'S' + formatValue(spindleSpeed)}
-        , gcp{std::move(newGcp)} {
+        : gcp{std::move(newGcp)} {
         setSide(gcp.params[Params::FileSide]);
     }
 
