@@ -1,0 +1,7 @@
+{
+    "id": "file_excellon",
+    "title": "Excellon",
+    "group": "Файлы",
+    "order": 110,
+    "pages": ["index.md", "format.md"]
+}
