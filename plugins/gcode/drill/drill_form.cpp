@@ -635,6 +635,7 @@ void Form::computePaths() {
                 job.gcp.setSide(worckType == GCType::Profile ? side : GCode::Inner);
                 job.gcp.tools = {App::toolHolder().tool(toolId)};
                 job.gcp.params[GCode::Params::Depth] = dsbxDepth->value();
+                if(file) job.gcp.params[GCode::Params::FileSide].setValue(file->side());
                 job.gcp.closedCurves = Geo::Polygons{val.paths};
                 jobs_.push_back(std::move(job));
             }
