@@ -50,6 +50,7 @@ bool Node::setData(const QModelIndex& index, const QVariant& value, int role) {
             // Иначе programName_ разъехался бы с меткой в дереве, и поиск
             // коллизий начал бы срабатывать не на то.
             auto* gcFile = static_cast<File*>(file);
+            if(value == data(index, Qt::EditRole)) return false; // ничего не меняли
             gcFile->setProgramName(value.toString());
             // Params::tool() индексирует tools без проверки: у УП без инструмента
             // (отладочные файлы) суффикса просто не будет.
@@ -107,7 +108,11 @@ QVariant Node::data(const QModelIndex& index, int role) const {
                 file->shortName() + QStringList{u"_TS"_s, u"_BS"_s}
                   [file->side()]
             };
-        case Qt::EditRole      : return file->shortName();
+        case Qt::EditRole: {
+            // Правится имя программы; суффикс инструмента к нему допишет setData.
+            const QString& name = static_cast<File*>(file)->programName();
+            return name.isEmpty() ? file->shortName() : name;
+        }
         case Qt::ToolTipRole   : return {file->shortName() + u'\n' + file->name()};
         case Qt::CheckStateRole: return file->itemGroup()->isVisible() ? Qt::Checked : Qt::Unchecked;
         case Qt::DecorationRole: return file->icon();
