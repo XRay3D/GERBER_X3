@@ -87,6 +87,7 @@ public:
     double thickness{};
     double textHeight{};
     double rotation{};
+    double widthFactor{1.0};
 };
 
 } // namespace Dxf

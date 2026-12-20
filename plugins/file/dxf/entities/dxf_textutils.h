@@ -22,6 +22,9 @@ namespace Dxf {
 // напрямую в Geo::Polygons строка с таким обходом не давала ничего.
 Geo::Polygons textFill(const QPainterPath& path);
 
+// TEXT: коды %% заменены знаками, подчёркивания и прочее отброшены.
+QString plainText(const QString& raw);
+
 // MTEXT без кодов форматирования: остаются строки, разделённые '\n'.
 QString plainMText(const QString& raw);
 

@@ -28,9 +28,9 @@ void Text::parse(CodeData& code) {
         case FirstAlignmentPtY    : pt1.ry() = code; break;
         case FirstAlignmentPtZ    : break;
         case TextHeight           : textHeight = code; break;
-        case Text_                : text = code.string(); break;
+        case Text_                : text = plainText(code.string()); break;
         case Rotation             : rotation = code; break;
-        case RelativeScaleX       : break;
+        case RelativeScaleX       : widthFactor = code; break;
         case ObliqueAngle         : break;
         case TextStyleName        : textStyleName = code.string(); break;
         case TextGenerationFlags  : textGenerationFlag = code; break;
@@ -108,6 +108,8 @@ DxfGo Text::toGo() const {
         descent = fm.descent();
         size = fm.size(0, text);
     }
+    const double width = widthFactor > 0.0 ? widthFactor : 1.0;
+    scaleX *= width;
     // qDebug(u"scale X %f Y %f"_s, scaleX, scaleY);
     switch(horizontalJustType) {
     case Left   : break;                                  // 0
@@ -134,7 +136,7 @@ DxfGo Text::toGo() const {
     const bool stretched = horizontalJustType == Aligned || horizontalJustType == Fit;
     if(const QLineF base{pt1, pt2}; stretched && !base.isNull() && size.width() > 0.0) {
         scaleX = base.length() / size.width();
-        if(horizontalJustType == Aligned) scaleY = scaleX;
+        if(horizontalJustType == Aligned) scaleY = scaleX / width;
         angle = qRadiansToDegrees(std::atan2(base.dy(), base.dx()));
     }
 
