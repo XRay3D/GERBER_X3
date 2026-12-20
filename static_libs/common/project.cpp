@@ -206,9 +206,11 @@ bool Project::save(const QString& fileName) {
 }
 
 bool Project::open(const QString& fileName) {
+    lastError_.clear();
     QFile file{fileName};
     if(!file.open(QFile::ReadOnly)) {
-        qDebug() << file.errorString();
+        lastError_ = file.errorString();
+        qWarning() << fileName << lastError_;
         return false;
     }
     const QByteArray raw = file.readAll();
@@ -218,12 +220,10 @@ bool Project::open(const QString& fileName) {
         };
         simdjson::ondemand::object root;
         if(parsed.error || parsed.doc.get_object().get(root)) {
-            const auto message = tr("The file is not a JSON project\n"
-                                    "(the old binary format is not supported)\n"
-                                    "or is corrupted.");
-            qWarning() << fileName << message;
-            if(!App::isDebug()) // headless/отладочный прогон не блокировать модальным окном
-                QMessageBox::information(nullptr, tr("Project loading error"), message);
+            lastError_ = tr("The file is not a JSON project\n"
+                            "(the old binary format is not supported)\n"
+                            "or is corrupted.");
+            qWarning() << fileName << lastError_;
             return false;
         }
 
@@ -341,12 +341,18 @@ bool Project::open(const QString& fileName) {
 
         return true;
     } catch(const QString& ex) {
-        qDebug() << ex;
+        lastError_ = ex;
     } catch(const std::exception& ex) {
-        qDebug() << ex.what();
+        lastError_ = QString::fromUtf8(ex.what());
     } catch(...) {
-        qDebug() << errno;
+        lastError_ = u"Project::open failed"_s;
     }
+    qWarning() << fileName << lastError_;
+    // Сорвались посреди загрузки: уже прочитанные файлы стоят на сцене и в
+    // files_, но не в дереве -- закрыть их оттуда нечем, убираем здесь.
+    App::fileModel().closeProject();
+    if(const auto paths = watcher.files(); !paths.isEmpty()) watcher.removePaths(paths);
+    files_.clear();
     return false;
 }
 
