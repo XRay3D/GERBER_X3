@@ -1,0 +1,18 @@
+{
+    "id": "ggeasy",
+    "title": "GGEasy",
+    "group": "GGEasy",
+    "order": 0,
+    "pages": [
+        "index.md",
+        "window.md",
+        "files.md",
+        "view.md",
+        "project.md",
+        "settings.md",
+        "keys.md",
+        "help.md",
+        "updates.md",
+        "cli.md"
+    ]
+}

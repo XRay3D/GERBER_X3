@@ -268,5 +268,7 @@ add_subdirectory(ggcore)
 
 # MAIN APP
 add_subdirectory(ggeasy)
+# Справка всех модулей: ссылки, разделы, картинки, привязки к виджетам.
+help_add_check_test(SOURCES ${CMAKE_SOURCE_DIR})
 
 # add_subdirectory(ToolTest)

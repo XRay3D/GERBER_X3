@@ -31,6 +31,10 @@ namespace GCode {
 class File;
 }
 
+namespace Help {
+void setLanguage(const QString& language); // help.h: заголовок нужен не всем, кто включает этот
+}
+
 class MainWindow : public QMainWindow {
     Q_OBJECT
     // friend void FileTree::View::on_doubleClicked(const QModelIndex&);
@@ -58,6 +62,7 @@ public:
             if(translators.back()->load(str, dir.path()))
                 qApp->installTranslator(translators.back().get());
         }
+        Help::setLanguage(locale); // страницы справки -- на языке интерфейса, нет -- на русском
     }
     void loggingHandler(QtMsgType type, const QStringList& context, const QString& message);
     void loadFile(const QString& fileName);
