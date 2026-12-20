@@ -335,6 +335,9 @@ Polyline weldClosedDuplicates(const Polyline& poly) {
 //     заведомо мельче любой настоящей черты платы.
 //
 // Ни в одном случае форма не меняется больше чем на порог, дуги не трогаются.
+// Порог -- на ВСЮ цепочку выброшенных подряд точек, а не на каждую в отдельности:
+// кривая, мелко нарезанная файлом, вся состоит из сторон короче 10 мкм, и без
+// учёта накопленного такой контур съедался целиком.
 Polyline removeCollinearSlivers(const Polyline& poly) {
     if(poly.size() < 3) return poly;
     constexpr double sliverLen = 1e-2; // 10 мкм
@@ -343,9 +346,21 @@ Polyline removeCollinearSlivers(const Polyline& poly) {
     out.closed = poly.closed;
     out.width = poly.width;
 
+    // drift[i] -- на сколько уже выброшенные точки могут отстоять от стороны,
+    // начинающейся в вершине i (оценка сверху: отклонения складываются).
+    std::vector<double> drift(out.size());
+
+    // Контур, который весь меньше порога, чертой платы быть не может -- обрывок
+    // схлопывается без оглядки на накопленное.
+    const QRectF bounds = poly.boundingRect();
+    const double maxDrift = std::hypot(bounds.width(), bounds.height()) < sliverLen
+        ? std::numeric_limits<double>::infinity()
+        : sliverLen;
+
     // Есть ли что убирать -- в вершине i, между соседями a и c. Замыкающая
     // пара незамкнутой полилинии не рассматривается: у её концов соседа с
     // одной стороны нет.
+    double merged{}; // drift стороны, которая останется вместо двух
     auto redundant = [&](std::size_t i) {
         const std::size_t n = out.size();
         if(!out.closed && (i == 0 || i + 1 == n)) return false;
@@ -358,6 +373,9 @@ Polyline removeCollinearSlivers(const Polyline& poly) {
         if(baseLen < 1e-12) return false; // a и c сами почти совпали -- отдельный случай, не наш
         const double dist = std::abs((b.x() - a.x()) * (c.y() - a.y()) - (b.y() - a.y()) * (c.x() - a.x())) / baseLen;
 
+        merged = std::max(drift[prev], drift[i]) + dist;
+        if(merged > maxDrift) return false;
+
         if(dist < exitWeldTolerance) { // коллинеарно -- но только если b МЕЖДУ a и c, а не шип назад
             const double dot = (b.x() - a.x()) * (c.x() - a.x()) + (b.y() - a.y()) * (c.y() - a.y());
             return dot > 0.0 && dot < baseLen * baseLen;
@@ -367,9 +385,15 @@ Polyline removeCollinearSlivers(const Polyline& poly) {
         return std::min(sideLen, prevLen) < sliverLen && dist < sliverLen;
     };
 
+    auto drop = [&](std::size_t i) {
+        drift[(i + out.size() - 1) % out.size()] = merged;
+        out.erase(out.begin() + static_cast<std::ptrdiff_t>(i));
+        drift.erase(drift.begin() + static_cast<std::ptrdiff_t>(i));
+    };
+
     for(std::size_t i{}; i < out.size() && out.size() >= 3;) {
         if(redundant(i)) {
-            out.erase(out.begin() + static_cast<std::ptrdiff_t>(i));
+            drop(i);
             if(i) --i; // сосед слева мог стать лишним
         } else
             ++i;
@@ -377,7 +401,7 @@ Polyline removeCollinearSlivers(const Polyline& poly) {
     // Стык через начало: первая вершина проверяется последней, когда её
     // соседи уже окончательны.
     while(out.closed && out.size() >= 3 && redundant(0))
-        out.erase(out.begin());
+        drop(0);
     return out;
 }
 

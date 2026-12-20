@@ -54,6 +54,7 @@ class PolygonTest : public QObject {
     Q_OBJECT
 
 private slots:
+    void finelySegmentedContourSurvives();
     void polygonWithHoleMeasuresBodyOnly();
     void boundingRectFollowsArcNotSupportingCircle();
     void invertNegatesMembership();
@@ -370,6 +371,25 @@ void PolygonTest::translationPreservesAreaOfComplexArcBoundary() {
         const Polygons moved = transformed(thermal, QTransform::fromTranslate(offset.x(), offset.y()));
         QVERIFY(near(moved.area(), before, 1e-9));
         QVERIFY(near(moved.boundingRect().center().x() - thermal.boundingRect().center().x(), offset.x(), 1e-6));
+    }
+}
+
+void PolygonTest::finelySegmentedContourSurvives() {
+    // Стороны короче порога чистки швов (10 мкм): контур из одних только таких
+    // сторон раньше съедался целиком.
+    for(auto [radius, count]: {std::pair{1.0, 628}, {1.0, 1000}, {1.0, 4000}, {0.5, 360}, {5.0, 4000}}) {
+        Polyline fine;
+        for(int i{}; i < count; ++i) {
+            const double a = 2.0 * std::numbers::pi * i / count;
+            fine.emplace_back(radius * std::cos(a), radius * std::sin(a));
+        }
+        fine.closed = true;
+        const Polygons region{Polylines{fine}};
+        QCOMPARE(region.size(), 1u);
+        const Polyline outer = region[0].outer();
+        QVERIFY(near(outer.area(), fine.area(), fine.perimeter() * 1e-2)); // не дальше порога
+        for(const Vertex& v: outer)
+            QVERIFY(near(std::hypot(v.x(), v.y()), radius, 1e-6));
     }
 }
 
