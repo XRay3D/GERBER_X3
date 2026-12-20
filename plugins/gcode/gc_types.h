@@ -194,6 +194,8 @@ public:
     static inline const QString Circle = u"Circle"_s;     // need for Threading
     static inline const QString Chamfer = u"Chamfer"_s;   // need for Threading
     static inline const QString Starts = u"Starts"_s;     // need for Threading
+    // Сверловка: toolPathss -- пути фрезы по пазам, а не центры отверстий.
+    static inline const QString SlotMilling = u"SlotMilling"_s;
     // Спиральное врезание. Ключ общий, а не плагинный: читает его
     // File::saveMillingProfile, который живёт здесь же, в общем слое.
     static inline const QString SpiralRamp = u"SpiralRamp"_s;
@@ -251,6 +253,7 @@ public:
     bool circle() const { return params.contains(Circle) && params.at(Circle).toBool(); }
     bool chamfer() const { return params.contains(Chamfer) && params.at(Chamfer).toBool(); }
     int starts() const { return params.contains(Starts) ? std::max(1, static_cast<int>(params.at(Starts).toInt())) : 1; }
+    bool slotMilling() const { return params.contains(SlotMilling) && params.at(SlotMilling).toBool(); }
     // Отсутствие ключа == спираль включена: проекты, сохранённые до её
     // появления, ведут себя как раньше.
     bool spiralRamp() const { return !params.contains(SpiralRamp) || params.at(SpiralRamp).toBool(); }

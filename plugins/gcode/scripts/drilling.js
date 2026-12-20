@@ -1,5 +1,19 @@
-// Drilling gcode generation (peck drilling).
+// Drilling gcode generation (peck drilling, slot milling).
 // Requires: common_gcode.js
+
+// Slots: one path each -- the slot axis, or a closed contour when the slot is
+// wider than the tool. An axis is cut back and forth, going deeper at each end.
+function slotTile(file, paths, depths) {
+    for (var j = 0; j < paths.length; j++) {
+        var path = paths[j];
+        file.startPath(path[0].x, path[0].y);
+        for (var d = 0; d < depths.length; d++) {
+            plungeTo(file, depths[d]);
+            appendLines(file, file.savePathLines(0, j, !path.closed && (d & 1) !== 0, 0, 0));
+        }
+        file.endPath();
+    }
+}
 
 function generate(file) {
     var depths         = file.getDepths();
@@ -11,6 +25,13 @@ function generate(file) {
     var gap = file.toolOneTurnCut > 0 ? file.toolOneTurnCut * 4 : 0.5;
 
     forEachTile(file, function(file, pathss) {
+        if (file.slotMilling) {
+            if (file.laser)
+                laserTile(file, pathss);
+            else
+                slotTile(file, pathss[0], depths);
+            return;
+        }
         var path = pathss[0][0]; // drill points are in the first Geo::Polyline of the first Geo::Polygons
         for (var k = 0; k < path.length; k++) {
             var pt = path[k];

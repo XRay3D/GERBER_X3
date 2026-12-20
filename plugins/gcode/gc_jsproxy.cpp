@@ -52,6 +52,7 @@ bool GcFileProxy::climb() const { return !file_->gcp.params.contains(GCode::Para
 bool GcFileProxy::leftHand() const { return file_->gcp.leftHand(); }
 double GcFileProxy::threadPitch() const { return file_->gcp.tool().passDepth(); }
 double GcFileProxy::threadHoleDiam() const { return file_->gcp.tool().holeDiam(); }
+bool GcFileProxy::slotMilling() const { return file_->gcp.slotMilling(); }
 bool GcFileProxy::circle() const { return file_->gcp.circle(); }
 bool GcFileProxy::chamfer() const { return file_->gcp.chamfer(); }
 int GcFileProxy::starts() const { return file_->gcp.starts(); }
