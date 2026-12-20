@@ -30,6 +30,8 @@ private slots:
     void similarityRejectsNonUniformScale();
     void closeAndReversedKeepArcs();
     void fromPathRecognisesArcsOfEllipse();
+    void fromPathToleranceIsAbsolute();
+    void fromPathKeepsOpenAfterClosed();
     void transformedPolygonKeepsOrientationCanon();
 };
 
@@ -203,6 +205,36 @@ void UtilTest::fromPathRecognisesArcsOfEllipse() {
     QVERIFY(rectContours.front().isClosed());
     QCOMPARE(rectContours.front().size(), std::size_t(4));
     QVERIFY(near(rectContours.front().area(), 24.0, 1e-9));
+}
+
+// Допуск -- в единицах пути: сплюснутый эллипс дугами не становится, а
+// настоящая окружность обязана, даже когда её кубики отходят дальше допуска.
+void UtilTest::fromPathToleranceIsAbsolute() {
+    auto contourOf = [](double rx, double ry) {
+        QPainterPath path;
+        path.addEllipse(QPointF{}, rx, ry);
+        return fromPath(path).front();
+    };
+    const Polyline ellipse = contourOf(50.0, 50.2);
+    for(const Vertex& v: ellipse) {
+        const double level = std::hypot(v.x() / 50.0, v.y() / 50.2);
+        QVERIFY(near(level, 1.0, 5e-4));
+    }
+    QVERIFY(!hasArcs(ellipse));
+    QCOMPARE(contourOf(100.0, 100.0).size(), std::size_t(4));
+}
+
+// Замкнутость одного контура пути не переходит на следующий.
+void UtilTest::fromPathKeepsOpenAfterClosed() {
+    QPainterPath path;
+    path.addRect(QRectF{0.0, 0.0, 8.0, 3.0});
+    path.moveTo(20.0, 0.0);
+    path.lineTo(30.0, 0.0);
+    path.lineTo(30.0, 5.0);
+    const Polylines contours = fromPath(path);
+    QCOMPARE(contours.size(), std::size_t(2));
+    QVERIFY(contours[0].isClosed());
+    QVERIFY(!contours[1].isClosed());
 }
 
 void UtilTest::transformedPolygonKeepsOrientationCanon() {
