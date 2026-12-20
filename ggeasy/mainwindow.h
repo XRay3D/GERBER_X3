@@ -311,6 +311,7 @@ private:
     QUndoStack undoStack_;
 
     class Project* project_;
+    QString suggestedName_; // занятое автоимя безымянного проекта -- подсказка для «Сохранить как»
 
     std::map<uint32_t, QAction*> toolpathActions;
     QActionGroup actionGroup;

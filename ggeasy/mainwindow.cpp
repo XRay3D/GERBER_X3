@@ -303,9 +303,15 @@ void MainWindow::fileCanceled(const QString& fileName) {
 }
 
 void MainWindow::addFileToPro(AbstractFile* file) {
-    if(project_->isUntitled()) {
+    if(project_->isUntitled() && suggestedName_.isEmpty()) {
         QString name(QFileInfo(file->name()).path());
-        setCurrentFile(name + u'/' + name.split(u'/').back() + u".g2g"_s);
+        name += u'/' + name.split(u'/').back() + u".g2g"_s;
+        // Занятое имя проекту не присваивается: Save молча затёр бы чужой файл.
+        // Оно остаётся подсказкой для «Сохранить как», о замене спросит диалог.
+        if(QFileInfo::exists(name))
+            suggestedName_ = name;
+        else
+            setCurrentFile(name);
     }
     project_->addFile(file);
     recentFiles.prependToRecentFiles(file->name());
@@ -341,7 +347,8 @@ bool MainWindow::save() {
 
 bool MainWindow::saveAs() {
     QString file(
-        QFileDialog::getSaveFileName(this, tr("Open File"), project_->name(), tr("Project (*.g2g)")));
+        QFileDialog::getSaveFileName(this, tr("Open File"),
+            suggestedName_.isEmpty() ? project_->name() : suggestedName_, tr("Project (*.g2g)")));
     if(file.isEmpty())
         return false;
     return saveFile(file);
@@ -1097,6 +1104,7 @@ bool MainWindow::saveFile(const QString& fileName) {
 }
 
 void MainWindow::setCurrentFile(const QString& fileName) {
+    suggestedName_.clear();
     if(fileName.isEmpty())
         setWindowTitle(tr("Untitled") + u".g2g[*]"_s);
     project_->setName(fileName);
