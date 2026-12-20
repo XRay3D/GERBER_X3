@@ -132,4 +132,27 @@
         <translation>Tool</translation>
     </message>
 </context>
+<context>
+    <name>DrillSettings</name>
+    <message>
+        <location filename="drill_form.h"/>
+        <source>Drilling</source>
+        <translation>Drilling</translation>
+    </message>
+    <message>
+        <location filename="drill_form.h"/>
+        <source>Full retract above the board (chip removal)</source>
+        <translation>Full retract above the board (chip removal)</translation>
+    </message>
+    <message>
+        <location filename="drill_form.h"/>
+        <source>Short retract in the hole (chip breaking)</source>
+        <translation>Short retract in the hole (chip breaking)</translation>
+    </message>
+    <message>
+        <location filename="drill_form.h"/>
+        <source>Between drilling passes:</source>
+        <translation>Between drilling passes:</translation>
+    </message>
+</context>
 </TS>

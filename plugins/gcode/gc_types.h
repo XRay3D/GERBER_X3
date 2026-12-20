@@ -308,6 +308,14 @@ public:
     QString postId_{u"generic"_s};
     QMap<QString, QString> scriptPaths_; // gcName -> JS script file path
 
+    // Выход сверла между проходами. Здесь, а не в плагине: программу сверления
+    // штифтов создаёт ядро (gi_point.cpp). Порядок -- как в списке на вкладке.
+    enum DrillRetract : int {
+        FullRetract,  // вывод над платой -- убрать стружку
+        ShortRetract, // отскок в отверстии -- только сломать стружку
+    };
+    int drillRetract_{FullRetract};
+
     bool info() const { return info_; }
     bool sameFolder() const { return sameFolder_; }
 

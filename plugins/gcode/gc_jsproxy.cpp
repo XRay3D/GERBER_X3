@@ -37,6 +37,7 @@ QJSValue GcFileProxy::toolObject() const {
 
 bool GcFileProxy::laser() const { return file_->toolType() == Tool::Laser; }
 bool GcFileProxy::spiralRamp() const { return file_->gcp.spiralRamp(); }
+bool GcFileProxy::fullRetract() const { return App::gcSettings().drillRetract_ != Settings::ShortRetract; }
 double GcFileProxy::toolDiameter() const { return file_->gcp.getToolDiameter(); }
 double GcFileProxy::toolLength() const { return file_->gcp.tool().lenght(); }
 double GcFileProxy::toolOneTurnCut() const { return file_->gcp.tool().oneTurnCut(); }
