@@ -34,10 +34,9 @@ Preview::Preview(Geo::Polyline&& path, double diameter, Tool::ID toolId, Row& ro
 }
 
 void Preview::updateTool() {
-    if(toolId() > Tool::ID{}) {
+    if(const auto* tool = App::toolHolder().find(toolId())) {
         colorState |= ColorState::Tool;
-        const auto& tool = App::toolHolder().tool(toolId());
-        const double diameter = tool.getDiameter(tool.getDepth());
+        const double diameter = tool->getDiameter(tool->getDepth());
         // Перекрестье в центре -- отметка врезки; вылет за габарит инструмента
         // делает её видимой и на мелких отверстиях.
         const double lineKoeff = diameter * 0.7;
@@ -79,8 +78,8 @@ Geo::Polylines Preview::paths() const {
 }
 
 bool Preview::fit(double depth) const {
-    const auto diameter = App::toolHolder().tool(toolId()).getDiameter(depth) * 0.999;
-    return sourceDiameter_ > diameter; // && !qFuzzyCompare(sourceDiameter_, diameter); FIXME logic
+    const auto* tool = App::toolHolder().find(toolId());
+    return tool && sourceDiameter_ > tool->getDiameter(depth) * 0.999; // && !qFuzzyCompare(sourceDiameter_, diameter); FIXME logic
 }
 
 Tool::ID Preview::toolId() const { return (toolId_ < Tool::ID::Tool) ? row.toolId : toolId_; }

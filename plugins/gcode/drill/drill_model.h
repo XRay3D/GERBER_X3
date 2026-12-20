@@ -66,6 +66,8 @@ public:
     Tool::ID toolId(int row) const { return data_[row].toolId; }
 
     void setCreate(int row, bool create);
+    // Строки, чей инструмент удалили из базы, -- снова без инструмента.
+    void dropMissingTools();
     void setToolId(int row, Tool::ID id);
     // void setType(int type_) { type = type_; }
 
