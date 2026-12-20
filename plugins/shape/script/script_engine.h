@@ -19,6 +19,7 @@
 #include <QPointer>
 #include <map>
 #include <memory>
+#include <optional>
 
 namespace ShScript {
 
@@ -56,6 +57,8 @@ class ShapeApi final : public QObject {
     friend class PathBuilder;
     QJSEngine* engine_;
     Geo::Polylines polylines_;
+
+    bool add(Geo::Polyline&& path);
 
     static Geo::Vertex::Dir dirOf(bool ccw) { return ccw ? Geo::Vertex::Ccw : Geo::Vertex::Cw; }
 
@@ -104,6 +107,7 @@ struct Script {
     QJSValue buildFn;
     std::vector<ParamDef> params;
     QString error; // пусто -- скрипт годен
+    std::optional<Params> hung; // с этими параметрами build() не завершился
 
     bool ok() const { return error.isEmpty() && buildFn.isCallable(); }
     const ParamDef* param(const QString& name) const;
