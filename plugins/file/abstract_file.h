@@ -233,14 +233,6 @@ inline const QColor& AbstractFile::color() const { return color_; }
 
 inline void AbstractFile::setColor(const QColor& color) { color_ = color; }
 
-inline void AbstractFile::setTransform(const Transform& transform) {
-    transform_ = transform;
-    QTransform t{transform};
-    for(auto&& ig: itemGroups_)
-        for(auto&& gi: *ig)
-            gi->setTransform(t);
-}
-
 inline const Transform& AbstractFile::transform() const { return transform_; }
 
 inline int AbstractFile::id() const { return id_; }

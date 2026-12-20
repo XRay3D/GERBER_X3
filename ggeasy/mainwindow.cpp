@@ -537,7 +537,7 @@ void MainWindow::selectAll() {
             item->setSelected(true);
     } else {
         for(QGraphicsItem* item: App::grView().items())
-            if(item->isVisible() && item->opacity() > 0)
+            if(item->isVisible() && item->opacity() > 0 && item->type() != Gi::Type::Guide)
                 item->setSelected(true);
     }
 }

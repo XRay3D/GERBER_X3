@@ -176,6 +176,12 @@ GraphicsView::GraphicsView(QWidget* parent)
 
 GraphicsView::~GraphicsView() { App::setGraphicsView(nullptr); }
 
+namespace {
+
+bool isGuide(const QGraphicsItem* item) { return item->type() == Gi::Type::Guide; }
+
+} // namespace
+
 void GraphicsView::zoom100() {
     double x = 1.0, y = 1.0;
 
@@ -200,12 +206,8 @@ void GraphicsView::zoomFit() {
 
 void GraphicsView::zoomToSelected() {
     QRectF rect;
-    for(const QGraphicsItem* item: scene()->selectedItems()) {
-        const QRectF tmpRect(item->pos().isNull()
-                ? item->boundingRect()
-                : item->boundingRect().translated(item->pos()));
-        rect = /*rect.isEmpty() ? tmpRect :*/ rect.united(tmpRect);
-    }
+    for(const QGraphicsItem* item: scene()->selectedItems())
+        if(!isGuide(item)) rect |= item->sceneBoundingRect();
     if(rect.isEmpty()) return;
     fitInView(rect);
 }
@@ -242,7 +244,7 @@ void GraphicsView::fitInView(QRectF dstRect, bool withBorders) {
     if(App::settings().guiSmoothScSh()) {
         animate(this, "viewRect", getViewRect(), dstRect);
     } else {
-        QGraphicsView::fitInView(dstRect, Qt::KeepAspectRatio);
+        setViewRect(dstRect);
         onTransformChanged();
     }
 }
@@ -328,7 +330,11 @@ void GraphicsView::updateSceneRectToContents() {
     // Глубину дерева Qt берёт от числа item'ов, но корневой прямоугольник --
     // именно sceneRect, и при таком перекосе почти все элементы падают в одну
     // горсть листьев: поиск вырождается в линейный перебор.
-    QRectF r = scene()->itemsBoundingRect();
+    // Направляющие не в счёт: они сами тянутся на весь sceneRect, и с каждым
+    // пересчётом он рос бы вдвое.
+    QRectF r;
+    for(const QGraphicsItem* item: scene()->items())
+        if(!isGuide(item)) r |= item->sceneBoundingRect();
     if(r.isEmpty()) r = {-100, -100, 200, 200};             // пустой проект, мм
     const auto pad = std::max(r.width(), r.height()) * 0.5; // запас на панорамирование
     scene()->setSceneRect(r.adjusted(-pad, -pad, pad, pad));
@@ -360,12 +366,24 @@ void GraphicsView::updateAnimationTimer() {
 }
 
 void GraphicsView::setViewRect(const QRectF& r) {
-    QGraphicsView::fitInView(r, Qt::KeepAspectRatio);
-    App::viewScaleFactor() = 1.0 / std::abs(transform().m11());
+    // Не QGraphicsView::fitInView: тот оставляет вокруг поля, и вид, снятый
+    // getViewRect и поставленный обратно, с каждым разом мельчал бы.
+    const QRectF port = viewport()->rect();
+    if(r.isEmpty() || port.isEmpty()) return;
+    const double scale = std::min(port.width() / r.width(), port.height() / r.height());
+    setTransform(QTransform::fromScale(scale, -scale)); // Y -- вверх
+    centerOn(r.center());
+    // centerOn отбрасывает доли пикселя в сторону нуля -- добираем до ближайшего.
+    const QPointF miss = mapFromScene(r.center()) - port.center();
+    horizontalScrollBar()->setValue(horizontalScrollBar()->value() + qRound(miss.x()));
+    verticalScrollBar()->setValue(verticalScrollBar()->value() + qRound(miss.y()));
+    App::viewScaleFactor() = 1.0 / scale;
 }
 
 QRectF GraphicsView::getViewRect() const {
-    return mapToScene(rect()).boundingRect();
+    // Видимая часть сцены -- по вьюпорту: rect() самого вида больше на линейки
+    // и полосы прокрутки.
+    return mapToScene(viewport()->rect()).boundingRect();
     // QPointF topLeft(horizontalScrollBar()->value(), verticalScrollBar()->value());
     // QPointF bottomRight(topLeft + viewport()->rect().bottomRight());
     // QRectF visible_scene_rect(transform().inverted().mapRect({topLeft, bottomRight}));
@@ -374,6 +392,7 @@ QRectF GraphicsView::getViewRect() const {
 
 QRectF GraphicsView::getSelectedBoundingRect() const {
     auto selectedItems{scene()->selectedItems()};
+    selectedItems.removeIf(isGuide);
     if(selectedItems.isEmpty()) return {};
     // Точный габарит по залитому контуру нужен только здесь. Раньше он
     // включался флагом прямо в Item::boundingRect() -- самой горячей
@@ -451,7 +470,7 @@ void GraphicsView::drawRuller(QPainter* painter) const {
             " Angle: {4:.3f}°",
             sz.x(),                                  // 0
             sz.y(),                                  // 1
-            line.length(),                           // 2
+            line.length() / App::settings().lenUnit(), // 2
             std::abs(sz.x() * sz.y()),               // 3
             normalizeAngleDegrees(angle),            // 4
             App::settings().isBanana() ? "in" : "mm" // 5
@@ -492,8 +511,9 @@ void GraphicsView::drawRuller(QPainter* painter) const {
     const auto size{QFontMetrics{font()}.size(Qt::AlignLeft | Qt::AlignJustify | Qt::TextDontClip, text)};
     const QRect vpRect = viewport()->rect();
     QPoint pt = QRectF{vp1, vp2}.center().toPoint();
-    pt.rx() = std::clamp(pt.x() - size.width() / 2, vpRect.left(), vpRect.right() - size.width());
-    pt.ry() = std::clamp(pt.y() - size.height() / 2, vpRect.top(), vpRect.bottom() - size.height());
+    // Не std::clamp: в окне уже подписи правая граница оказалась бы левее левой.
+    pt.rx() = std::max(std::min(pt.x() - size.width() / 2, vpRect.right() - size.width()), vpRect.left());
+    pt.ry() = std::max(std::min(pt.y() - size.height() / 2, vpRect.bottom() - size.height()), vpRect.top());
     painter->setFont(font());
 
     painter->setRenderHint(QPainter::TextAntialiasing);
@@ -524,6 +544,7 @@ public:
 
 public:
     // QGraphicsItem interface
+    int type() const override { return Type::Guide; }
     QRectF boundingRect() const override {
         auto sceneRect{scene()->sceneRect()};
         auto k = 2 * scaleFactor();
@@ -590,7 +611,7 @@ void GraphicsView::applyPendingViewRect() {
     if(pendingViewRect_.isNull()) return;
     // Без анимации: восстановление -- не переход из осмысленного вида, а
     // установка нужного, и анимировать её не от чего.
-    QGraphicsView::fitInView(std::exchange(pendingViewRect_, {}), Qt::KeepAspectRatio);
+    setViewRect(std::exchange(pendingViewRect_, {}));
     onTransformChanged();
 }
 

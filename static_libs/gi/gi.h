@@ -52,6 +52,7 @@ enum /*class*/ Type : int {
     MarkLayoutFrames,
     MarkPin,
     MarkZero,
+    Guide, // направляющая с линейки: разметка вида, а не содержимое проекта
 
     Path_ = QGraphicsItem::UserType + 200,
     Bridge,
