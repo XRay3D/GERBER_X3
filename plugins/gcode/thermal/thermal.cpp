@@ -51,18 +51,10 @@ void Creator::createThermal(AbstractFile* file, const Tool& tool, const double d
       // Офсет ОДИН на объединение: сумма Минковского дистрибутивна, прежний
       // пообъектный офсет со сборкой давал то же самое, только за N вызовов.
       //
-      // Медь собирается ОДНИМ конструктором (параллельное дерево слияний в
-      // joinAll), а не цепочкой |=: пообъектное объединение -- квадратичное
-      // число точных свипов, на плотном гербере это зависание.
-        const auto graphicObjects(file->graphicObjects());
-        const bool allCopper = !gcp.params[IgnoreCopper].toInt();
-        std::vector<Geo::Polygon> copper;
-        for(auto go: graphicObjects | v::filter([allCopper](auto* go) { return allCopper || go->positive(); }))
-            copper.append_range(go->fill.all());
-        // graphicObjects() отдаёт медь в координатах файла, а пады пришли уже
-        // сдвинутыми (getDataForGC): переносим рамку туда же, до офсета --
-        // масштаб файла не должен задевать запас на радиус фрезы.
-        Geo::Polygons solid{std::span<const Geo::Polygon>{copper}};
+      // keepOut() отдаёт медь в координатах файла, а пады пришли уже
+      // сдвинутыми (getDataForGC): переносим рамку туда же, до офсета --
+      // масштаб файла не должен задевать запас на радиус фрезы.
+        Geo::Polygons solid = file->keepOut(gcp.params[IgnoreCopper].toInt());
         if(const QTransform t = file->transform(); !t.isIdentity())
             solid = Geo::transformed(solid, t);
         frame = Geo::Inflate(solid, toolDiameter - 0.01);

@@ -107,6 +107,7 @@ public:
     void createGi() override;
     bool isVisible() const override;
     void setVisible(bool visible) override;
+    Geo::Polygons keepOut(bool ignoreCopper) const override;
     std::vector<GraphicObject> getDataForGC(std::span<Criteria> criterias, GCType gcType, bool test = {}) const override;
     QIcon icon() const override { return QIcon::fromTheme(u"crosshairs"_s); }
 
