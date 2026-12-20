@@ -34,4 +34,9 @@ inline constexpr double mappingTolerance = 5e-3;
 Polyline mapped(const Polyline& polyline, const Mapping& map, double tolerance = mappingTolerance);
 Polylines mapped(const Polylines& polylines, const Mapping& map, double tolerance = mappingTolerance);
 
+// Кусок [from, to] параметрической кривой, собранный из дуг: отклонение от неё не больше
+// `tolerance` (мм). Полилиния незамкнута, концы кривой попадают на место точно.
+// Гладкость требуется та же, что и от Mapping: изломы -- на границы кусков.
+Polyline fitted(const std::function<QPointF(double)>& curve, double from, double to, double tolerance = mappingTolerance);
+
 } // namespace Geo
