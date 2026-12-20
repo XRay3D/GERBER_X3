@@ -42,6 +42,7 @@ private:
 
     const QString groupName;
 
+    void updateThickness(); // глубина, взятая с платы или меди, -- за проектом
     void setupUi(QWidget* Form);
     void retranslateUi(QWidget* Form);
 };
