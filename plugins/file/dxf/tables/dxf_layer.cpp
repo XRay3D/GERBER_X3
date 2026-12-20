@@ -48,7 +48,7 @@ void Layer::parse(CodeData& code) {
         }
         code = sp->nextCode();
     } while(code.code() != 0);
-    setColor(dxfColors[colorNumber_]);
+    setColor(dxfColor(colorNumber_));
 }
 
 QString Layer::name() const { return name_; }

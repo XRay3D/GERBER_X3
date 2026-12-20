@@ -43,8 +43,6 @@ void Arc::parse(CodeData& code) {
 Entity::Type Arc::type() const { return Type::ARC; }
 
 DxfGo Arc::toGo() const {
-    assert(thickness == 0); // TODO thickness
-
     // По спецификации DXF дуга ARC всегда идёт против часовой стрелки (Ccw) от
     // startAngle к endAngle, независимо от величины дуги -- размах здесь не
     // вычисляется по кратчайшему углу, а берётся согласно спецификации.

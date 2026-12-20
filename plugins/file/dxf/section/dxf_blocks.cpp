@@ -20,18 +20,17 @@ SectionBLOCKS::SectionBLOCKS(File* file, Codes::iterator from, Codes::iterator t
 
 void SectionBLOCKS::parse() {
     CodeData code;
-    do {
+    while(hasNext()) {
         code = nextCode();
-        if(code == u"BLOCK"_s) {
-            auto block = new Block{blocks, this};
-            if(!block->blockName.isEmpty()) {
-                blocks[block->blockName] = block;
-            } else {
-                delete block;
-                throw DxfObj::tr("blockName ERR!");
-            }
+        if(!code.isMark(u"BLOCK")) continue;
+        auto block = new Block{blocks, this};
+        if(!block->blockName.isEmpty()) {
+            blocks[block->blockName] = block;
+        } else { // вставить такой блок всё равно некому
+            delete block;
+            qWarning() << u"DXF: block without a name skipped"_s;
         }
-    } while(code != u"ENDSEC"_s);
+    }
 }
 
 } // namespace Dxf

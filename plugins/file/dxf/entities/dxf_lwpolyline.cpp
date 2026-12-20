@@ -106,11 +106,15 @@ void LwPolyline::parse(CodeData& code) {
         case Elevation          : elevation = code; break;
         case Thickness          : thickness = code; break;
         case VertexCoordinatesX : poly.emplace_back().rx() = code; break;
-        case VertexCoordinatesY : poly.back().ry() = code; break;
+        case VertexCoordinatesY :
+            if(poly.size()) poly.back().ry() = code;
+            break;
         case VertexID           : break;
         case StartWidth         : startWidth = code; break;
         case EndWidth           : endWidth = code; break;
-        case Bulge              : poly.back().bulge = code; break; // betven points
+        case Bulge: // betven points
+            if(poly.size()) poly.back().bulge = code;
+            break;
         case ExtrusionDirectionX: break;
         case ExtrusionDirectionY: break;
         case ExtrusionDirectionZ: break;

@@ -70,6 +70,10 @@ public:
             });
     }
 
+    // Метка структуры файла: SECTION, BLOCK, VERTEX... Идёт только с кодом 0,
+    // такое же слово в имени слоя или в тексте меткой не является.
+    bool isMark(QStringView mark) const { return code_ == 0 && strVal == mark; }
+
     friend bool operator==(const CodeData& l, const QString& r) { return l.strVal == r; }
 
     friend bool operator!=(const CodeData& l, const QString& r) { return !(l == r); }

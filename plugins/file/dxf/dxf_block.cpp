@@ -20,10 +20,10 @@ Block::Block(Blocks& blocks, SectionParser* sp)
     CodeData code(*(sp->it - 1));
     parseHeader(code);
     parseData(code);
-    do {
+    // Дальше -- до следующего BLOCK, его прочтёт вызывающий.
+    while(!code.isMark(u"BLOCK") && sp->hasNext())
         code = sp->nextCode();
-    } while(code != u"BLOCK"_s && sp->hasNext());
-    code = sp->prevCode();
+    if(code.isMark(u"BLOCK")) sp->prevCode();
 }
 
 void Block::parseHeader(CodeData& code) {
@@ -54,16 +54,11 @@ void Block::parseHeader(CodeData& code) {
 }
 
 void Block::parseData(CodeData& code) {
-    do {
-        if(code == u"ENDBLK"_s)
-            break;
-        // sp->prevCode(); // unwind parser
-        SectionENTITIES se(blocks, code, sp);
-        entities = std::move(se.entities);
-        if(code == u"ENDBLK"_s)
-            break;
-        code = sp->nextCode();
-    } while(code != u"ENDBLK"_s);
+    if(isEnd(code)) return;
+    SectionENTITIES se(blocks, code, sp);
+    entities = std::move(se.entities);
+    if(!code.isMark(u"ENDBLK"))
+        qWarning() << u"DXF: block without ENDBLK:"_s << blockName;
 }
 
 } // namespace Dxf

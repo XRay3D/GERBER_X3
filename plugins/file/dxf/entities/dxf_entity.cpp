@@ -11,6 +11,7 @@
 #include "dxf_entity.h"
 #include "dxf_allentities.h"
 #include "dxf_file.h"
+#include "geo/cancel.h"
 #include "tables/dxf_layer.h"
 #include <QDebug>
 #include <QMetaEnum>
@@ -83,6 +84,18 @@ Entity::Entity(SectionParser* sp)
 Entity::~Entity() { }
 
 void Entity::draw(const InsertEntity* const i) const {
+    try {
+        drawUnchecked(i);
+    } catch(const Geo::Cancelled&) {
+        throw; // отмена пользователем, ловим ДО std::exception
+    } catch(const QString& error) {
+        qWarning().noquote() << u"DXF: %1 skipped: %2"_s.arg(name(), error);
+    } catch(const std::exception& error) {
+        qWarning().noquote() << u"DXF: %1 skipped: %2"_s.arg(name(), QString::fromUtf8(error.what()));
+    }
+}
+
+void Entity::drawUnchecked(const InsertEntity* const i) const {
     if(i) {
         for(int r{}; r < i->rowCount; ++r) {
             for(int c{}; c < i->colCount; ++c) {
@@ -154,7 +167,7 @@ QString Entity::name() const { return QString::fromUtf8(staticMetaObject.enumera
 
 QColor Entity::color() const {
     if(auto layer = sp->file->layer(layerName); layer != nullptr) { //-V2006
-        QColor c(dxfColors[layer->colorNumber()]);
+        QColor c(dxfColor(layer->colorNumber()));
         c.setAlpha(200);
         return c;
     }

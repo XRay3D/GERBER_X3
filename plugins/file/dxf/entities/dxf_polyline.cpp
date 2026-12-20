@@ -19,7 +19,7 @@ namespace Dxf {
 void PolyLine::parse(CodeData& code) {
     do {
         data.push_back(code);
-        if(code != u"VERTEX"_s) {
+        if(!code.isMark(u"VERTEX")) {
             code = sp->nextCode();
             switch(code.code()) {
             case StartWidth  : startWidth = code; break;
@@ -32,7 +32,12 @@ void PolyLine::parse(CodeData& code) {
         } else {
             polyLine.emplace_back(sp).parse(code);
         }
-    } while(code != u"SEQEND"_s);
+        // Любая другая метка -- полилиния без SEQEND, дальше чужой элемент.
+    } while(code.code() != 0 || code.isMark(u"VERTEX"));
+    if(!code.isMark(u"SEQEND")) {
+        qWarning() << u"DXF: POLYLINE without SEQEND, line"_s << code.line();
+        return;
+    }
     do {
         code = sp->nextCode();
         Entity::parse(code);

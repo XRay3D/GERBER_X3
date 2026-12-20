@@ -28,6 +28,11 @@ struct Block {
     void parseHeader(CodeData& code);
     void parseData(CodeData& code);
 
+    // ENDBLK; без него блок кончается там, где начался следующий или секция.
+    static bool isEnd(const CodeData& code) {
+        return code.isMark(u"ENDBLK") || code.isMark(u"BLOCK") || code.isMark(u"ENDSEC");
+    }
+
     enum DataEnum {
         EntityType = 0,                        // Тип объекта (BLOCK)
         Handle = 5,                            // Дескриптор

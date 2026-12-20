@@ -31,6 +31,8 @@ struct SectionENTITIES final : SectionParser {
 
 private:
     std::shared_ptr<Entity> entityParse(CodeData& code);
+    // Разобрать элемент и взять его в файл; негодный -- пропустить (nullptr).
+    Entity* parseEntity(CodeData& code);
     Entities entities;
     Entity::Type key;
     SectionParser* sp;

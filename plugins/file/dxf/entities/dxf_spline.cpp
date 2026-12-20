@@ -159,13 +159,17 @@ void Spline::parse(CodeData& code) {
             ControlPoints.resize(ControlPoints.size() + 1);
             ControlPoints.last().setX(code);
             break;
-        case ControlPointsY: ControlPoints.last().setY(code); break; // 20
+        case ControlPointsY: // 20
+            if(ControlPoints.size()) ControlPoints.last().setY(code);
+            break;
         case ControlPointsZ: break;                                  // 30
         case FitPointsX:                                             // 11
             FitPoints.resize(FitPoints.size() + 1);
             FitPoints.last().setX(code);
             break;
-        case FitPointsY: FitPoints.last().setY(code); break; // 21
+        case FitPointsY: // 21
+            if(FitPoints.size()) FitPoints.last().setY(code);
+            break;
         case FitPointsZ: break;                              // 31
         default        : Entity::parse(code);
         }
