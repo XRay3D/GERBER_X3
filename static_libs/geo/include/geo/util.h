@@ -147,8 +147,10 @@ Polyline arc(QPointF center, double radius, double startAngle, double sweep);
 //
 // Прогиб безразмерен (отношение стрелы к полухорде), поэтому сдвиг, поворот и
 // РАВНОМЕРНЫЙ масштаб его не трогают вовсе, а зеркало лишь разворачивает обход
-// дуги -- меняет знак. Неравномерный же масштаб превращает дугу в эллипс,
-// которого в bulge-виде нет, поэтому для полилиний С ДУГАМИ он запрещён.
+// дуги -- меняет знак. Неравномерный же масштаб (и перекос) превращает дугу в
+// эллипс, которого в bulge-виде нет: такой контур приближается овалом из дуг с
+// точностью mappingTolerance. Другая точность и произвольные отображения --
+// Geo::mapped (geo/mapping.h).
 
 // Линейная часть -- подобие (поворот + равномерный масштаб, возможно с
 // зеркалом)? Только при нём дуга остаётся дугой.
@@ -157,8 +159,7 @@ bool isSimilarity(const QTransform& tr);
 // Есть ли в полилинии хоть один дуговой сегмент.
 bool hasArcs(const Polyline& polyline);
 
-Polyline& transform(Polyline& polyline, const QTransform& tr)
-    pre(isSimilarity(tr) || !hasArcs(polyline));
+Polyline& transform(Polyline& polyline, const QTransform& tr);
 Polylines& transform(Polylines& polylines, const QTransform& tr);
 
 Polyline& translate(Polyline& polyline, QPointF offset);
@@ -177,9 +178,8 @@ Polylines& rotate(Polylines& polylines, double angle, QPointF center = {});
 // остаётся точным до бита -- ни double, ни повторная сборка дуг тут не
 // участвуют. Поворот и масштаб точного пути не имеют (иррациональный
 // cos/sin негде хранить в рациональном домене CGAL) и проходят через
-// bulge-вид -- ровно тем же transform(), что и выше, с тем же контрактом:
-// дуга требует подобия (поворот + равномерный масштаб, возможно с
-// зеркалом), неравномерный масштаб для контуров с дугами не определён.
+// bulge-вид -- ровно тем же transform(), что и выше: при подобии дуги остаются
+// собой, при неравномерном масштабе приближаются овалами.
 Polygon transformed(const Polygon& polygon, const QTransform& tr);
 Polygons transformed(const Polygons& polygons, const QTransform& tr);
 

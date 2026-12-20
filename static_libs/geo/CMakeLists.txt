@@ -17,6 +17,7 @@ add_library(
   include/geo/boolean.h
   include/geo/cancel.h
   include/geo/fill.h
+  include/geo/mapping.h
   include/geo/parallel.h
   include/geo/polygon.h
   include/geo/polyline.h
@@ -28,6 +29,7 @@ add_library(
   src/cgal.h
   src/clipopen.cpp
   src/fill.cpp
+  src/mapping.cpp
   src/offsetcapsules.h
   src/polygon.cpp
   src/polyline.cpp
