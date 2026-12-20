@@ -21,7 +21,8 @@
 
 namespace Threading {
 
-constexpr auto THREAD = "THREAD"_hash32;
+// Хеш имени из Serial::name ниже: по нему Project::open ищет плагин.
+constexpr auto THREAD = "Threading"_hash32;
 
 class[[= Serial::name("Threading")]] File final : public GCode::File {
 public:
