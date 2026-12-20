@@ -1,0 +1,7 @@
+{
+    "id": "shape",
+    "title": "Фигуры: общее",
+    "group": "Фигуры",
+    "order": 300,
+    "pages": ["index.md", "editing.md"]
+}

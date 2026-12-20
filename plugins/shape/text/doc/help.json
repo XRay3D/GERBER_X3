@@ -1,0 +1,7 @@
+{
+    "id": "shtext",
+    "title": "Текст",
+    "group": "Фигуры",
+    "order": 350,
+    "pages": ["index.md"]
+}

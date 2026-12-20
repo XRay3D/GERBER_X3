@@ -1,0 +1,7 @@
+{
+    "id": "shrectangle",
+    "title": "Прямоугольник",
+    "group": "Фигуры",
+    "order": 320,
+    "pages": ["index.md"]
+}

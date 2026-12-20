@@ -50,3 +50,6 @@ add_custom_target(
 add_dependencies(${PROJECT_NAME} ${PROJECT_NAME}_scripts)
 
 target_setup_translations(${PROJECT_NAME} ${HEADERS} ${SOURCES})
+
+# Справка модуля -- doc/ (ресурсы :/help/shscript/).
+help_add_module(${PROJECT_NAME})
