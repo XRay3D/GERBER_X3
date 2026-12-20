@@ -197,8 +197,8 @@ private:
     Geo::Polyline drawOutlineCustomPolygon(const std::vector<double>& mod);
     Geo::Polyline drawOutlineRegularPolygon(const std::vector<double>& mod);
     Geo::Polyline drawVectorLine(const std::vector<double>& mod);
-    void drawMoire(const std::vector<double>& mod);
-    void drawThermal(const std::vector<double>& mod);
+    Geo::Polygons drawMoire(const std::vector<double>& mod);
+    Geo::Polygons drawThermal(const std::vector<double>& mod);
 };
 /////////////////////////////////////////////////////
 /// \brief The ApBlock class

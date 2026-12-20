@@ -255,8 +255,13 @@ void ApMacro::draw() {
     };
 
     VarMap macroCoefficients{coefficients_};
-    using pair = std::pair<bool, Geo::Polyline>;
-    std::vector<pair> items;
+    // Примитив -- либо один контур, либо готовое тело (муар и термал).
+    struct Item {
+        bool exposure;
+        Geo::Polyline path;
+        Geo::Polygons body;
+    };
+    std::vector<Item> items;
     try {
         // for (int i{}; i < modifiers_.size(); ++i) {
         // QString var{modifiers_[i]};
@@ -308,11 +313,11 @@ void ApMacro::draw() {
             case OutlineCustomPolygon : path = drawOutlineCustomPolygon(mod); break;
             case OutlineRegularPolygon: path = drawOutlineRegularPolygon(mod); break;
             case Moire:
-                drawMoire(mod);
-                return;
+                items.emplace_back(true, Geo::Polyline{}, drawMoire(mod));
+                continue;
             case Thermal:
-                drawThermal(mod);
-                return;
+                items.emplace_back(true, Geo::Polyline{}, drawThermal(mod));
+                continue;
             case VectorLine: path = drawVectorLine(mod); break;
             case CenterLine: path = drawCenterLine(mod); break;
             }
@@ -323,7 +328,7 @@ void ApMacro::draw() {
             if(path.size() > 2 && !path.isPositive())
                 path.reverse();
 
-            items.emplace_back(exposure, path);
+            items.emplace_back(exposure, path, Geo::Polygons{});
         }
     } catch(...) {
         qWarning() << u"Macro draw error"_s;
@@ -335,11 +340,13 @@ void ApMacro::draw() {
     // Примитивы накладываются по порядку: exposure == 1 добавляет материал,
     // exposure == 0 вычитает. Идущие подряд с одинаковым знаком собираются
     // пачкой -- одна булева операция вместо цепочки из стольких же.
-    constexpr auto sameExp = +[](const pair& l, const pair& r) { return l.first == r.first; };
+    constexpr auto sameExp = +[](const Item& l, const Item& r) { return l.exposure == r.exposure; };
     for(auto&& chunk: v::chunk_by(items, sameExp)) {
-        Geo::Polylines contours{std::from_range, v::transform(chunk, &pair::second)};
-        const Geo::Polygons part{contours};
-        if(chunk.front().first)
+        Geo::Polylines contours{std::from_range, v::transform(chunk, &Item::path)};
+        Geo::Polygons part{contours};
+        for(const Item& item: chunk)
+            if(!item.body.empty()) part |= item.body;
+        if(chunk.front().exposure)
             paths_ |= part;
         else
             paths_ -= part;
@@ -393,7 +400,7 @@ Geo::Polyline ApMacro::drawCircle(const std::vector<double>& mod) {
     return polygon;
 }
 
-void ApMacro::drawMoire(const std::vector<double>& mod) {
+Geo::Polygons ApMacro::drawMoire(const std::vector<double>& mod) {
     enum {
         CenterX = 1,
         CenterY,
@@ -443,7 +450,7 @@ void ApMacro::drawMoire(const std::vector<double>& mod) {
         m.rotate(mod[RotationAngle]);
     m.translate(center.x(), center.y());
 
-    paths_ = m.type() ? Geo::transformed(moire, m) : moire;
+    return m.type() ? Geo::transformed(moire, m) : moire;
 }
 
 Geo::Polyline ApMacro::drawOutlineCustomPolygon(const std::vector<double>& mod) {
@@ -458,7 +465,9 @@ Geo::Polyline ApMacro::drawOutlineCustomPolygon(const std::vector<double>& mod) 
     Geo::Polyline polygon;
     for(size_t j: v::iota(0u, num))
         polygon.emplace_back(mod[X + j * 2], mod[Y + j * 2]);
-    if(mod.size() > (num * 2u + 3u) && mod.back() > 0)
+    // Перед точками три числа, сами точки -- парами; непарное последнее число
+    // и есть угол. Без этой проверки за угол сошла бы координата Y.
+    if(mod.size() % 2 == 0 && mod.back() != 0.0)
         Geo::rotate(polygon, mod.back());
 
     // Контур примитива 4 по спецификации приходит с повтором первой точки в
@@ -504,7 +513,7 @@ Geo::Polyline ApMacro::drawOutlineRegularPolygon(const std::vector<double>& mod)
     return polygon;
 }
 
-void ApMacro::drawThermal(const std::vector<double>& mod) {
+Geo::Polygons ApMacro::drawThermal(const std::vector<double>& mod) {
     enum {
         CenterX = 1,
         CenterY,
@@ -539,7 +548,7 @@ void ApMacro::drawThermal(const std::vector<double>& mod) {
         m.rotate(mod[RotationAngle]);
     m.translate(center.x(), center.y());
 
-    paths_ = m.type() ? Geo::transformed(thermal, m) : thermal;
+    return m.type() ? Geo::transformed(thermal, m) : thermal;
 }
 
 Geo::Polyline ApMacro::drawVectorLine(const std::vector<double>& mod) {
