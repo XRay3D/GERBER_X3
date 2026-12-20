@@ -14,6 +14,7 @@
 #include "gc_types.h"
 #include "geo/util.h"
 
+#include <algorithm>
 #include <cmath>
 #include <functional>
 #include <unordered_map>
@@ -46,6 +47,40 @@ inline int arcChordSteps(const Geo::Arc& arc, double sagitta = arcSagitta) {
         ? 2.0 * std::acos(1.0 - tol / arc.radius)
         : 2.0 * pi;
     return std::max(1, static_cast<int>(std::ceil(std::abs(arc.theta) / std::max(maxStepAngle, 1e-9))));
+}
+
+// Убирает вершины, в которых линия почти не поворачивает. Одного угла мало:
+// на отрезках по 20 мм поворот в два градуса -- это треть миллиметра в
+// сторону. Поэтому каждая выброшенная вершина обязана остаться не дальше
+// tolerance от того отрезка, который её заменил.
+inline void dropKinks(Geo::Polyline& path, double tolerance = arcSagitta) {
+    if(path.size() < 3) return;
+    auto turn = [](QPointF a, QPointF b, QPointF c) {
+        const double angle = std::abs(Geo::angleTo(a, b) - Geo::angleTo(b, c));
+        return std::min(angle, 360.0 - angle);
+    };
+    auto distance = [](QPointF p, QPointF a, QPointF b) {
+        const QPointF ab = b - a;
+        const double length2 = QPointF::dotProduct(ab, ab);
+        const double t = length2 > 0.0 ? std::clamp(QPointF::dotProduct(p - a, ab) / length2, 0.0, 1.0) : 0.0;
+        return Geo::distance(p, a + ab * t);
+    };
+
+    Geo::Polyline kept;
+    kept.closed = path.closed;
+    kept.width = path.width;
+    kept.push_back(path.front());
+    size_t dropped = 1; // первая из вершин, выброшенных после kept.back()
+    for(size_t i = 1; i + 1 < path.size(); ++i) {
+        auto near = [&](const Geo::Vertex& v) { return distance(v, kept.back(), path[i + 1]) <= tolerance; };
+        if(turn(kept.back(), path[i], path[i + 1]) < 2.0
+            && std::ranges::all_of(path.begin() + ptrdiff_t(dropped), path.begin() + ptrdiff_t(i + 1), near))
+            continue;
+        kept.push_back(path[i]);
+        dropped = i + 1;
+    }
+    kept.push_back(path.back());
+    path = std::move(kept);
 }
 
 // Склеивает сырые (обычно двухточечные) рёбра диаграммы Вороного в более
