@@ -37,7 +37,7 @@ struct UndoMove final : QUndoCommand {
             std::swap(undo.front().first->handles, undo.front().second);
         undo_.reserve(undo.size());
         for(auto&& [sh, hs]: undo)
-            undo_.emplace_back(sh->id(), std::move(hs));
+            undo_.emplace_back(sh->id(), std::move(hs), sh->closed);
     }
 
     void undo() override { swapHandles(); }
@@ -45,16 +45,24 @@ struct UndoMove final : QUndoCommand {
 
 private:
     void swapHandles() {
-        for(auto&& [id, hs]: undo_)
+        for(auto&& [id, hs, closed]: undo_)
             if(auto* sh = App::project().shape(id)) // фигуру могли уже удалить
                 std::swap(sh->handles, hs),
+                    std::swap(sh->closed, closed),
                     sh->curHandle = {},
                     sh->AbstractShape::redraw(), // set pos to zero
                     App::project().setChanged();
     }
 
     // id, а не указатель: команда живёт в стеке дольше фигуры.
-    std::vector<std::pair<int32_t, std::vector<Handle>>> undo_;
+    // closed -- вместе с ручками: у замкнутой полилинии в хвосте лишняя ручка,
+    // и порознь они разъезжаются.
+    struct State {
+        int32_t id;
+        std::vector<Handle> handles;
+        bool closed;
+    };
+    std::vector<State> undo_;
 };
 
 void drawPos(QPainter* painter, const QPointF& pos, double scale) {
