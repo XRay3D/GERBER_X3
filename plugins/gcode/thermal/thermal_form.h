@@ -76,6 +76,7 @@ protected:
     void updateName() override;
     // QWidget interface
     void showEvent(QShowEvent* event) override {
+        if(event->spontaneous()) return GCode::Form::showEvent(event); // окно развернули: таблица цела
         updateFiles();
         // Базовая, а не event->accept(): в GCode::Form::showEvent сбрасывается
         // режим правки, иначе форма молча перепишет УП из прошлого сеанса.

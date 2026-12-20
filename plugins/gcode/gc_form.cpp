@@ -276,6 +276,7 @@ void Form::startCompute(Params* newGcp) {
 
     startProgress();
 
+    fileMade_ = false;
     const quint64 run = ++runId_;
     worker = std::jthread{[this, run, gcp = std::move(*newGcp)](std::stop_token token) mutable {
         creator_->createGc(std::move(gcp), std::move(token), run);
@@ -315,10 +316,15 @@ void Form::fileHandler(File* file) {
 
     // Файлы отменённых прогонов сюда не доходят: их отсеивает связка с
     // Creator::fileReady по номеру прогона (см. setCreator).
-    if(--fileCount == 0)
-        stopProgress();
+    const bool last = --fileCount == 0;
+    if(last) stopProgress();
 
     if(file == nullptr) {
+        // Последнему инструменту могло не остаться работы, но программу прогон
+        // всё же дал: её прежние УП посчитаны по старому контуру. Если же не
+        // вышло ничего -- прежняя программа остаётся. Уборка -- до сообщения:
+        // под ним крутится цикл событий.
+        if(last && fileMade_) finishRun();
         auto message = tr("The tool doesn`t fit in the Working items!");
         if(App::isDebug())
             qDebug() << __FUNCTION__ << message;
@@ -327,11 +333,7 @@ void Form::fileHandler(File* file) {
         return;
     }
 
-    // Текст УП строится здесь, в GUI-потоке: Creator создаёт файл в рабочем,
-    // а генерации нужны QJSEngine поста и буфер обмена.
-    if(file->canGenerate())
-        file->regenerate();
-
+    fileMade_ = true;
     file->setProgramName(fileName_);
     file->setVisibility(visibility_);
     file->setFileName(fileName_ + u"_"_s + file->name());
@@ -340,33 +342,47 @@ void Form::fileHandler(File* file) {
     // перенесёт initFrom со старого файла. Форма сторону только отражает.
     boardSide = file->side();
 
+    // Пока шёл счёт, прежнюю УП могли удалить из дерева -- место пусто.
+    std::erase_if(replacedIds_, [](int32_t id) { return !App::project().file(id); });
     if(!replacedIds_.empty()) {
         App::project().replaceFile(replacedIds_.front(), file);
         replacedIds_.erase(replacedIds_.begin());
     } else
         App::project().addFile(file);
 
-    // Прогон окончен (fileCount обнулился выше). Прежних файлов под этим именем
-    // могло быть больше, чем новых -- скажем, у PocketOffset убрали инструмент.
-    // Лишние убираем вместе с их строками в дереве: файл живёт ровно столько,
-    // сколько его узел.
-    if(fileCount == 0) {
-        for(int32_t id: replacedIds_)
-            if(auto* stale = App::project().file(id); stale)
-                App::fileModel().removeNode(stale->node());
-        replacedIds_.clear();
+    // Текст УП строится здесь, в GUI-потоке: Creator создаёт файл в рабочем,
+    // а генерации нужны QJSEngine поста и буфер обмена. И после всего: в текст
+    // идут имя, программа и сторона, а сторону при замене даёт прежний файл.
+    if(file->canGenerate())
+        file->regenerate();
 
-        // Многофайловая УП уезжает в подпапку своего имени, одиночная остаётся
-        // рядом со всеми. Порядок важен: лишние узлы уже убраны, так что счёт
-        // здесь -- окончательный.
-        std::vector<FileTree::Node*> nodes;
-        for(int32_t id: programIds(fileName_))
-            if(auto* f = App::project().file(id); f) nodes.push_back(f->node());
-        App::fileModel().groupProgram(fileName_, nodes);
-        // Форма остаётся в режиме правки: повторный расчёт под тем же именем
-        // снова перезапишет ту же УП, не задавая вопросов.
-        if(fileId < 0) setEditMode(false);
-    }
+    if(last) finishRun();
+}
+
+void Form::finishRun() {
+    // Прежних файлов под этим именем могло быть больше, чем новых -- скажем, у
+    // PocketOffset убрали инструмент. Лишние убираем вместе с их строками в
+    // дереве: файл живёт ровно столько, сколько его узел.
+    for(int32_t id: std::exchange(replacedIds_, {}))
+        if(auto* stale = App::project().file(id); stale)
+            App::fileModel().removeNode(stale->node());
+
+    // Многофайловая УП уезжает в подпапку своего имени, одиночная остаётся
+    // рядом со всеми. Порядок важен: лишние узлы уже убраны, так что счёт
+    // здесь -- окончательный.
+    const std::vector<int32_t> ids = programIds(fileName_);
+    std::vector<FileTree::Node*> nodes;
+    for(int32_t id: ids)
+        if(auto* f = App::project().file(id); f) nodes.push_back(f->node());
+    App::fileModel().groupProgram(fileName_, nodes);
+
+    // Форма остаётся в режиме правки: повторный расчёт под тем же именем снова
+    // перезапишет ту же УП, не задавая вопросов. Открытая на правку могла
+    // оказаться среди лишних -- дальше правим оставшуюся.
+    if(fileId < 0)
+        setEditMode(false);
+    else if(!App::project().file(fileId) && !ids.empty())
+        fileId = ids.front();
 }
 
 void Form::editFile(File* file) {
@@ -389,6 +405,10 @@ void Form::editFile(File* file) {
 
 void Form::showEvent(QShowEvent* event) {
     QWidget::showEvent(event);
+    // Окно программы развернули из панели задач -- форма никуда не девалась.
+    if(event->spontaneous()) return;
+    // Прогон ещё идёт и помнит, какие УП ему заменить.
+    if(computing_) return;
     // Форма -- поле плагина и переживает закрытие дока вместе со всем своим
     // состоянием. Открытая с панели, она должна создавать новую УП, а не молча
     // переписывать ту, что правили в прошлый раз: режим правки включает только

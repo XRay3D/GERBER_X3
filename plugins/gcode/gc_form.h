@@ -69,6 +69,9 @@ protected:
     // Режим правки существующей УП. Меняет заодно надпись на кнопке -- иначе
     // «Create» врёт: файл будет перезаписан, а не создан.
     void setEditMode(bool on);
+    // Конец прогона: убрать прежние УП, на место которых новых не пришло, и
+    // собрать многофайловую программу в подпапку.
+    void finishRun();
 
     // QObject interface
     void timerEvent(QTimerEvent* event) override;
@@ -104,6 +107,7 @@ protected:
     int fileId{-1};
 
     int fileCount{1};
+    bool fileMade_{}; // текущий прогон уже дал хотя бы один файл
     Plugin* const plugin;
 
     DepthForm* dsbxDepth;

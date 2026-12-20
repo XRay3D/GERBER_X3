@@ -81,6 +81,7 @@ protected:
     void updateName() override;
     // QWidget interface
     void showEvent(QShowEvent* event) override {
+        if(event->spontaneous()) return GCode::Form::showEvent(event); // окно развернули: таблица цела
         updateFiles();
         createdFileIds_.clear();
         // Базовая, а не event->accept(): в GCode::Form::showEvent сбрасывается
