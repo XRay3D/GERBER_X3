@@ -52,4 +52,4 @@
 
 УП из файлов не перечитываются: их имя — метка программы, а не путь к файлу.
 
-<!-- снимок: ggeasy-reload.png — окно «Files changed on disk» с двумя файлами -->
+![Окно «Files changed on disk» с двумя файлами](images/ggeasy-reload.png)
