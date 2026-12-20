@@ -53,16 +53,23 @@ function plungeTo(file, depth) {
 // ---------------------------------------------------------------------------
 // Shared tile strategies.
 
-// Laser: every curve is one pass at full power, no depth.
+// Laser: every curve is one pass, no depth. Power comes with the curve: idle ones
+// (run-up, hole skip, row change of a fast raster) are written with S0.
+// Curves that continue each other are not split by a rapid: the head must not
+// stop between the run-up and the burn.
 function laserTile(file, pathss) {
     file.addLine(file.laserOn(true));
+    var end = null;
     for (var i = 0; i < pathss.length; i++) {
         var paths = pathss[i];
         for (var j = 0; j < paths.length; j++) {
             var path = paths[j];
-            file.startPath(path[0].x, path[0].y);
+            var start = path[0];
+            if (!end || Math.abs(end.x - start.x) > 1e-6 || Math.abs(end.y - start.y) > 1e-6)
+                file.startPath(start.x, start.y);
             appendLines(file, file.savePathLines(i, j, false, 0, 0));
             file.endPath();
+            end = path.closed ? start : path[path.length - 1];
         }
     }
 }

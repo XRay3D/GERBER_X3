@@ -52,6 +52,12 @@ public:
     QIcon icon() const override { return QIcon::fromTheme(u"raster-path"_s); }
     uint32_t type() const override { return POCKET_RASTER; }
     void createGi() override;
+    // Построчная засветка: куски первой группы чередуются -- луч выключен,
+    // включён, выключен... (см. Creator::addAcc).
+    bool isIdle(size_t i, size_t j) const override { return isFastLaser() && i == 0 && j % 2 == 0; }
+
+private:
+    bool isFastLaser() const;
 };
 
 } // namespace PocketRaster
