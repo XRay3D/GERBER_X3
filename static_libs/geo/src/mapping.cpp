@@ -39,19 +39,18 @@ double bulgeThrough(QPointF a, QPointF m, QPointF b) {
 
 class Fitter {
 public:
-    Fitter(const Mapping& map, double tolerance, Polyline& out)
-        : map_{map}
-        , tolerance_{tolerance}
+    Fitter(double tolerance, Polyline& out)
+        : tolerance_{tolerance}
         , out_{out} { }
 
-    // Кусок [t0, t1] сегмента, заданного параметрически; a и b -- образы его
-    // концов. В out_ кладётся начальная вершина каждого получившегося куска,
+    // Кусок [t0, t1] кривой, заданной параметрически; a и b -- его концы.
+    // straight -- в оригинале это прямая. В out_ кладётся начальная вершина каждого получившегося куска,
     // конечную положит следующий.
     template <typename Point>
     void fit(const Point& point, bool straight, double t0, double t1, QPointF a, QPointF b, int depth = 0) {
-        const QPointF m = map_(point(std::midpoint(t0, t1)));
+        const QPointF m = point(std::midpoint(t0, t1));
         std::array<QPointF, samples.size()> probe;
-        std::ranges::transform(samples, probe.begin(), [&](double k) { return map_(point(std::lerp(t0, t1, k))); });
+        std::ranges::transform(samples, probe.begin(), [&](double k) { return point(std::lerp(t0, t1, k)); });
 
         auto onChord = [&](double tolerance) {
             return toChord(m, a, b) <= tolerance
@@ -85,7 +84,6 @@ public:
     }
 
 private:
-    const Mapping& map_;
     const double tolerance_;
     Polyline& out_;
 };
@@ -99,13 +97,13 @@ Polyline mapped(const Polyline& polyline, const Mapping& map, double tolerance) 
     if(polyline.empty()) return out;
     out.reserve(polyline.size());
 
-    Fitter fitter{map, std::max(tolerance, exitWeldTolerance), out};
+    Fitter fitter{std::max(tolerance, exitWeldTolerance), out};
     for(auto&& [from, to]: segments(polyline)) {
         const QPointF a = from, b = to;
         if(const auto arc = arcOf(a, b, from.bulge))
-            fitter.fit([&arc](double t) { return arc->pointAt(t); }, false, 0.0, 1.0, map(a), map(b));
+            fitter.fit([&](double t) { return map(arc->pointAt(t)); }, false, 0.0, 1.0, map(a), map(b));
         else
-            fitter.fit([a, b](double t) { return a + (b - a) * t; }, true, 0.0, 1.0, map(a), map(b));
+            fitter.fit([&](double t) { return map(a + (b - a) * t); }, true, 0.0, 1.0, map(a), map(b));
     }
     // Последняя вершина незамкнутой (или единственная) сегмента не начинает.
     if(!polyline.closed || polyline.size() == 1)
@@ -117,6 +115,14 @@ Polylines mapped(const Polylines& polylines, const Mapping& map, double toleranc
     Polylines out;
     out.reserve(polylines.size());
     for(const Polyline& polyline: polylines) out.emplace_back(mapped(polyline, map, tolerance));
+    return out;
+}
+
+Polyline fitted(const std::function<QPointF(double)>& curve, double from, double to, double tolerance) {
+    Polyline out;
+    const QPointF a = curve(from), b = curve(to);
+    Fitter{tolerance, out}.fit(curve, false, from, to, a, b);
+    out.emplace_back(b);
     return out;
 }
 

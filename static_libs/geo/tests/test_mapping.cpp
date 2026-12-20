@@ -51,6 +51,7 @@ private slots:
     void transformUsesArcsForNonUniformScale();
     void mirroredNonUniformKeepsCanon();
     void machineCurvature();
+    void fittedCurve();
 };
 
 void MappingTest::identityKeepsShape() {
@@ -125,6 +126,25 @@ void MappingTest::machineCurvature() {
     const Polyline shortLine = mapped(Polyline{Vertex{0.0, 0.0}, Vertex{5.0, 0.0}}, bend);
     QCOMPARE(shortLine.size(), std::size_t(2));
     QVERIFY(!hasArcs(shortLine));
+}
+
+// Параметрическая кривая: концы точны, отклонение в допуске, дуг немного.
+void MappingTest::fittedCurve() {
+    const double a = 20.0, b = 5.0;
+    auto ellipse = [=](double t) { return QPointF{a * std::cos(t), b * std::sin(t)}; };
+    for(double tolerance: {5e-3, 1e-4}) {
+        const Polyline quarter = fitted(ellipse, 0.0, std::numbers::pi / 2.0, tolerance);
+        QVERIFY(!quarter.closed);
+        QCOMPARE(QPointF(quarter.front()), ellipse(0.0));
+        QCOMPARE(QPointF(quarter.back()), ellipse(std::numbers::pi / 2.0));
+        QVERIFY(ellipseError(quarter, a, b) <= tolerance * 1.05);
+        QVERIFY(quarter.size() <= 40);
+    }
+
+    // Прямая, заданная как кривая, остаётся одним отрезком.
+    const Polyline line = fitted([](double t) { return QPointF{t * 10.0, t * 3.0}; }, 0.0, 1.0);
+    QCOMPARE(line.size(), std::size_t(2));
+    QVERIFY(!hasArcs(line));
 }
 
 QTEST_APPLESS_MAIN(MappingTest)
