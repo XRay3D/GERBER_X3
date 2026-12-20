@@ -117,6 +117,7 @@ MainWindow::~MainWindow() {
     // Форма в доке принадлежит плагину: без closeEvent (выход из CLI-сценария)
     // док удалил бы её вместе с собой, а плагин -- ещё раз.
     if(dockWidget_) swapDockWidget(dockPlaceholder_);
+    abandonLoading(); // иначе wait() ждал бы, пока дочитается большой файл
     parserThread.quit();
     parserThread.wait();
     App::setMainWindow(nullptr);
@@ -272,6 +273,15 @@ void MainWindow::cancelLoading(const QString& fileName) {
     if(auto* plugin = loadingBy_.value(fileName)) plugin->requestCancel(fileName);
 }
 
+void MainWindow::abandonLoading() {
+    for(const auto& [fileName, plugin]: loadingBy_.asKeyValueRange()) {
+        plugin->requestCancel(fileName);
+        ++abandoned_[fileName];
+        if(loadProgress_) loadProgress_->removeTask(fileName);
+    }
+    loadingBy_.clear();
+}
+
 void MainWindow::logMessage2(QtMsgType type, const QMessageLogContext& context, const QString& message) {
     emit logMessage(type, {
                               QString::fromUtf8(context.category),
@@ -283,6 +293,7 @@ void MainWindow::logMessage2(QtMsgType type, const QMessageLogContext& context, 
 }
 
 void MainWindow::fileError(const QString& fileName, const QString& error) {
+    if(abandoned_.contains(fileName)) return;
     qCritical() << u"fileError "_s << fileName << error;
 
     ui.loggingDockWidget->show();
@@ -300,7 +311,15 @@ void MainWindow::fileProgress(const QString& fileName, int max, int value) {
     // Прежний код обращался к QMap::operator[] и на «конце»/«шаге» без старта
     // вставлял туда nullptr, который тут же разыменовывал. Путь был реальный:
     // пустой gerber шлёт fileProgress(name, 0, 0) сразу после fileError.
-    if(max == 1 && value == 1) {
+    const bool finished = max == 1 && value == 1;
+    if(auto it = abandoned_.find(fileName); it != abandoned_.end()) {
+        if(finished && !--*it) abandoned_.erase(it); // конец приходит последним
+        return;
+    }
+    if(finished) {
+        // Неудачная перезагрузка тоже закончилась: о следующем изменении
+        // файла надо спросить снова.
+        project_->reloadAborted(fileName);
         loadingBy_.remove(fileName);
         if(loadProgress_) loadProgress_->removeTask(fileName);
     } else if(loadProgress_)
@@ -309,6 +328,7 @@ void MainWindow::fileProgress(const QString& fileName, int max, int value) {
 
 void MainWindow::fileCanceled(const QString& fileName) {
     qInfo() << "загрузка отменена:" << fileName;
+    if(abandoned_.contains(fileName)) return;
     loadingBy_.remove(fileName);
     if(loadProgress_) loadProgress_->removeTask(fileName);
     // Отменяли перезагрузку -- снять пометку «этот файл уже перезагружается»,
@@ -317,6 +337,10 @@ void MainWindow::fileCanceled(const QString& fileName) {
 }
 
 void MainWindow::addFileToPro(AbstractFile* file) {
+    if(abandoned_.contains(file->name())) { // разобран для уже закрытого проекта
+        delete file;
+        return;
+    }
     if(project_->isUntitled() && suggestedName_.isEmpty()) {
         QString name(QFileInfo(file->name()).path());
         name += u'/' + name.split(u'/').back() + u".g2g"_s;
@@ -375,6 +399,7 @@ void MainWindow::about() {
 
 bool MainWindow::closeProject() {
     if(maybeSave()) {
+        abandonLoading();
         dockWidget_->close();
         App::fileModel().closeProject();
         setCurrentFile(QString());
@@ -1145,6 +1170,7 @@ void MainWindow::closeEvent(QCloseEvent* event) {
     saveSettings();
 
     if(App::isDebug() || maybeSave()) {
+        abandonLoading();
         resetToolPathsActions(); // форму плагина -- из дока; сам док уйдёт вместе с окном
         App::fileModel().closeProject();
         event->accept();

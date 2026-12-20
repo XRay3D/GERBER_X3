@@ -220,6 +220,9 @@ private:
     QMutex mutex;
 
     std::set<QString> reloadPaths;
+    // Файл проекта изменился на диске. Пока его нет (САПР удалила и пишет
+    // заново), заглядываем ещё несколько раз.
+    void changedOnDisk(const QString& path, int attempts = 20);
 
     QString fileName_;
     QString lastError_;

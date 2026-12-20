@@ -26,25 +26,14 @@
 #include <QLabel>
 #include <QMessageBox>
 #include <QSaveFile>
+#include <QTimer>
 
 const int isadfsdfg = qRegisterMetaType<AbstractFile*>("AbstractFile*");
 
 Project::Project(QObject* parent)
     : QObject{parent}
     , watcher(this) {
-    connect(&watcher, &QFileSystemWatcher::fileChanged, this, [this](const QString& path) {
-        if(!reloadPaths.emplace(path).second) return;
-        // Проверка id ДО обращения к files_: contains() отдаёт -1 для файла не
-        // из проекта, а files_[-1] у std::map вставляет пустой shared_ptr,
-        // который прежний код тут же разыменовывал.
-        if(contains(path) < 0 || !QFileInfo::exists(path)) {
-            reloadPaths.erase(path);
-            return;
-        }
-        // Не модальный вопрос на каждый файл, а строка в общем окне:
-        // пересборка платы в САПР переписывает все слои разом.
-        reloadDialog()->addRequest(path);
-    });
+    connect(&watcher, &QFileSystemWatcher::fileChanged, this, [this](const QString& path) { changedOnDisk(path); });
 
     connect(this, &Project::addFileDbg, this, qOverload<GCode::File*>(&Project::addFile), Qt::QueuedConnection);
 
@@ -53,6 +42,21 @@ Project::Project(QObject* parent)
 
 Project::~Project() {
     App::setProject(nullptr);
+}
+
+void Project::changedOnDisk(const QString& path, int attempts) {
+    if(contains(path) < 0) return; // файл уже закрыли
+    if(!QFileInfo::exists(path)) {
+        if(attempts) QTimer::singleShot(250, this, [=, this] { changedOnDisk(path, attempts - 1); });
+        return;
+    }
+    // Сохранение через временный файл и переименование подменяет сам файл, и
+    // за новым watcher уже не следит -- вернуть слежение надо ДО отсечки ниже.
+    if(!watcher.files().contains(path)) watcher.addPath(path);
+    if(!reloadPaths.emplace(path).second) return;
+    // Не модальный вопрос на каждый файл, а строка в общем окне:
+    // пересборка платы в САПР переписывает все слои разом.
+    reloadDialog()->addRequest(path);
 }
 
 ReloadRequestDialog* Project::reloadDialog() {
@@ -371,6 +375,8 @@ void Project::close() {
     isModified_ = false;
     nextShapeId_ = 0;
     App::undoStack().clear(); // команды помнят фигуры закрытого проекта по id
+    if(reloadDialog_) reloadDialog_->close(); // спрашивать больше не о чем
+    reloadPaths.clear();
     for(auto& fl: pinsUsed_)
         fl = true;
     App::grView().zoom100();
