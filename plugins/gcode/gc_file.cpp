@@ -433,9 +433,10 @@ std::vector<QString> File::savePath(const Geo::Polyline& srcCurve, double perime
     // Дуга -- свойство пары вершин: центр (а с ним I/J и выбор G2/G3) считается
     // по прогибу НАЧАЛЬНОЙ вершины сегмента, отдельно взятая вершина о дуге
     // ничего не знает.
-    auto emitSegment = [this, &lines](const Geo::Vertex& fr, const Geo::Vertex& to) {
+    double zLast = z_; // Z последней написанной точки, в паре к last
+    auto emitSegment = [this, &lines, &zLast](const Geo::Vertex& fr, const Geo::Vertex& to) {
         if(auto arc = Geo::arcOf(fr, to, fr.bulge))
-            arcLines(lines, fr, to, *arc);
+            arcLines(lines, fr, to, *arc, zLast, z_);
         else
             lines.emplace_back(formated({g1(), x(to.x()), y(to.y()), z(z_), strFeed(), strSpindle()}));
     };
@@ -487,18 +488,19 @@ std::vector<QString> File::savePath(const Geo::Polyline& srcCurve, double perime
         if(!representable(to)) continue;
         emitSegment(fr, to);
         last = to;
+        zLast = z_;
     }
     return lines;
 }
 
-// Дуга fr -> to в диалекте поста. Z на входе уже набран для конца сегмента
-// (спираль), так что и хорды получают конечный z_: точнее по каждой хорде
-// набирать нечего -- разница в тысячные на длине одной хорды.
-void File::arcLines(std::vector<QString>& lines, const Geo::Vertex& fr, const Geo::Vertex& to, const Geo::Arc& arc) {
+// Дуга fr -> to в диалекте поста; zFrom -> zTo -- спуск по ней (спираль). Где
+// дуга уходит станку не одной командой, Z делится по кускам: отданный весь
+// первой хорде, он стал бы почти отвесным врезанием на рабочей подаче.
+void File::arcLines(std::vector<QString>& lines, const Geo::Vertex& fr, const Geo::Vertex& to, const Geo::Arc& arc, double zFrom, double zTo) {
     switch(App::gcSettings().post().arcs()) {
     case Post::Arcs::IJ: {
         auto [I, J] = arc.center - static_cast<const QPointF&>(fr);
-        lines.emplace_back(formated({g(fr), x(to.x()), y(to.y()), z(z_), i(I), j(J), strFeed(), strSpindle()}));
+        lines.emplace_back(formated({g(fr), x(to.x()), y(to.y()), z(zTo), i(I), j(J), strFeed(), strSpindle()}));
         break;
     }
     case Post::Arcs::R: {
@@ -509,11 +511,12 @@ void File::arcLines(std::vector<QString>& lines, const Geo::Vertex& fr, const Ge
             const Geo::Vertex mid{arc.pointAt(0.5), Geo::bulgeOf(arc.theta * 0.5)};
             Geo::Vertex head{fr};
             head.bulge = mid.bulge;
-            if(auto a = Geo::arcOf(head, mid, head.bulge)) arcLines(lines, head, mid, *a);
-            if(auto a = Geo::arcOf(mid, to, mid.bulge)) arcLines(lines, mid, to, *a);
+            const double zMid = std::midpoint(zFrom, zTo);
+            if(auto a = Geo::arcOf(head, mid, head.bulge)) arcLines(lines, head, mid, *a, zFrom, zMid);
+            if(auto a = Geo::arcOf(mid, to, mid.bulge)) arcLines(lines, mid, to, *a, zMid, zTo);
             break;
         }
-        lines.emplace_back(formated({g(fr), x(to.x()), y(to.y()), z(z_), rad(arc.radius), strFeed(), strSpindle()}));
+        lines.emplace_back(formated({g(fr), x(to.x()), y(to.y()), z(zTo), rad(arc.radius), strFeed(), strSpindle()}));
         break;
     }
     case Post::Arcs::Linear: {
@@ -523,7 +526,7 @@ void File::arcLines(std::vector<QString>& lines, const Geo::Vertex& fr, const Ge
         const int n = std::max(1, static_cast<int>(std::ceil(std::abs(arc.theta) / std::max(step, 1e-6))));
         for(int k = 1; k <= n; ++k) {
             const QPointF pt = k == n ? static_cast<const QPointF&>(to) : arc.pointAt(double(k) / n);
-            lines.emplace_back(formated({g1(), x(pt.x()), y(pt.y()), z(z_), strFeed(), strSpindle()}));
+            lines.emplace_back(formated({g1(), x(pt.x()), y(pt.y()), z(std::lerp(zFrom, zTo, double(k) / n)), strFeed(), strSpindle()}));
         }
         break;
     }
