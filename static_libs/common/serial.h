@@ -442,10 +442,17 @@ simdjson::error_code read(simdjson::ondemand::value& val, T& out) {
     if constexpr(HasAdapter<T>)
         return Adapter<T>::read(val, out);
     else if constexpr(std::is_enum_v<T>) {
-        int64_t i{};
-        if(auto err = val.get_int64().get(i); err) return err;
-        if(!detail::fits<std::underlying_type_t<T>>(i)) return simdjson::NUMBER_OUT_OF_RANGE;
-        out = static_cast<T>(i);
+        using U = std::underlying_type_t<T>;
+        if constexpr(std::same_as<U, bool>) { // write() пишет его как true/false
+            bool b{};
+            if(auto err = val.get_bool().get(b); err) return err;
+            out = static_cast<T>(b);
+        } else {
+            int64_t i{};
+            if(auto err = val.get_int64().get(i); err) return err;
+            if(!detail::fits<U>(i)) return simdjson::NUMBER_OUT_OF_RANGE;
+            out = static_cast<T>(i);
+        }
         return simdjson::SUCCESS;
     } else if constexpr(std::same_as<T, bool>)
         return val.get_bool().get(out);
