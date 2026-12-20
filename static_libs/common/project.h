@@ -121,6 +121,9 @@ public:
     bool save(const QString& fileName);
     const QString& lastError() const { return lastError_; } // причина последнего неудачного save()/open()
     bool open(const QString& fileName);
+    // Что последний open() прочитать не смог: сохранение поверх исходного файла
+    // стёрло бы эти элементы.
+    const QStringList& skipped() const { return skipped_; }
     void close();
 
     int size() const;
@@ -217,6 +220,7 @@ private:
 
     QString fileName_;
     QString lastError_;
+    QStringList skipped_;
     bool isModified_{};
     bool isUntitled_ = true;
     bool isPinsPlaced_{};
