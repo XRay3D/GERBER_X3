@@ -21,7 +21,6 @@ Style::Style(SectionParser* sp)
 
 void Style::parse(CodeData& code) {
     do {
-        data.push_back(code);
         switch(code.code()) {
         case SubclassMarker: break; // 100
         case StyleName:             // 2

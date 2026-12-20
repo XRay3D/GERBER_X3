@@ -82,8 +82,6 @@ public:
     Q_ENUM(Type)
     static Type toType(const QString& key);
 
-    // Сырые коды нужны только разбору; в проект уезжают уже разобранные поля.
-    [[= Serial::skip]] Codes data;
     SectionParser* sp = nullptr;
     Entity(SectionParser* sp);
     virtual ~Entity();

@@ -28,7 +28,6 @@ Block::Block(Blocks& blocks, SectionParser* sp)
 
 void Block::parseHeader(CodeData& code) {
     do { // Block header
-        bData.push_back(code);
         switch(code.code()) {
         case EntityType:
         case Handle:

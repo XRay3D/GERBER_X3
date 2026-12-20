@@ -18,7 +18,6 @@ namespace Dxf {
 
 void PolyLine::parse(CodeData& code) {
     do {
-        data.push_back(code);
         if(!code.isMark(u"VERTEX")) {
             code = sp->nextCode();
             switch(code.code()) {

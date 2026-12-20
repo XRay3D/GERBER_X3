@@ -31,7 +31,6 @@ void Dummy::parse(Dxf::CodeData& code) {
         break;
     default:
         do {
-            data.push_back(code);
             // switch (static_cast<DataEnum>(code.code())) {
             // default: // Entity::parse(code);
             // }

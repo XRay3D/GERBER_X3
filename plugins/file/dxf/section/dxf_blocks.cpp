@@ -25,7 +25,7 @@ void SectionBLOCKS::parse() {
         if(!code.isMark(u"BLOCK")) continue;
         auto block = new Block{blocks, this};
         if(!block->blockName.isEmpty()) {
-            blocks[block->blockName] = block;
+            delete std::exchange(blocks[block->blockName], block); // имя повторилось -- верен последний
         } else { // вставить такой блок всё равно некому
             delete block;
             qWarning() << u"DXF: block without a name skipped"_s;

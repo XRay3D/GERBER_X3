@@ -50,8 +50,9 @@ void SectionTABLES::parse() {
                 if(tables.contains(type)) {
                     tables[type].last()->parse(code);
                     if(type == AbstractTable::LAYER) {
-                        auto layer = static_cast<Layer*>(tables[type].last());
-                        layers[layer->name()] = layer;
+                        // Слоями, откуда бы они ни взялись, владеет файл.
+                        auto layer = static_cast<Layer*>(tables[type].takeLast());
+                        delete std::exchange(layers[layer->name()], layer);
                     }
                 } else {
                     // skip unimplemented tables

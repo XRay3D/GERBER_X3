@@ -20,7 +20,6 @@ namespace Dxf {
 
 void AttDef::parse(CodeData& code) {
     do {
-        data.push_back(code);
         switch(code.code()) {
         case SubclassMarkerAcDbText         : break; // 100 // Маркер подкласса (AcDbText)
         case Thickness                      : break; // 39 // Толщина (необязательно; значение по умолчанию = 0)

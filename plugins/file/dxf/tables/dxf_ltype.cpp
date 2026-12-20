@@ -18,7 +18,6 @@
 
 // void LType::parse(CodeData& code) {
 // do {
-// data.push_back(code);
 // code = sp->nextCode();
 // } while (code.code() != 0);
 // // code = sp->prevCode();

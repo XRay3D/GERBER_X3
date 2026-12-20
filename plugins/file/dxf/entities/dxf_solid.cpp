@@ -18,7 +18,6 @@ namespace Dxf {
 
 void Solid::parse(CodeData& code) {
     do {
-        data.push_back(code);
         switch(static_cast<DataEnum>(code.code())) {
         case SubclassMarker     : break;
         case Thickness          : thickness = code; break;
