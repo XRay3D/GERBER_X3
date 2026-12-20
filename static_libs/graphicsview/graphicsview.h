@@ -78,6 +78,8 @@ public:
     void scale(double sx, double sy);
 
     void setOpenGL(bool useOpenGL);
+    // Фон сцены и линеек с курсором -- из App::settings().
+    void applyColors();
 
     // Показать участок целиком и по центру; вид, снятый getViewRect, встаёт
     // обратно без сдвига и изменения масштаба.

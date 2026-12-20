@@ -124,6 +124,8 @@ SettingsDialog::SettingsDialog(QWidget* parent, int tab)
     }
 
     readSettings();
+    r::copy(App::settings().guiColor_, colors.begin());
+    accentColor = App::settings().accentColor_;
     readSettingsDialog();
     if(tab > -1)
         ui.tabwMain->setCurrentIndex(tab);
@@ -301,6 +303,10 @@ void SettingsDialog::reject() {
     // (обработчик currentIndexChanged и переведёт, и запишет его обратно).
     if(langIndex >= 0 && langIndex != ui.cbxLanguage->currentIndex())
         ui.cbxLanguage->setCurrentIndex(langIndex);
+    // Выбор цвета пишется сразу в настройки, а чего нет в файле, readSettings()
+    // берёт из них же -- поэтому цвета на входе помним сами.
+    r::copy(colors, App::settings().guiColor_);
+    App::settings().accentColor_ = accentColor;
     readSettings();
 
     if(!isVisible())
@@ -314,6 +320,7 @@ void SettingsDialog::accept() {
         return;
 
     saveSettings();
+    App::grView().applyColors();
 
     if(langIndex != ui.cbxLanguage->currentIndex())
         QMessageBox::information(this, {}, tr("The complete translation of the application will take\n"

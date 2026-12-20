@@ -213,6 +213,7 @@ int main(int argc, char* argv[]) {
     }
 
     SettingsDialog();
+    App::grView().applyColors(); // вид создан раньше, чем прочитаны настройки
     MainWindow::updateTheme();
     mainWin.init(); // connect plugins
 

@@ -24,6 +24,8 @@ class SettingsDialog : public QDialog {
     Q_OBJECT
 
     int langIndex{-1};
+    std::array<QColor, GuiColors::Count> colors; // на входе: к ним откатывает Cancel
+    QColor accentColor;
     MySettings settings;
     std::vector<AbstractFileSettings*> tabs;
     QPushButton* button;

@@ -169,12 +169,21 @@ GraphicsView::GraphicsView(QWidget* parent)
     // Фон -- штатной кистью, а не таблицей стилей: drawBackground заливал
     // жёсткий Qt::black, из-за чего настройка GuiColors::Background до сцены
     // не доходила, а QStyleSheetStyle рисовал лишний примитив на каждый paint.
-    setBackgroundBrush(App::settings().guiColor(GuiColors::Background));
+    applyColors();
 
     scale(1.0, -1.0); // flip vertical
 }
 
 GraphicsView::~GraphicsView() { App::setGraphicsView(nullptr); }
+
+void GraphicsView::applyColors() {
+    setBackgroundBrush(App::settings().guiColor(GuiColors::Background));
+    // Перекрестье курсора -- инверсия фона.
+    for(QWidget* widget: {viewport(), static_cast<QWidget*>(hRuler), static_cast<QWidget*>(vRuler)}) {
+        ::setCursor(widget);
+        widget->update();
+    }
+}
 
 namespace {
 
