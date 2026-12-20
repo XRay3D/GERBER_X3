@@ -1,5 +1,6 @@
 #include "geo/util.h"
 
+#include "geo/mapping.h"
 #include "geo/polygon.h"
 
 #include <QPainterPath>
@@ -251,6 +252,9 @@ bool hasArcs(const Polyline& polyline) {
 
 Polyline& transform(Polyline& polyline, const QTransform& tr) {
     if(tr.isIdentity()) return polyline;
+
+    if(hasArcs(polyline) && !isSimilarity(tr)) // дуга станет эллипсом -- собираем овал
+        return polyline = mapped(polyline, [&tr](QPointF p) { return tr.map(p); });
 
     for(auto& vertex: polyline)
         static_cast<QPointF&>(vertex) = tr.map(static_cast<const QPointF&>(vertex));
