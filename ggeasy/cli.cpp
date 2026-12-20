@@ -165,10 +165,14 @@ bool MainWindow::cli(std::span<std::string_view> commands) {
     //         it->second();
     // }
 
-    QTimer::singleShot(time, this, [this] { selectAll(); });
+    // Общее выделение нужно только сценариям: cli() зовётся при каждом запуске,
+    // и без проверки обычный старт выделял бы всю сцену.
+    auto requested = [&commands](const pair& cmd) { return r::contains(commands, cmd.first); };
+    if(r::any_of(commandsMap, requested))
+        QTimer::singleShot(time, this, [this] { selectAll(); });
 
     for(auto&& [name, func]: commandsMap)
-        if(r::find(commands, name) != commands.end()) {
+        if(r::contains(commands, name)) {
             func();
 
             QTimer::singleShot(time, this,
