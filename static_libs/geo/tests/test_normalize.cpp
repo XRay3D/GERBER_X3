@@ -227,6 +227,44 @@ private slots:
         QCOMPARE(norm.region.area(), 200.0);
     }
 
+    // От угла рамки отходит ещё одна линия -- рамка обязана остаться контуром,
+    // в каком бы порядке куски ни лежали в файле.
+    void stitchKeepsOutlineTouchedByLine() {
+        const Polylines pieces{
+            Polyline{{0, 0},   {20, 0} },
+            Polyline{{20, 0},  {20, 10}},
+            Polyline{{20, 10}, {0, 10} },
+            Polyline{{0, 10},  {0, 0}  },
+            Polyline{{0, 0},   {-5, 0} },
+        };
+        std::vector<std::size_t> order{0, 1, 2, 3, 4};
+        do {
+            Polylines shuffled;
+            for(std::size_t i: order) shuffled.push_back(pieces[i]);
+            const Normalized norm = normalize(shuffled, exitWeldTolerance);
+            QCOMPARE(norm.region.size(), std::size_t{1});
+            QCOMPARE(norm.region.area(), 200.0);
+            QCOMPARE(norm.open.size(), std::size_t{1});
+            QCOMPARE(norm.open.front().size(), std::size_t{2});
+        } while(std::ranges::next_permutation(order).found);
+
+        // Две рамки с общим углом: каждая замыкается сама по себе, и дуга,
+        // выходящая из общего узла, остаётся при своём контуре.
+        Polylines two{
+            Polyline{{20, 0},       {20, 5} },
+            Polyline{{20, 5},       {10, 0} },
+            Polyline{{10, 0, 0.4},  {0, 0}  },
+            Polyline{{0, 0},        {5, -10}},
+            Polyline{{5, -10},      {10, 0} },
+            Polyline{{10, 0},       {20, 0} },
+        };
+        stitch(two, exitWeldTolerance);
+        QCOMPARE(two.size(), std::size_t{2});
+        QVERIFY(std::ranges::all_of(two, &Polyline::closed));
+        QVERIFY(std::ranges::all_of(two, [](const Polyline& p) { return p.size() == 3; }));
+        QCOMPARE(std::ranges::count_if(two | std::views::join, &Vertex::isArc), 1);
+    }
+
     // Клей -- допуск, а не ноль: у чертежа концы соседних сущностей сходятся
     // не побитово.
     void stitchHonoursGlue() {

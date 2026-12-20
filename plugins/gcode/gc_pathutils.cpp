@@ -83,7 +83,7 @@ NestingForest nestingForest(const Geo::Polylines& contours) {
     return forest;
 }
 
-void mergePolylines(Geo::Polylines& polylines, double maxDist) { Geo::stitch(polylines, maxDist); }
+void mergePolylines(Geo::Polylines& polylines, double maxDist, bool loops) { Geo::stitch(polylines, maxDist, loops); }
 
 void sortByProximity(Geo::Polyline& points, QPointF start) {
     for(std::size_t first{}; first < points.size(); ++first) {

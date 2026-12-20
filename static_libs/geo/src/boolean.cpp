@@ -12,6 +12,7 @@
 #include "geo/util.h"
 #include "offsetcapsules.h"
 #include <algorithm>
+#include <optional>
 #include <ranges>
 
 #include <QtGlobal>
@@ -168,9 +169,35 @@ Polyline& closeRing(Polyline& p) {
     return p.close();
 }
 
+// Петля на конце цепочки: последняя вершина легла на одну из внутренних. Петля
+// отрезается от chain и возвращается замкнутой, пусто -- петли нет. Обрывок
+// мельче допуска петлёй не считается: это тот же узел, а не контур.
+std::optional<Polyline> cutTailLoop(Polyline& chain, double glue) {
+    if(chain.size() < 4) return {};
+    auto inner = std::ranges::subrange(chain.begin() + 1, chain.end() - 2);
+    const auto node = std::ranges::min_element(inner, {}, [&chain](const Vertex& v) { return distance(v, chain.back()); });
+    if(distance(*node, chain.back()) > glue) return {};
+
+    Polyline loop;
+    loop.width = chain.width;
+    loop.assign(node, chain.end());
+    const QRectF bounds = loop.boundingRect();
+    if(!returnsToStart(loop, glue) || std::max(bounds.width(), bounds.height()) <= glue * 2.0) return {};
+
+    node->bulge = 0.0; // дуга из узла ушла вместе с петлёй
+    chain.erase(node + 1, chain.end());
+    closeRing(loop);
+    return loop;
+}
+
 } // namespace
 
-void stitch(Polylines& polylines, double glue) {
+void stitch(Polylines& polylines, double glue, bool loops) {
+    // Кусок, приехавший уже кольцом, -- контур: к нему ничего не клеится.
+    if(loops)
+        for(Polyline& polyline: polylines)
+            if(!polyline.closed && returnsToStart(polyline, glue)) closeRing(polyline);
+
     auto joinable = [glue](QPointF a, QPointF b) { return distance(a, b) <= glue; };
 
     bool merged;
@@ -199,7 +226,19 @@ void stitch(Polylines& polylines, double glue) {
                 // дуга габарита уходила хордой, если кусок приклеивался
                 // перевёрнутым.
                 a.append(b);
+                Polylines found;
+                if(loops) {
+                    if(returnsToStart(a, glue))
+                        closeRing(a);
+                    else {
+                        if(auto loop = cutTailLoop(a, glue)) found.push_back(std::move(*loop));
+                        a.reverse(); // узел мог оказаться и у другого конца
+                        if(auto loop = cutTailLoop(a, glue)) found.push_back(std::move(*loop));
+                        a.reverse();
+                    }
+                }
                 polylines.erase(polylines.begin() + j);
+                polylines.append_range(std::move(found));
                 merged = true;
                 break;
             }
