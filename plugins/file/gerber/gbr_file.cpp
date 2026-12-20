@@ -420,6 +420,22 @@ void File::createGi() {
         itemGroups_[Components]->shrink_to_fit();
     }
     if constexpr(1) { // add aperture paths
+        // Одних вершин мало: дуги с общими концами могут выгибаться в разные
+        // стороны. Середина звена от направления обхода не зависит.
+        auto sameArcs = [](const Geo::Polyline& a, const Geo::Polyline& b) {
+            auto middles = [](const Geo::Polyline& path) {
+                std::vector<QPointF> res;
+                for(auto&& [from, to]: Geo::segments(path)) {
+                    const QPointF half = (to - from) / 2;
+                    res.push_back(from + half + QPointF{half.y(), -half.x()} * from.bulge);
+                }
+                return res;
+            };
+            const auto other = middles(a);
+            return r::all_of(middles(b), [&](QPointF p) {
+                return r::any_of(other, [p](QPointF q) { return Geo::distance(p, q) < 0.001; });
+            });
+        };
         auto contains = [&](const Geo::Polyline& path) -> bool {
             constexpr double k = 0.001;
             for(const auto& chPath: checkList) { // find copy
@@ -434,7 +450,7 @@ void File::createGi() {
                         }
                     }
                 }
-                if(counter == path.size())
+                if(counter == path.size() && sameArcs(chPath, path))
                     return true;
             }
             return false;
