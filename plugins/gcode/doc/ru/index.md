@@ -10,14 +10,14 @@
 
 | Кнопка | Клавиши | Что делает | Справка |
 |---|---|---|---|
-| **Profile** | Ctrl+Shift+F | Проход по контуру: снаружи, внутри или по самой линии; мостики | [Профиль](help:gcprofile/index.md) |
-| **Pocket Offset** | Ctrl+Shift+P | Выборка кармана концентрическими витками, до четырёх инструментов | [Карман](help:gcpocketoffset/index.md) |
-| **Pocket Raster** | Ctrl+Shift+R | Выборка кармана параллельными строками (растр), засветка лазером | [Карман растровый](help:gcpocketraster/index.md) |
-| **Drill** | Ctrl+Shift+D | Сверление отверстий | [Сверловка](help:gcdrill/index.md) |
-| **Thermal** | Ctrl+Shift+T | Термобарьеры вокруг контактных площадок | [Термоизоляция](help:gcthermal/index.md) |
-| **Crosshatch** | Ctrl+Shift+C | Штриховка | [Штриховка](help:gchatching/index.md) |
-| **Voronoi** | Ctrl+Shift+V | Изоляция по диаграмме Вороного | [Диаграмма Вороного](help:gcvoroni/index.md) |
-| **Thread** | Ctrl+Shift+H | Фрезерование резьбы | [Резьба](help:gcthread/index.md) |
+| **Профиль** | Ctrl+Shift+F | Проход по контуру: снаружи, внутри или по самой линии; мостики | [Профиль](help:gcprofile/index.md) |
+| **Карман** | Ctrl+Shift+P | Выборка кармана концентрическими витками, до четырёх инструментов | [Карман](help:gcpocketoffset/index.md) |
+| **Карман растровый** | Ctrl+Shift+R | Выборка кармана параллельными строками (растр), засветка лазером | [Карман растровый](help:gcpocketraster/index.md) |
+| **Сверловка** | Ctrl+Shift+D | Сверление отверстий | [Сверловка](help:gcdrill/index.md) |
+| **Термоизоляция** | Ctrl+Shift+T | Термобарьеры вокруг контактных площадок | [Термоизоляция](help:gcthermal/index.md) |
+| **Штриховка** | Ctrl+Shift+C | Штриховка | [Штриховка](help:gchatching/index.md) |
+| **Вороной** | Ctrl+Shift+V | Изоляция по диаграмме Вороного | [Диаграмма Вороного](help:gcvoroni/index.md) |
+| **Резьба** | Ctrl+Shift+H | Фрезерование резьбы | [Резьба](help:gcthread/index.md) |
 
 Кнопки обработок и кнопка **Параметры G-кода** работают как переключатели: нажатая кнопка открывает свою панель справа от сцены, прежняя панель при этом закрывается.
 

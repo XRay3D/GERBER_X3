@@ -770,27 +770,6 @@ Public License instead of this License.  But first, please read
     </message>
 </context>
 <context>
-    <name>FileTree::View</name>
-    <message>
-        <source>Delete Selected</source>
-        <translation type="vanished">Delete (Close) Selected</translation>
-    </message>
-</context>
-<context>
-    <name>GCodePropertiesForm</name>
-    <message>
-        <source>Ok</source>
-        <translation type="vanished">Apply</translation>
-    </message>
-</context>
-<context>
-    <name>Gerber::GbrObj</name>
-    <message>
-        <source>Aperture paths</source>
-        <translation type="vanished">Stroke of a aperture</translation>
-    </message>
-</context>
-<context>
     <name>LoadProgressDialog</name>
     <message>
         <location filename="../loadprogressdialog.cpp" line="27"/>
@@ -816,160 +795,156 @@ Public License instead of this License.  But first, please read
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="../mainwindow.cpp" line="1343"/>
+        <location filename="../mainwindow.cpp" line="1370"/>
         <source>Files</source>
         <translation>Files</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="372"/>
-        <location filename="../mainwindow.cpp" line="393"/>
+        <location filename="../mainwindow.cpp" line="376"/>
+        <location filename="../mainwindow.cpp" line="397"/>
         <source>Open File</source>
         <translation>Open File</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="627"/>
+        <location filename="../mainwindow.cpp" line="635"/>
         <source>&amp;File</source>
         <translation>&amp;File</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="630"/>
-        <location filename="../mainwindow.cpp" line="632"/>
+        <location filename="../mainwindow.cpp" line="638"/>
+        <location filename="../mainwindow.cpp" line="640"/>
         <source>File</source>
         <translation>File</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="1049"/>
+        <location filename="../mainwindow.cpp" line="1068"/>
         <source>Save GCode file</source>
         <translation>Save GCode file</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="1051"/>
+        <location filename="../mainwindow.cpp" line="1070"/>
         <source>GCode (*.%1)</source>
         <translation>GCode (*.%1)</translation>
     </message>
     <message>
-        <source>;	Contains files:</source>
-        <translation type="vanished">;	Contains files:</translation>
-    </message>
-    <message>
-        <location filename="../mainwindow.cpp" line="165"/>
+        <location filename="../mainwindow.cpp" line="169"/>
         <source>Icon size = 24</source>
         <translation>Icon size = 24</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="166"/>
+        <location filename="../mainwindow.cpp" line="170"/>
         <source>Icon size = 48</source>
         <translation>Icon size = 48</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="167"/>
+        <location filename="../mainwindow.cpp" line="171"/>
         <source>Icon size = 72</source>
         <translation>Icon size = 72</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="644"/>
-        <location filename="../mainwindow.cpp" line="647"/>
+        <location filename="../mainwindow.cpp" line="652"/>
+        <location filename="../mainwindow.cpp" line="655"/>
         <source>&amp;Open...</source>
         <translation>&amp;Open...</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="638"/>
-        <location filename="../mainwindow.cpp" line="641"/>
+        <location filename="../mainwindow.cpp" line="646"/>
+        <location filename="../mainwindow.cpp" line="649"/>
         <source>&amp;New project</source>
         <translation>&amp;New project</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="640"/>
+        <location filename="../mainwindow.cpp" line="648"/>
         <source>Create a new file</source>
         <translation>Create a new file</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="646"/>
+        <location filename="../mainwindow.cpp" line="654"/>
         <source>Open an existing file</source>
         <translation>Open an existing file</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="650"/>
-        <location filename="../mainwindow.cpp" line="653"/>
+        <location filename="../mainwindow.cpp" line="658"/>
+        <location filename="../mainwindow.cpp" line="661"/>
         <source>&amp;Save project</source>
         <translation>&amp;Save project</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="652"/>
+        <location filename="../mainwindow.cpp" line="660"/>
         <source>Save the document to disk</source>
         <translation>Save the document to disk</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="656"/>
-        <location filename="../mainwindow.cpp" line="659"/>
+        <location filename="../mainwindow.cpp" line="664"/>
+        <location filename="../mainwindow.cpp" line="667"/>
         <source>Save project &amp;As...</source>
         <translation>Save project &amp;As...</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="658"/>
+        <location filename="../mainwindow.cpp" line="666"/>
         <source>Save the document under a new name</source>
         <translation>Save the document under a new name</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="672"/>
-        <location filename="../mainwindow.cpp" line="674"/>
+        <location filename="../mainwindow.cpp" line="680"/>
+        <location filename="../mainwindow.cpp" line="682"/>
         <source>&amp;Save Selected Tool Paths...</source>
         <translation>&amp;Save Selected Tool Paths...</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="689"/>
+        <location filename="../mainwindow.cpp" line="697"/>
         <source>P&amp;rint</source>
         <translation>P&amp;rint</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="691"/>
+        <location filename="../mainwindow.cpp" line="699"/>
         <source>Print</source>
         <translation>Print</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="695"/>
+        <location filename="../mainwindow.cpp" line="703"/>
         <source>E&amp;xit</source>
         <translation>E&amp;xit</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="697"/>
+        <location filename="../mainwindow.cpp" line="705"/>
         <source>Exit the application</source>
         <translation>Exit the application</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="701"/>
+        <location filename="../mainwindow.cpp" line="709"/>
         <source>&amp;Edit</source>
         <translation>&amp;Edit</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="725"/>
+        <location filename="../mainwindow.cpp" line="733"/>
         <source>&amp;Service</source>
         <translation>&amp;Service</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="737"/>
+        <location filename="../mainwindow.cpp" line="746"/>
         <source>&amp;Settings</source>
         <translation>&amp;Settings</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="738"/>
+        <location filename="../mainwindow.cpp" line="747"/>
         <source>Show the application&apos;s settings box</source>
         <translation>Show the application&apos;s settings box</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="727"/>
-        <location filename="../mainwindow.cpp" line="729"/>
+        <location filename="../mainwindow.cpp" line="736"/>
+        <location filename="../mainwindow.cpp" line="738"/>
         <source>Service</source>
         <translation>Service</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="226"/>
-        <location filename="../mainwindow.cpp" line="228"/>
+        <location filename="../mainwindow.cpp" line="230"/>
+        <location filename="../mainwindow.cpp" line="232"/>
         <source>The project was not loaded completely</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="229"/>
+        <location filename="../mainwindow.cpp" line="233"/>
         <source>%1
 
 These elements could not be loaded:
@@ -979,332 +954,334 @@ The project is left without a name so that saving does not erase them from the f
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="258"/>
+        <location filename="../mainwindow.cpp" line="262"/>
         <source>Unknown file format</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="372"/>
+        <location filename="../mainwindow.cpp" line="376"/>
         <source>Any (*.*);;Project (*.g2g);;</source>
         <translation>Any (*.*);;Project (*.g2g);;</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="416"/>
+        <location filename="../mainwindow.cpp" line="420"/>
         <source>New version</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="417"/>
+        <location filename="../mainwindow.cpp" line="421"/>
         <source>GGEasy %1 is out (you have %2).&lt;br&gt;&lt;br&gt;&lt;a href=&quot;%3&quot;&gt;Release page&lt;/a&gt; · &lt;a href=&quot;%4&quot;&gt;All releases&lt;/a&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="423"/>
+        <location filename="../mainwindow.cpp" line="427"/>
         <source>The check at startup can be turned off in «Help › About».</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="424"/>
+        <location filename="../mainwindow.cpp" line="428"/>
         <source>Open page</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="493"/>
+        <location filename="../mainwindow.cpp" line="497"/>
         <source>Save PDF file</source>
         <translation>Save PDF file</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="493"/>
+        <location filename="../mainwindow.cpp" line="497"/>
         <source>File(*.pdf)</source>
         <translation>File(*.pdf)</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="519"/>
+        <location filename="../mainwindow.cpp" line="523"/>
         <source>Cannot write file %1.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="677"/>
-        <location filename="../mainwindow.cpp" line="679"/>
+        <location filename="../mainwindow.cpp" line="685"/>
+        <location filename="../mainwindow.cpp" line="687"/>
         <source>&amp;Export PDF...</source>
         <translation>&amp;Export PDF...</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="678"/>
+        <location filename="../mainwindow.cpp" line="686"/>
         <source>Export to PDF file</source>
         <translation>Export to PDF file</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="776"/>
+        <location filename="../mainwindow.cpp" line="785"/>
         <source>Ruller</source>
         <translation>Ruller</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="782"/>
+        <location filename="../mainwindow.cpp" line="791"/>
         <source>Resize</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="789"/>
+        <location filename="../mainwindow.cpp" line="798"/>
         <source>&amp;Help</source>
         <translation>&amp;Help</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="792"/>
+        <location filename="../mainwindow.cpp" line="802"/>
         <source>GGEasy Help</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="812"/>
+        <location filename="../mainwindow.cpp" line="823"/>
+        <location filename="../mainwindow.cpp" line="825"/>
+        <source>Help</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../mainwindow.cpp" line="828"/>
         <source>GGEasy &amp;Help</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="815"/>
+        <location filename="../mainwindow.cpp" line="831"/>
         <source>Open the help</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="821"/>
+        <location filename="../mainwindow.cpp" line="838"/>
         <source>&amp;About</source>
         <translation>&amp;About</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="822"/>
+        <location filename="../mainwindow.cpp" line="839"/>
         <source>Show the application&apos;s About box</source>
         <translation>Show the application&apos;s About box</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="824"/>
+        <location filename="../mainwindow.cpp" line="841"/>
         <source>About &amp;Qt</source>
         <translation>About &amp;Qt</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="825"/>
+        <location filename="../mainwindow.cpp" line="842"/>
         <source>Show the Qt library&apos;s About box</source>
         <translation>Show the Qt library&apos;s About box</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="829"/>
+        <location filename="../mainwindow.cpp" line="846"/>
         <source>About &amp;Plugins…</source>
         <translation>About &amp;Plugins…</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="830"/>
+        <location filename="../mainwindow.cpp" line="847"/>
         <source>Show loaded plugins…</source>
         <translation>Show loaded plugins…</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="834"/>
+        <location filename="../mainwindow.cpp" line="851"/>
         <source>&amp;Viev</source>
         <translation>&amp;View</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="837"/>
-        <location filename="../mainwindow.cpp" line="839"/>
+        <location filename="../mainwindow.cpp" line="854"/>
+        <location filename="../mainwindow.cpp" line="856"/>
         <source>Zoom ToolBar</source>
         <translation>Zoom ToolBar</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="846"/>
-        <location filename="../mainwindow.cpp" line="847"/>
+        <location filename="../mainwindow.cpp" line="863"/>
+        <location filename="../mainwindow.cpp" line="864"/>
         <source>Fit best</source>
         <translation>Best Fit</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="852"/>
-        <location filename="../mainwindow.cpp" line="853"/>
+        <location filename="../mainwindow.cpp" line="870"/>
+        <location filename="../mainwindow.cpp" line="871"/>
         <source>100%</source>
         <translation>100%</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="854"/>
+        <location filename="../mainwindow.cpp" line="872"/>
         <source>Ctrl+0</source>
         <translation>Ctrl+0</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="858"/>
-        <location filename="../mainwindow.cpp" line="859"/>
+        <location filename="../mainwindow.cpp" line="876"/>
+        <location filename="../mainwindow.cpp" line="877"/>
         <source>Zoom in</source>
         <translation>Zoom in</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="864"/>
-        <location filename="../mainwindow.cpp" line="865"/>
+        <location filename="../mainwindow.cpp" line="882"/>
+        <location filename="../mainwindow.cpp" line="883"/>
         <source>Zoom out</source>
         <translation>Zoom out</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="874"/>
-        <location filename="../mainwindow.cpp" line="875"/>
+        <location filename="../mainwindow.cpp" line="892"/>
+        <location filename="../mainwindow.cpp" line="893"/>
         <source>Zoom to selected</source>
         <translation>Zoom to selected</translation>
     </message>
     <message>
-        <source>Untitled</source>
-        <translation type="vanished">Untitled</translation>
-    </message>
-    <message>
-        <location filename="../mainwindow.cpp" line="1306"/>
-        <location filename="../mainwindow.cpp" line="1344"/>
+        <location filename="../mainwindow.cpp" line="1333"/>
+        <location filename="../mainwindow.cpp" line="1371"/>
         <source>Logging</source>
         <translation>Logging</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="704"/>
+        <location filename="../mainwindow.cpp" line="712"/>
         <source>Select all</source>
         <translation>Select all</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="890"/>
+        <location filename="../mainwindow.cpp" line="908"/>
         <source>&amp;Paths</source>
         <translation>&amp;Toolpaths</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="892"/>
-        <location filename="../mainwindow.cpp" line="894"/>
+        <location filename="../mainwindow.cpp" line="911"/>
+        <location filename="../mainwindow.cpp" line="913"/>
         <source>Toolpath</source>
         <translation>Toolpath</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="394"/>
+        <location filename="../mainwindow.cpp" line="398"/>
         <source>Project (*.g2g)</source>
         <translation>Project (*.g2g)</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="1127"/>
+        <location filename="../mainwindow.cpp" line="1154"/>
         <source>	Contains files:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="1182"/>
+        <location filename="../mainwindow.cpp" line="1209"/>
         <source>Do you want to close this project?</source>
         <translation>Do you want to close this project?</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="1187"/>
+        <location filename="../mainwindow.cpp" line="1214"/>
         <source>The document has been modified.
 Do you want to save your changes?</source>
         <translation>The document has been modified.
 Do you want to save your changes?</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="239"/>
+        <location filename="../mainwindow.cpp" line="243"/>
         <source>Do you want to reload file %1?</source>
         <translation>Do you want to reload file %1?</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="756"/>
+        <location filename="../mainwindow.cpp" line="765"/>
         <source>Tool Base</source>
         <translation>Tool Base</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="760"/>
+        <location filename="../mainwindow.cpp" line="769"/>
         <source>Autoplace All Refpoints</source>
         <translation>Autoplace All Refpoints</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="912"/>
-        <location filename="../mainwindow.cpp" line="914"/>
+        <location filename="../mainwindow.cpp" line="931"/>
+        <location filename="../mainwindow.cpp" line="933"/>
         <source>Graphics Items</source>
         <translation>Graphics Items</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="623"/>
+        <location filename="../mainwindow.cpp" line="631"/>
         <source>Ready</source>
         <translation>Ready</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="673"/>
+        <location filename="../mainwindow.cpp" line="681"/>
         <source>Save selected toolpaths</source>
         <translation>Save selected toolpaths</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="662"/>
-        <location filename="../mainwindow.cpp" line="666"/>
-        <location filename="../mainwindow.cpp" line="1242"/>
+        <location filename="../mainwindow.cpp" line="670"/>
+        <location filename="../mainwindow.cpp" line="674"/>
+        <location filename="../mainwindow.cpp" line="1269"/>
         <source>&amp;Close project &quot;%1&quot;</source>
         <translation>&amp;Close project &quot;%1&quot;</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="664"/>
+        <location filename="../mainwindow.cpp" line="672"/>
         <source>Close project</source>
         <translation>Close project</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="743"/>
+        <location filename="../mainwindow.cpp" line="752"/>
         <source>&amp;G-Code Properties</source>
         <translation>&amp;G-Code Properties</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="1010"/>
+        <location filename="../mainwindow.cpp" line="1029"/>
         <source>Union</source>
         <translation>Union</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="1012"/>
+        <location filename="../mainwindow.cpp" line="1031"/>
         <source>Difference</source>
         <translation>Difference</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="1014"/>
+        <location filename="../mainwindow.cpp" line="1033"/>
         <source>Exclusion</source>
         <translation>Exclusion</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="1016"/>
+        <location filename="../mainwindow.cpp" line="1035"/>
         <source>Intersection</source>
         <translation>Intersection</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="713"/>
+        <location filename="../mainwindow.cpp" line="721"/>
         <source>Undo</source>
         <translation>Undo</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="684"/>
+        <location filename="../mainwindow.cpp" line="692"/>
         <source>Recent Files...</source>
         <translation>Recent Files...</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="685"/>
+        <location filename="../mainwindow.cpp" line="693"/>
         <source>Recent Projects...</source>
         <translation>Recent Projects...</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="718"/>
+        <location filename="../mainwindow.cpp" line="726"/>
         <source>Redo</source>
         <translation>Redo</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="771"/>
+        <location filename="../mainwindow.cpp" line="780"/>
         <source>Snap to grid</source>
         <translation>Snap to grid</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="238"/>
-        <location filename="../mainwindow.cpp" line="519"/>
-        <location filename="../mainwindow.cpp" line="1057"/>
-        <location filename="../mainwindow.cpp" line="1106"/>
-        <location filename="../mainwindow.cpp" line="1142"/>
-        <location filename="../mainwindow.cpp" line="1156"/>
-        <location filename="../mainwindow.cpp" line="1182"/>
-        <location filename="../mainwindow.cpp" line="1187"/>
-        <location filename="../mainwindow.cpp" line="1222"/>
+        <location filename="../mainwindow.cpp" line="242"/>
+        <location filename="../mainwindow.cpp" line="523"/>
+        <location filename="../mainwindow.cpp" line="1076"/>
+        <location filename="../mainwindow.cpp" line="1133"/>
+        <location filename="../mainwindow.cpp" line="1169"/>
+        <location filename="../mainwindow.cpp" line="1183"/>
+        <location filename="../mainwindow.cpp" line="1209"/>
+        <location filename="../mainwindow.cpp" line="1214"/>
+        <location filename="../mainwindow.cpp" line="1249"/>
         <source>Warning</source>
         <translation>Warning</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="1219"/>
+        <location filename="../mainwindow.cpp" line="1246"/>
         <source>File saved</source>
         <translation>File saved</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="1057"/>
-        <location filename="../mainwindow.cpp" line="1106"/>
-        <location filename="../mainwindow.cpp" line="1142"/>
-        <location filename="../mainwindow.cpp" line="1156"/>
-        <location filename="../mainwindow.cpp" line="1223"/>
+        <location filename="../mainwindow.cpp" line="1076"/>
+        <location filename="../mainwindow.cpp" line="1133"/>
+        <location filename="../mainwindow.cpp" line="1169"/>
+        <location filename="../mainwindow.cpp" line="1183"/>
+        <location filename="../mainwindow.cpp" line="1250"/>
         <source>Cannot write file %1:
 %2.</source>
         <translation>Cannot write file %1:
@@ -1312,17 +1289,10 @@ Do you want to save your changes?</translation>
     </message>
 </context>
 <context>
-    <name>Pin</name>
-    <message>
-        <source>Used</source>
-        <translation type="vanished">Use</translation>
-    </message>
-</context>
-<context>
     <name>Project</name>
     <message>
-        <location filename="../mainwindow.cpp" line="212"/>
-        <location filename="../mainwindow.cpp" line="214"/>
+        <location filename="../mainwindow.cpp" line="216"/>
+        <location filename="../mainwindow.cpp" line="218"/>
         <source>Project loading error</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1330,7 +1300,7 @@ Do you want to save your changes?</translation>
 <context>
     <name>QObject</name>
     <message>
-        <location filename="../main.cpp" line="141"/>
+        <location filename="../main.cpp" line="172"/>
         <source>Load plugin %1
 
 
@@ -1341,19 +1311,19 @@ Do you want to save your changes?</translation>
 </translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="1099"/>
-        <location filename="../mainwindow.cpp" line="1118"/>
+        <location filename="../mainwindow.cpp" line="1126"/>
+        <location filename="../mainwindow.cpp" line="1145"/>
         <source>Save GCode file</source>
         <translation>Save GCode file</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="1101"/>
-        <location filename="../mainwindow.cpp" line="1120"/>
+        <location filename="../mainwindow.cpp" line="1128"/>
+        <location filename="../mainwindow.cpp" line="1147"/>
         <source>GCode (*.%1)</source>
         <translation>GCode (*.%1)</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="1166"/>
+        <location filename="../mainwindow.cpp" line="1193"/>
         <source>No selected toolpath files.</source>
         <translation>No selected toolpath files.</translation>
     </message>
@@ -1369,242 +1339,6 @@ Do you want to save your changes?</translation>
         <location filename="../recent.cpp" line="104"/>
         <source>&amp;%1 %2</source>
         <translation>&amp;%1 %2</translation>
-    </message>
-</context>
-<context>
-    <name>SettingsDialog</name>
-    <message>
-        <location filename="../settingsdialog.ui" line="46"/>
-        <location filename="../settingsdialog.ui" line="64"/>
-        <source>UI</source>
-        <translation>UI</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="89"/>
-        <source>7</source>
-        <translation>7</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="94"/>
-        <source>8</source>
-        <translation>8</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="99"/>
-        <source>9</source>
-        <translation>9</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="104"/>
-        <source>10</source>
-        <translation>10</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="109"/>
-        <source>11</source>
-        <translation>11</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="114"/>
-        <source>12</source>
-        <translation>12</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="119"/>
-        <source>13</source>
-        <translation>13</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="124"/>
-        <source>14</source>
-        <translation>14</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="135"/>
-        <source>Language:</source>
-        <translation>Language:</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="145"/>
-        <source>Font Size:</source>
-        <translation>Font Size:</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="156"/>
-        <source>System</source>
-        <translation>System</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="161"/>
-        <source>Light Blue</source>
-        <translation>Light Blue</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="166"/>
-        <source>Light Red</source>
-        <translation>Light Red</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="171"/>
-        <source>Dark Blue</source>
-        <translation>Dark Blue</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="176"/>
-        <source>Dark Red</source>
-        <translation>Dark Red</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="184"/>
-        <source>Theme:</source>
-        <translation>Theme:</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="197"/>
-        <source>Viewer</source>
-        <translation>Viewer</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="222"/>
-        <source>Anti aliasing</source>
-        <translation>Anti aliasing</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="418"/>
-        <location filename="../settingsdialog.ui" line="518"/>
-        <source>Center</source>
-        <translation>Center</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="589"/>
-        <source>Scale Home/Zero Markers</source>
-        <translation>Scale Home/Zero Markers</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="596"/>
-        <source>Scale Pin Markers</source>
-        <translation>Scale Pin Markers</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="603"/>
-        <source>ClipperLib arcs aprox</source>
-        <translation>ClipperLib arcs aprox</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="624"/>
-        <source>Minimum points of circle aproximation:</source>
-        <translation>Minimum points of circle aproximation:</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="641"/>
-        <source>The minimum length of circle aproximation:</source>
-        <translation>The minimum length of circle aproximation:</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="350"/>
-        <location filename="../settingsdialog.ui" line="375"/>
-        <location filename="../settingsdialog.ui" line="450"/>
-        <location filename="../settingsdialog.ui" line="475"/>
-        <location filename="../settingsdialog.ui" line="544"/>
-        <location filename="../settingsdialog.ui" line="563"/>
-        <location filename="../settingsdialog.ui" line="648"/>
-        <source> mm</source>
-        <translation> mm</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="236"/>
-        <source>Animated selection for paths</source>
-        <translation>Animated selection for paths</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="277"/>
-        <source>Utils</source>
-        <translation>Utils</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="283"/>
-        <source>Auto-placement for pins and markers</source>
-        <translation>Auto-placement for pins and markers</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="301"/>
-        <source>X offset</source>
-        <translation>X offset</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="311"/>
-        <source>Y offset</source>
-        <translation>Y offset</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="321"/>
-        <source>Place</source>
-        <translation>Place</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="331"/>
-        <source>Zero:</source>
-        <translation>Zero:</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="398"/>
-        <location filename="../settingsdialog.ui" line="498"/>
-        <source>Top Left</source>
-        <translation>Top Left</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="403"/>
-        <location filename="../settingsdialog.ui" line="503"/>
-        <source>Top Right</source>
-        <translation>Top Right</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="408"/>
-        <location filename="../settingsdialog.ui" line="508"/>
-        <source>Bottom Left</source>
-        <translation>Bottom Left</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="413"/>
-        <location filename="../settingsdialog.ui" line="513"/>
-        <source>Bottom Right</source>
-        <translation>Bottom Right</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="423"/>
-        <location filename="../settingsdialog.ui" line="523"/>
-        <source>Always Zero</source>
-        <translation>Always Zero</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="431"/>
-        <source>Home:</source>
-        <translation>Home:</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="531"/>
-        <source>Pins:</source>
-        <translation>Pins:</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="215"/>
-        <source>Open GL</source>
-        <translation>Open GL</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="14"/>
-        <source>Settings[*]</source>
-        <translation>Settings[*]</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="229"/>
-        <source>Smooth scaling / shearing</source>
-        <translation>Smooth scaling / shearing</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="249"/>
-        <source>Colors</source>
-        <translation>Colors</translation>
     </message>
 </context>
 <context>

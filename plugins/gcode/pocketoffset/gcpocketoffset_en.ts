@@ -19,13 +19,33 @@
         <translation>Pocket Inside</translation>
     </message>
     <message>
+        <location filename="pocketoffset_form.cpp" line="32"/>
+        <source>Tool 1:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="pocketoffset_form.cpp" line="33"/>
+        <source>Tool 2:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="pocketoffset_form.cpp" line="34"/>
+        <source>Tool 3:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="pocketoffset_form.cpp" line="35"/>
+        <source>Tool 4:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location filename="pocketoffset_form.cpp" line="37"/>
         <source>Pocket Offset Toolpath</source>
         <translation>Pocket Offset Toolpath</translation>
     </message>
     <message>
-        <location filename="pocketoffset_form.cpp" line="66"/>
-        <location filename="pocketoffset_form.cpp" line="129"/>
+        <location filename="pocketoffset_form.cpp" line="65"/>
+        <location filename="pocketoffset_form.cpp" line="128"/>
         <source> - Infinity</source>
         <translation> - Infinity</translation>
     </message>

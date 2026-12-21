@@ -2,6 +2,29 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="ru_RU" sourcelanguage="en_US">
 <context>
+    <name>PocketRaster::Form</name>
+    <message>
+        <location filename="pocketraster_form.cpp" line="25"/>
+        <source>Raster On</source>
+        <translation>Растр поверху</translation>
+    </message>
+    <message>
+        <location filename="pocketraster_form.cpp" line="25"/>
+        <source>Raster Outside</source>
+        <translation>Растр снаружи</translation>
+    </message>
+    <message>
+        <location filename="pocketraster_form.cpp" line="25"/>
+        <source>Raster Inside</source>
+        <translation>Растр внутри</translation>
+    </message>
+    <message>
+        <location filename="pocketraster_form.cpp" line="28"/>
+        <source>Pocket Raster Toolpath</source>
+        <translation>Карман растровый</translation>
+    </message>
+</context>
+<context>
     <name>PocketRasterForm</name>
     <message>
         <location filename="pocketrasterform.ui" line="14"/>
@@ -92,44 +115,6 @@
         <location filename="pocketrasterform.ui" line="284"/>
         <source> °</source>
         <translation> °</translation>
-    </message>
-    <message>
-        <location filename="pocketraster_form.cpp" line="25"/>
-        <source>Raster On</source>
-        <translation>Растр поверху</translation>
-    </message>
-    <message>
-        <location filename="pocketraster_form.cpp" line="25"/>
-        <source>Raster Outside</source>
-        <translation>Растр снаружи</translation>
-    </message>
-    <message>
-        <location filename="pocketraster_form.cpp" line="25"/>
-        <source>Raster Inside</source>
-        <translation>Растр внутри</translation>
-    </message>
-    <message>
-        <location filename="pocketraster_form.cpp" line="28"/>
-        <source>Pocket Raster Toolpath</source>
-        <translation>Карман растровый</translation>
-    </message>
-    <message>
-        <location filename="pocketraster_form.cpp" line="97"/>
-        <location filename="pocketraster_form.cpp" line="123"/>
-        <source>Warning</source>
-        <translation>Предупреждение</translation>
-    </message>
-    <message>
-        <location filename="pocketraster_form.cpp" line="97"/>
-        <source>Work items from different files!
-Would you like to continue?</source>
-        <translation>Рабочие элементы из разных файлов!
-Желаете ли вы продолжить?</translation>
-    </message>
-    <message>
-        <location filename="pocketraster_form.cpp" line="123"/>
-        <source>No selected items for working...</source>
-        <translation>Нет выбранных элементов для работы...</translation>
     </message>
 </context>
 </TS>

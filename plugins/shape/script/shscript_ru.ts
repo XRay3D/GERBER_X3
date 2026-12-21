@@ -4,38 +4,50 @@
 <context>
     <name>QObject</name>
     <message>
+        <location filename="shape.cpp" line="66"/>
         <source>Script</source>
         <translation>Скрипт</translation>
     </message>
 </context>
 <context>
-    <name>ShScript::Model</name>
-    <message>
-        <source> Center</source>
-        <translation> Центр</translation>
-    </message>
-</context>
-<context>
     <name>ShScript::Editor</name>
     <message>
+        <location filename="editor.cpp" line="178"/>
         <source>Script:</source>
         <translation>Скрипт:</translation>
     </message>
     <message>
+        <location filename="editor.cpp" line="190"/>
         <source>Reload scripts</source>
         <translation>Перечитать скрипты</translation>
     </message>
     <message>
+        <location filename="editor.cpp" line="194"/>
         <source>Open scripts folder</source>
         <translation>Открыть папку скриптов</translation>
     </message>
     <message>
+        <location filename="editor.cpp" line="205"/>
         <source>Apply</source>
         <translation>Применить</translation>
     </message>
     <message>
+        <location filename="editor.cpp" line="210"/>
         <source>Add New</source>
         <translation>Добавить</translation>
+    </message>
+    <message>
+        <location filename="editor.cpp" line="219"/>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
+</context>
+<context>
+    <name>ShScript::Model</name>
+    <message>
+        <location filename="editor.cpp" line="100"/>
+        <source> Center</source>
+        <translation> Центр</translation>
     </message>
 </context>
 </TS>

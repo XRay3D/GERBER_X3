@@ -4,78 +4,99 @@
 <context>
     <name>QObject</name>
     <message>
-        <location filename="shtext.cpp" line="219"/>
-        <source>&amp;Edit Text</source>
-        <translation>&amp;Редактировать текст</translation>
-    </message>
-    <message>
-        <location filename="shtext.cpp" line="245"/>
-        <location filename="shtext.cpp" line="272"/>
+        <location filename="shape.cpp" line="244"/>
         <source>Text</source>
         <translation>Текст</translation>
     </message>
-    <message>
-        <location filename="shtextdialog.cpp" line="29"/>
-        <source>Top|Bottom</source>
-        <translation>Верх|Низ</translation>
-    </message>
 </context>
 <context>
-    <name>ShTextDialog</name>
+    <name>ShTxt::Editor</name>
     <message>
-        <location filename="shtextdialog.ui" line="20"/>
-        <source>Dialog</source>
-        <translation>Редактор</translation>
+        <location filename="editor.cpp" line="60"/>
+        <source>Align:</source>
+        <translation>Выравнивание:</translation>
     </message>
     <message>
-        <location filename="shtextdialog.ui" line="45"/>
-        <source>Align</source>
-        <translation>Расположение</translation>
-    </message>
-    <message>
-        <location filename="shtextdialog.ui" line="120"/>
-        <source>Bold</source>
-        <translation>Жирный:</translation>
-    </message>
-    <message>
-        <location filename="shtextdialog.ui" line="130"/>
+        <location filename="editor.cpp" line="64"/>
         <source>Font:</source>
         <translation>Шрифт:</translation>
     </message>
     <message>
-        <location filename="shtextdialog.ui" line="140"/>
-        <source>Italic</source>
-        <translation>Курсив</translation>
+        <location filename="editor.cpp" line="65"/>
+        <source>Bold:</source>
+        <translation>Жирный:</translation>
     </message>
     <message>
-        <location filename="shtextdialog.ui" line="153"/>
-        <source> °</source>
-        <translation> °</translation>
+        <location filename="editor.cpp" line="66"/>
+        <source>Italic:</source>
+        <translation>Курсив:</translation>
     </message>
     <message>
-        <location filename="shtextdialog.ui" line="172"/>
-        <source> mm</source>
-        <translation> мм</translation>
-    </message>
-    <message>
-        <location filename="shtextdialog.ui" line="182"/>
-        <source>Height:</source>
-        <translation>Высота:</translation>
-    </message>
-    <message>
-        <location filename="shtextdialog.ui" line="192"/>
+        <location filename="editor.cpp" line="67"/>
         <source>Angle:</source>
         <translation>Угол:</translation>
     </message>
     <message>
-        <location filename="shtextdialog.ui" line="205"/>
+        <location filename="editor.cpp" line="68"/>
+        <source>Height:</source>
+        <translation>Высота:</translation>
+    </message>
+    <message>
+        <location filename="editor.cpp" line="69"/>
         <source>X/Y:</source>
         <translation>X/Y:</translation>
     </message>
     <message>
-        <location filename="shtextdialog.ui" line="215"/>
+        <location filename="editor.cpp" line="70"/>
+        <source>Pos. X:</source>
+        <translation>Позиция X:</translation>
+    </message>
+    <message>
+        <location filename="editor.cpp" line="71"/>
+        <source>Pos. Y:</source>
+        <translation>Позиция Y:</translation>
+    </message>
+    <message>
+        <location filename="editor.cpp" line="72"/>
+        <source>Side:</source>
+        <translation>Сторона:</translation>
+    </message>
+    <message>
+        <location filename="editor.cpp" line="74"/>
+        <source>Top|Bottom</source>
+        <translation>Верх|Низ</translation>
+    </message>
+    <message>
+        <location filename="editor.cpp" line="78"/>
+        <source> °</source>
+        <translation> °</translation>
+    </message>
+    <message>
+        <location filename="editor.cpp" line="81"/>
+        <location filename="editor.cpp" line="90"/>
+        <location filename="editor.cpp" line="95"/>
+        <source> mm</source>
+        <translation> мм</translation>
+    </message>
+    <message>
+        <location filename="editor.cpp" line="85"/>
         <source> %</source>
         <translation> %</translation>
+    </message>
+    <message>
+        <location filename="editor.cpp" line="123"/>
+        <source>Apply</source>
+        <translation>Применить</translation>
+    </message>
+    <message>
+        <location filename="editor.cpp" line="135"/>
+        <source>Add New</source>
+        <translation>Добавить</translation>
+    </message>
+    <message>
+        <location filename="editor.cpp" line="144"/>
+        <source>Close</source>
+        <translation>Закрыть</translation>
     </message>
 </context>
 </TS>

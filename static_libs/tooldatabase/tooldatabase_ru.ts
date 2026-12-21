@@ -4,7 +4,7 @@
 <context>
     <name>DepthForm</name>
     <message>
-        <location filename="tool_selectorform.cpp" line="114"/>
+        <location filename="tool_selectorform.cpp" line="123"/>
         <source>Depth:</source>
         <translation>Глубина:</translation>
     </message>
@@ -12,12 +12,32 @@
 <context>
     <name>QObject</name>
     <message>
-        <location filename="tool.cpp" line="120"/>
+        <location filename="tool.cpp" line="126"/>
         <source>No valid tool...!!!</source>
         <translation>Инструмент не задан...!!!</translation>
     </message>
     <message>
-        <location filename="tool.h" line="43"/>
+        <location filename="tool.cpp" line="200"/>
+        <source>Cannot read tool database %1: %2</source>
+        <translation>Не удалось прочитать базу инструментов %1: %2</translation>
+    </message>
+    <message>
+        <location filename="tool.cpp" line="210"/>
+        <source>Tool database %1 is damaged: %2</source>
+        <translation>База инструментов %1 повреждена: %2</translation>
+    </message>
+    <message>
+        <location filename="tool.cpp" line="217"/>
+        <source>Cannot move it aside; the tool database will not be saved.</source>
+        <translation>Отложить её в сторону не удалось; база инструментов не будет сохраняться.</translation>
+    </message>
+    <message>
+        <location filename="tool.cpp" line="220"/>
+        <source>Damaged tool database moved to %1</source>
+        <translation>Повреждённая база инструментов перенесена в %1</translation>
+    </message>
+    <message>
+        <location filename="tool.h" line="44"/>
         <source>Default</source>
         <translation>По умолчанию</translation>
     </message>
@@ -50,9 +70,19 @@
         <translation>Удалить</translation>
     </message>
     <message>
-        <location filename="tool_database.cpp" line="52"/>
+        <location filename="tool_database.cpp" line="57"/>
         <source>Invalid tool</source>
         <translation>Недействительный инструмент</translation>
+    </message>
+    <message>
+        <location filename="tool_database.cpp" line="90"/>
+        <source>Tool Database</source>
+        <translation>База инструментов</translation>
+    </message>
+    <message>
+        <location filename="tool_database.cpp" line="90"/>
+        <source>Discard changes to the tool database?</source>
+        <translation>Отбросить изменения базы инструментов?</translation>
     </message>
 </context>
 <context>
@@ -76,20 +106,29 @@
         <translation>Информация об инструменте</translation>
     </message>
     <message>
+        <location filename="tool_editform.cpp" line="121"/>
         <source>Drill</source>
-        <translation type="vanished">Сверло</translation>
+        <translation>Сверло</translation>
     </message>
     <message>
+        <location filename="tool_editform.cpp" line="120"/>
         <source>End Mill</source>
-        <translation type="vanished">Концевая фреза</translation>
+        <translation>Концевая фреза</translation>
     </message>
     <message>
+        <location filename="tool_editform.cpp" line="122"/>
         <source>Engraver</source>
-        <translation type="vanished">Гравёр</translation>
+        <translation>Гравёр</translation>
     </message>
     <message>
+        <location filename="tool_editform.cpp" line="123"/>
+        <source>Thread Mill</source>
+        <translation>Резьбовая фреза</translation>
+    </message>
+    <message>
+        <location filename="tool_editform.cpp" line="124"/>
         <source>Laser</source>
-        <translation type="vanished">Лазер</translation>
+        <translation>Лазер</translation>
     </message>
     <message>
         <location filename="tooleditform.ui" line="71"/>
@@ -169,6 +208,11 @@
         <translation>Угол</translation>
     </message>
     <message>
+        <location filename="tooleditform.ui" line="302"/>
+        <source>M</source>
+        <translation>M</translation>
+    </message>
+    <message>
         <location filename="tooleditform.ui" line="336"/>
         <source>Pass (Ap)</source>
         <translation>Проход (Ap)</translation>
@@ -190,27 +234,48 @@
     </message>
     <message>
         <location filename="tooleditform.ui" line="471"/>
-        <source>One-turn Cut (Fz...)</source>
-        <translation>Съём за оборот (Fz...)</translation>
+        <source>Feed per Tooth (Fz)</source>
+        <translation>Съём на зуб (Fz)</translation>
     </message>
     <message>
         <location filename="tooleditform.ui" line="526"/>
-        <source>Vc</source>
-        <translation>Vc</translation>
+        <source>Cutting Speed (Vc), Flutes</source>
+        <translation>Скорость резания (Vc), зубья</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="573"/>
+        <location filename="tooleditform.ui" line="535"/>
+        <source>Cutting speed. When set, the spindle speed is calculated from it and the diameter: n = 1000·Vc/(π·D).</source>
+        <translation>Скорость резания. Если задана, обороты шпинделя считаются по ней и диаметру: n = 1000·Vc/(π·D).</translation>
+    </message>
+    <message>
+        <location filename="tooleditform.ui" line="538"/>
+        <source>Off</source>
+        <translation>Выкл</translation>
+    </message>
+    <message>
+        <location filename="tooleditform.ui" line="541"/>
+        <source> m/min</source>
+        <translation> м/мин</translation>
+    </message>
+    <message>
+        <location filename="tooleditform.ui" line="557"/>
+        <source>Number of flutes: feed = feed per tooth · flutes · spindle speed.</source>
+        <translation>Число зубьев: подача = съём на зуб · зубья · обороты.</translation>
+    </message>
+    <message>
+        <location filename="tooleditform.ui" line="560"/>
+        <source>z = </source>
+        <translation>z = </translation>
+    </message>
+    <message>
+        <location filename="tooleditform.ui" line="605"/>
         <source>Spindle Speed (N)</source>
         <translation>Обороты шпинделя (N)</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="605"/>
+        <location filename="tooleditform.ui" line="637"/>
         <source>Feed Rate (Vf)</source>
         <translation>Подача (Vf)</translation>
-    </message>
-    <message>
-        <source>Side Angle</source>
-        <translation type="vanished">Угол заточки</translation>
     </message>
     <message>
         <location filename="tooleditform.ui" line="256"/>
@@ -223,22 +288,9 @@
         <translation>Длина:</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="302"/>
-        <source>Hole ∅</source>
-        <translation>Отверстие ∅</translation>
-    </message>
-    <message>
         <location filename="tooleditform.ui" line="315"/>
         <source>Cutting Parameters</source>
         <translation>Параметры резания</translation>
-    </message>
-    <message>
-        <source>Pass or Depth</source>
-        <translation type="vanished">Проход или глубина</translation>
-    </message>
-    <message>
-        <source>Stepover</source>
-        <translation type="vanished">Шаг перекрытия</translation>
     </message>
     <message>
         <location filename="tooleditform.ui" line="453"/>
@@ -247,51 +299,39 @@
         <translation> %</translation>
     </message>
     <message>
-        <source>One-turn Cut</source>
-        <translation type="vanished">Рез за один оборот</translation>
-    </message>
-    <message>
-        <location filename="tooleditform.ui" line="549"/>
+        <location filename="tooleditform.ui" line="581"/>
         <source>Feed Speeds</source>
         <translation>Скорости подачи</translation>
     </message>
     <message>
-        <source>Spindle Speed</source>
-        <translation type="vanished">Скорость шпинделя</translation>
-    </message>
-    <message>
-        <location filename="tooleditform.ui" line="580"/>
+        <location filename="tooleditform.ui" line="612"/>
         <source> r.p.m.</source>
         <translation> об/мин</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="596"/>
         <location filename="tooleditform.ui" line="628"/>
+        <location filename="tooleditform.ui" line="660"/>
         <source>If checked then automatic calculate!</source>
         <translation>Если отмечено — автоматический расчёт!</translation>
     </message>
     <message>
-        <source>Feed Rate</source>
-        <translation type="vanished">Скорость подачи</translation>
-    </message>
-    <message>
-        <location filename="tooleditform.ui" line="612"/>
-        <location filename="tooleditform.ui" line="641"/>
+        <location filename="tooleditform.ui" line="644"/>
+        <location filename="tooleditform.ui" line="673"/>
         <source> mm/sec</source>
         <translation> мм/сек</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="634"/>
+        <location filename="tooleditform.ui" line="666"/>
         <source>Plunge Rate</source>
         <translation>Скорость врезания</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="663"/>
+        <location filename="tooleditform.ui" line="695"/>
         <source>Apply</source>
         <translation>Применить</translation>
     </message>
     <message>
-        <location filename="tool_editform.cpp" line="113"/>
+        <location filename="tool_editform.cpp" line="129"/>
         <source>If the offset value is more than 50%, unmilled areas are possible.
 These errors do not appear in the visualization.</source>
         <comment>При значении отступа более 50% возможны не отфрезерованные участки. Эти ошибки не отображаются в визуализации.</comment>
@@ -299,35 +339,27 @@ These errors do not appear in the visualization.</source>
 Эти ошибки не отображаются в визуализации.</translation>
     </message>
     <message>
-        <source>Pass</source>
-        <translation type="vanished">Проход</translation>
-    </message>
-    <message>
-        <source>Depth</source>
-        <translation type="vanished">Глубина</translation>
-    </message>
-    <message>
-        <location filename="tool_editform.cpp" line="349"/>
+        <location filename="tool_editform.cpp" line="402"/>
         <source>End Mill (Ø%1 mm)</source>
         <translation>Концевая фреза (Ø%1 мм)</translation>
     </message>
     <message>
-        <location filename="tool_editform.cpp" line="350"/>
+        <location filename="tool_editform.cpp" line="403"/>
         <source>Engrave (%2° %1 mm tip)</source>
         <translation>Гравёр (%2° %1 мм кончик)</translation>
     </message>
     <message>
-        <location filename="tool_editform.cpp" line="351"/>
+        <location filename="tool_editform.cpp" line="404"/>
         <source>Drill (Ø%1 mm)</source>
         <translation>Сверло (Ø%1 мм)</translation>
     </message>
     <message>
-        <location filename="tool_editform.cpp" line="352"/>
+        <location filename="tool_editform.cpp" line="405"/>
         <source>Laser (Ø%1 mm)</source>
         <translation>Лазер (Ø%1 мм)</translation>
     </message>
     <message>
-        <location filename="tool_editform.cpp" line="353"/>
+        <location filename="tool_editform.cpp" line="406"/>
         <source>Thread (Ø%1 mm)</source>
         <translation>Резьба (Ø%1 мм)</translation>
     </message>
@@ -335,36 +367,66 @@ These errors do not appear in the visualization.</source>
 <context>
     <name>ToolModel</name>
     <message>
-        <location filename="tool_model.cpp" line="144"/>
+        <location filename="tool_model.cpp" line="155"/>
         <source>Name|Note|Id</source>
         <translation>Название|Примечания|Id</translation>
+    </message>
+    <message>
+        <location filename="tool_model.cpp" line="237"/>
+        <source>Cannot save tool database %1: %2</source>
+        <translation>Не удалось сохранить базу инструментов %1: %2</translation>
+    </message>
+    <message>
+        <location filename="tool_model.cpp" line="325"/>
+        <source>Tool database: tree refers to missing tool id %1, skipped</source>
+        <translation>База инструментов: в дереве инструмент с отсутствующим id %1, пропущен</translation>
     </message>
 </context>
 <context>
     <name>ToolSelectorForm</name>
     <message>
-        <location filename="tool_selectorform.cpp" line="113"/>
-        <location filename="tool_selectorform.cpp" line="158"/>
+        <location filename="tool_selectorform.cpp" line="66"/>
+        <source>The tool is not in the tool database: it was deleted from it or never selected.</source>
+        <translation>Инструмента нет в базе инструментов: его удалили из базы или ни разу не выбирали.</translation>
+    </message>
+    <message>
+        <location filename="tool_selectorform.cpp" line="78"/>
+        <source>Damaged tool file %1: %2</source>
+        <translation>Повреждён файл инструмента %1: %2</translation>
+    </message>
+    <message>
+        <location filename="tool_selectorform.cpp" line="80"/>
+        <source>Cannot read tool file %1: %2</source>
+        <translation>Не удалось прочитать файл инструмента %1: %2</translation>
+    </message>
+    <message>
+        <location filename="tool_selectorform.cpp" line="92"/>
+        <source>Cannot save tool file %1: %2</source>
+        <translation>Не удалось сохранить файл инструмента %1: %2</translation>
+    </message>
+    <message>
+        <location filename="tool_selectorform.cpp" line="122"/>
+        <location filename="tool_selectorform.cpp" line="167"/>
         <source>Tool:</source>
         <translation>Инструмент:</translation>
     </message>
     <message>
-        <location filename="tool_selectorform.cpp" line="154"/>
+        <location filename="tool_selectorform.cpp" line="163"/>
         <source>Form</source>
         <translation>Форма</translation>
     </message>
     <message>
-        <location filename="tool_selectorform.cpp" line="156"/>
+        <location filename="tool_selectorform.cpp" line="165"/>
         <source>Tool %1:</source>
         <translation>Инструмент %1:</translation>
     </message>
     <message>
-        <location filename="tool_selectorform.cpp" line="159"/>
+        <location filename="tool_selectorform.cpp" line="168"/>
         <source>Edit</source>
         <translation>Редактировать</translation>
     </message>
     <message>
-        <location filename="tool_selectorform.cpp" line="160"/>
+        <location filename="tool_selectorform.cpp" line="169"/>
         <source>Select</source>
         <translation>Выбрать</translation>
     </message>
@@ -372,22 +434,22 @@ These errors do not appear in the visualization.</source>
 <context>
     <name>ToolTreeView</name>
     <message>
-        <location filename="tool_treeview.cpp" line="43"/>
+        <location filename="tool_treeview.cpp" line="44"/>
         <source>New Group</source>
         <translation>Новая группа</translation>
     </message>
     <message>
-        <location filename="tool_treeview.cpp" line="63"/>
+        <location filename="tool_treeview.cpp" line="64"/>
         <source>New Tool </source>
         <translation>Новый инструмент </translation>
     </message>
     <message>
-        <location filename="tool_treeview.cpp" line="70"/>
+        <location filename="tool_treeview.cpp" line="72"/>
         <source>Warning</source>
         <translation>Предупреждение</translation>
     </message>
     <message>
-        <location filename="tool_treeview.cpp" line="70"/>
+        <location filename="tool_treeview.cpp" line="72"/>
         <source>Are you sure you want to delete the item and all content?</source>
         <translation>Вы уверены, что хотите удалить элемент и всё его содержимое?</translation>
     </message>

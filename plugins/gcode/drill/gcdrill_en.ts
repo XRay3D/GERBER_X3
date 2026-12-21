@@ -80,35 +80,72 @@
     </message>
 </context>
 <context>
+    <name>DrillSettings</name>
+    <message>
+        <location filename="drill_form.h" line="166"/>
+        <source>Drilling</source>
+        <translation>Drilling</translation>
+    </message>
+    <message>
+        <location filename="drill_form.h" line="170"/>
+        <source>Full retract above the board (chip removal)</source>
+        <translation>Full retract above the board (chip removal)</translation>
+    </message>
+    <message>
+        <location filename="drill_form.h" line="171"/>
+        <source>Short retract in the hole (chip breaking)</source>
+        <translation>Short retract in the hole (chip breaking)</translation>
+    </message>
+    <message>
+        <location filename="drill_form.h" line="175"/>
+        <source>Between drilling passes:</source>
+        <translation>Between drilling passes:</translation>
+    </message>
+</context>
+<context>
     <name>Drilling::Form</name>
     <message>
-        <location filename="drill_form.cpp" line="93"/>
+        <location filename="drill_form.cpp" line="101"/>
         <source>GCType::Drill Toolpath</source>
         <translation>GCType::Drill Toolpath</translation>
     </message>
     <message>
-        <location filename="drill_form.cpp" line="343"/>
+        <location filename="drill_form.cpp" line="390"/>
+        <source>&quot;%1&quot; is not suitable for slot %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="drill_form.cpp" line="403"/>
         <source>&amp;Select Tool</source>
         <translation>&amp;Select Tool</translation>
     </message>
     <message>
-        <location filename="drill_form.cpp" line="364"/>
-        <location filename="drill_form.cpp" line="409"/>
-        <source>&quot; not suitable for Tu</source>
-        <translation>&quot; not suitable for Tu</translation>
+        <location filename="drill_form.cpp" line="727"/>
+        <source>Hole Pocket</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="drill_form.cpp" line="376"/>
+        <location filename="drill_form.cpp" line="728"/>
+        <source>Hole Profile</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="drill_form.cpp" line="729"/>
+        <source>Drilling</source>
+        <translation type="unfinished">Drilling</translation>
+    </message>
+    <message>
+        <location filename="drill_form.cpp" line="406"/>
         <source>&amp;Remove Tool</source>
         <translation>&amp;Remove Tool</translation>
     </message>
     <message>
-        <location filename="drill_form.cpp" line="389"/>
+        <location filename="drill_form.cpp" line="417"/>
         <source>&amp;Choose a Tool for everyone</source>
         <translation>&amp;Choose a Tool for everyone</translation>
     </message>
     <message>
-        <location filename="drill_form.cpp" line="418"/>
+        <location filename="drill_form.cpp" line="421"/>
         <source>&amp;Remove Tool for everyone</source>
         <translation>&amp;Remove Tool for everyone</translation>
     </message>
@@ -116,43 +153,20 @@
 <context>
     <name>Drilling::Model</name>
     <message>
-        <location filename="drill_model.cpp" line="103"/>
+        <location filename="drill_model.cpp" line="87"/>
         <source>Select Tool</source>
         <translation>Select Tool</translation>
     </message>
     <message>
-        <location filename="drill_model.cpp" line="124"/>
+        <location filename="drill_model.cpp" line="108"/>
         <source>Aperture</source>
         <translation>Aperture</translation>
     </message>
     <message>
-        <location filename="drill_model.cpp" line="124"/>
-        <location filename="drill_model.cpp" line="126"/>
+        <location filename="drill_model.cpp" line="108"/>
+        <location filename="drill_model.cpp" line="110"/>
         <source>Tool</source>
         <translation>Tool</translation>
-    </message>
-</context>
-<context>
-    <name>DrillSettings</name>
-    <message>
-        <location filename="drill_form.h"/>
-        <source>Drilling</source>
-        <translation>Drilling</translation>
-    </message>
-    <message>
-        <location filename="drill_form.h"/>
-        <source>Full retract above the board (chip removal)</source>
-        <translation>Full retract above the board (chip removal)</translation>
-    </message>
-    <message>
-        <location filename="drill_form.h"/>
-        <source>Short retract in the hole (chip breaking)</source>
-        <translation>Short retract in the hole (chip breaking)</translation>
-    </message>
-    <message>
-        <location filename="drill_form.h"/>
-        <source>Between drilling passes:</source>
-        <translation>Between drilling passes:</translation>
     </message>
 </context>
 </TS>

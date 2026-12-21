@@ -729,66 +729,6 @@ Public License instead of this License.  But first, please read
     </message>
 </context>
 <context>
-    <name>ColorSelector</name>
-    <message>
-        <source>Reset</source>
-        <translation type="vanished">Сброс</translation>
-    </message>
-</context>
-<context>
-    <name>ColorSetup</name>
-    <message>
-        <source>Aperture</source>
-        <translation type="obsolete">Апертура</translation>
-    </message>
-</context>
-<context>
-    <name>ComponentsDialog</name>
-    <message>
-        <source>Dialog</source>
-        <translation type="vanished">Редактор</translation>
-    </message>
-</context>
-<context>
-    <name>DepthForm</name>
-    <message>
-        <source>C</source>
-        <translation type="vanished">М</translation>
-    </message>
-    <message>
-        <source>Copper</source>
-        <translation type="vanished">Медь</translation>
-    </message>
-    <message>
-        <source>B</source>
-        <translation type="vanished">П</translation>
-    </message>
-    <message>
-        <source>Depth:</source>
-        <translation type="vanished">Глубина:</translation>
-    </message>
-    <message>
-        <source>Board</source>
-        <translation type="vanished">Плата</translation>
-    </message>
-    <message>
-        <source>U</source>
-        <translation type="vanished">Р</translation>
-    </message>
-    <message>
-        <source>User</source>
-        <translation type="vanished">Ручной</translation>
-    </message>
-    <message>
-        <source> mm</source>
-        <translation type="vanished"> мм</translation>
-    </message>
-    <message>
-        <source>Cutting depth</source>
-        <translation type="vanished">Глубина врезания</translation>
-    </message>
-</context>
-<context>
     <name>Dialog</name>
     <message>
         <location filename="../plugindialog.cpp" line="105"/>
@@ -830,2572 +770,542 @@ Public License instead of this License.  But first, please read
     </message>
 </context>
 <context>
-    <name>DoubleSpinBox</name>
-    <message>
-        <source>Range from %1 to %2.</source>
-        <translation type="vanished">От %1 до %2.</translation>
-    </message>
-</context>
-<context>
-    <name>DrillForm</name>
-    <message>
-        <source>Drill Toolpath</source>
-        <translation type="vanished">Сверловка</translation>
-    </message>
-    <message>
-        <source>Depth:</source>
-        <translation type="vanished">Глубина:</translation>
-    </message>
-    <message>
-        <source>File:</source>
-        <translation type="vanished">Файл:</translation>
-    </message>
-    <message>
-        <source>Zoom To Selected</source>
-        <translation type="vanished">Увеличить до выбранных</translation>
-    </message>
-    <message>
-        <source>Work Type</source>
-        <translation type="vanished">Тип работы</translation>
-    </message>
-    <message>
-        <source>Only drilling</source>
-        <translation type="vanished">Только сверловка</translation>
-    </message>
-    <message>
-        <source>Profile</source>
-        <translation type="vanished">Профиль</translation>
-    </message>
-    <message>
-        <source>Pick Up Tools</source>
-        <translation type="vanished">Подобрать инструменты</translation>
-    </message>
-    <message>
-        <source>Pocket</source>
-        <translation type="vanished">Карман</translation>
-    </message>
-    <message>
-        <source>Side</source>
-        <translation type="vanished">Сторона</translation>
-    </message>
-    <message>
-        <source>In</source>
-        <translation type="vanished">Внутри</translation>
-    </message>
-    <message>
-        <source>Out</source>
-        <translation type="vanished">Снаружи</translation>
-    </message>
-    <message>
-        <source>On</source>
-        <translation type="vanished">Поверху</translation>
-    </message>
-    <message>
-        <source>Direction</source>
-        <translation type="vanished">Направление</translation>
-    </message>
-    <message>
-        <source>Conventional</source>
-        <translation type="vanished">Встречное</translation>
-    </message>
-    <message>
-        <source>Climb</source>
-        <translation type="vanished">Попутное</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation type="vanished">Создать</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation type="vanished">Закрыть</translation>
-    </message>
-    <message>
-        <source>, drill Ø%1mm</source>
-        <translation type="vanished">, отверстие Ø%1мм</translation>
-    </message>
-    <message>
-        <source>Tool Ø%1mm</source>
-        <translation type="vanished">Ø%1мм</translation>
-    </message>
-    <message>
-        <source>No data to process.</source>
-        <translation type="vanished">Нет данных для расчёта.</translation>
-    </message>
-    <message>
-        <source>&amp;Select Tool</source>
-        <translation type="vanished">&amp;Выбрать инструмент</translation>
-    </message>
-    <message>
-        <source>&quot; not suitable for T</source>
-        <translation type="vanished">&quot; не подходит для Т</translation>
-    </message>
-    <message>
-        <source>&amp;Choose a Tool for everyone</source>
-        <translation type="vanished">&amp;Выбрать инструмент для всех</translation>
-    </message>
-    <message>
-        <source>&amp;Remove Tool for everyone</source>
-        <translation type="vanished">&amp;Удалить инструмент для всех</translation>
-    </message>
-    <message>
-        <source>&amp;Remove Tool</source>
-        <translation type="vanished">&amp;Убрать инструмент</translation>
-    </message>
-</context>
-<context>
-    <name>DrillModel</name>
-    <message>
-        <source>Tool</source>
-        <translation type="vanished">Инструмент</translation>
-    </message>
-    <message>
-        <source>Slot</source>
-        <translation type="vanished">Слот</translation>
-    </message>
-    <message>
-        <source>Select Tool</source>
-        <translation type="vanished">Выбрать инструмент</translation>
-    </message>
-    <message>
-        <source>Aperture</source>
-        <translation type="vanished">Апертура</translation>
-    </message>
-</context>
-<context>
-    <name>DrillNode</name>
-    <message>
-        <source>Top|Bottom</source>
-        <translation type="vanished">Верх|Низ</translation>
-    </message>
-</context>
-<context>
-    <name>Dxf::DxfObj</name>
-    <message>
-        <source>Normal</source>
-        <translation type="vanished">Нормальный</translation>
-    </message>
-    <message>
-        <source>Displays paths with pen width and fill.</source>
-        <translation type="vanished">Отображает контуры с шириной пера и заливкой.</translation>
-    </message>
-    <message>
-        <source>Paths</source>
-        <translation type="vanished">Контуры</translation>
-    </message>
-    <message>
-        <source>Displays paths without pen width.</source>
-        <translation type="vanished">Отображает контуры без ширины пера.</translation>
-    </message>
-    <message>
-        <source>Both</source>
-        <translation type="vanished">Оба</translation>
-    </message>
-    <message>
-        <source>Displays paths without and with pen width.</source>
-        <translation type="vanished">Отображает контуры без пера и с шириной пера.</translation>
-    </message>
-    <message>
-        <source>Colorize</source>
-        <translation type="vanished">Раскрасить</translation>
-    </message>
-    <message>
-        <source>Section HEADER</source>
-        <translation type="vanished">Раздел HEADER</translation>
-    </message>
-    <message>
-        <source>&amp;Hide other</source>
-        <translation type="vanished">&amp;Скрыть другие</translation>
-    </message>
-    <message>
-        <source>&amp;Show source</source>
-        <translation type="vanished">&amp;Показать источник</translation>
-    </message>
-    <message>
-        <source>&amp;Layers</source>
-        <translation type="vanished">&amp;Слои</translation>
-    </message>
-    <message>
-        <source>Header</source>
-        <translation type="vanished">Заголовок</translation>
-    </message>
-    <message>
-        <source>&amp;Close</source>
-        <translation type="vanished">&amp;Закрыть</translation>
-    </message>
-    <message>
-        <source>Change color</source>
-        <translation type="vanished">Сменить цвет</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <translation type="vanished">Следующий</translation>
-    </message>
-    <message>
-        <source>Prev</source>
-        <translation type="vanished">Предыдущий</translation>
-    </message>
-    <message>
-        <source>Data</source>
-        <translation type="vanished">Данные</translation>
-    </message>
-    <message>
-        <source>Code</source>
-        <translation type="vanished">Код</translation>
-    </message>
-    <message>
-        <source>Line</source>
-        <translation type="vanished">Строка в файле</translation>
-    </message>
-    <message>
-        <source>Type</source>
-        <translation type="vanished">Тип</translation>
-    </message>
-</context>
-<context>
-    <name>Dxf::ItemsTypeDelegate</name>
-    <message>
-        <source>Solid</source>
-        <translation type="vanished">Нормальный</translation>
-    </message>
-    <message>
-        <source>Paths</source>
-        <translation type="vanished">Контуры</translation>
-    </message>
-</context>
-<context>
-    <name>Dxf::LayerModel</name>
-    <message>
-        <source>Empty layer</source>
-        <translation type="vanished">Пустой слой</translation>
-    </message>
-    <message>
-        <source>Solid</source>
-        <translation type="vanished">Нормальный</translation>
-    </message>
-    <message>
-        <source>Paths</source>
-        <translation type="vanished">Контуры</translation>
-    </message>
-    <message>
-        <source>Visible
-&amp; color</source>
-        <translation type="vanished">Видимость
-и цвет</translation>
-    </message>
-    <message>
-        <source>Entity
-count</source>
-        <translation type="vanished">Кол-во
-сущностей</translation>
-    </message>
-    <message>
-        <source>Visible
-type</source>
-        <translatorcomment>Displayed
-type</translatorcomment>
-        <translation type="vanished">Отображаемый
-тип</translation>
-    </message>
-</context>
-<context>
-    <name>Dxf::Plugin</name>
-    <message>
-        <source>Dxf Files</source>
-        <translation type="vanished">Файлы Dxf</translation>
-    </message>
-    <message>
-        <source>Ø%1mm</source>
-        <translation type="vanished">Ø%1мм</translation>
-    </message>
-</context>
-<context>
-    <name>DxfObj</name>
-    <message>
-        <source>SectionParser is null!</source>
-        <translation type="vanished">SectionParser имеет значение null!</translation>
-    </message>
-    <message>
-        <source>File in SectionParser is null!</source>
-        <translation type="vanished">Файл в SectionParser пуст!</translation>
-    </message>
-    <message>
-        <source>Layer &apos;%1&apos; not found in file!</source>
-        <translation type="vanished">Слой &quot;%1&quot; не найден в файле!</translation>
-    </message>
-    <message>
-        <source>Unimplemented edge type in HATCH: %1</source>
-        <translation type="vanished">Не реализованный тип кромки в штриховки: %1</translation>
-    </message>
-    <message>
-        <source>Unknown edge type in HATCH: %1</source>
-        <translation type="vanished">Неизвестный тип кромки в штриховки: %1</translation>
-    </message>
-    <message>
-        <source>Unsupported type Solid: corners %1!</source>
-        <translation type="vanished">Неподдерживаемый тип Solid: углы %1!</translation>
-    </message>
-    <message>
-        <source>Unknown Entity: %1, %2</source>
-        <translation type="vanished">Неизвестная сущность: %1, %2</translation>
-    </message>
-    <message>
-        <source>Not implemented: %1, %2</source>
-        <translation type="vanished">Не реализовано: %1, %2</translation>
-    </message>
-    <message>
-        <source>Empty layer</source>
-        <translation type="vanished">Пустой слой</translation>
-    </message>
-    <message>
-        <source>Solid</source>
-        <translation type="vanished">Нормальный</translation>
-    </message>
-    <message>
-        <source>Paths</source>
-        <translation type="vanished">Контуры</translation>
-    </message>
-    <message>
-        <source>Visible
-&amp; color</source>
-        <translation type="vanished">Видимость
-и цвет</translation>
-    </message>
-    <message>
-        <source>Entity
-count</source>
-        <translation type="vanished">Кол-во
-сущностей</translation>
-    </message>
-    <message>
-        <source>Visible
-type</source>
-        <translation type="vanished">Отображаемый
-тип</translation>
-    </message>
-</context>
-<context>
-    <name>ErrorDialog</name>
-    <message>
-        <source>Uncut places:</source>
-        <translation type="vanished">Непрорезы:</translation>
-    </message>
-    <message>
-        <source>Continue</source>
-        <translation type="vanished">Продолжить</translation>
-    </message>
-    <message>
-        <source>Break</source>
-        <translation type="vanished">Прервать</translation>
-    </message>
-</context>
-<context>
-    <name>ErrorModel</name>
-    <message>
-        <source>Position</source>
-        <translation type="vanished">Расположение</translation>
-    </message>
-    <message>
-        <source>Area mm²</source>
-        <translation type="vanished">Площадь</translation>
-    </message>
-</context>
-<context>
-    <name>Excellon::Node</name>
-    <message>
-        <source>&amp;Hide other</source>
-        <translation type="vanished">&amp;Скрыть другие</translation>
-    </message>
-    <message>
-        <source>&amp;Edit Format</source>
-        <translation type="vanished">&amp;Редактировать формат</translation>
-    </message>
-    <message>
-        <source>&amp;Close</source>
-        <translation type="vanished">&amp;Закрыть</translation>
-    </message>
-</context>
-<context>
-    <name>Excellon::Plugin</name>
-    <message>
-        <source>Excellon</source>
-        <translation type="vanished">Файлы Excellon</translation>
-    </message>
-    <message>
-        <source>Tool Ø%1mm</source>
-        <translation type="vanished">Ø%1мм</translation>
-    </message>
-</context>
-<context>
-    <name>ExcellonDialog</name>
-    <message>
-        <source>Excellon Format</source>
-        <translation type="vanished">Формат Excellon</translation>
-    </message>
-    <message>
-        <source>Units</source>
-        <translation type="vanished">Единицы</translation>
-    </message>
-    <message>
-        <source>Inches</source>
-        <translation type="vanished">Дюймы</translation>
-    </message>
-    <message>
-        <source>Millimeters</source>
-        <translation type="vanished">Миллиметры</translation>
-    </message>
-    <message>
-        <source>Format</source>
-        <translation type="vanished">Формат</translation>
-    </message>
-    <message>
-        <source>Zeroes</source>
-        <translation type="vanished">Нули</translation>
-    </message>
-    <message>
-        <source>Leading</source>
-        <translation type="vanished">Ведущие</translation>
-    </message>
-    <message>
-        <source>Trailing</source>
-        <translation type="vanished">Замыкающие</translation>
-    </message>
-    <message>
-        <source>Offset</source>
-        <translation type="vanished">Смещение</translation>
-    </message>
-    <message>
-        <source>Flatten by selected</source>
-        <translation type="vanished">Свести по выбранным</translation>
-    </message>
-    <message>
-        <source>Set as default</source>
-        <translation type="vanished">Установить по умолчанию</translation>
-    </message>
-</context>
-<context>
-    <name>ExcellonNode</name>
-    <message>
-        <source>&amp;Hide other</source>
-        <translation type="vanished">&amp;Скрыть другие</translation>
-    </message>
-    <message>
-        <source>&amp;Edit Format</source>
-        <translation type="vanished">&amp;Редактировать формат</translation>
-    </message>
-    <message>
-        <source>&amp;Close</source>
-        <translation type="vanished">&amp;Закрыть</translation>
-    </message>
-</context>
-<context>
-    <name>FileModel</name>
-    <message>
-        <source>Gerber Files</source>
-        <translation type="vanished">Файлы Gerber</translation>
-    </message>
-    <message>
-        <source>Excellon</source>
-        <translation type="vanished">Файлы Excellon</translation>
-    </message>
-    <message>
-        <source>Tool Paths</source>
-        <translation type="vanished">УП</translation>
-    </message>
-    <message>
-        <source>Dxf Files</source>
-        <translation type="vanished">Файлы Dxf</translation>
-    </message>
-    <message>
-        <source>Shapes</source>
-        <translation type="vanished">Фигуры</translation>
-    </message>
-    <message>
-        <source>Special</source>
-        <translation type="vanished">Специальный</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation type="vanished">Название</translation>
-    </message>
-    <message>
-        <source>Side</source>
-        <translation type="vanished">Сторона</translation>
-    </message>
-    <message>
-        <source>C</source>
-        <translation type="vanished">ссс</translation>
-    </message>
-</context>
-<context>
-    <name>FileTree::Model</name>
-    <message>
-        <source>Name</source>
-        <translation type="vanished">Название</translation>
-    </message>
-    <message>
-        <source>Side</source>
-        <translation type="vanished">Сторона</translation>
-    </message>
-    <message>
-        <source>Type</source>
-        <translation type="vanished">Тип</translation>
-    </message>
-</context>
-<context>
-    <name>FileTree::SideDelegate</name>
-    <message>
-        <source>Top|Bottom</source>
-        <translation type="vanished">Верх|Низ</translation>
-    </message>
-</context>
-<context>
-    <name>FileTree::View</name>
-    <message>
-        <source>Delete Selected</source>
-        <translation type="vanished">Удалить (закрыть) выбраннное</translation>
-    </message>
-</context>
-<context>
-    <name>FormsUtil</name>
-    <message>
-        <source>Warning</source>
-        <translation type="vanished">Предупреждение</translation>
-    </message>
-    <message>
-        <source>The tool doesn`t fit in the Working items!</source>
-        <translation type="vanished">Инструмент не вписывается в рабочие элементы!</translation>
-    </message>
-</context>
-<context>
-    <name>GCode::Creator</name>
-    <message>
-        <source>Merge Paths</source>
-        <translation type="vanished">Слияние путей</translation>
-    </message>
-    <message>
-        <source>Creativity check</source>
-        <translation type="vanished">Проверка ошибок</translation>
-    </message>
-</context>
-<context>
-    <name>GCode::Plugin</name>
-    <message>
-        <source>Tool Paths</source>
-        <translation type="vanished">УП</translation>
-    </message>
-    <message>
-        <source>&amp;Delete All Toolpaths</source>
-        <translation type="vanished">Удалить &amp;все УП</translation>
-    </message>
-    <message>
-        <source>Really?</source>
-        <translation type="vanished">В самом деле?</translation>
-    </message>
-    <message>
-        <source>&amp;Save Selected Tool Paths...</source>
-        <translation type="vanished">&amp;Сохранить выбранные УП...</translation>
-    </message>
-</context>
-<context>
-    <name>GCode::VoronoiBoost</name>
-    <message>
-        <source>Calc BOOST Voronoi</source>
-        <translation type="vanished">Вороной BOOST</translation>
-    </message>
-</context>
-<context>
-    <name>GCode::VoronoiCgal</name>
-    <message>
-        <source>Calc CGAL Voronoi</source>
-        <translation type="vanished">Вороной CGAL</translation>
-    </message>
-</context>
-<context>
-    <name>GCode::VoronoiCreator</name>
-    <message>
-        <source>Calc Voronoi</source>
-        <translation type="vanished">Рассчёт Вороного</translation>
-    </message>
-    <message>
-        <source>Create Offset</source>
-        <translation type="vanished">Создать отступ</translation>
-    </message>
-    <message>
-        <source>Merge Paths</source>
-        <translation type="vanished">Слияние путей</translation>
-    </message>
-    <message>
-        <source>Merge Segments</source>
-        <translation type="vanished">Объединение сегментов</translation>
-    </message>
-</context>
-<context>
-    <name>GCode::VoronoiJc</name>
-    <message>
-        <source>Merge Segments</source>
-        <translation type="vanished">Объединение сегментов</translation>
-    </message>
-</context>
-<context>
-    <name>GCodePropertiesForm</name>
-    <message>
-        <source>Form</source>
-        <translation type="vanished">Форма</translation>
-    </message>
-    <message>
-        <source>G-Code Properties</source>
-        <translation type="vanished">Параметры G-кода</translation>
-    </message>
-    <message>
-        <source>Material</source>
-        <translation type="vanished">Материал</translation>
-    </message>
-    <message>
-        <source>Board Thickness</source>
-        <translation type="vanished">Толщина платы</translation>
-    </message>
-    <message>
-        <source> mm</source>
-        <translation type="vanished"> мм</translation>
-    </message>
-    <message>
-        <source>Copper Thickness</source>
-        <translation type="vanished">Толщина меди</translation>
-    </message>
-    <message>
-        <source>Markers Position</source>
-        <translation type="vanished">Позиции маркеров</translation>
-    </message>
-    <message>
-        <source>Home</source>
-        <translation type="vanished">Дом (конечная поз. УП)</translation>
-    </message>
-    <message>
-        <source>Zero</source>
-        <translation type="vanished">Ноль УП</translation>
-    </message>
-    <message>
-        <source>Y Pos</source>
-        <translation type="vanished">Поз. Y</translation>
-    </message>
-    <message>
-        <source>X Pos</source>
-        <translation type="vanished">Поз. X</translation>
-    </message>
-    <message>
-        <source>Layout</source>
-        <translation type="vanished">Раскладка</translation>
-    </message>
-    <message>
-        <source>X Steps</source>
-        <translation type="vanished">Шагов X</translation>
-    </message>
-    <message>
-        <source>Y Steps</source>
-        <translation type="vanished">Шагов Y</translation>
-    </message>
-    <message>
-        <source>Glue (for &quot;raw&quot;)</source>
-        <translation type="vanished">Клей (для «сырых»)</translation>
-    </message>
-    <message>
-        <source>Zero Position</source>
-        <translation type="vanished">Ноль УП</translation>
-    </message>
-    <message>
-        <source>Y</source>
-        <translation type="vanished">Y</translation>
-    </message>
-    <message>
-        <source>Home Position</source>
-        <translation type="vanished">Дом УП</translation>
-    </message>
-    <message>
-        <source>G0 Properties</source>
-        <translation type="vanished">Параметры G0</translation>
-    </message>
-    <message>
-        <source>Clearence Z</source>
-        <translation type="vanished">Клиренс Z</translation>
-    </message>
-    <message>
-        <source>Plunge Z</source>
-        <translation type="vanished">Нач. погр. Z</translation>
-    </message>
-    <message>
-        <source>Safe Z</source>
-        <translation type="vanished">Безопасная Z</translation>
-    </message>
-    <message>
-        <source>X </source>
-        <translation type="vanished">X</translation>
-    </message>
-    <message>
-        <source>Steps</source>
-        <translation type="vanished">Шаги</translation>
-    </message>
-    <message>
-        <source>Space</source>
-        <translation type="vanished">Пробел</translation>
-    </message>
-    <message>
-        <source>for Aperture paths</source>
-        <translation type="vanished">Расстояние меньше которого пути апертур объединяются в одну</translation>
-    </message>
-    <message>
-        <source>Glue</source>
-        <translation type="vanished">Клей</translation>
-    </message>
-    <message>
-        <source>Ok</source>
-        <translation type="vanished">Применить</translation>
-    </message>
-</context>
-<context>
-    <name>Gerber::ComponentsModel</name>
-    <message>
-        <source>Ref Des</source>
-        <translation type="vanished">Условное
-обозначение</translation>
-    </message>
-    <message>
-        <source>Manufacturer
-part
-number</source>
-        <translation type="vanished">Номер
-детали
-производителя</translation>
-    </message>
-    <message>
-        <source>Value</source>
-        <translation type="vanished">Значение</translation>
-    </message>
-    <message>
-        <source>Mount
-type</source>
-        <translation type="vanished">Тип
-монтажа</translation>
-    </message>
-    <message>
-        <source>Footprint
-name</source>
-        <translation type="vanished">Название
-пос. места</translation>
-    </message>
-    <message>
-        <source>Package
-name</source>
-        <translation type="vanished">Название
-корпуса</translation>
-    </message>
-    <message>
-        <source>Height</source>
-        <translation type="vanished">Высота</translation>
-    </message>
-</context>
-<context>
-    <name>Gerber::GbrObj</name>
-    <message>
-        <source>unsorted</source>
-        <translation type="vanished">Несортированные</translation>
-    </message>
-    <message>
-        <source>Ref Des</source>
-        <translation type="vanished">Условное
-обозначение</translation>
-    </message>
-    <message>
-        <source>Manufacturer
-part
-number</source>
-        <translation type="vanished">Номер
-детали
-производителя</translation>
-    </message>
-    <message>
-        <source>Value</source>
-        <translation type="vanished">Значение</translation>
-    </message>
-    <message>
-        <source>Mount
-type</source>
-        <translation type="vanished">Тип
-монтажа</translation>
-    </message>
-    <message>
-        <source>Footprint
-name</source>
-        <translation type="vanished">Название
-пос. места</translation>
-    </message>
-    <message>
-        <source>Package
-name</source>
-        <translation type="vanished">Название
-корпуса</translation>
-    </message>
-    <message>
-        <source>Height</source>
-        <translation type="vanished">Высота</translation>
-    </message>
-    <message>
-        <source>TH|SMD|BGA|Other</source>
-        <translation type="vanished">Отверстрие|SMD|BGA|Другое</translation>
-    </message>
-    <message>
-        <source>Bad outline (regular polygon) macro!</source>
-        <translation type="vanished">Плохой контур (правильный многоугольник) макрос!</translation>
-    </message>
-    <message>
-        <source>Bad thermal macro!</source>
-        <translation type="vanished">Плохой тепловой макрос!</translation>
-    </message>
-    <message>
-        <source>Rotation: %1
-</source>
-        <translation type="vanished">Вращение: %1
-</translation>
-    </message>
-    <message>
-        <source>Value: %1
-</source>
-        <translation type="vanished">Значение: %1
-</translation>
-    </message>
-    <message>
-        <source>Footprint: %1
-</source>
-        <translation type="vanished">Пос. место: %1
-</translation>
-    </message>
-    <message>
-        <source>Normal</source>
-        <translation type="vanished">Нормальный</translation>
-    </message>
-    <message>
-        <source>Normal view</source>
-        <translation type="vanished">Нормальный вид</translation>
-    </message>
-    <message>
-        <source>Aperture paths</source>
-        <translation type="vanished">Пути апертуры</translation>
-    </message>
-    <message>
-        <source>Displays only aperture paths of copper
-without width and without contacts</source>
-        <translation type="vanished">Отображает только апертурные траектории меди
-без ширины и без контактов</translation>
-    </message>
-    <message>
-        <source>Components</source>
-        <translation type="vanished">Компоненты (РЭК)</translation>
-    </message>
-    <message>
-        <source>Show components</source>
-        <translation type="vanished">Показать компоненты</translation>
-    </message>
-    <message>
-        <source>&amp;Hide other</source>
-        <translation type="vanished">&amp;Скрыть другие</translation>
-    </message>
-    <message>
-        <source>&amp;Show source</source>
-        <translation type="vanished">&amp;Показать источник</translation>
-    </message>
-    <message>
-        <source>Show &amp;Components</source>
-        <translation type="vanished">Показать &amp;РЭК</translation>
-    </message>
-    <message>
-        <source>Change color</source>
-        <translation type="vanished">Сменить цвет</translation>
-    </message>
-    <message>
-        <source>&amp;Close</source>
-        <translation type="vanished">&amp;Закрыть</translation>
-    </message>
-    <message>
-        <source>Aperture %1 not found! Available %2</source>
-        <translation type="vanished">Апертура %1 не найдена! Доступно %2</translation>
-    </message>
-    <message>
-        <source>line num %1: &apos;%2&apos;, error value.</source>
-        <translation type="vanished">номер строки %1: «%2»,  ошибочное значение.</translation>
-    </message>
-    <message>
-        <source>Aperture D%1 (%2) not supported!</source>
-        <translation type="vanished">Апертура D%1 (%2) не поддерживается!</translation>
-    </message>
-</context>
-<context>
-    <name>Gerber::Node</name>
-    <message>
-        <source>Top|Bottom</source>
-        <translation type="vanished">Верх|Низ</translation>
-    </message>
-    <message>
-        <source>&amp;Hide other</source>
-        <translation type="vanished">&amp;Скрыть другие</translation>
-    </message>
-    <message>
-        <source>&amp;Aperture paths</source>
-        <translation type="vanished">Пути &amp;апертур</translation>
-    </message>
-    <message>
-        <source>Displays only aperture paths of copper
-without width and without contacts.</source>
-        <translation type="vanished">Отображает только апертурные траектории 
-без ширины дорожек и без контактов.</translation>
-    </message>
-    <message>
-        <source>&amp;Components</source>
-        <translation type="vanished">Компоненты</translation>
-    </message>
-    <message>
-        <source>&amp;Normal</source>
-        <translation type="vanished">Нормальный вид</translation>
-    </message>
-    <message>
-        <source>&amp;Show source</source>
-        <translation type="vanished">&amp;Показать источник</translation>
-    </message>
-    <message>
-        <source>Show &amp;Components</source>
-        <translation type="vanished">Показать &amp;РЭК</translation>
-    </message>
-    <message>
-        <source>&amp;Close</source>
-        <translation type="vanished">&amp;Закрыть</translation>
-    </message>
-</context>
-<context>
-    <name>Gerber::Parser</name>
-    <message>
-        <source>Aperture %1 not found!</source>
-        <translation type="vanished">Апертура %1 не найдена!</translation>
-    </message>
-    <message>
-        <source>line num %1: &apos;%2&apos;, error value.</source>
-        <translation type="vanished">номер строки %1: «%2»,  ошибочное значение.</translation>
-    </message>
-    <message>
-        <source>Aperture D%1 (%2) not supported!</source>
-        <translation type="vanished">Апертура D%1 (%2) не поддерживается!</translation>
-    </message>
-</context>
-<context>
-    <name>Gerber::Plugin</name>
-    <message>
-        <source>Gerber Files</source>
-        <translation type="vanished">Файлы Gerber</translation>
-    </message>
-    <message>
-        <source>, drill Ø%1mm</source>
-        <translation type="vanished">, отверстие Ø%1мм</translation>
-    </message>
-    <message>
-        <source>All</source>
-        <translation type="vanished">Все</translation>
-    </message>
-    <message>
-        <source>Lines</source>
-        <translation type="vanished">Проводники</translation>
-    </message>
-    <message>
-        <source>Line</source>
-        <translation type="vanished">Линия</translation>
-    </message>
-    <message>
-        <source>Regions</source>
-        <translation type="vanished">Полигоны</translation>
-    </message>
-    <message>
-        <source>Region</source>
-        <translation type="vanished">Полигон</translation>
-    </message>
-</context>
-<context>
-    <name>HatchingForm</name>
-    <message>
-        <source>Form</source>
-        <translation type="vanished">Форма</translation>
-    </message>
-    <message>
-        <source>Crosshatch Toolpath</source>
-        <translation type="vanished">УП Штриховка</translation>
-    </message>
-    <message>
-        <source>Aligin</source>
-        <translation type="vanished">Размещение</translation>
-    </message>
-    <message>
-        <source>Outside</source>
-        <translation type="vanished">Снаружи</translation>
-    </message>
-    <message>
-        <source>Inside</source>
-        <translation type="vanished">Внутри</translation>
-    </message>
-    <message>
-        <source>Direction</source>
-        <translation type="vanished">Направление</translation>
-    </message>
-    <message>
-        <source>Climb</source>
-        <translation type="vanished">Попутное</translation>
-    </message>
-    <message>
-        <source>Conventional</source>
-        <translation type="vanished">Встречное</translation>
-    </message>
-    <message>
-        <source>Raster Angle:</source>
-        <translation type="vanished">Угол растра:</translation>
-    </message>
-    <message>
-        <source>Profile Pass:</source>
-        <translation type="vanished">Профиль:</translation>
-    </message>
-    <message>
-        <source>No Profile Pass</source>
-        <translation type="vanished">Без профиля</translation>
-    </message>
-    <message>
-        <source>First</source>
-        <translation type="vanished">В начале</translation>
-    </message>
-    <message>
-        <source>Last</source>
-        <translation type="vanished">В конце</translation>
-    </message>
-    <message>
-        <source>Hatch step:</source>
-        <translation type="vanished">Шаг штриховки:</translation>
-    </message>
-    <message>
-        <source> mm</source>
-        <translation type="vanished"> мм</translation>
-    </message>
-    <message>
-        <source>Name:</source>
-        <translation type="vanished">Название:</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation type="vanished">Создать</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation type="vanished">Закрыть</translation>
-    </message>
-    <message>
-        <source>Raster On</source>
-        <translation type="vanished">Растр поверху</translation>
-    </message>
-    <message>
-        <source>Hatching Outside</source>
-        <translation type="vanished">Штриховка снаружи</translation>
-    </message>
-    <message>
-        <source>Hatching Inside</source>
-        <translation type="vanished">Штриховка внутри</translation>
-    </message>
-    <message>
-        <source>Warning</source>
-        <translation type="vanished">Предупреждение</translation>
-    </message>
-    <message>
-        <source>Work items from different files!
-Would you like to continue?</source>
-        <translation type="vanished">Задание из разных файлов!
-Желаете ли вы продолжить?</translation>
-    </message>
-    <message>
-        <source>No selected items for working...</source>
-        <translation type="vanished">Нет выбранных элементов для работы...</translation>
-    </message>
-</context>
-<context>
-    <name>Hpgl::DxfObj</name>
-    <message>
-        <source>Normal</source>
-        <translation type="vanished">Нормальный</translation>
-    </message>
-    <message>
-        <source>Displays paths with pen width and fill.</source>
-        <translation type="vanished">Отображает контуры с шириной пера и заливкой.</translation>
-    </message>
-    <message>
-        <source>Paths</source>
-        <translation type="vanished">Контуры</translation>
-    </message>
-    <message>
-        <source>Displays paths without pen width.</source>
-        <translation type="vanished">Отображает контуры без ширины пера.</translation>
-    </message>
-    <message>
-        <source>Colorize</source>
-        <translation type="vanished">Раскрасить</translation>
-    </message>
-</context>
-<context>
-    <name>Hpgl::Plugin</name>
-    <message>
-        <source>Dxf Files</source>
-        <translation type="vanished">Файлы HPGL</translation>
-    </message>
-</context>
-<context>
-    <name>LayerDelegate</name>
-    <message>
-        <source>Top</source>
-        <translation type="vanished">Верх</translation>
-    </message>
-    <message>
-        <source>Bottom</source>
-        <translation type="vanished">Низ</translation>
-    </message>
-    <message>
-        <source>Top|Bottom</source>
-        <translation type="vanished">Верх|Низ</translation>
-    </message>
-</context>
-<context>
     <name>LoadProgressDialog</name>
     <message>
         <location filename="../loadprogressdialog.cpp" line="27"/>
         <source>Loading files</source>
-        <translation type="unfinished"></translation>
+        <translation>Загрузка файлов</translation>
     </message>
     <message>
         <location filename="../loadprogressdialog.cpp" line="49"/>
         <source>Cancel all</source>
-        <translation type="unfinished"></translation>
+        <translation>Отменить всё</translation>
     </message>
     <message>
         <location filename="../loadprogressdialog.cpp" line="79"/>
         <source>Cancel loading %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Отменить загрузку %1</translation>
     </message>
     <message>
         <location filename="../loadprogressdialog.cpp" line="143"/>
         <source>Done: %1 of %2</source>
-        <translation type="unfinished"></translation>
+        <translation>Готово: %1 из %2</translation>
     </message>
 </context>
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="../mainwindow.cpp" line="1343"/>
+        <location filename="../mainwindow.cpp" line="1370"/>
         <source>Files</source>
         <translation>Файлы</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="623"/>
+        <location filename="../mainwindow.cpp" line="631"/>
         <source>Ready</source>
         <translation>Готов</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="627"/>
+        <location filename="../mainwindow.cpp" line="635"/>
         <source>&amp;File</source>
         <translation>&amp;Файл</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="630"/>
-        <location filename="../mainwindow.cpp" line="632"/>
+        <location filename="../mainwindow.cpp" line="638"/>
+        <location filename="../mainwindow.cpp" line="640"/>
         <source>File</source>
         <translation>Файл</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="638"/>
-        <location filename="../mainwindow.cpp" line="641"/>
+        <location filename="../mainwindow.cpp" line="646"/>
+        <location filename="../mainwindow.cpp" line="649"/>
         <source>&amp;New project</source>
         <translation>&amp;Новый проект</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="640"/>
+        <location filename="../mainwindow.cpp" line="648"/>
         <source>Create a new file</source>
         <translation>Создать новый файл</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="644"/>
-        <location filename="../mainwindow.cpp" line="647"/>
+        <location filename="../mainwindow.cpp" line="652"/>
+        <location filename="../mainwindow.cpp" line="655"/>
         <source>&amp;Open...</source>
         <translation>&amp;Открыть...</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="646"/>
+        <location filename="../mainwindow.cpp" line="654"/>
         <source>Open an existing file</source>
         <translation>Открыть существующий файл</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="650"/>
-        <location filename="../mainwindow.cpp" line="653"/>
+        <location filename="../mainwindow.cpp" line="658"/>
+        <location filename="../mainwindow.cpp" line="661"/>
         <source>&amp;Save project</source>
         <translation>&amp;Сохранить проект</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="652"/>
+        <location filename="../mainwindow.cpp" line="660"/>
         <source>Save the document to disk</source>
         <translation>Сохранить проект на диск</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="656"/>
-        <location filename="../mainwindow.cpp" line="659"/>
+        <location filename="../mainwindow.cpp" line="664"/>
+        <location filename="../mainwindow.cpp" line="667"/>
         <source>Save project &amp;As...</source>
         <translation>Сохранить проект и &amp;как ...</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="658"/>
+        <location filename="../mainwindow.cpp" line="666"/>
         <source>Save the document under a new name</source>
         <translation>Сохранить проект под новым именем</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="672"/>
-        <location filename="../mainwindow.cpp" line="674"/>
+        <location filename="../mainwindow.cpp" line="680"/>
+        <location filename="../mainwindow.cpp" line="682"/>
         <source>&amp;Save Selected Tool Paths...</source>
         <translation>Сохранить выбранные &amp;УП...</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="673"/>
+        <location filename="../mainwindow.cpp" line="681"/>
         <source>Save selected toolpaths</source>
         <translation>Сохранить выбранные УП</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="677"/>
-        <location filename="../mainwindow.cpp" line="679"/>
+        <location filename="../mainwindow.cpp" line="685"/>
+        <location filename="../mainwindow.cpp" line="687"/>
         <source>&amp;Export PDF...</source>
         <translation>&amp;Экспорт PDF...</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="678"/>
+        <location filename="../mainwindow.cpp" line="686"/>
         <source>Export to PDF file</source>
         <translation>Экспорт в файл PDF</translation>
     </message>
     <message>
-        <source>Recent...</source>
-        <translation type="vanished">Последние...</translation>
-    </message>
-    <message>
-        <source>Clear Recent Files</source>
-        <translation type="vanished">Очистить список</translation>
-    </message>
-    <message>
-        <location filename="../mainwindow.cpp" line="662"/>
-        <location filename="../mainwindow.cpp" line="666"/>
-        <location filename="../mainwindow.cpp" line="1242"/>
+        <location filename="../mainwindow.cpp" line="670"/>
+        <location filename="../mainwindow.cpp" line="674"/>
+        <location filename="../mainwindow.cpp" line="1269"/>
         <source>&amp;Close project &quot;%1&quot;</source>
         <translation>&amp;Закрыть проект &quot;%1&quot;</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="664"/>
+        <location filename="../mainwindow.cpp" line="672"/>
         <source>Close project</source>
         <translation>Закрыть проект</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="689"/>
+        <location filename="../mainwindow.cpp" line="697"/>
         <source>P&amp;rint</source>
         <translation>&amp;Печатать</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="691"/>
+        <location filename="../mainwindow.cpp" line="699"/>
         <source>Print</source>
         <translation>Печатать</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="695"/>
+        <location filename="../mainwindow.cpp" line="703"/>
         <source>E&amp;xit</source>
         <translation>В&amp;ыход</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="697"/>
+        <location filename="../mainwindow.cpp" line="705"/>
         <source>Exit the application</source>
         <translation>Выйти из приложения</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="701"/>
+        <location filename="../mainwindow.cpp" line="709"/>
         <source>&amp;Edit</source>
         <translation>Правка</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="725"/>
+        <location filename="../mainwindow.cpp" line="733"/>
         <source>&amp;Service</source>
         <translation>&amp;Инструменты</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="737"/>
+        <location filename="../mainwindow.cpp" line="746"/>
         <source>&amp;Settings</source>
         <translation>&amp;Параметры</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="738"/>
+        <location filename="../mainwindow.cpp" line="747"/>
         <source>Show the application&apos;s settings box</source>
         <translation>Показать окно настроек приложения</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="727"/>
-        <location filename="../mainwindow.cpp" line="729"/>
+        <location filename="../mainwindow.cpp" line="736"/>
+        <location filename="../mainwindow.cpp" line="738"/>
         <source>Service</source>
         <translation>&amp;Инструменты</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="226"/>
-        <location filename="../mainwindow.cpp" line="228"/>
+        <location filename="../mainwindow.cpp" line="230"/>
+        <location filename="../mainwindow.cpp" line="232"/>
         <source>The project was not loaded completely</source>
-        <translation type="unfinished"></translation>
+        <translation>Проект загружен не полностью</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="229"/>
+        <location filename="../mainwindow.cpp" line="233"/>
         <source>%1
 
 These elements could not be loaded:
 %2
 
 The project is left without a name so that saving does not erase them from the file.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1
+
+Не удалось загрузить элементы:
+%2
+
+Проект оставлен без имени, чтобы сохранение не стёрло их из файла.</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="258"/>
+        <location filename="../mainwindow.cpp" line="262"/>
         <source>Unknown file format</source>
-        <translation type="unfinished"></translation>
+        <translation>Неизвестный формат файла</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="372"/>
+        <location filename="../mainwindow.cpp" line="376"/>
         <source>Any (*.*);;Project (*.g2g);;</source>
         <translation>Все файлы (*.*);;Проект (*.g2g);;</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="493"/>
+        <location filename="../mainwindow.cpp" line="497"/>
         <source>Save PDF file</source>
         <translation>Сохранить файл PDF</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="493"/>
+        <location filename="../mainwindow.cpp" line="497"/>
         <source>File(*.pdf)</source>
         <translation>Файл (*.PDF)</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="519"/>
+        <location filename="../mainwindow.cpp" line="523"/>
         <source>Cannot write file %1.</source>
-        <translation type="unfinished"></translation>
+        <translation>Не удалось записать файл %1.</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="776"/>
+        <location filename="../mainwindow.cpp" line="785"/>
         <source>Ruller</source>
         <translation>Линейка</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="782"/>
+        <location filename="../mainwindow.cpp" line="791"/>
         <source>Resize</source>
         <translation>Изменить размер</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="789"/>
+        <location filename="../mainwindow.cpp" line="798"/>
         <source>&amp;Help</source>
         <translation>&amp;Помощь</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="792"/>
+        <location filename="../mainwindow.cpp" line="802"/>
         <source>GGEasy Help</source>
         <translation>Справка GGEasy</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="812"/>
+        <location filename="../mainwindow.cpp" line="823"/>
+        <location filename="../mainwindow.cpp" line="825"/>
+        <source>Help</source>
+        <translation>Справка</translation>
+    </message>
+    <message>
+        <location filename="../mainwindow.cpp" line="828"/>
         <source>GGEasy &amp;Help</source>
         <translation>&amp;Справка GGEasy</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="815"/>
+        <location filename="../mainwindow.cpp" line="831"/>
         <source>Open the help</source>
         <translation>Открыть справку</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="821"/>
+        <location filename="../mainwindow.cpp" line="838"/>
         <source>&amp;About</source>
         <translation>&amp;О G2G</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="822"/>
+        <location filename="../mainwindow.cpp" line="839"/>
         <source>Show the application&apos;s About box</source>
         <translation>Показать окно приложения O G2G</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="824"/>
+        <location filename="../mainwindow.cpp" line="841"/>
         <source>About &amp;Qt</source>
         <translation>О &amp;Qt</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="825"/>
+        <location filename="../mainwindow.cpp" line="842"/>
         <source>Show the Qt library&apos;s About box</source>
         <translation>Показать окно о библиотеки Qt</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="829"/>
+        <location filename="../mainwindow.cpp" line="846"/>
         <source>About &amp;Plugins…</source>
         <translation>О &amp;плагинах…</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="830"/>
+        <location filename="../mainwindow.cpp" line="847"/>
         <source>Show loaded plugins…</source>
         <translation>Показать загруженные плагины…</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="834"/>
+        <location filename="../mainwindow.cpp" line="851"/>
         <source>&amp;Viev</source>
         <translation>&amp;Вид</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="837"/>
-        <location filename="../mainwindow.cpp" line="839"/>
+        <location filename="../mainwindow.cpp" line="854"/>
+        <location filename="../mainwindow.cpp" line="856"/>
         <source>Zoom ToolBar</source>
         <translation>Панель Увеличение</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="846"/>
-        <location filename="../mainwindow.cpp" line="847"/>
+        <location filename="../mainwindow.cpp" line="863"/>
+        <location filename="../mainwindow.cpp" line="864"/>
         <source>Fit best</source>
         <translation>Вписать</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="852"/>
-        <location filename="../mainwindow.cpp" line="853"/>
+        <location filename="../mainwindow.cpp" line="870"/>
+        <location filename="../mainwindow.cpp" line="871"/>
         <source>100%</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="854"/>
+        <location filename="../mainwindow.cpp" line="872"/>
         <source>Ctrl+0</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="858"/>
-        <location filename="../mainwindow.cpp" line="859"/>
+        <location filename="../mainwindow.cpp" line="876"/>
+        <location filename="../mainwindow.cpp" line="877"/>
         <source>Zoom in</source>
         <translation>Увеличить</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="864"/>
-        <location filename="../mainwindow.cpp" line="865"/>
+        <location filename="../mainwindow.cpp" line="882"/>
+        <location filename="../mainwindow.cpp" line="883"/>
         <source>Zoom out</source>
         <translation>Уменьшить</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="874"/>
-        <location filename="../mainwindow.cpp" line="875"/>
+        <location filename="../mainwindow.cpp" line="892"/>
+        <location filename="../mainwindow.cpp" line="893"/>
         <source>Zoom to selected</source>
         <translation>Увеличить выбранное</translation>
     </message>
     <message>
-        <source>Untitled</source>
-        <translation type="vanished">Новый_проект</translation>
-    </message>
-    <message>
-        <location filename="../mainwindow.cpp" line="1306"/>
-        <location filename="../mainwindow.cpp" line="1344"/>
+        <location filename="../mainwindow.cpp" line="1333"/>
+        <location filename="../mainwindow.cpp" line="1371"/>
         <source>Logging</source>
         <translation>Журналирование</translation>
     </message>
     <message>
-        <source>Arc</source>
-        <translation type="vanished">Дуга</translation>
-    </message>
-    <message>
-        <source>Text</source>
-        <translation type="vanished">Текст</translation>
-    </message>
-    <message>
-        <source>Pin_</source>
-        <translation type="vanished">Булавка</translation>
-    </message>
-    <message>
-        <source>Selection</source>
-        <translation type="vanished">Выбор</translation>
-    </message>
-    <message>
-        <location filename="../mainwindow.cpp" line="704"/>
+        <location filename="../mainwindow.cpp" line="712"/>
         <source>Select all</source>
         <translation>Выбрать все</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="890"/>
+        <location filename="../mainwindow.cpp" line="908"/>
         <source>&amp;Paths</source>
         <translation>&amp;УП</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="892"/>
-        <location filename="../mainwindow.cpp" line="894"/>
+        <location filename="../mainwindow.cpp" line="911"/>
+        <location filename="../mainwindow.cpp" line="913"/>
         <source>Toolpath</source>
         <translation>Путь инструмента</translation>
     </message>
     <message>
-        <source>Pro&amp;file</source>
-        <translation type="vanished">&amp;Профиль</translation>
-    </message>
-    <message>
-        <source>&amp;Pocket</source>
-        <translation type="vanished">&amp;Карман</translation>
-    </message>
-    <message>
-        <source>&amp;Voronoi</source>
-        <translation type="vanished">Диаграмма &amp;Вороного</translation>
-    </message>
-    <message>
-        <source>&amp;Thermal Insulation</source>
-        <translation type="vanished">&amp;Теплоизоляция</translation>
-    </message>
-    <message>
-        <source>&amp;Drilling</source>
-        <translation type="vanished">&amp;Сверловка</translation>
-    </message>
-    <message>
-        <location filename="../mainwindow.cpp" line="743"/>
+        <location filename="../mainwindow.cpp" line="752"/>
         <source>&amp;G-Code Properties</source>
         <translation>П&amp;араметры G-кода</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="684"/>
+        <location filename="../mainwindow.cpp" line="692"/>
         <source>Recent Files...</source>
         <translation>Последние файлы...</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="685"/>
+        <location filename="../mainwindow.cpp" line="693"/>
         <source>Recent Projects...</source>
         <translation>Последние проекты...</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="756"/>
+        <location filename="../mainwindow.cpp" line="765"/>
         <source>Tool Base</source>
         <translation>База инструментов</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="760"/>
+        <location filename="../mainwindow.cpp" line="769"/>
         <source>Autoplace All Refpoints</source>
         <translation>Авторазмещение всех опорных точек</translation>
     </message>
     <message>
-        <source>&amp;PocketR</source>
-        <translation type="vanished">Карман &amp;Растроввый</translation>
-    </message>
-    <message>
-        <source>&amp;Crosshatch</source>
-        <translation type="vanished">&amp;Штриховка</translation>
-    </message>
-    <message>
-        <location filename="../mainwindow.cpp" line="912"/>
-        <location filename="../mainwindow.cpp" line="914"/>
+        <location filename="../mainwindow.cpp" line="931"/>
+        <location filename="../mainwindow.cpp" line="933"/>
         <source>Graphics Items</source>
         <translation>Графические элементы</translation>
     </message>
     <message>
-        <source>Rect</source>
-        <translation type="vanished">Прямоугольник</translation>
-    </message>
-    <message>
-        <source>Elipse</source>
-        <translation type="vanished">Окружность</translation>
-    </message>
-    <message>
-        <source>Line</source>
-        <translation type="vanished">Линия</translation>
-    </message>
-    <message>
-        <location filename="../mainwindow.cpp" line="1010"/>
+        <location filename="../mainwindow.cpp" line="1029"/>
         <source>Union</source>
         <translation>Объединение</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="1012"/>
+        <location filename="../mainwindow.cpp" line="1031"/>
         <source>Difference</source>
         <translation>Разница</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="1014"/>
+        <location filename="../mainwindow.cpp" line="1033"/>
         <source>Exclusion</source>
         <translation>Исключение</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="1016"/>
+        <location filename="../mainwindow.cpp" line="1035"/>
         <source>Intersection</source>
         <translation>Пересечение</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="713"/>
+        <location filename="../mainwindow.cpp" line="721"/>
         <source>Undo</source>
         <translation>Отменить</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="718"/>
+        <location filename="../mainwindow.cpp" line="726"/>
         <source>Redo</source>
         <translation>Повторить</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="771"/>
+        <location filename="../mainwindow.cpp" line="780"/>
         <source>Snap to grid</source>
         <translation>Привязка к сетке</translation>
     </message>
     <message>
-        <source>Set Depth</source>
-        <translation type="vanished">Установить глубину</translation>
-    </message>
-    <message>
-        <source>Pin (</source>
-        <translation type="vanished">Булавки (</translation>
-    </message>
-    <message>
-        <source>&amp;Create path for Pins</source>
-        <translation type="vanished">&amp;Создать УП для булавок</translation>
-    </message>
-    <message>
-        <source>Fixed</source>
-        <translation type="vanished">Фиксация</translation>
-    </message>
-    <message>
-        <source>Exclude from the calculation</source>
-        <translation type="vanished">Исключить из расчета</translation>
-    </message>
-    <message>
-        <source>Include in the calculation</source>
-        <translation type="vanished">Включить в расчет</translation>
-    </message>
-    <message>
-        <location filename="../mainwindow.cpp" line="372"/>
-        <location filename="../mainwindow.cpp" line="393"/>
+        <location filename="../mainwindow.cpp" line="376"/>
+        <location filename="../mainwindow.cpp" line="397"/>
         <source>Open File</source>
         <translation>Открыть файл</translation>
     </message>
     <message>
-        <source>Any (*.*);;Gerber/Excellon (*.gbr *.exc *.drl);;Project (*.g2g)</source>
-        <translation type="vanished">Любой (*.*);;Gerber/Excellon (*.gbr *.exc *.drl);;Проект (*.g2g)</translation>
-    </message>
-    <message>
-        <location filename="../mainwindow.cpp" line="394"/>
+        <location filename="../mainwindow.cpp" line="398"/>
         <source>Project (*.g2g)</source>
         <translation>Проект (*.g2g)</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="1127"/>
+        <location filename="../mainwindow.cpp" line="1154"/>
         <source>	Contains files:</source>
-        <translation type="unfinished"></translation>
+        <translation>	Содержит файлы:</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="1182"/>
+        <location filename="../mainwindow.cpp" line="1209"/>
         <source>Do you want to close this project?</source>
         <translation>Закрыть этот проект?</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="1049"/>
+        <location filename="../mainwindow.cpp" line="1068"/>
         <source>Save GCode file</source>
         <translation>Сохранить файл УП</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="1051"/>
+        <location filename="../mainwindow.cpp" line="1070"/>
         <source>GCode (*.%1)</source>
         <translation>УП (*.%1)</translation>
     </message>
     <message>
-        <source>;	Contains files:</source>
-        <translation type="vanished">;	Содержит файлы:</translation>
-    </message>
-    <message>
-        <source>File open errors</source>
-        <translation type="vanished">Ошибки открытия файлов</translation>
-    </message>
-    <message>
-        <location filename="../mainwindow.cpp" line="238"/>
-        <location filename="../mainwindow.cpp" line="519"/>
-        <location filename="../mainwindow.cpp" line="1057"/>
-        <location filename="../mainwindow.cpp" line="1106"/>
-        <location filename="../mainwindow.cpp" line="1142"/>
-        <location filename="../mainwindow.cpp" line="1156"/>
-        <location filename="../mainwindow.cpp" line="1182"/>
-        <location filename="../mainwindow.cpp" line="1187"/>
-        <location filename="../mainwindow.cpp" line="1222"/>
+        <location filename="../mainwindow.cpp" line="242"/>
+        <location filename="../mainwindow.cpp" line="523"/>
+        <location filename="../mainwindow.cpp" line="1076"/>
+        <location filename="../mainwindow.cpp" line="1133"/>
+        <location filename="../mainwindow.cpp" line="1169"/>
+        <location filename="../mainwindow.cpp" line="1183"/>
+        <location filename="../mainwindow.cpp" line="1209"/>
+        <location filename="../mainwindow.cpp" line="1214"/>
+        <location filename="../mainwindow.cpp" line="1249"/>
         <source>Warning</source>
         <translation>Предупреждение</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="1187"/>
+        <location filename="../mainwindow.cpp" line="1214"/>
         <source>The document has been modified.
 Do you want to save your changes?</source>
         <translation>Документ был изменен.
 Вы хотите сохранить изменения?</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="239"/>
+        <location filename="../mainwindow.cpp" line="243"/>
         <source>Do you want to reload file %1?</source>
         <translation>Перезагрузить файл %1?</translation>
     </message>
     <message>
-        <source>Cannot read file %1:
-%2.</source>
-        <translation type="vanished">Не удается прочитать файл%1:
-%2.</translation>
-    </message>
-    <message>
-        <location filename="../mainwindow.cpp" line="1219"/>
+        <location filename="../mainwindow.cpp" line="1246"/>
         <source>File saved</source>
         <translation>Файл сохранен</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="1057"/>
-        <location filename="../mainwindow.cpp" line="1106"/>
-        <location filename="../mainwindow.cpp" line="1142"/>
-        <location filename="../mainwindow.cpp" line="1156"/>
-        <location filename="../mainwindow.cpp" line="1223"/>
+        <location filename="../mainwindow.cpp" line="1076"/>
+        <location filename="../mainwindow.cpp" line="1133"/>
+        <location filename="../mainwindow.cpp" line="1169"/>
+        <location filename="../mainwindow.cpp" line="1183"/>
+        <location filename="../mainwindow.cpp" line="1250"/>
         <source>Cannot write file %1:
 %2.</source>
         <translation>Невозможно записать файл%1:
 %2.</translation>
     </message>
     <message>
-        <source>Untitled.g2g</source>
-        <translation type="vanished">Без названия.g2g</translation>
-    </message>
-    <message>
-        <location filename="../mainwindow.cpp" line="165"/>
+        <location filename="../mainwindow.cpp" line="169"/>
         <source>Icon size = 24</source>
         <translation>Размер иконки = 24</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="166"/>
+        <location filename="../mainwindow.cpp" line="170"/>
         <source>Icon size = 48</source>
         <translation>Размер иконки = 48</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="167"/>
+        <location filename="../mainwindow.cpp" line="171"/>
         <source>Icon size = 72</source>
         <translation>Размер иконки = 72</translation>
     </message>
     <message>
-        <source>MainWindow</source>
-        <translation type="vanished">GGEasy</translation>
-    </message>
-    <message>
-        <location filename="../mainwindow.cpp" line="416"/>
+        <location filename="../mainwindow.cpp" line="420"/>
         <source>New version</source>
         <translation>Новая версия</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="417"/>
+        <location filename="../mainwindow.cpp" line="421"/>
         <source>GGEasy %1 is out (you have %2).&lt;br&gt;&lt;br&gt;&lt;a href=&quot;%3&quot;&gt;Release page&lt;/a&gt; · &lt;a href=&quot;%4&quot;&gt;All releases&lt;/a&gt;</source>
         <translation>Вышла GGEasy %1 (у вас %2).&lt;br&gt;&lt;br&gt;&lt;a href=&quot;%3&quot;&gt;Страница выпуска&lt;/a&gt; · &lt;a href=&quot;%4&quot;&gt;Все выпуски&lt;/a&gt;</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="423"/>
+        <location filename="../mainwindow.cpp" line="427"/>
         <source>The check at startup can be turned off in «Help › About».</source>
         <translation>Проверку при запуске можно выключить в «Помощь › О G2G».</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="424"/>
+        <location filename="../mainwindow.cpp" line="428"/>
         <source>Open page</source>
         <translation>Открыть страницу</translation>
     </message>
 </context>
 <context>
-    <name>Parser</name>
-    <message>
-        <source>Aperture %1 not found!</source>
-        <translation type="obsolete">Апертура %1 не найдена!</translation>
-    </message>
-    <message>
-        <source>line num %1: &apos;%2&apos;, error value.</source>
-        <translation type="obsolete">номер строки %1: «%2»,  ошибочное значение.</translation>
-    </message>
-    <message>
-        <source>Aperture D%1 (%2) not supported!</source>
-        <translation type="obsolete">Апертура D%1 (%2) не поддерживается!</translation>
-    </message>
-</context>
-<context>
-    <name>Pin</name>
-    <message>
-        <source>&amp;Create path for Pins</source>
-        <translation type="vanished">&amp;Создать УП для булавок</translation>
-    </message>
-    <message>
-        <source>Set Depth</source>
-        <translation type="vanished">Установить глубину</translation>
-    </message>
-    <message>
-        <source>Pin_</source>
-        <translation type="vanished">Булавка</translation>
-    </message>
-    <message>
-        <source>Fixed</source>
-        <translation type="vanished">Фиксация</translation>
-    </message>
-    <message>
-        <source>Used</source>
-        <translation type="vanished">Использовать в УП</translation>
-    </message>
-</context>
-<context>
-    <name>PocketForm</name>
-    <message>
-        <source>Form</source>
-        <translation type="vanished">Форма</translation>
-    </message>
-    <message>
-        <source>Pocket Toolpath</source>
-        <translation type="vanished">Карман</translation>
-    </message>
-    <message>
-        <source>Select</source>
-        <translation type="vanished">Выбрать</translation>
-    </message>
-    <message>
-        <source>Edit</source>
-        <translation type="vanished">Редакт.</translation>
-    </message>
-    <message>
-        <source>Raster
-Angle:</source>
-        <translation type="vanished">Угол
-растра:</translation>
-    </message>
-    <message>
-        <source>Use Larger area clearance tool</source>
-        <translation type="vanished">Инструмент «Большая площадь»</translation>
-    </message>
-    <message>
-        <source>Steps:</source>
-        <translation type="vanished">Шаги:</translation>
-    </message>
-    <message>
-        <source>Aligin</source>
-        <translation type="vanished">Размещение</translation>
-    </message>
-    <message>
-        <source>Outside</source>
-        <translation type="vanished">Снаружи</translation>
-    </message>
-    <message>
-        <source>Inside</source>
-        <translation type="vanished">Внутри</translation>
-    </message>
-    <message>
-        <source>Type</source>
-        <translation type="vanished">Тип</translation>
-    </message>
-    <message>
-        <source>Offset</source>
-        <translation type="vanished">Смещение</translation>
-    </message>
-    <message>
-        <source>Raster</source>
-        <translation type="vanished">Растр</translation>
-    </message>
-    <message>
-        <source>Direction</source>
-        <translation type="vanished">Направление</translation>
-    </message>
-    <message>
-        <source>Climb</source>
-        <translation type="vanished">Попутное</translation>
-    </message>
-    <message>
-        <source>Conventional</source>
-        <translation type="vanished">Встречное</translation>
-    </message>
-    <message>
-        <source>No Profile Pass</source>
-        <translation type="vanished">Без профиля</translation>
-    </message>
-    <message>
-        <source>First</source>
-        <translation type="vanished">В начале</translation>
-    </message>
-    <message>
-        <source>Last</source>
-        <translation type="vanished">В конце</translation>
-    </message>
-    <message>
-        <source>Name:</source>
-        <translation type="vanished">Название:</translation>
-    </message>
-    <message>
-        <source>Tool:</source>
-        <translation type="vanished">Инстр.:</translation>
-    </message>
-    <message>
-        <source>Depth:</source>
-        <translation type="vanished">Глубина:</translation>
-    </message>
-    <message>
-        <source>Tool2:</source>
-        <translation type="vanished">Инстр. 2:</translation>
-    </message>
-    <message>
-        <source>Profile
-Pass:</source>
-        <translation type="vanished">Проход
-профиля:</translation>
-    </message>
-    <message>
-        <source>Min T1
-Area:</source>
-        <translation type="vanished">Мин.
-площадь
-инср.1:</translation>
-    </message>
-    <message>
-        <source> mm²</source>
-        <translation type="vanished"> мм²</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation type="vanished">Создать</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation type="vanished">Закрыть</translation>
-    </message>
-    <message>
-        <source> - Infinity</source>
-        <translation type="vanished"> - До заполнения</translation>
-    </message>
-    <message>
-        <source>Warning</source>
-        <translation type="vanished">Предупреждение</translation>
-    </message>
-    <message>
-        <source>The diameter of the second tool must be greater than the first!</source>
-        <translation type="vanished">Диаметр второго инструмента должен быть больше первого!</translation>
-    </message>
-    <message>
-        <source>Working items from different files!</source>
-        <translation type="vanished">Рабочие элементы из разных файлов!</translation>
-    </message>
-    <message>
-        <source>No selected items for working...</source>
-        <translation type="vanished">Нет выбранных элементов для работы...</translation>
-    </message>
-    <message>
-        <source>Pocket On</source>
-        <translation type="vanished">Карман поверху</translation>
-    </message>
-    <message>
-        <source>Pocket Outside</source>
-        <translation type="vanished">Карман снаружи</translation>
-    </message>
-    <message>
-        <source>Pocket Inside</source>
-        <translation type="vanished">Карман внутри</translation>
-    </message>
-    <message>
-        <source>Raster On</source>
-        <translation type="vanished">Растр поверху</translation>
-    </message>
-    <message>
-        <source>Raster Outside</source>
-        <translation type="vanished">Растр снаружи</translation>
-    </message>
-    <message>
-        <source>Raster Inside</source>
-        <translation type="vanished">Растр внутри</translation>
-    </message>
-</context>
-<context>
-    <name>PocketOffsetForm</name>
-    <message>
-        <source>Form</source>
-        <translation type="vanished">Форма</translation>
-    </message>
-    <message>
-        <source>Pocket Offset Toolpath</source>
-        <translation type="vanished">Карман</translation>
-    </message>
-    <message>
-        <source>Aligin</source>
-        <translation type="vanished">Размещение</translation>
-    </message>
-    <message>
-        <source>Outside</source>
-        <translation type="vanished">Снаружи</translation>
-    </message>
-    <message>
-        <source>Inside</source>
-        <translation type="vanished">Внутри</translation>
-    </message>
-    <message>
-        <source>Direction</source>
-        <translation type="vanished">Направление</translation>
-    </message>
-    <message>
-        <source>Climb</source>
-        <translation type="vanished">Попутное</translation>
-    </message>
-    <message>
-        <source>Conventional</source>
-        <translation type="vanished">Встречное</translation>
-    </message>
-    <message>
-        <source>Name:</source>
-        <translation type="vanished">Название:</translation>
-    </message>
-    <message>
-        <source>Steps:</source>
-        <translation type="vanished">Шаги:</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation type="vanished">Создать</translation>
-    </message>
-    <message>
-        <source>Qty of
-tools:</source>
-        <translation type="vanished">Кол-во
-инструментов:</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation type="vanished">Закрыть</translation>
-    </message>
-    <message>
-        <source>Pocket On</source>
-        <translation type="vanished">Карман поверху</translation>
-    </message>
-    <message>
-        <source>Pocket Outside</source>
-        <translation type="vanished">Карман снаружи</translation>
-    </message>
-    <message>
-        <source>Pocket Inside</source>
-        <translation type="vanished">Карман внутри</translation>
-    </message>
-    <message>
-        <source>Pockert On</source>
-        <translation type="vanished">Unused</translation>
-    </message>
-    <message>
-        <source> - Infinity</source>
-        <translation type="vanished"> - До заполнения</translation>
-    </message>
-    <message>
-        <source>Warning</source>
-        <translation type="vanished">Предупреждение</translation>
-    </message>
-    <message>
-        <source>Work items from different files!
-Would you like to continue?</source>
-        <translation type="vanished">Задание из разных файлов!
-Желаете ли вы продолжить?</translation>
-    </message>
-    <message>
-        <source>No selected items for working...</source>
-        <translation type="vanished">Нет выбранных элементов для работы...</translation>
-    </message>
-</context>
-<context>
-    <name>PocketRasterForm</name>
-    <message>
-        <source>Form</source>
-        <translation type="vanished">Форма</translation>
-    </message>
-    <message>
-        <source>Pocket Raster Toolpath</source>
-        <translation type="vanished">Карман растровый</translation>
-    </message>
-    <message>
-        <source>Aligin</source>
-        <translation type="vanished">Размещение</translation>
-    </message>
-    <message>
-        <source>Outside</source>
-        <translation type="vanished">Снаружи</translation>
-    </message>
-    <message>
-        <source>Inside</source>
-        <translation type="vanished">Внутри</translation>
-    </message>
-    <message>
-        <source>Direction</source>
-        <translation type="vanished">Направление</translation>
-    </message>
-    <message>
-        <source>Climb</source>
-        <translation type="vanished">Попутное</translation>
-    </message>
-    <message>
-        <source>Conventional</source>
-        <translation type="vanished">Встречное</translation>
-    </message>
-    <message>
-        <source>Type</source>
-        <translation type="vanished">Тип</translation>
-    </message>
-    <message>
-        <source>Milling</source>
-        <translation type="vanished">Фрезеровка</translation>
-    </message>
-    <message>
-        <source>HLDI</source>
-        <translation type="vanished">HLDI</translation>
-    </message>
-    <message>
-        <source>Raster Angle:</source>
-        <translation type="vanished">Угол растра:</translation>
-    </message>
-    <message>
-        <source>Profile Pass:</source>
-        <translation type="vanished">Профиль:</translation>
-    </message>
-    <message>
-        <source>Acceleration:</source>
-        <translation type="vanished">Ускорение:</translation>
-    </message>
-    <message>
-        <source>No Profile Pass</source>
-        <translation type="vanished">Без профиля</translation>
-    </message>
-    <message>
-        <source>First</source>
-        <translation type="vanished">В начале</translation>
-    </message>
-    <message>
-        <source>Last</source>
-        <translation type="vanished">В конце</translation>
-    </message>
-    <message>
-        <source>Name:</source>
-        <translation type="vanished">Название:</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation type="vanished">Создать</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation type="vanished">Закрыть</translation>
-    </message>
-    <message>
-        <source>Raster On</source>
-        <translation type="vanished">Растр поверху</translation>
-    </message>
-    <message>
-        <source>Raster Outside</source>
-        <translation type="vanished">Растр снаружи</translation>
-    </message>
-    <message>
-        <source>Raster Inside</source>
-        <translation type="vanished">Растр внутри</translation>
-    </message>
-    <message>
-        <source>Warning</source>
-        <translation type="vanished">Предупреждение</translation>
-    </message>
-    <message>
-        <source>Work items from different files!
-Would you like to continue?</source>
-        <translation type="vanished">Задание из разных файлов!
-Желаете ли вы продолжить?</translation>
-    </message>
-    <message>
-        <source>No selected items for working...</source>
-        <translation type="vanished">Нет выбранных элементов для работы...</translation>
-    </message>
-</context>
-<context>
-    <name>ProfileForm</name>
-    <message>
-        <source>Form</source>
-        <translation type="vanished">Форма</translation>
-    </message>
-    <message>
-        <source>Profile Toolpath</source>
-        <translation type="vanished">Профиль</translation>
-    </message>
-    <message>
-        <source>Depth:</source>
-        <translation type="vanished">Глубина:</translation>
-    </message>
-    <message>
-        <source>Tool:</source>
-        <translation type="vanished">Инстр.:</translation>
-    </message>
-    <message>
-        <source>Select</source>
-        <translation type="vanished">Выбрать</translation>
-    </message>
-    <message>
-        <source>Edit</source>
-        <translation type="vanished">Редакт.</translation>
-    </message>
-    <message>
-        <source>Aligin</source>
-        <translation type="vanished">Размещение</translation>
-    </message>
-    <message>
-        <source>Outside</source>
-        <translation type="vanished">Снаружи</translation>
-    </message>
-    <message>
-        <source>Inside</source>
-        <translation type="vanished">Внутри</translation>
-    </message>
-    <message>
-        <source>On</source>
-        <translation type="vanished">Поверху</translation>
-    </message>
-    <message>
-        <source>Strip???</source>
-        <translation type="vanished">Подрезка</translation>
-    </message>
-    <message>
-        <source>Direction</source>
-        <translation type="vanished">Направление</translation>
-    </message>
-    <message>
-        <source>Climb</source>
-        <translation type="vanished">Попутное</translation>
-    </message>
-    <message>
-        <source>Conventional</source>
-        <translation type="vanished">Встречное</translation>
-    </message>
-    <message>
-        <source>Bridges</source>
-        <translation type="vanished">Мосты</translation>
-    </message>
-    <message>
-        <source>Lenght:</source>
-        <translation type="vanished">Длина:</translation>
-    </message>
-    <message>
-        <source> mm</source>
-        <translation type="vanished"> мм</translation>
-    </message>
-    <message>
-        <source>Add Bridge</source>
-        <translation type="vanished">Добавить мост</translation>
-    </message>
-    <message>
-        <source>Name:</source>
-        <translation type="vanished">Название:</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation type="vanished">Создать</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation type="vanished">Закрыть</translation>
-    </message>
-    <message>
-        <source>Working items from different files!</source>
-        <translation type="vanished">Рабочие элементы из разных файлов!</translation>
-    </message>
-    <message>
-        <source>Warning</source>
-        <translation type="vanished">Предупреждение</translation>
-    </message>
-    <message>
-        <source>Work items from different files!
-Would you like to continue?</source>
-        <translation type="vanished">Задание из разных файлов!
-Желаете ли вы продолжить?</translation>
-    </message>
-    <message>
-        <source>No selected items for working...</source>
-        <translation type="vanished">Нет выбранных элементов для работы...</translation>
-    </message>
-    <message>
-        <source>Trimming</source>
-        <translation type="vanished">Обрезка</translation>
-    </message>
-    <message>
-        <source>Corner Trimming</source>
-        <translation type="vanished">Подрезка углов</translation>
-    </message>
-    <message>
-        <source>Profile On</source>
-        <translation type="vanished">Профиль поверху</translation>
-    </message>
-    <message>
-        <source>Profile Outside</source>
-        <translation type="vanished">Профиль снаружи</translation>
-    </message>
-    <message>
-        <source>Profile Inside</source>
-        <translation type="vanished">Профиль внутри</translation>
-    </message>
-</context>
-<context>
     <name>Project</name>
     <message>
-        <source>Untitled.g2g</source>
-        <translation type="vanished">Без названия.g2g</translation>
-    </message>
-    <message>
-        <source>Board dimensions may have changed.
-It is advisable to perform automatic placement of the pins
-by selecting the necessary work items.
-
-Continue saving?</source>
-        <translation type="vanished">Размеры платы могли измениться.
-Желательно выполнить автоматическое размещение штифтов,
-выбрав необходимые рабочие элементы.
-
-Продолжить сохранение?</translation>
-    </message>
-    <message>
-        <source>Save GCode file</source>
-        <translation type="vanished">Сохранить файл УП</translation>
-    </message>
-    <message>
-        <source>GCode (*.%1)</source>
-        <translation type="vanished">УП (*.%1)</translation>
-    </message>
-    <message>
-        <source>GCode (*.tap)</source>
-        <translation type="vanished">УП (*.tap)</translation>
-    </message>
-    <message>
-        <source>No selected toolpath files.</source>
-        <translation type="vanished">Нет выбранных файлов УП.</translation>
-    </message>
-    <message>
-        <source>External file &quot;%1&quot; has changed.
-Reload it into the project?</source>
-        <translation type="vanished">Внешний файл &quot;%1&quot; изменился.
-Перезагрузить в проект?</translation>
-    </message>
-    <message>
-        <location filename="../mainwindow.cpp" line="212"/>
-        <location filename="../mainwindow.cpp" line="214"/>
+        <location filename="../mainwindow.cpp" line="216"/>
+        <location filename="../mainwindow.cpp" line="218"/>
         <source>Project loading error</source>
-        <translation type="unfinished"></translation>
+        <translation>Ошибка загрузки проекта</translation>
     </message>
 </context>
 <context>
     <name>QObject</name>
     <message>
-        <source>Top</source>
-        <translation type="vanished">Верх</translation>
-    </message>
-    <message>
-        <source>Bottom</source>
-        <translation type="vanished">Низ</translation>
-    </message>
-    <message>
-        <source>Tool %1, Ø%2mm</source>
-        <translation type="vanished">Инструмент%1, Ø%2 мм</translation>
-    </message>
-    <message>
-        <source>There are no selected items to define the border.
-The old border will be used.</source>
-        <translation type="vanished">Нет выбранных элементов для определения границы.
-Будет использована предыдущая граница.</translation>
-    </message>
-    <message>
-        <source>G-Code Home Point</source>
-        <translation type="vanished">Дом.УП</translation>
-    </message>
-    <message>
-        <source>G-Code Zero Point</source>
-        <translation type="vanished">Ноль УП</translation>
-    </message>
-    <message>
-        <source>Fixed</source>
-        <translation type="vanished">Фиксация</translation>
-    </message>
-    <message>
-        <source>&amp;Settings</source>
-        <translation type="vanished">&amp;Параметры</translation>
-    </message>
-    <message>
-        <source>Pin %1
-X %2:Y %3</source>
-        <translation type="vanished">Булавка %1
-X %2:Y %3</translation>
-    </message>
-    <message>
-        <source>Default</source>
-        <translation type="vanished">По умолчанию</translation>
-    </message>
-    <message>
-        <source>No valid tool...!!!</source>
-        <translation type="vanished">Ошибка в инструменте...!!!</translation>
-    </message>
-    <message>
-        <source>Bad outline (regular polygon) macro!</source>
-        <translation type="vanished">Плохой контур (правильный многоугольник) макрос!</translation>
-    </message>
-    <message>
-        <source>Bad thermal macro!</source>
-        <translation type="vanished">Плохой тепловой макрос!</translation>
-    </message>
-    <message>
-        <source>Top|Bottom</source>
-        <translation type="vanished">Верх|Низ</translation>
-    </message>
-    <message>
-        <source>Background</source>
-        <translation type="vanished">Задний план</translation>
-    </message>
-    <message>
-        <source>Pin</source>
-        <translation type="vanished">Маркер Булавка</translation>
-    </message>
-    <message>
-        <source>CutArea</source>
-        <translation type="vanished">Площадь среза</translation>
-    </message>
-    <message>
-        <source>Grid 0.1</source>
-        <translation type="vanished">Сетка 0,1</translation>
-    </message>
-    <message>
-        <source>Grid 0.5</source>
-        <translation type="vanished">Сетка 0,5</translation>
-    </message>
-    <message>
-        <source>Grid 1.0</source>
-        <translation type="vanished">Сетка 1,0</translation>
-    </message>
-    <message>
-        <source>Hole</source>
-        <translation type="vanished">Отверстие</translation>
-    </message>
-    <message>
-        <source>Home</source>
-        <translation type="vanished">Маркер Дом</translation>
-    </message>
-    <message>
-        <source>ToolPath</source>
-        <translation type="vanished">Путь инструмента</translation>
-    </message>
-    <message>
-        <source>Zero</source>
-        <translation type="vanished">Маркер Ноль</translation>
-    </message>
-    <message>
-        <source>G0</source>
-        <translation type="vanished">Путь G0</translation>
-    </message>
-    <message>
-        <source>&amp;Delete Toolpath</source>
-        <translation type="vanished">&amp;Удалить УП</translation>
-    </message>
-    <message>
-        <source>              Preparing: </source>
-        <translation type="vanished">           Подготовка: </translation>
-    </message>
-    <message>
-        <source>&amp;Hide other</source>
-        <translation type="vanished">&amp;Скрыть другие</translation>
-    </message>
-    <message>
-        <source>&amp;Layers</source>
-        <translation type="vanished">&amp;Слои</translation>
-    </message>
-    <message>
-        <source>Header</source>
-        <translation type="vanished">Заголовок</translation>
-    </message>
-    <message>
-        <source>&amp;Solid</source>
-        <translation type="vanished">&amp;Нормальный</translation>
-    </message>
-    <message>
-        <source>Normal</source>
-        <translation type="vanished">Нормальный</translation>
-    </message>
-    <message>
-        <source>&amp;Paths</source>
-        <translation type="vanished">&amp;Контуры</translation>
-    </message>
-    <message>
-        <source>Paths_</source>
-        <translation type="vanished">Контуры</translation>
-    </message>
-    <message>
-        <source>&amp;Edit Format</source>
-        <translation type="vanished">&amp;Редактировать формат</translation>
-    </message>
-    <message>
-        <source>&amp;Close</source>
-        <translation type="vanished">&amp;Закрыть</translation>
-    </message>
-    <message>
-        <source>&amp;Save Toolpath</source>
-        <translation type="vanished">&amp;Сохранить УП</translation>
-    </message>
-    <message>
-        <source>&amp;Show source</source>
-        <translation type="vanished">&amp;Показать источник</translation>
-    </message>
-    <message>
-        <source>Arc</source>
-        <translation type="vanished">Дуга</translation>
-    </message>
-    <message>
-        <source>Circle</source>
-        <translation type="vanished">Круг</translation>
-    </message>
-    <message>
-        <source>&amp;Delete object &quot;%1&quot;</source>
-        <translation type="vanished">&amp;Удалить фигуру &quot;%1&quot;</translation>
-    </message>
-    <message>
-        <source>&amp;Visible &quot;%1&quot;</source>
-        <translation type="vanished">&amp;Видимый &quot;%1&quot;</translation>
-    </message>
-    <message>
-        <source>&amp;Edit Text</source>
-        <translation type="vanished">&amp;Редактировать текст</translation>
-    </message>
-    <message>
-        <source>Line</source>
-        <translation type="vanished">Линия</translation>
-    </message>
-    <message>
-        <source>Rectangle</source>
-        <translation type="vanished">Прямоугольник</translation>
-    </message>
-    <message>
-        <source>Text</source>
-        <translation type="vanished">Текст</translation>
-    </message>
-    <message>
-        <source>TH|SMD|BGA|Other</source>
-        <translation type="vanished">Отверстрие|SMD|BGA|Другое</translation>
-    </message>
-    <message>
-        <source> mm</source>
-        <translation type="vanished"> мм</translation>
-    </message>
-    <message>
-        <source>Exclude from the calculation</source>
-        <translation type="vanished">Исключить из расчета</translation>
-    </message>
-    <message>
-        <source>Include in the calculation</source>
-        <translation type="vanished">Включить в расчет</translation>
-    </message>
-    <message>
-        <source>Preparing: </source>
-        <translation type="vanished">Подготовка: </translation>
-    </message>
-    <message>
-        <source>&amp;Close All Files</source>
-        <translation type="vanished">&amp;Закрыть все файлы</translation>
-    </message>
-    <message>
-        <source>Really?</source>
-        <translation type="vanished">В самом деле?</translation>
-    </message>
-    <message>
-        <source>&amp;Delete All Shapes</source>
-        <translation type="vanished">&amp;Удалить все фигуры</translation>
-    </message>
-    <message>
-        <source>Shapes</source>
-        <translation type="vanished">Фигуры</translation>
-    </message>
-    <message>
-        <location filename="../main.cpp" line="141"/>
+        <location filename="../main.cpp" line="172"/>
         <source>Load plugin %1
 
 
@@ -3406,37 +1316,21 @@ X %2:Y %3</translation>
 </translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="1099"/>
-        <location filename="../mainwindow.cpp" line="1118"/>
+        <location filename="../mainwindow.cpp" line="1126"/>
+        <location filename="../mainwindow.cpp" line="1145"/>
         <source>Save GCode file</source>
         <translation>Сохранить файл УП</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="1101"/>
-        <location filename="../mainwindow.cpp" line="1120"/>
+        <location filename="../mainwindow.cpp" line="1128"/>
+        <location filename="../mainwindow.cpp" line="1147"/>
         <source>GCode (*.%1)</source>
         <translation>УП (*.%1)</translation>
     </message>
     <message>
-        <location filename="../mainwindow.cpp" line="1166"/>
+        <location filename="../mainwindow.cpp" line="1193"/>
         <source>No selected toolpath files.</source>
         <translation>Нет выбранных файлов УП.</translation>
-    </message>
-    <message>
-        <source>Untitled.g2g</source>
-        <translation type="vanished">Без названия.g2g</translation>
-    </message>
-    <message>
-        <source>Board dimensions may have changed.
-It is advisable to perform automatic placement of the pins
-by selecting the necessary work items.
-
-Continue saving?</source>
-        <translation type="vanished">Размеры платы могли измениться.
-Желательно выполнить автоматическое размещение штифтов,
-выбрав необходимые рабочие элементы.
-
-Продолжить сохранение?</translation>
     </message>
 </context>
 <context>
@@ -3453,957 +1347,11 @@ Continue saving?</source>
     </message>
 </context>
 <context>
-    <name>Scene</name>
-    <message>
-        <source>Save PDF file</source>
-        <translation type="vanished">Сохранить файл PDF</translation>
-    </message>
-    <message>
-        <source>File(*.pdf)</source>
-        <translation type="vanished">Файл (*.PDF)</translation>
-    </message>
-</context>
-<context>
-    <name>SettingsDialog</name>
-    <message>
-        <location filename="../settingsdialog.ui" line="14"/>
-        <source>Settings[*]</source>
-        <translation>Настройки[*]</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="46"/>
-        <location filename="../settingsdialog.ui" line="64"/>
-        <source>UI</source>
-        <translation>Пользовательский интерфейс</translation>
-    </message>
-    <message>
-        <source>Font Size</source>
-        <translation type="vanished">Размер шрифта</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="89"/>
-        <source>7</source>
-        <translation></translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="94"/>
-        <source>8</source>
-        <translation></translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="99"/>
-        <source>9</source>
-        <translation></translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="104"/>
-        <source>10</source>
-        <translation></translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="109"/>
-        <source>11</source>
-        <translation></translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="114"/>
-        <source>12</source>
-        <translation></translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="119"/>
-        <source>13</source>
-        <translation></translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="124"/>
-        <source>14</source>
-        <translation></translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="135"/>
-        <source>Language:</source>
-        <translation>Язык:</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="145"/>
-        <source>Font Size:</source>
-        <translation>Размер шрифта:</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="156"/>
-        <source>System</source>
-        <translation>Системная</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="161"/>
-        <source>Light Blue</source>
-        <translation>Светло-синяя</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="166"/>
-        <source>Light Red</source>
-        <translation>Светло-красная</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="171"/>
-        <source>Dark Blue</source>
-        <translation>Темно-синяя</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="176"/>
-        <source>Dark Red</source>
-        <translation>Темно-красная</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="184"/>
-        <source>Theme:</source>
-        <translation>Тема:</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="197"/>
-        <source>Viewer</source>
-        <translation>Окно просмотра</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="215"/>
-        <source>Open GL</source>
-        <translation></translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="222"/>
-        <source>Anti aliasing</source>
-        <translation>Сглаживание</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="229"/>
-        <source>Smooth scaling / shearing</source>
-        <translation>Плавное масштабирование / сдвиг</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="249"/>
-        <source>Colors</source>
-        <translation>Цвета</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="418"/>
-        <location filename="../settingsdialog.ui" line="518"/>
-        <source>Center</source>
-        <translation>Центр</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="589"/>
-        <source>Scale Home/Zero Markers</source>
-        <translation>Масштабировать маркеры &quot;Дом&quot;/&quot;Ноль УП&quot;</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="596"/>
-        <source>Scale Pin Markers</source>
-        <translation>Масштабировать маркеры &quot;Булавка&quot;</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="603"/>
-        <source>ClipperLib arcs aprox</source>
-        <translation>Аппроксимация дуг в ClipperLib</translation>
-    </message>
-    <message>
-        <source>Gerber / G-Code</source>
-        <translation type="vanished">Gerber / G-код</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="624"/>
-        <source>Minimum points of circle aproximation:</source>
-        <translation>Мин. кол-во точек аппроксимации круга:</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="641"/>
-        <source>The minimum length of circle aproximation:</source>
-        <translation>Мин. длина ребра окружности:</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="350"/>
-        <location filename="../settingsdialog.ui" line="375"/>
-        <location filename="../settingsdialog.ui" line="450"/>
-        <location filename="../settingsdialog.ui" line="475"/>
-        <location filename="../settingsdialog.ui" line="544"/>
-        <location filename="../settingsdialog.ui" line="563"/>
-        <location filename="../settingsdialog.ui" line="648"/>
-        <source> mm</source>
-        <translation> мм</translation>
-    </message>
-    <message>
-        <source>Cleaning Polygons</source>
-        <translation type="vanished">Очистка полигонов</translation>
-    </message>
-    <message>
-        <source>Skip duplicates</source>
-        <translation type="vanished">Пропустить дубликаты</translation>
-    </message>
-    <message>
-        <source>Simplify Regions</source>
-        <translation type="vanished">Упростить контур заливки меди / маски</translation>
-    </message>
-    <message>
-        <source>G-Code</source>
-        <translation type="vanished">G-код</translation>
-    </message>
-    <message>
-        <source>Add a comment with parameters to the beginning of the G-code</source>
-        <translation type="vanished">Добавить комментарий с параметрами в начало G-кода</translation>
-    </message>
-    <message>
-        <source>Start with:</source>
-        <translation type="vanished">Начинать с:</translation>
-    </message>
-    <message>
-        <source>Finish with:</source>
-        <translation type="vanished">Завершить с:</translation>
-    </message>
-    <message>
-        <source>The format of the line with the coordinates:</source>
-        <translation type="vanished">Формат строки с координатами:</translation>
-    </message>
-    <message>
-        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Default &lt;span style=&quot; font-weight:600;&quot;&gt;G?X?Y?Z?F?S?&lt;/span&gt;&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;?&lt;/span&gt; - only if the value has changed.&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;+&lt;/span&gt; - always.&lt;/p&gt;&lt;p&gt;If one of the commands &lt;span style=&quot; font-weight:600;&quot;&gt;G, X, Y, Z, F&lt;/span&gt; and&lt;span style=&quot; font-weight:600;&quot;&gt; S&lt;/span&gt; is missing, it will not be inserted into the G-code.&lt;/p&gt;&lt;p&gt;If there is a space between the teams, then it will also be inserted into the G-code.&lt;/p&gt;&lt;p&gt;&lt;br/&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation type="vanished">&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;По умолчанию &lt;span style=&quot; font-weight:600;&quot;&gt;G?X?Y?Z?F?S?&lt;/span&gt;&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;?&lt;/span&gt; - только если значение изменилось.&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;+&lt;/span&gt; - всегда.&lt;/p&gt;&lt;p&gt;Если одна из команд &lt;span style=&quot; font-weight:600;&quot;&gt;G, X, Y, Z, F&lt;/span&gt; и&lt;span style=&quot; font-weight:600;&quot;&gt; S&lt;/span&gt; отсутствует, она не будет вставлена в G-код.&lt;/p&gt;&lt;p&gt;Если между командами есть пробел, он также будет вставлен в G-код.&lt;/p&gt;&lt;p&gt;&lt;br/&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
-    </message>
-    <message>
-        <source>Save the G-Code to the project folder.</source>
-        <translation type="vanished">Сохраните G-код в папку проекта.</translation>
-    </message>
-    <message>
-        <source>File Extension:</source>
-        <translation type="vanished">Расширение файла:</translation>
-    </message>
-    <message>
-        <source>Add a comment with the parameters G-Сode</source>
-        <translation type="vanished">Добавить комментарий с параметрами G-Сode</translation>
-    </message>
-    <message>
-        <source>Language</source>
-        <translation type="vanished">Язык</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="236"/>
-        <source>Animated selection for paths</source>
-        <translation>Анимированное выделение</translation>
-    </message>
-    <message>
-        <source>Milling</source>
-        <translation type="vanished">Фрезерование</translation>
-    </message>
-    <message>
-        <source>Laser</source>
-        <translation type="vanished">Лазер</translation>
-    </message>
-    <message>
-        <source>Milling sequence:</source>
-        <translation type="vanished">Последовательность фрезерования:</translation>
-    </message>
-    <message>
-        <source>Profile</source>
-        <translation type="vanished">Профиль</translation>
-    </message>
-    <message>
-        <source>Simplify Hldi</source>
-        <translation type="vanished">Упростить HLDI</translation>
-    </message>
-    <message>
-        <source>HLDI</source>
-        <translation type="vanished">HLDI</translation>
-    </message>
-    <message>
-        <source>Spindle / Laser Control Code</source>
-        <translation type="vanished">Код управления шпинделем / лазером</translation>
-    </message>
-    <message>
-        <source>Spindle On:</source>
-        <translation type="vanished">Включение шпинделя:</translation>
-    </message>
-    <message>
-        <source>Constant Laser Power Mode On:</source>
-        <translation type="vanished">Включение режима постоянной мощности лазера:</translation>
-    </message>
-    <message>
-        <source>Dynamic Laser Power Mode On:</source>
-        <translation type="vanished">Включение режима динамической мощности лазера:</translation>
-    </message>
-    <message>
-        <source>Spindle/Laser Off:</source>
-        <translation type="vanished">Выключение шпинделя / лазера:</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="277"/>
-        <source>Utils</source>
-        <translation>Утилиты</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="283"/>
-        <source>Auto-placement for pins and markers</source>
-        <translation>Авто-размещение для булавок и маркеров</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="301"/>
-        <source>X offset</source>
-        <translation>Смещение X</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="311"/>
-        <source>Y offset</source>
-        <translation>Смещение Y</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="321"/>
-        <source>Place</source>
-        <translation>Место</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="331"/>
-        <source>Zero:</source>
-        <translation>Нуль УП:</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="398"/>
-        <location filename="../settingsdialog.ui" line="498"/>
-        <source>Top Left</source>
-        <translation>Верхний левый</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="403"/>
-        <location filename="../settingsdialog.ui" line="503"/>
-        <source>Top Right</source>
-        <translation>Верхний правый</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="408"/>
-        <location filename="../settingsdialog.ui" line="508"/>
-        <source>Bottom Left</source>
-        <translation>Нижний левый</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="413"/>
-        <location filename="../settingsdialog.ui" line="513"/>
-        <source>Bottom Right</source>
-        <translation>Нижний правый</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="423"/>
-        <location filename="../settingsdialog.ui" line="523"/>
-        <source>Always Zero</source>
-        <translation>Всегда ноль</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="431"/>
-        <source>Home:</source>
-        <translation>Дом УП:</translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="531"/>
-        <source>Pins:</source>
-        <translation>Булавки:</translation>
-    </message>
-    <message>
-        <source>Open Settings Folder</source>
-        <translation type="vanished">Открыть папку с настройками</translation>
-    </message>
-    <message>
-        <source>The complete translation of the application will take
-effect after restarting the application.</source>
-        <translation type="vanished">Полный перевод приложения применится
-после перезапуска приложения.</translation>
-    </message>
-    <message>
-        <source>Font</source>
-        <translation type="vanished">Шрифт</translation>
-    </message>
-    <message>
-        <source>Bold:</source>
-        <translation type="vanished">Жирный:</translation>
-    </message>
-    <message>
-        <source>Default Font:</source>
-        <translation type="vanished">Шрифт по умолчанию:</translation>
-    </message>
-    <message>
-        <source>Italic:</source>
-        <translation type="vanished">Курсив:</translation>
-    </message>
-    <message>
-        <source>Override declared fonts in DXF:</source>
-        <translation type="vanished">Переопределить объявленные шрифты в DXF:</translation>
-    </message>
-</context>
-<context>
-    <name>ShTextDialog</name>
-    <message>
-        <source>Dialog</source>
-        <translation type="vanished">Редактор </translation>
-    </message>
-    <message>
-        <source>Italic</source>
-        <translation type="vanished">Курсив</translation>
-    </message>
-    <message>
-        <source>Align</source>
-        <translation type="vanished">Расположение</translation>
-    </message>
-    <message>
-        <source>Height:</source>
-        <translation type="vanished">Высота:</translation>
-    </message>
-    <message>
-        <source>Font:</source>
-        <translation type="vanished">Шрифт:</translation>
-    </message>
-    <message>
-        <source>Angle:</source>
-        <translation type="vanished">Угол:</translation>
-    </message>
-    <message>
-        <source>Bold</source>
-        <translation type="vanished">Жирный:</translation>
-    </message>
-    <message>
-        <source> mm</source>
-        <translation type="vanished"> мм</translation>
-    </message>
-</context>
-<context>
-    <name>ThermalForm</name>
-    <message>
-        <source>Form</source>
-        <translation type="vanished">Форма</translation>
-    </message>
-    <message>
-        <source>Area:</source>
-        <translation type="vanished">Площадь:</translation>
-    </message>
-    <message>
-        <source>GroupBox</source>
-        <translation type="vanished">Используемые типы</translation>
-    </message>
-    <message>
-        <source>Aperture</source>
-        <translation type="vanished">Апертура</translation>
-    </message>
-    <message>
-        <source>Path</source>
-        <translation type="vanished">Дорожка</translation>
-    </message>
-    <message>
-        <source>Cop. Pour</source>
-        <translation type="vanished">Заливка медью</translation>
-    </message>
-    <message>
-        <source>To </source>
-        <translation type="vanished">До </translation>
-    </message>
-    <message>
-        <source> mm²</source>
-        <translation type="vanished"> мм²</translation>
-    </message>
-    <message>
-        <source>Thermal Insulation Toolpath</source>
-        <translation type="vanished">Термоизоляция</translation>
-    </message>
-    <message>
-        <source>Ignore Copper</source>
-        <translation type="vanished">Игнорировать заливку медью</translation>
-    </message>
-    <message>
-        <source>From </source>
-        <translation type="vanished">От </translation>
-    </message>
-    <message>
-        <source>Exclude deselected thermals.</source>
-        <translation type="vanished">Исключить невыбранные &quot;термики&quot;.</translation>
-    </message>
-    <message>
-        <source>Tool:</source>
-        <translation type="vanished">Инстр.:</translation>
-    </message>
-    <message>
-        <source>File:</source>
-        <translation type="vanished">Файл:</translation>
-    </message>
-    <message>
-        <source>Select</source>
-        <translation type="vanished">Выбрать</translation>
-    </message>
-    <message>
-        <source>Edit</source>
-        <translation type="vanished">Редакт.</translation>
-    </message>
-    <message>
-        <source>Depth:</source>
-        <translation type="vanished">Глубина:</translation>
-    </message>
-    <message>
-        <source>Name:</source>
-        <translation type="vanished">Название:</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation type="vanished">Создать</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation type="vanished">Закрыть</translation>
-    </message>
-    <message>
-        <source>No data to process.</source>
-        <translation type="vanished">Нет данных для расчёта.</translation>
-    </message>
-    <message>
-        <source>Thermal</source>
-        <translation type="vanished">Термоизоляция</translation>
-    </message>
-    <message>
-        <source>All</source>
-        <translation type="vanished">Все</translation>
-    </message>
-    <message>
-        <source>Regions</source>
-        <translation type="vanished">Полигоны</translation>
-    </message>
-    <message>
-        <source>Region</source>
-        <translation type="vanished">Полигон</translation>
-    </message>
-    <message>
-        <source>Lines</source>
-        <translation type="vanished">Проводники</translation>
-    </message>
-    <message>
-        <source>Line</source>
-        <translation type="vanished">Проводник</translation>
-    </message>
-</context>
-<context>
-    <name>ThermalModel</name>
-    <message>
-        <source>     Name|Pos (X:Y)|Angle|Tickness|Count</source>
-        <translation type="vanished">     Имя|Поз.(X:Y)|Угол|Ширина|Кол-во</translation>
-    </message>
-</context>
-<context>
-    <name>ToolDatabase</name>
-    <message>
-        <source>Tool Database[*]</source>
-        <translation type="vanished">База инструментов[*]</translation>
-    </message>
-    <message>
-        <source>New Tool</source>
-        <translation type="vanished">Новый инструмент</translation>
-    </message>
-    <message>
-        <source>New Group</source>
-        <translation type="vanished">Новая группа</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation type="vanished">Копировать</translation>
-    </message>
-    <message>
-        <source>Delete</source>
-        <translation type="vanished">Удалить</translation>
-    </message>
-    <message>
-        <source>Invalid tool</source>
-        <translation type="vanished">Ошибка в инструменте</translation>
-    </message>
-</context>
-<context>
-    <name>ToolEditDialog</name>
-    <message>
-        <source>Local Tool Edit[*]</source>
-        <translation type="vanished">Локальная правка инструмента[*]</translation>
-    </message>
-</context>
-<context>
-    <name>ToolEditForm</name>
-    <message>
-        <source>Tool</source>
-        <translation type="vanished">Инструмент</translation>
-    </message>
-    <message>
-        <source>Tool Info</source>
-        <translation type="vanished">Информация об инструменте</translation>
-    </message>
-    <message>
-        <source>Drill</source>
-        <translation type="vanished">Сверло</translation>
-    </message>
-    <message>
-        <source>End Mill</source>
-        <translation type="vanished">Фреза</translation>
-    </message>
-    <message>
-        <source>Engraving</source>
-        <translation type="vanished">Гравер</translation>
-    </message>
-    <message>
-        <source>Engraver</source>
-        <translation type="vanished">Гравер</translation>
-    </message>
-    <message>
-        <source>Laser</source>
-        <translation type="vanished">Лазер</translation>
-    </message>
-    <message>
-        <source>Units</source>
-        <translation type="vanished">Единицы</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation type="vanished">Название</translation>
-    </message>
-    <message>
-        <source>Tool Type</source>
-        <translation type="vanished">Тип</translation>
-    </message>
-    <message>
-        <source>Note</source>
-        <translation type="vanished">Примечание</translation>
-    </message>
-    <message>
-        <source>mm</source>
-        <translation type="vanished">Миллиметры</translation>
-    </message>
-    <message>
-        <source>inches</source>
-        <translation type="vanished">Дюймы</translation>
-    </message>
-    <message>
-        <source>mm/sec</source>
-        <translation type="vanished">мм/сек</translation>
-    </message>
-    <message>
-        <source>mm/min</source>
-        <translation type="vanished">мм/мин</translation>
-    </message>
-    <message>
-        <source>cm/min</source>
-        <translation type="vanished">см/мин</translation>
-    </message>
-    <message>
-        <source>m/min</source>
-        <translation type="vanished">м/мин</translation>
-    </message>
-    <message>
-        <source>Geometry</source>
-        <translation type="vanished">Геометрия</translation>
-    </message>
-    <message>
-        <source>Diameter</source>
-        <translation type="vanished">Диаметр</translation>
-    </message>
-    <message>
-        <source> mm</source>
-        <translation type="vanished"> мм</translation>
-    </message>
-    <message>
-        <source>Side Angle</source>
-        <translation type="vanished">Боковой угол</translation>
-    </message>
-    <message>
-        <source>Cutting Parameters</source>
-        <translation type="vanished">Параметры резания</translation>
-    </message>
-    <message>
-        <source>Pass or Depth</source>
-        <translation type="vanished">Проход / Глубина</translation>
-    </message>
-    <message>
-        <source>Stepover</source>
-        <translation type="vanished">Отступ</translation>
-    </message>
-    <message>
-        <source>One-turn Cut</source>
-        <translation type="vanished">Подача на оборот</translation>
-    </message>
-    <message>
-        <source>Feed Speeds</source>
-        <translation type="vanished">Скорости подач</translation>
-    </message>
-    <message>
-        <source>Spindle Speed</source>
-        <translation type="vanished">Скорость вращения шпинделя</translation>
-    </message>
-    <message>
-        <source> r.p.m.</source>
-        <translation type="vanished"> об/мин</translation>
-    </message>
-    <message>
-        <source>If checked then automatic calculate!</source>
-        <translation type="vanished">Если установлено - автоматический расчет!</translation>
-    </message>
-    <message>
-        <source>Feed Rate</source>
-        <translation type="vanished">Скорость подачи</translation>
-    </message>
-    <message>
-        <source> mm/sec</source>
-        <translation type="vanished"> мм/сек</translation>
-    </message>
-    <message>
-        <source>Plunge Rate</source>
-        <translation type="vanished">Скорость погружения</translation>
-    </message>
-    <message>
-        <source>Apply</source>
-        <translation type="vanished">Применить</translation>
-    </message>
-    <message>
-        <source>If the offset value is more than 50%, unmilled areas are possible.
-These errors do not appear in the visualization.</source>
-        <comment>При значении отступа более 50% возможны не отфрезерованные участки. Эти ошибки не отображаются в визуализации.</comment>
-        <translation type="vanished">При значении отступа более 50% возможны не отфрезерованные участки. Эти ошибки не отображаются в визуализации.</translation>
-    </message>
-    <message>
-        <source>Pass</source>
-        <translation type="vanished">Проход</translation>
-    </message>
-    <message>
-        <source>Depth</source>
-        <translation type="vanished">Глубина</translation>
-    </message>
-    <message>
-        <source>End Mill (Ø%1 mm)</source>
-        <translation type="vanished">Фреза (Ø%1 мм)</translation>
-    </message>
-    <message>
-        <source>Engrave (%2° %1 mm tip)</source>
-        <translation type="vanished">Гравер (наконечник %1 мм, %2°)</translation>
-    </message>
-    <message>
-        <source>Drill (Ø%1 mm)</source>
-        <translation type="vanished">Сверло (Ø%1 мм)</translation>
-    </message>
-    <message>
-        <source>Laser (Ø%1 mm)</source>
-        <translation type="vanished">Лазер (Ø%1 mm)</translation>
-    </message>
-</context>
-<context>
-    <name>ToolModel</name>
-    <message>
-        <source>Name|Note|Id</source>
-        <translation type="vanished">Имя|Примечание|Id</translation>
-    </message>
-</context>
-<context>
-    <name>ToolSelectorForm</name>
-    <message>
-        <source>Tool:</source>
-        <translation type="vanished">Инстр.:</translation>
-    </message>
-    <message>
-        <source>Form</source>
-        <translation type="vanished">Форма</translation>
-    </message>
-    <message>
-        <source>Tool %1:</source>
-        <translation type="vanished">Инстр. %1:</translation>
-    </message>
-    <message>
-        <source>Edit</source>
-        <translation type="vanished">Правка</translation>
-    </message>
-    <message>
-        <source>Select</source>
-        <translation type="vanished">Выбрать</translation>
-    </message>
-</context>
-<context>
-    <name>ToolTreeView</name>
-    <message>
-        <source>New Group</source>
-        <translation type="vanished">Новая группа</translation>
-    </message>
-    <message>
-        <source>New Tool </source>
-        <translation type="vanished">Новый инструмент </translation>
-    </message>
-    <message>
-        <source>Warning</source>
-        <translation type="vanished">Предупреждение</translation>
-    </message>
-    <message>
-        <source>Are you sure you want to delete the item and all content?</source>
-        <translation type="vanished">Вы уверены, что хотите удалить элемент и все данные?</translation>
-    </message>
-</context>
-<context>
-    <name>TreeView</name>
-    <message>
-        <source>Save GCode file</source>
-        <translation type="vanished">Сохранить файл УП</translation>
-    </message>
-    <message>
-        <source>GCode (*.tap)</source>
-        <translation type="vanished">G-код (*.tap)</translation>
-    </message>
-    <message>
-        <source>&amp;Close</source>
-        <translation type="vanished">&amp;Закрыть</translation>
-    </message>
-    <message>
-        <source>&amp;Hide other</source>
-        <translation type="vanished">&amp;Скрыть другие</translation>
-    </message>
-    <message>
-        <source>&amp;Raw Lines</source>
-        <translation type="vanished">&quot;С&amp;ырые&quot; линии</translation>
-    </message>
-    <message>
-        <source>&amp;Show source</source>
-        <translation type="vanished">&amp;Показать источник</translation>
-    </message>
-    <message>
-        <source>&amp;Edit Format</source>
-        <translation type="vanished">&amp;Редактировать формат</translation>
-    </message>
-    <message>
-        <source>&amp;Delete Toolpath</source>
-        <translation type="vanished">&amp;Удалить УП</translation>
-    </message>
-    <message>
-        <source>&amp;Save Toolpath</source>
-        <translation type="vanished">&amp;Сохранить УП</translation>
-    </message>
-    <message>
-        <source>&amp;Aperture paths</source>
-        <translation type="vanished">Пути &amp;апертур</translation>
-    </message>
-    <message>
-        <source>GCode (*.%1)</source>
-        <translation type="vanished">УП (*.%1)</translation>
-    </message>
-    <message>
-        <source>&amp;Delete All Toolpaths</source>
-        <translation type="vanished">Удалить &amp;все УП</translation>
-    </message>
-    <message>
-        <source>Really?</source>
-        <translation type="vanished">В самом деле?</translation>
-    </message>
-    <message>
-        <source>&amp;Save Selected Tool Paths...</source>
-        <translation type="vanished">Сохранить &amp;выбранные УП...</translation>
-    </message>
-    <message>
-        <source>&amp;Delete All Objects</source>
-        <translation type="vanished">Удалить &amp;все фигуры</translation>
-    </message>
-    <message>
-        <source>&amp;Edit Selected Texts</source>
-        <translation type="vanished">&amp;Редактировать выбранные &quot;тексты&quot;</translation>
-    </message>
-</context>
-<context>
     <name>UpdateCheck</name>
     <message>
         <location filename="../updatecheck.cpp" line="103"/>
         <source>no release in the reply</source>
         <translation>в ответе нет выпуска</translation>
-    </message>
-</context>
-<context>
-    <name>VoronoiForm</name>
-    <message>
-        <source>Form</source>
-        <translation type="vanished">Форма</translation>
-    </message>
-    <message>
-        <source>Voronoi Toolpath</source>
-        <translation type="vanished">Диаграмма Вороного</translation>
-    </message>
-    <message>
-        <source>Depth:</source>
-        <translation type="vanished">Глубина:</translation>
-    </message>
-    <message>
-        <source>Tool:</source>
-        <translation type="vanished">Инстр.:</translation>
-    </message>
-    <message>
-        <source>Select</source>
-        <translation type="vanished">Выбрать</translation>
-    </message>
-    <message>
-        <source>Edit</source>
-        <translation type="vanished">Редакт.</translation>
-    </message>
-    <message>
-        <source>Precision:</source>
-        <translation type="vanished">Точность:</translation>
-    </message>
-    <message>
-        <source> mm</source>
-        <translation type="vanished"> мм</translation>
-    </message>
-    <message>
-        <source>Name:</source>
-        <translation type="vanished">Название:</translation>
-    </message>
-    <message>
-        <source>Solver:</source>
-        <translation type="vanished">Решатель:</translation>
-    </message>
-    <message>
-        <source>JC_VORONOI</source>
-        <translation type="vanished">JC_VORONOI</translation>
-    </message>
-    <message>
-        <source>CGAL</source>
-        <translation type="vanished">CGAL</translation>
-    </message>
-    <message>
-        <source>BOOST</source>
-        <translation type="vanished">BOOST</translation>
-    </message>
-    <message>
-        <source>Frame Offset:</source>
-        <translation type="vanished">Отступ рамки:</translation>
-    </message>
-    <message>
-        <source>Width:</source>
-        <translation type="vanished">Расширение:</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation type="vanished">Создать</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation type="vanished">Закрыть</translation>
-    </message>
-    <message>
-        <source>Working items from different files!</source>
-        <translation type="vanished">Рабочие элементы из разных файлов!</translation>
-    </message>
-    <message>
-        <source>Warning</source>
-        <translation type="vanished">Предупреждение</translation>
-    </message>
-    <message>
-        <source>Work items from different files!
-Would you like to continue?</source>
-        <translation type="vanished">Задание из разных файлов!
-Желаете ли вы продолжить?</translation>
-    </message>
-    <message>
-        <source>No selected items for working...</source>
-        <translation type="vanished">Нет выбранных элементов для работы...</translation>
-    </message>
-    <message>
-        <source>Voronoi</source>
-        <translation type="vanished">Вороной</translation>
-    </message>
-    <message>
-        <source>The width must be larger than the tool diameter!</source>
-        <translation type="vanished">Ширина должна быть больше диаметра инструмента!</translation>
     </message>
 </context>
 </TS>
