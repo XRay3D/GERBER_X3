@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -82,6 +82,8 @@ struct Vertex final : Entity {
     double y{};
     double z{};
     double bulge{};
+    double startWidth{-1}; // -1 -- не задана: берётся ширина POLYLINE
+    double endWidth{-1};
     double curveFitTangentDirection{};
     // Индексы вершин многогранной сети, 1-based; 0 — индекс отсутствует,
     // отрицательное значение — ребро объявлено скрытым.

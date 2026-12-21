@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -21,6 +21,7 @@
 #include <QColor>
 #include <QDebug>
 #include <QMap>
+#include <QTransform>
 #include <QVariant>
 #include <algorithm>
 #include <cmath>
@@ -115,14 +116,14 @@ struct Variant : V {
     using V::V;
 
     qsizetype toInt() const {
-        return std::visit([](auto&& val) -> int {
+        return std::visit([](auto&& val) -> qsizetype {
             using T = std::decay_t<decltype(val)>;
             if constexpr(std::is_same_v<T, UsedItems>)
-                return int{};
+                return qsizetype{};
             else
-                return int(val);
+                return qsizetype(val);
         },
-            (V&)*this);
+            static_cast<const V&>(*this));
     }
 
     size_t toUInt() const {
@@ -133,7 +134,7 @@ struct Variant : V {
             else
                 return size_t(val);
         },
-            (V&)*this);
+            static_cast<const V&>(*this));
     }
 
     bool toBool() const {
@@ -144,7 +145,7 @@ struct Variant : V {
             else
                 return bool(val);
         },
-            (V&)*this);
+            static_cast<const V&>(*this));
     }
 
     double toDouble() const {
@@ -155,7 +156,7 @@ struct Variant : V {
             else
                 return double(val);
         },
-            (V&)*this);
+            static_cast<const V&>(*this));
     }
 
     template <class T>
@@ -172,10 +173,7 @@ struct Variant : V {
     operator T() const { return static_cast<T>(toDouble()); }
 
     template <class T>
-    void setValue(const T& val) { *this = val; }
-
-    template <class T>
-    void setValue(T&& val) { *this = val; }
+    void setValue(T&& val) { *this = std::forward<T>(val); }
 
     template <class T>
     decltype(auto) value() const { return std::get<std::decay_t<T>>(*this); }
@@ -197,6 +195,8 @@ public:
     static inline const QString Circle = u"Circle"_s;     // need for Threading
     static inline const QString Chamfer = u"Chamfer"_s;   // need for Threading
     static inline const QString Starts = u"Starts"_s;     // need for Threading
+    // Сверловка: toolPathss -- пути фрезы по пазам, а не центры отверстий.
+    static inline const QString SlotMilling = u"SlotMilling"_s;
     // Спиральное врезание. Ключ общий, а не плагинный: читает его
     // File::saveMillingProfile, который живёт здесь же, в общем слое.
     static inline const QString SpiralRamp = u"SpiralRamp"_s;
@@ -233,25 +233,28 @@ public:
     // концовкой: генератор берёт траекторию именно из toolPathss. А regenerate()
     // зовётся не только из save(), но и при смене стороны платы в дереве -- то
     // есть УП молча превращалась в пустую от одного щелчка по «Сторона».
-    // toolPathss -- наравне с исходной геометрией: у кармана closedCurves
-    // теперь пуст (заливку рисует обводкой File::createGiPocket, считать её
-    // точным раздуванием незачем), и по одной лишь исходной геометрии
-    // загруженная из проекта УП читалась бы как пустая.
     explicit operator bool() const {
-        return !openCurves.empty() || !closedCurves.empty() || !toolPathss.empty();
+        return !openCurves.empty() || !closedCurves.empty();
     }
 
-    const Tool& tool() const { return tools[params.at(MultiToolIndex).toInt()]; }
+    // Индекс приходит и из файла проекта -- за границы не выходим.
+    qsizetype toolIndex() const {
+        const qsizetype last = std::ssize(tools) - 1;
+        return std::clamp<qsizetype>(params.at(MultiToolIndex).toInt(), 0, std::max<qsizetype>(last, 0));
+    }
+    const Tool& tool() const { return tools.at(toolIndex()); }
 
     SideOfMilling side() const { return static_cast<SideOfMilling>(params.at(Side).toInt()); }
     bool convent() const { return params.at(Convent).toBool(); }
-    double getToolDiameter() const { return tools.at(params.at(MultiToolIndex).toInt()).getDiameter(params.at(Depth).toInt()); }
+    // Глубина -- double: у V-фрезы диаметр зависит от неё и на долях мм.
+    double getToolDiameter() const { return tool().getDiameter(getDepth()); }
     double getDepth() const { return params.at(Depth).toDouble(); }
 
     bool leftHand() const { return params.contains(LeftHand) && params.at(LeftHand).toBool(); }
     bool circle() const { return params.contains(Circle) && params.at(Circle).toBool(); }
     bool chamfer() const { return params.contains(Chamfer) && params.at(Chamfer).toBool(); }
     int starts() const { return params.contains(Starts) ? std::max(1, static_cast<int>(params.at(Starts).toInt())) : 1; }
+    bool slotMilling() const { return params.contains(SlotMilling) && params.at(SlotMilling).toBool(); }
     // Отсутствие ключа == спираль включена: проекты, сохранённые до её
     // появления, ведут себя как раньше.
     bool spiralRamp() const { return !params.contains(SpiralRamp) || params.at(SpiralRamp).toBool(); }
@@ -290,6 +293,10 @@ public:
     // Траектории -- наборы линий, сгруппированные по проходам, а не регионы.
     std::vector<Geo::Polylines> supportCurvess;
     std::vector<Geo::Polylines> toolPathss;
+    // Медь, которую нельзя задеть (термобарьеры), в координатах файла, и
+    // перенос её на плату. Нужна только на время расчёта.
+    [[= Serial::skip]] std::vector<Geo::Polygon> keepOut;
+    [[= Serial::skip]] QTransform keepOutTransform;
 
     const Geo::Polygons& pocketAreaCurves() const { return closedCurves; }
     void setPocketAreaCurves(Geo::Polygons&& arg) { closedCurves = std::move(arg); }
@@ -309,8 +316,16 @@ public:
     QString postId_{u"generic"_s};
     QMap<QString, QString> scriptPaths_; // gcName -> JS script file path
 
-    bool info() { return info_; }
-    bool sameFolder() { return sameFolder_; }
+    // Выход сверла между проходами. Здесь, а не в плагине: программу сверления
+    // штифтов создаёт ядро (gi_point.cpp). Порядок -- как в списке на вкладке.
+    enum DrillRetract : int {
+        FullRetract,  // вывод над платой -- убрать стружку
+        ShortRetract, // отскок в отверстии -- только сломать стружку
+    };
+    int drillRetract_{FullRetract};
+
+    bool info() const { return info_; }
+    bool sameFolder() const { return sameFolder_; }
 
     // Пост загружается лениво и перечитывается, если сменился id или файл.
     Post& post();

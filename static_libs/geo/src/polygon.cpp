@@ -1,10 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 #include "geo/polygon.h"
 #include "cgal.h"
 #include "geo/cancel.h"
 #include "geo/geo_json.h"
-#include "phasestats.h"
 
 #include <QPainterPath>
 
@@ -67,14 +64,9 @@ struct Polygon::Impl {
     void materialize() const {
         if(outerView) return;
         outerView = exact.is_unbounded() ? Polyline{} : toPolyline(exact.outer_boundary());
-        // Дырки -- по одной на поток: у каждой свой toPolyline (чистка
-        // коллинеарного, сшивка дуг), и друг о друге они ничего не знают.
-        // У поля кармана дырок сотни -- по числу медных островов платы.
-        std::vector<const GPoly*> holePtrs;
+        Polylines holes;
         for(auto it = exact.holes_begin(); it != exact.holes_end(); ++it)
-            holePtrs.push_back(&*it);
-        Polylines holes(holePtrs.size());
-        parallelFor(holePtrs.size(), [&](std::size_t i) { holes[i] = toPolyline(*holePtrs[i]); });
+            holes.push_back(toPolyline(*it));
         holesView = std::move(holes);
 
         // Пустота выражается обратным обходом: внешняя граница по часовой,
@@ -270,6 +262,17 @@ Polygons::Polygons(std::initializer_list<Polygon> polygons) {
         if(!polygon.empty() && polygon.isInverted()) impl_->exact.difference(polygon.impl().exact);
 }
 
+namespace {
+
+// Кусок без площади. Неограниченный сюда не относится: площади у него нет по
+// другой причине -- она бесконечна.
+bool isSliver(const Polygon& polygon) {
+    constexpr double degenerateArea = weldTolerance * weldTolerance;
+    return !polygon.isUnbounded() && std::abs(polygon.area()) < degenerateArea;
+}
+
+} // namespace
+
 Polygons::Polygons(std::span<const Polygon> polygons) {
     // Тела -- одним объединением на всю пачку (многопоточным), пустоты --
     // следом и тоже разом: вычитать надо из уже собранного, иначе пустота,
@@ -286,12 +289,10 @@ Polygons::Polygons(std::span<const Polygon> polygons) {
     // предупреждает -- корёжит всю принимающую арену, а не только сам
     // сливер: получившийся регион заливается там, где должна была остаться
     // дырка. Дешевле выбросить его заранее, чем разбираться потом.
-    constexpr double degenerateArea = weldTolerance * weldTolerance;
-
     std::vector<GPolyWH> solids, voids;
     solids.reserve(polygons.size());
     for(const Polygon& polygon: polygons)
-        if(!polygon.empty() && std::abs(polygon.area()) >= degenerateArea)
+        if(!polygon.empty() && !isSliver(polygon))
             (polygon.isInverted() ? voids : solids).push_back(polygon.impl().exact);
 
     joinAll(impl_->exact, std::move(solids));
@@ -313,7 +314,7 @@ Polygons::Polygons(const Polylines& contours) {
     // не зависел от того, какой поток успел раньше.
     std::vector<std::optional<GPoly>> exact(contours.size());
     std::vector<char> isVoid(contours.size(), 0);
-    parallelFor(contours.size(), [&](std::size_t i) {
+    Cgal::parallelFor(contours.size(), [&](std::size_t i) {
         const Polyline& contour = contours[i];
         if(!contour.closed || contour.size() < 2) return;
         isVoid[i] = contour.signedArea() < 0.0;
@@ -331,26 +332,24 @@ Polygons::Polygons(const Polylines& contours) {
     }
 }
 
-Polygons Polygons::fromSeparated(std::vector<Polygons> regions) {
-    std::erase_if(regions, [](const Polygons& region) { return region.empty(); });
-    if(regions.empty()) return {};
-    // Базой -- самый крупный регион: вставка остальных дешевле, чем его
-    // собственная перевставка куда бы то ни было.
-    auto largest = std::ranges::max_element(regions, {}, &Polygons::size);
-    Polygons result = std::move(*largest);
-    result.impl_->invalidate();
-    // Все куски -- одной вставкой: обход граней разбиения после вставки
-    // делается раз на вызов, а не на кусок.
-    std::vector<GPolyWH> parts;
-    for(Polygons& region: regions) {
-        if(&region == &*largest) continue;
-        region.impl_->exact.polygons_with_holes(std::back_inserter(parts));
-    }
-    if(!parts.empty()) {
-        checkCancelled();
-        result.impl_->exact.insert(parts.begin(), parts.end());
-    }
-    return result;
+Polygons Cgal::parity(std::vector<GPoly> contours) {
+    Polygons region;
+    xorAll(region.impl().exact, std::move(contours));
+    return region;
+}
+
+Polygons Cgal::unite(const Polylines& capsules) {
+    std::vector<std::optional<GPoly>> exact(capsules.size());
+    parallelFor(capsules.size(), [&](std::size_t i) { exact[i] = capsuleToGPoly(capsules[i]); });
+
+    std::vector<GPoly> parts;
+    parts.reserve(exact.size());
+    for(std::optional<GPoly>& part: exact)
+        if(part) parts.push_back(std::move(*part));
+
+    Polygons region;
+    joinAll(region.impl().exact, std::move(parts));
+    return region;
 }
 
 bool Polygons::empty() const { return impl_->exact.is_empty(); }
@@ -363,14 +362,8 @@ const std::vector<Polygon>& Polygons::all() const {
 }
 
 Polylines Polygons::contours() const {
-    // Материализация -- по полигону на поток: bulge-вид каждого строится
-    // независимо и пишется только в СВОЙ Polygon::Impl. Сшивка общего
-    // списка идёт следом уже по готовым кэшам.
-    PhaseScope stat{Phase::Materialize};
-    const std::vector<Polygon>& polygons = this->all();
-    parallelFor(polygons.size(), [&](std::size_t i) { polygons[i].impl().materialize(); });
     Polylines all;
-    for(const Polygon& polygon: polygons)
+    for(const Polygon& polygon: *this)
         all.append_range(polygon.contours());
     return all;
 }
@@ -404,9 +397,9 @@ QPainterPath Polygons::toPath() const {
     return path;
 }
 
-Polygons Polygons::boundaryBand(double radius, double coarse) const {
+Polygons Polygons::boundaryBand(double radius) const {
     Polygons band;
-    if(radius > 0.0) joinAll(band.impl_->exact, boundaryCapsules(impl_->exact, radius, coarse));
+    if(radius > 0.0) joinAll(band.impl_->exact, boundaryCapsules(impl_->exact, radius));
     return band;
 }
 
@@ -482,10 +475,12 @@ Polygon translated(const Polygon& polygon, QPointF offset) {
 }
 
 Polygons translated(const Polygons& polygons, QPointF offset) {
-    Polygons result;
-    for(const Polygon& polygon: polygons)
-        result.impl().exact.join(translated(polygon, offset).impl().exact);
-    return result;
+    // Конструктором, а не join по одному: он отсеивает сливеры разбиения, на
+    // которых join портит всю область.
+    std::vector<Polygon> parts;
+    parts.reserve(polygons.size());
+    for(const Polygon& polygon: polygons) parts.push_back(translated(polygon, offset));
+    return Polygons{std::span<const Polygon>{parts}};
 }
 
 // ---------------------------------------------------------------------------

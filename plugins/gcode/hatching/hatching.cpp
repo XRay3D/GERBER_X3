@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /*******************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -30,13 +28,15 @@ void Creator::create() {
 }
 
 void Creator::createRaster(const Tool& tool, const double depth, const double angle, const double hatchStep, const int prPass) {
+    toolDiameter = tool.getDiameter(depth);
+
+    // Поле снаружи шире фрезы, иначе вокруг детали она не помещается.
     switch(gcp.side()) {
-    case GCode::Outer: groupedPaths(GCode::Grouping::Cutoff, 1.0); break;
+    case GCode::Outer: groupedPaths(GCode::Grouping::Cutoff, toolDiameter + 1.0); break;
     case GCode::Inner: groupedPaths(GCode::Grouping::Copper); break;
     case GCode::On   : return;
     }
 
-    toolDiameter = tool.getDiameter(depth);
     dOffset = toolDiameter * 0.5;
     stepOver = tool.stepover();
 
@@ -90,12 +90,11 @@ void Creator::createRaster(const Tool& tool, const double depth, const double an
 File::File()
     : GCode::File() { }
 
+// Текст УП здесь не строится: конструктор зовёт Creator из рабочего потока,
+// а генерация трогает QJSEngine поста и буфер обмена -- это делает
+// GCode::Form::fileHandler уже в GUI-потоке.
 File::File(GCode::Params&& newGcp)
-    : GCode::File{std::move(newGcp)} {
-    if(gcp.tools.front().diameter()) {
-        regenerate();
-    }
-}
+    : GCode::File{std::move(newGcp)} { }
 
 void File::createGi() {
     createGiRaster();

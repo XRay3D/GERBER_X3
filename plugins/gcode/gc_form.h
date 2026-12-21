@@ -1,7 +1,7 @@
 /********************************************************************************4
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -46,12 +46,6 @@ signals:
 
 protected:
     virtual void fileHandler(File* file);
-    // Плагины с собственной независимой моделью "что сейчас правится" (Drilling:
-    // свои карты toolId->fileId по каждой ветке вместо единого fileId/editMode_ --
-    // один клик там может провернуть несколько независимых программ, а fileId в
-    // базе один) переопределяют это в false, чтобы fileHandler() не совал туда
-    // чужой fileId после свежего прогона.
-    virtual bool autoEnterEditMode() const { return true; }
     void updateButtonIconSize() {
         for(auto* button: findChildren<QPushButton*>())
             button->setIconSize({16, 16});
@@ -69,19 +63,37 @@ protected:
     // Спрашивает пользователя про коллизию имени и переименование при правке.
     // Возвращает false, если тот отказался считать вовсе.
     bool resolveFileName();
+    // Имя по умолчанию для выбранных настроек. У правящейся УП заменяет только
+    // прежнее имя по умолчанию: данное пользователем остаётся.
+    void setDefaultName(const QString& name);
+    // Подстановки в шаблон имени файла fileNameFormat_, кроме {name}.
+    using NameVars = std::initializer_list<std::pair<QStringView, QString>>;
+    // Положить в проект УП, которую плагин собрал сам, без Creator (Drill,
+    // Thread). Имя программы -- из поля «Имя», имя файла -- по шаблону
+    // fileNameFormat_. reuseId -- файл, созданный этим же показом формы под
+    // тот же ключ: повторный Create заменяет его. Иначе при правке файл
+    // встаёт на место правящейся УП, если прогон его ещё не занял (editTaken).
+    // Возвращает id файла в проекте.
+    int32_t placeFile(File* gcode, NameVars vars, int32_t reuseId, bool editTaken);
     // Вернуть сцену в состояние, из которого УП считали: видимость файлов по
     // снимку и выделение исходных элементов по Params::GrItems.
     void restoreContext(File* file);
     // Режим правки существующей УП. Меняет заодно надпись на кнопке -- иначе
     // «Create» врёт: файл будет перезаписан, а не создан.
     void setEditMode(bool on);
+    // Конец прогона: убрать прежние УП, на место которых новых не пришло, и
+    // собрать многофайловую программу в подпапку.
+    void finishRun();
 
     // QObject interface
-    virtual void timerEvent(QTimerEvent* event) override;
+    void timerEvent(QTimerEvent* event) override;
     // QWidget interface
     void showEvent(QShowEvent* event) override;
     // Form interface
     virtual void computePaths() = 0;
+    // Имя новой УП по текущим настройкам формы: обязано звать setDefaultName().
+    // Плагин зовёт его сам на каждую смену настроек, от которых зависит имя;
+    // база -- при показе формы, если имени по умолчанию ещё нет.
     virtual void updateName() = 0;
 
     const Params& getNewGcpWithGi();
@@ -101,6 +113,11 @@ protected:
     std::vector<int32_t> replacedIds_;
 
     QString fileName_;
+    // Шаблон имени файла для placeFile: программа одна, а файлов в ней по
+    // одному на инструмент. {name} -- имя программы, прочее даёт плагин.
+    QString fileNameFormat_{u"{name}_{tool}"_s};
+    QString defaultName_; // последнее из setDefaultName
+    QString autoName_;    // в которое правящаяся УП переименовалась сама
 
     QString trOutside{tr("Outside")};
     QString trDepth{tr("Depth:")};
@@ -110,6 +127,7 @@ protected:
     int fileId{-1};
 
     int fileCount{1};
+    bool fileMade_{}; // текущий прогон уже дал хотя бы один файл
     Plugin* const plugin;
 
     DepthForm* dsbxDepth;
@@ -141,9 +159,11 @@ private:
     // Форма на время счёта и обратно.
     void setComputing(bool on);
 
-    // Прогон отменён пользователем. Расчёт узнаёт об этом не мгновенно, и всё,
-    // что он успеет прислать следом, форма выбрасывает.
-    bool canceled_{};
+    // Номер текущего прогона. Расчёт узнаёт об отмене не мгновенно, и всё, что
+    // он успеет прислать следом, приходит очередью уже после -- возможно, когда
+    // запущен следующий прогон. Файлы с чужим номером форма выбрасывает;
+    // отмена просто сдвигает номер.
+    quint64 runId_{};
     bool computing_{};
     // Кнопку запуска плагины гасят по своим условиям -- на время счёта она
     // нужна включённой (это «Cancel»), потом состояние возвращается.

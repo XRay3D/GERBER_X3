@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -23,11 +21,13 @@
 namespace Drilling {
 
 Model::Model(size_t rowCount, QObject* parent)
-    : QAbstractTableModel{parent} {
-    data_.resize(rowCount);
-}
+    : QAbstractTableModel{parent}
+    , data_(rowCount) { }
 
 void Model::setToolId(int row, Tool::ID id) {
+    // Инструмент могли удалить из базы, а проект -- принести с чужого
+    // компьютера: без него строка остаётся невыбранной.
+    if(!App::toolHolder().find(id)) id = Tool::ID::Null;
     if(data_[row].toolId != id)
         data_[row].useForCalc = id > Tool::ID::Null;
     data_[row].toolId = id;
@@ -42,6 +42,12 @@ void Model::setToolId(int row, Tool::ID id) {
     emit dataChanged(createIndex(row, 0), createIndex(row, 1));
 }
 
+void Model::dropMissingTools() {
+    for(int row{}; row < rowCount(); ++row)
+        if(const auto id = data_[row].toolId; id != Tool::ID::Null && !App::toolHolder().find(id))
+            setToolId(row, Tool::ID::Null);
+}
+
 void Model::setCreate(int row, bool create) {
     if(data_[row].toolId == Tool::ID::Null)
         return;
@@ -50,14 +56,8 @@ void Model::setCreate(int row, bool create) {
         item->setFlag(QGraphicsItem::ItemIsSelectable, create);
         item->changeColor();
     }
-    emit dataChanged(createIndex(row, 0), createIndex(row, 1));
+    emit dataChanged(createIndex(row, 0), createIndex(row, ColumnCount - 1));
     emit headerDataChanged(Qt::Vertical, row, row);
-}
-
-void Model::setCreate(bool create) {
-    for(int row{}; row < rowCount(); ++row)
-        data_[row].useForCalc = create && data_[row].toolId != Tool::ID::Null;
-    emit dataChanged(createIndex(0, 0), createIndex(rowCount() - 1, 1));
 }
 
 int Model::rowCount(const QModelIndex& /*parent*/) const { return static_cast<int>(data_.size()); }
@@ -69,38 +69,20 @@ QVariant Model::data(const QModelIndex& index, int role) const {
     if(index.column() == Name) {
         switch(role) {
         case Qt::DisplayRole:
-            if(data_[row].isSlot)
-                return data_[row].name.back();
-            else
-                return data_[row].name.back();
+            return data_[row].name.back();
         case Qt::DecorationRole: {
-            if(data_[index.row()].toolId > Tool::ID::Null && data_[row].isSlot) {
-                QImage image(data_[row].icon.pixmap(24, 24).toImage());
-                for(int x{}; x < 24; ++x)
-                    for(int y{}; y < 24; ++y)
-                        image.setPixelColor(x, y, QColor(255, 0, 0, image.pixelColor(x, y).alpha()));
-                return QIcon(QPixmap::fromImage(image));
-            } else if(data_[index.row()].toolId > Tool::ID::Null) {
-                return data_[row].icon;
-            } else if(data_[row].isSlot) {
-                QImage image(data_[row].icon.pixmap(24, 24).toImage());
-                for(int x{}; x < 24; ++x)
-                    for(int y{}; y < 24; ++y)
-                        image.setPixelColor(x, y, QColor(255, 100, 100, image.pixelColor(x, y).alpha()));
-                return QIcon(QPixmap::fromImage(image));
-            } else {
-                QImage image(data_[row].icon.pixmap(24, 24).toImage());
-                for(int x{}; x < 24; ++x)
-                    for(int y{}; y < 24; ++y)
-                        image.setPixelColor(x, y, QColor(100, 100, 100, image.pixelColor(x, y).alpha()));
-                return QIcon(QPixmap::fromImage(image));
-            }
+            const Row& r = data_[row];
+            const bool hasTool = r.toolId > Tool::ID::Null;
+            if(hasTool && !r.isSlot) return r.icon;
+            if(hasTool) return r.tinted(0, QColor(255, 0, 0));      // паз с инструментом
+            if(r.isSlot) return r.tinted(1, QColor(255, 100, 100)); // паз без инструмента
+            return r.tinted(2, QColor(100, 100, 100));              // отверстие без инструмента
         }
         case Qt::UserRole: return row;
         default          : break;
         }
     } else {
-        if(data_[row].toolId == Tool::ID::Null)
+        if(const auto* tool = App::toolHolder().find(data_[row].toolId); !tool)
             switch(role) {
             case Qt::DisplayRole      : return tr("Select Tool");
             case Qt::TextAlignmentRole: return Qt::AlignCenter;
@@ -109,8 +91,8 @@ QVariant Model::data(const QModelIndex& index, int role) const {
             }
         else
             switch(role) {
-            case Qt::DisplayRole   : return App::toolHolder().tool(data_[row].toolId).name();
-            case Qt::DecorationRole: return App::toolHolder().tool(data_[row].toolId).icon();
+            case Qt::DisplayRole   : return tool->name();
+            case Qt::DecorationRole: return tool->icon();
             case Qt::UserRole      : return +data_[row].toolId;
             default                : break;
             }
@@ -148,6 +130,21 @@ Qt::ItemFlags Model::flags(const QModelIndex& index) const {
 }
 
 Row::~Row() { qDeleteAll(items); }
+
+QIcon Row::tinted(int state, QColor color) const {
+    QIcon& cached = tinted_.at(state);
+    if(cached.isNull()) {
+        QImage image(icon.pixmap(24, 24).toImage());
+        for(int x{}; x < image.width(); ++x)
+            for(int y{}; y < image.height(); ++y) {
+                color.setAlpha(image.pixelColor(x, y).alpha());
+                image.setPixelColor(x, y, color);
+            }
+        cached = QIcon(QPixmap::fromImage(image));
+    }
+    return cached;
+}
+
 
 } // namespace Drilling
 

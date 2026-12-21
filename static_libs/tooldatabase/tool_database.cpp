@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -21,7 +19,7 @@
 ToolDatabase::ToolDatabase(QWidget* parent, std::span<const Tool::Type> types)
     : QDialog{parent}
     , ui(new Ui::ToolDatabase)
-    , types_(types) {
+    , types_{std::from_range, types} {
 
     ui->setupUi(this);
     ui->treeView->setButtons({ui->pbCopy, ui->pbDelete, ui->pbNew, ui->pbNewGroup});
@@ -38,6 +36,11 @@ ToolDatabase::ToolDatabase(QWidget* parent, std::span<const Tool::Type> types)
     });
 
     connect(ui->treeView, &ToolTreeView::itemSelected, [this](ToolItem* item) {
+        if(!item) { // удалён последний: форма не должна держать его указатель
+            ui->buttonBox->button(QDialogButtonBox::Ok)->setEnabled(types_.empty());
+            ui->toolEdit->setItem(nullptr);
+            return;
+        }
         if(item->isTool())
             tool_ = item->tool();
         ui->buttonBox->button(QDialogButtonBox::Ok)->setEnabled((item->isTool() && r::contains(types_, item->tool().type())) || types_.empty());
@@ -75,6 +78,20 @@ ToolDatabase::~ToolDatabase() {
 }
 
 Tool ToolDatabase::tool() const { return tool_; }
+
+void ToolDatabase::accept() {
+    ui->treeView->toolModel()->save();
+    QDialog::accept();
+}
+
+void ToolDatabase::reject() {
+    auto* model = ui->treeView->toolModel();
+    if((model->isModified() || ui->toolEdit->isChanged())
+        && QMessageBox::question(this, tr("Tool Database"), tr("Discard changes to the tool database?")) != QMessageBox::Yes)
+        return;
+    model->revert();
+    QDialog::reject();
+}
 
 void ToolDatabase::keyPressEvent(QKeyEvent* evt) {
     if(evt->key() == Qt::Key_Enter || evt->key() == Qt::Key_Return) {

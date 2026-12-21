@@ -53,16 +53,23 @@ function plungeTo(file, depth) {
 // ---------------------------------------------------------------------------
 // Shared tile strategies.
 
-// Laser: every curve is one pass at full power, no depth.
+// Laser: every curve is one pass, no depth. Power comes with the curve: idle ones
+// (run-up, hole skip, row change of a fast raster) are written with S0.
+// Curves that continue each other are not split by a rapid: the head must not
+// stop between the run-up and the burn.
 function laserTile(file, pathss) {
     file.addLine(file.laserOn(true));
+    var end = null;
     for (var i = 0; i < pathss.length; i++) {
         var paths = pathss[i];
         for (var j = 0; j < paths.length; j++) {
             var path = paths[j];
-            file.startPath(path[0].x, path[0].y);
+            var start = path[0];
+            if (!end || Math.abs(end.x - start.x) > 1e-6 || Math.abs(end.y - start.y) > 1e-6)
+                file.startPath(start.x, start.y);
             appendLines(file, file.savePathLines(i, j, false, 0, 0));
             file.endPath();
+            end = path.closed ? start : path[path.length - 1];
         }
     }
 }
@@ -128,6 +135,8 @@ function millingProfileTile(file, pathss, depths) {
 // independently computed regions (e.g. two nearby drilled pads) with no
 // guarantee their boundaries actually touch -- dragging the tool through
 // whatever solid stock sits between them at full depth breaks it.
+// An open path (Voronoi bridges) is cut back and forth on alternate depth
+// passes: returning to its start in a straight line would cut across the copper.
 function millingPocketTile(file, pathss, depths) {
     var toolDiameter = file.toolDiameter;
     var prevPt = pathss[0][0][0];
@@ -138,18 +147,21 @@ function millingPocketTile(file, pathss, depths) {
         var paths = pathss[i];
         for (var d = 0; d < depths.length; d++) {
             for (var j = 0; j < paths.length; j++) {
-                var pt = paths[j][0];
+                var path = paths[j];
+                var last = path[path.length - 1];
+                var back = !path.closed && (d & 1) !== 0;
+                var pt = back ? last : path[0];
                 var dx = pt.x - prevPt.x;
                 var dy = pt.y - prevPt.y;
                 if (i !== prevI || Math.sqrt(dx * dx + dy * dy) > toolDiameter * 3) {
                     file.endPath();
                     file.startPath(pt.x, pt.y);
                 }
-                prevPt = pt;
+                prevPt = path.closed ? pt : (back ? path[0] : last); // where the tool ends up
                 prevI = i;
                 file.addLine(file.formatted([file.g1(), file.fmtX(pt.x), file.fmtY(pt.y)]));
                 plungeTo(file, depths[d]);
-                appendLines(file, file.savePathLines(i, j, false, 0, 0));
+                appendLines(file, file.savePathLines(i, j, back, 0, 0));
             }
         }
     }

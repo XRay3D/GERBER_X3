@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -26,6 +24,9 @@ QWidget* SideDelegate::createEditor(QWidget* parent, const QStyleOptionViewItem&
     comboBox->setItemData(0, comboBox->size(), Qt::SizeHintRole);
     comboBox->setItemData(1, comboBox->size(), Qt::SizeHintRole);
     connect(comboBox, qOverload<int>(&QComboBox::activated), this, &SideDelegate::emitCommitData);
+    // Список раскрывается один раз -- здесь, а не в setEditorData: тот зовётся
+    // и на каждый dataChanged. Отложенно -- чтобы вид успел поставить редактор.
+    QMetaObject::invokeMethod(comboBox, &QComboBox::showPopup, Qt::QueuedConnection);
     return comboBox;
 }
 
@@ -34,7 +35,6 @@ void SideDelegate::setEditorData(QWidget* editor, const QModelIndex& index) cons
     if(!comboBox)
         return;
     comboBox->setCurrentIndex(index.data(Qt::EditRole).toInt());
-    comboBox->showPopup();
 }
 
 void SideDelegate::setModelData(QWidget* editor, QAbstractItemModel* model, const QModelIndex& index) const {
@@ -45,7 +45,9 @@ void SideDelegate::setModelData(QWidget* editor, QAbstractItemModel* model, cons
 }
 
 void SideDelegate::emitCommitData() {
-    emit commitData(qobject_cast<QWidget*>(sender()));
+    auto* editor = qobject_cast<QWidget*>(sender());
+    emit commitData(editor);
+    emit closeEditor(editor);
 }
 
 } // namespace FileTree

@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 13, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -74,6 +72,7 @@ void Shape::setRadius(double radius) {
 }
 
 void Shape::postLoad() {
+    if(handles.size() < PtCount) handles.resize(PtCount); // битый/старый JSON
     radius_ = Geo::distance(handles.front(), handles.back());
     curHandle = handles.data();
     AbstractShape::postLoad();

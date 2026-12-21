@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -80,6 +80,8 @@ private:
     GraphicObjects graphicObjects_;
     ItemsType itemsType_ = ItemsType::Null;
     bool visible_ = true;
+
+    static constexpr int16_t Frozen = 1; // бит в flags
 
     enum DataEnum {
         SubclassMarker = 100, // Маркер подкласса (AcDbLayerTableRecord)

@@ -1,0 +1,7 @@
+{
+    "id": "shcirclearc",
+    "title": "Дуга",
+    "group": "Фигуры",
+    "order": 340,
+    "pages": ["index.md"]
+}

@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -42,6 +42,7 @@ private:
 
     const QString groupName;
 
+    void updateThickness(); // глубина, взятая с платы или меди, -- за проектом
     void setupUi(QWidget* Form);
     void retranslateUi(QWidget* Form);
 };

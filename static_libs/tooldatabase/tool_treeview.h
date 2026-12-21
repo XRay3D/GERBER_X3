@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -24,6 +24,7 @@ public:
     ~ToolTreeView() override = default;
     void updateItem();
     void setButtons(const std::vector<QPushButton*>& buttons);
+    ToolModel* toolModel() const { return model_; }
 
 signals:
     void itemSelected(ToolItem* item);

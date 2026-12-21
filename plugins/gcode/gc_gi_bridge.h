@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 13, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -24,7 +24,9 @@ class Bridge final : public Item {
 
 public:
     explicit Bridge();
-    ~Bridge() override { moveBrPtr() = nullptr; }
+    ~Bridge() override {
+        if(moveBrPtr == this) moveBrPtr = nullptr;
+    }
 
     // QGraphicsItem interface
     QRectF boundingRect() const override { return pPath.boundingRect(); }
@@ -36,18 +38,13 @@ public:
     void updateColors() override { }
 
     bool ok() const;
-    void update();
+    void updatePath(); // перестроить след под текущие lenght/toolDiam/side
     QPointF snapedPos(const QPointF& pos);
 
-    // Inline-статические члены класса живут ОТДЕЛЬНОЙ копией в каждом
-    // модуле (плагин / ядро ggcore) на Windows: писать их из кода плагина --
-    // писать не в ту копию, что читает реализация в ядре. Поэтому наружу
-    // они отдаются ссылками через функции, определённые в gc_gi_bridge.cpp
-    // (одна копия в ggcore на весь процесс).
-    static Bridge*& moveBrPtr();
-    static double& lenght();
-    static double& toolDiam();
-    static GCode::SideOfMilling& millingSide();
+    static inline Bridge* moveBrPtr;           // NOTE приватизировать в будущем??
+    static inline double lenght{};             //
+    static inline double toolDiam{};           //
+    static inline GCode::SideOfMilling side{}; //
 
 protected:
     QVariant itemChange(GraphicsItemChange change, const QVariant& value) override;

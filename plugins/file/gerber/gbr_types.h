@@ -1,9 +1,9 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  March 25, 2023                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
- * Copyright :  Damir Bakiev 2016-2023                                          *
+ * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
  * Use, modification & distribution is subject to Boost Software License Ver 1. *
  * http://www.boost.org/LICENSE_1_0.txt                                         *
@@ -251,17 +251,9 @@ struct StepRepeatStr {
 
 class Settings {
 protected:
-    static inline bool cleanPolygons_;
-    static inline double cleanPolygonsDist_ = 0.0005;
-
-    static inline bool simplifyRegions_;
     static inline bool skipDuplicates_;
 
 public:
-    static bool cleanPolygons() { return cleanPolygons_; }
-    static double cleanPolygonsDist() { return cleanPolygonsDist_; }
-
-    static bool simplifyRegions() { return simplifyRegions_; }
     static bool skipDuplicates() { return skipDuplicates_; }
 };
 

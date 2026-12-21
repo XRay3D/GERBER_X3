@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -46,6 +44,9 @@ DepthForm::DepthForm(QString&& groupName_, QWidget* parent)
         }
     });
 
+    // Толщины правят и при открытой форме -- в свойствах проекта.
+    connect(&App::project(), &Project::changed, this, &DepthForm::updateThickness);
+
     MySettings settings;
     settings.beginGroup(groupName);
     settings.getValue("dsbxDepth", value_);
@@ -65,11 +66,15 @@ DepthForm::~DepthForm() {
     settings.endGroup();
 }
 
-void DepthForm::showEvent(QShowEvent* event) {
+void DepthForm::updateThickness() {
     if(rbCopper->isChecked())
         dsbx->setValue(App::project().copperThickness());
     else if(rbBoard->isChecked())
         dsbx->setValue(App::project().boardThickness());
+}
+
+void DepthForm::showEvent(QShowEvent* event) {
+    updateThickness();
     QWidget::showEvent(event);
 }
 

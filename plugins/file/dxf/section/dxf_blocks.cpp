@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -22,18 +20,23 @@ SectionBLOCKS::SectionBLOCKS(File* file, Codes::iterator from, Codes::iterator t
 
 void SectionBLOCKS::parse() {
     CodeData code;
-    do {
+    while(hasNext()) {
         code = nextCode();
-        if(code == u"BLOCK"_s) {
-            auto block = new Block{blocks, this};
-            if(!block->blockName.isEmpty()) {
-                blocks[block->blockName] = block;
-            } else {
-                delete block;
-                throw DxfObj::tr("blockName ERR!");
-            }
+        if(!code.isMark(u"BLOCK")) continue;
+        Block* block{};
+        try {
+            block = new Block{blocks, this};
+        } catch(const QString& error) { // дальше -- со следующей метки BLOCK
+            qWarning().noquote() << u"DXF: block skipped: %1"_s.arg(error);
+            continue;
         }
-    } while(code != u"ENDSEC"_s);
+        if(!block->blockName.isEmpty()) {
+            delete std::exchange(blocks[block->blockName], block); // имя повторилось -- верен последний
+        } else { // вставить такой блок всё равно некому
+            delete block;
+            qWarning() << u"DXF: block without a name skipped"_s;
+        }
+    }
 }
 
 } // namespace Dxf

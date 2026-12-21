@@ -468,7 +468,7 @@
          <item row="4" column="0">
           <widget class="QLabel" name="lblCut">
            <property name="text">
-            <string>One-turn Cut (Fz...)</string>
+            <string>Feed per Tooth (Fz)</string>
            </property>
           </widget>
          </item>
@@ -521,19 +521,51 @@
           </layout>
          </item>
          <item row="5" column="0">
-          <widget class="QLabel" name="label_2">
+          <widget class="QLabel" name="lblVc">
            <property name="text">
-            <string>Vc</string>
+            <string>Cutting Speed (Vc), Flutes</string>
            </property>
           </widget>
          </item>
          <item row="5" column="1">
-          <layout class="QHBoxLayout" name="horizontalLayout_2">
+          <layout class="QHBoxLayout" name="hlayVc">
            <item>
-            <widget class="QDoubleSpinBox" name="dsbxVc"/>
+            <widget class="QDoubleSpinBox" name="dsbxVc">
+             <property name="toolTip">
+              <string>Cutting speed. When set, the spindle speed is calculated from it and the diameter: n = 1000·Vc/(π·D).</string>
+             </property>
+             <property name="specialValueText">
+              <string>Off</string>
+             </property>
+             <property name="suffix">
+              <string> m/min</string>
+             </property>
+             <property name="decimals">
+              <number>1</number>
+             </property>
+             <property name="maximum">
+              <double>5000.000000000000000</double>
+             </property>
+             <property name="singleStep">
+              <double>10.000000000000000</double>
+             </property>
+            </widget>
            </item>
            <item>
-            <widget class="QSpinBox" name="sbxNTeeth"/>
+            <widget class="QSpinBox" name="sbxNTeeth">
+             <property name="toolTip">
+              <string>Number of flutes: feed = feed per tooth · flutes · spindle speed.</string>
+             </property>
+             <property name="prefix">
+              <string>z = </string>
+             </property>
+             <property name="minimum">
+              <number>1</number>
+             </property>
+             <property name="maximum">
+              <number>20</number>
+             </property>
+            </widget>
            </item>
           </layout>
          </item>

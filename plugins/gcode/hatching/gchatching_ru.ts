@@ -2,6 +2,29 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="ru_RU" sourcelanguage="en_US">
 <context>
+    <name>CrossHatch::Form</name>
+    <message>
+        <location filename="hatching_form.cpp" line="23"/>
+        <source>Raster On</source>
+        <translation>Растр поверху</translation>
+    </message>
+    <message>
+        <location filename="hatching_form.cpp" line="23"/>
+        <source>Hatching Outside</source>
+        <translation>Штриховка снаружи</translation>
+    </message>
+    <message>
+        <location filename="hatching_form.cpp" line="23"/>
+        <source>Hatching Inside</source>
+        <translation>Штриховка внутри</translation>
+    </message>
+    <message>
+        <location filename="hatching_form.cpp" line="30"/>
+        <source>CrossHatch Toolpath</source>
+        <translation>Штриховка</translation>
+    </message>
+</context>
+<context>
     <name>HatchingForm</name>
     <message>
         <location filename="hatchingform.ui" line="14"/>
@@ -77,44 +100,6 @@
         <location filename="hatchingform.ui" line="269"/>
         <source> mm</source>
         <translation> мм</translation>
-    </message>
-    <message>
-        <location filename="hatching_form.cpp" line="25"/>
-        <source>Raster On</source>
-        <translation>Растр поверху</translation>
-    </message>
-    <message>
-        <location filename="hatching_form.cpp" line="25"/>
-        <source>Hatching Outside</source>
-        <translation>Штриховка снаружи</translation>
-    </message>
-    <message>
-        <location filename="hatching_form.cpp" line="25"/>
-        <source>Hatching Inside</source>
-        <translation>Штриховка внутри</translation>
-    </message>
-    <message>
-        <location filename="hatching_form.cpp" line="32"/>
-        <source>Crosshatch Toolpath</source>
-        <translation>УП Штриховка</translation>
-    </message>
-    <message>
-        <location filename="hatching_form.cpp" line="97"/>
-        <location filename="hatching_form.cpp" line="123"/>
-        <source>Warning</source>
-        <translation>Предупреждение</translation>
-    </message>
-    <message>
-        <location filename="hatching_form.cpp" line="97"/>
-        <source>Work items from different files!
-Would you like to continue?</source>
-        <translation>Задание из разных файлов!
-Желаете ли вы продолжить?</translation>
-    </message>
-    <message>
-        <location filename="hatching_form.cpp" line="123"/>
-        <source>No selected items for working...</source>
-        <translation>Нет выбранных элементов для работы...</translation>
     </message>
 </context>
 </TS>

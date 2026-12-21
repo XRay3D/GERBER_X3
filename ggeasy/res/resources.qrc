@@ -413,5 +413,57 @@
         <file>icons/ggeasy-light/actions/16/thread_mill.svg</file>
         <file>icons/ggeasy-light/actions/22/thread_mill.svg</file>
         <file>icons/ggeasy-light/actions/24/thread_mill.svg</file>
+        <file>icons/ggeasy-light/actions/16/go-previous.svg</file>
+        <file>icons/ggeasy-light/actions/22/go-previous.svg</file>
+        <file>icons/ggeasy-dark/actions/16/go-previous.svg</file>
+        <file>icons/ggeasy-dark/actions/22/go-previous.svg</file>
+        <file>icons/ggeasy-light/actions/16/go-next.svg</file>
+        <file>icons/ggeasy-light/actions/22/go-next.svg</file>
+        <file>icons/ggeasy-dark/actions/16/go-next.svg</file>
+        <file>icons/ggeasy-dark/actions/22/go-next.svg</file>
+        <file>icons/ggeasy-light/actions/16/go-home.svg</file>
+        <file>icons/ggeasy-light/actions/22/go-home.svg</file>
+        <file>icons/ggeasy-dark/actions/16/go-home.svg</file>
+        <file>icons/ggeasy-dark/actions/22/go-home.svg</file>
+        <file>icons/ggeasy-light/actions/16/edit-find.svg</file>
+        <file>icons/ggeasy-light/actions/22/edit-find.svg</file>
+        <file>icons/ggeasy-dark/actions/16/edit-find.svg</file>
+        <file>icons/ggeasy-dark/actions/22/edit-find.svg</file>
+        <file>icons/ggeasy-light/actions/16/help-whatsthis.svg</file>
+        <file>icons/ggeasy-light/actions/22/help-whatsthis.svg</file>
+        <file>icons/ggeasy-dark/actions/16/help-whatsthis.svg</file>
+        <file>icons/ggeasy-dark/actions/22/help-whatsthis.svg</file>
+        <file>icons/ggeasy-light/actions/16/text-x-script.svg</file>
+        <file>icons/ggeasy-light/actions/16/draw-polygon.svg</file>
+        <file>icons/ggeasy-light/actions/16/folder-add.svg</file>
+        <file>icons/ggeasy-light/actions/16/image-svg+xml.svg</file>
+        <file>icons/ggeasy-dark/actions/16/text-x-script.svg</file>
+        <file>icons/ggeasy-dark/actions/16/draw-polygon.svg</file>
+        <file>icons/ggeasy-dark/actions/16/folder-add.svg</file>
+        <file>icons/ggeasy-dark/actions/16/image-svg+xml.svg</file>
+        <file>icons/ggeasy-light/actions/22/text-x-script.svg</file>
+        <file>icons/ggeasy-light/actions/22/draw-polygon.svg</file>
+        <file>icons/ggeasy-light/actions/22/folder-add.svg</file>
+        <file>icons/ggeasy-light/actions/22/image-svg+xml.svg</file>
+        <file>icons/ggeasy-dark/actions/22/text-x-script.svg</file>
+        <file>icons/ggeasy-dark/actions/22/draw-polygon.svg</file>
+        <file>icons/ggeasy-dark/actions/22/folder-add.svg</file>
+        <file>icons/ggeasy-dark/actions/22/image-svg+xml.svg</file>
+        <file>icons/ggeasy-light/actions/16/help-contents.svg</file>
+        <file>icons/ggeasy-light/actions/22/help-contents.svg</file>
+        <file>icons/ggeasy-dark/actions/16/help-contents.svg</file>
+        <file>icons/ggeasy-dark/actions/22/help-contents.svg</file>
+        <file>icons/ggeasy-light/actions/16/sidebar-collapse-left.svg</file>
+        <file>icons/ggeasy-light/actions/22/sidebar-collapse-left.svg</file>
+        <file>icons/ggeasy-dark/actions/16/sidebar-collapse-left.svg</file>
+        <file>icons/ggeasy-dark/actions/22/sidebar-collapse-left.svg</file>
+        <file>icons/ggeasy-light/actions/16/sidebar-expand-left.svg</file>
+        <file>icons/ggeasy-light/actions/22/sidebar-expand-left.svg</file>
+        <file>icons/ggeasy-dark/actions/16/sidebar-expand-left.svg</file>
+        <file>icons/ggeasy-dark/actions/22/sidebar-expand-left.svg</file>
+        <file>icons/ggeasy-light/actions/16/view-refresh.svg</file>
+        <file>icons/ggeasy-light/actions/22/view-refresh.svg</file>
+        <file>icons/ggeasy-dark/actions/16/view-refresh.svg</file>
+        <file>icons/ggeasy-dark/actions/22/view-refresh.svg</file>
     </qresource>
 </RCC>

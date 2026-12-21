@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -29,6 +27,7 @@
 
 bool updateRect() {
     QRectF rect(App::grView().getSelectedBoundingRect());
+    if(!rect.isEmpty()) App::project().setWorckRect(rect); // габарит выделения -- новая рамка
     if(rect.isEmpty()) {
         if(QMessageBox::question(nullptr, {},
                QObject::tr("There are no selected items to define the border.\n"
@@ -48,12 +47,12 @@ Marker::Marker(Type type)
     , type_{type} {
     setAcceptHoverEvents(true);
     if(type_ == Home) {
-        App::home.set(this);
+        App::setHome(this);
         basePath_.arcTo(QRectF(QPointF(-3, -3), QSizeF(6, 6)), 0, 90);
         basePath_.arcTo(QRectF(QPointF(-3, -3), QSizeF(6, 6)), 270, -90);
         setToolTip(QObject::tr("G-Code Home Point"));
     } else {
-        App::zero.set(this);
+        App::setZero(this);
         basePath_.arcTo(QRectF(QPointF(-3, -3), QSizeF(6, 6)), 90, 90);
         basePath_.arcTo(QRectF(QPointF(-3, -3), QSizeF(6, 6)), 360, -90);
         setToolTip(QObject::tr("G-Code Zero Point"));
@@ -85,7 +84,7 @@ void Marker::applyScaleMode() {
 }
 
 Marker::~Marker() {
-    (type_ == Home) ? App::home.set(nullptr) : App::zero.set(nullptr);
+    (type_ == Home) ? App::setHome(nullptr) : App::setZero(nullptr);
 }
 
 QRectF Marker::boundingRect() const {
@@ -123,31 +122,27 @@ void Marker::resetPos(bool flUpdateRect) {
 
     const QRectF rect(App::layoutFrames().boundingRect());
 
+    // Индекс -- HomePosition (визуальный порядок списка настроек); сцена
+    // смотрит Y вверх, поэтому визуальный верх -- bottom() у QRectF.
     static constexpr std::array corner{
-        &QRectF::bottomLeft,
-        &QRectF::bottomRight,
-        &QRectF::topLeft,
-        &QRectF::topRight,
-        &QRectF::center,
-        &QRectF::center,
+        &QRectF::bottomLeft,  // TopLeft
+        &QRectF::bottomRight, // TopRight
+        &QRectF::topLeft,     // BottomLeft
+        &QRectF::topRight,    // BottomRight
+        &QRectF::center,      // Center
+    };
+    auto place = [&](uint pos, QPointF offset) {
+        if(pos >= corner.size()) setPos({}); // AlwaysZero (и мусор из настроек)
+        else setPos((rect.*corner[pos])() + offset);
     };
 
     if(type_ == Home)
-        if(App::settings().mkrHomePos() == corner.size())
-            setPos({});
-        else
-            setPos((rect.*corner[App::settings().mkrHomePos()])() + App::settings().mkrHomeOffset());
-    else if(App::settings().mkrZeroPos() == corner.size())
-        setPos({});
+        place(App::settings().mkrHomePos(), App::settings().mkrHomeOffset());
     else
-        setPos((rect.*corner[App::settings().mkrZeroPos()])() + App::settings().mkrZeroOffset());
+        place(App::settings().mkrZeroPos(), App::settings().mkrZeroOffset());
 
     updateGCPForm();
-
-    if(type_ == Home)
-        App::project().setHomePos(pos());
-    else
-        App::project().setZeroPos(pos());
+    GCode::regenerateGCodeFiles(); // при перетаскивании -- один раз, по отпусканию
 }
 
 void Marker::setPosX(double x) {
@@ -156,6 +151,10 @@ void Marker::setPosX(double x) {
         return;
     point.setX(x);
     setPos(point);
+    if(type_ == Home)
+        App::project().setHomePos(pos());
+    else
+        App::project().setZeroPos(pos());
 }
 
 void Marker::setPosY(double y) {
@@ -171,7 +170,7 @@ void Marker::setPosY(double y) {
 }
 
 void Marker::updateGCPForm() {
-    if(App::gcPropertiesForm.ptr())
+    if(App::gcPropertiesFormPtr())
         App::gcPropertiesForm().updatePosDsbxs();
 
     if(type_ == Zero) {
@@ -242,14 +241,14 @@ Pin::Pin()
     baseShape_.addEllipse(QRectF(QPointF(-3, -3), QSizeF(6, 6)));
     applyScaleMode();
 
-    setZValue(std::numeric_limits<double>::max() - index_);
+    setZValue(Gi::Z::Marker - index_);
 }
 
 void applyMarkersScaleMode() {
-    if(auto* p = App::home.ptr()) p->applyScaleMode();
-    if(auto* p = App::zero.ptr()) p->applyScaleMode();
-    for(auto* p: {App::pin0.ptr(), App::pin1.ptr(), App::pin2.ptr(), App::pin3.ptr()})
-        if(p) p->applyScaleMode();
+    if(auto* p = App::homePtr()) p->applyScaleMode();
+    if(auto* p = App::zeroPtr()) p->applyScaleMode();
+    for(auto&& get: {&App::pin0Ptr, &App::pin1Ptr, &App::pin2Ptr, &App::pin3Ptr})
+        if(auto* p = get()) p->applyScaleMode();
 }
 
 void Pin::applyScaleMode() { // см. Marker::applyScaleMode
@@ -373,15 +372,15 @@ void Pin::contextMenuEvent(QGraphicsSceneContextMenuEvent* event) {
 
     auto action = menu.addAction(QIcon::fromTheme(u"drill-path"_s), tr("&Create path for Pins"), [] {
         ToolDatabase tdb{
-            App::grView.ptr(), std::array{Tool::Drill, Tool::EndMill}
+            App::grViewPtr(), std::array{Tool::Drill, Tool::EndMill}
         };
         if(tdb.exec()) {
             Tool tool(tdb.tool());
 
             QPolygonF dst;
 
-            for(Pin* pin: {&App::pin0(), &App::pin1(), &App::pin2(), &App::pin3()}) {
-                pin->setFlag(QGraphicsItem::ItemIsMovable, false);
+            const auto pins = {&App::pin0(), &App::pin1(), &App::pin2(), &App::pin3()};
+            for(Pin* pin: pins) {
                 QPointF point(pin->pos());
                 if(dst.contains(point))
                     continue;
@@ -413,6 +412,10 @@ void Pin::contextMenuEvent(QGraphicsSceneContextMenuEvent* event) {
             settings.setValue(u"depth"_s, depth);
             settings.endGroup();
 
+            // Фиксируем штифты только когда путь точно создаётся: при отмене
+            // диалога глубины они раньше оставались неподвижными.
+            for(Pin* pin: pins) pin->setFlag(QGraphicsItem::ItemIsMovable, false);
+
             GCode::Params gcp{tool, depth};
             gcp.params[GCode::Params::NotTile];
             // Точки сверловки -- одна незамкнутая полилиния, а не тело: сверлу
@@ -443,11 +446,6 @@ void Pin::contextMenuEvent(QGraphicsSceneContextMenuEvent* event) {
 }
 
 int Pin::type() const { return Type::MarkPin; }
-
-void Pin::setPinsPos(QPointF pos[]) {
-    for(int i{}; i < 4; ++i)
-        App::pins()[i]->setPos(pos[i]);
-}
 
 void Pin::resetPos(bool fl) {
     if(fl)
@@ -506,11 +504,11 @@ LayoutFrames::LayoutFrames()
     : QGraphicsObject{nullptr} {
     setZValue(-std::numeric_limits<double>::max());
     setFlag(ItemIsSelectable, false);
-    App::layoutFrames.set(this);
+    App::setLayoutFrames(this);
 }
 
 LayoutFrames::~LayoutFrames() {
-    App::layoutFrames.set(nullptr);
+    App::setLayoutFrames(nullptr);
 }
 
 int LayoutFrames::type() const {
@@ -543,6 +541,7 @@ void LayoutFrames::paint(QPainter* painter, const QStyleOptionGraphicsItem* /*op
 void LayoutFrames::updateRect(bool fl) {
     QPainterPath path;
     QRectF rect(App::project().worckRect());
+    prepareGeometryChange(); // boundingRect() -- это rect_, и он сейчас сменится
     rect_ = rect;
 
     const int stepsY(App::project().stepsY()), stepsX(App::project().stepsX());

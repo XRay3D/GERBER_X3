@@ -4,7 +4,7 @@
 <context>
     <name>DepthForm</name>
     <message>
-        <location filename="tool_selectorform.cpp" line="114"/>
+        <location filename="tool_selectorform.cpp" line="123"/>
         <source>Depth:</source>
         <translation>Depth:</translation>
     </message>
@@ -12,12 +12,32 @@
 <context>
     <name>QObject</name>
     <message>
-        <location filename="tool.cpp" line="120"/>
+        <location filename="tool.cpp" line="126"/>
         <source>No valid tool...!!!</source>
         <translation>No valid tool...!!!</translation>
     </message>
     <message>
-        <location filename="tool.h" line="43"/>
+        <location filename="tool.cpp" line="200"/>
+        <source>Cannot read tool database %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="tool.cpp" line="210"/>
+        <source>Tool database %1 is damaged: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="tool.cpp" line="217"/>
+        <source>Cannot move it aside; the tool database will not be saved.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="tool.cpp" line="220"/>
+        <source>Damaged tool database moved to %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="tool.h" line="44"/>
         <source>Default</source>
         <translation>Default</translation>
     </message>
@@ -50,9 +70,19 @@
         <translation>Delete</translation>
     </message>
     <message>
-        <location filename="tool_database.cpp" line="52"/>
+        <location filename="tool_database.cpp" line="57"/>
         <source>Invalid tool</source>
         <translation>Invalid tool</translation>
+    </message>
+    <message>
+        <location filename="tool_database.cpp" line="90"/>
+        <source>Tool Database</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="tool_database.cpp" line="90"/>
+        <source>Discard changes to the tool database?</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -153,6 +183,11 @@
         <translation>Angle</translation>
     </message>
     <message>
+        <location filename="tooleditform.ui" line="302"/>
+        <source>M</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location filename="tooleditform.ui" line="336"/>
         <source>Pass (Ap)</source>
         <translation>Pass (Ap)</translation>
@@ -173,22 +208,12 @@
         <translation>Stepover (Ae)</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="471"/>
-        <source>One-turn Cut (Fz...)</source>
-        <translation>One-turn Cut (Fz...)</translation>
-    </message>
-    <message>
-        <location filename="tooleditform.ui" line="526"/>
-        <source>Vc</source>
-        <translation>Vc</translation>
-    </message>
-    <message>
-        <location filename="tooleditform.ui" line="573"/>
+        <location filename="tooleditform.ui" line="605"/>
         <source>Spindle Speed (N)</source>
         <translation>Spindle Speed (N)</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="605"/>
+        <location filename="tooleditform.ui" line="637"/>
         <source>Feed Rate (Vf)</source>
         <translation>Feed Rate (Vf)</translation>
     </message>
@@ -203,11 +228,6 @@
         <translation>Lenght:</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="302"/>
-        <source>Hole ∅</source>
-        <translation>Hole ∅</translation>
-    </message>
-    <message>
         <location filename="tooleditform.ui" line="315"/>
         <source>Cutting Parameters</source>
         <translation>Cutting Parameters</translation>
@@ -219,39 +239,99 @@
         <translation> %</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="549"/>
+        <location filename="tooleditform.ui" line="471"/>
+        <source>Feed per Tooth (Fz)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="tooleditform.ui" line="526"/>
+        <source>Cutting Speed (Vc), Flutes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="tooleditform.ui" line="535"/>
+        <source>Cutting speed. When set, the spindle speed is calculated from it and the diameter: n = 1000·Vc/(π·D).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="tooleditform.ui" line="538"/>
+        <source>Off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="tooleditform.ui" line="541"/>
+        <source> m/min</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="tooleditform.ui" line="557"/>
+        <source>Number of flutes: feed = feed per tooth · flutes · spindle speed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="tooleditform.ui" line="560"/>
+        <source>z = </source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="tooleditform.ui" line="581"/>
         <source>Feed Speeds</source>
         <translation>Feed Speeds</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="580"/>
+        <location filename="tooleditform.ui" line="612"/>
         <source> r.p.m.</source>
         <translation> r.p.m.</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="596"/>
         <location filename="tooleditform.ui" line="628"/>
+        <location filename="tooleditform.ui" line="660"/>
         <source>If checked then automatic calculate!</source>
         <translation>If checked then automatic calculate!</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="612"/>
-        <location filename="tooleditform.ui" line="641"/>
+        <location filename="tooleditform.ui" line="644"/>
+        <location filename="tooleditform.ui" line="673"/>
         <source> mm/sec</source>
         <translation> mm/sec</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="634"/>
+        <location filename="tooleditform.ui" line="666"/>
         <source>Plunge Rate</source>
         <translation>Plunge Rate</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="663"/>
+        <location filename="tooleditform.ui" line="695"/>
         <source>Apply</source>
         <translation>Apply</translation>
     </message>
     <message>
-        <location filename="tool_editform.cpp" line="113"/>
+        <location filename="tool_editform.cpp" line="120"/>
+        <source>End Mill</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="tool_editform.cpp" line="121"/>
+        <source>Drill</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="tool_editform.cpp" line="122"/>
+        <source>Engraver</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="tool_editform.cpp" line="123"/>
+        <source>Thread Mill</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="tool_editform.cpp" line="124"/>
+        <source>Laser</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="tool_editform.cpp" line="129"/>
         <source>If the offset value is more than 50%, unmilled areas are possible.
 These errors do not appear in the visualization.</source>
         <comment>При значении отступа более 50% возможны не отфрезерованные участки. Эти ошибки не отображаются в визуализации.</comment>
@@ -259,27 +339,27 @@ These errors do not appear in the visualization.</source>
 These errors do not appear in the visualization.</translation>
     </message>
     <message>
-        <location filename="tool_editform.cpp" line="349"/>
+        <location filename="tool_editform.cpp" line="402"/>
         <source>End Mill (Ø%1 mm)</source>
         <translation>End Mill (Ø%1 mm)</translation>
     </message>
     <message>
-        <location filename="tool_editform.cpp" line="350"/>
+        <location filename="tool_editform.cpp" line="403"/>
         <source>Engrave (%2° %1 mm tip)</source>
         <translation>Engrave (%2° %1 mm tip)</translation>
     </message>
     <message>
-        <location filename="tool_editform.cpp" line="351"/>
+        <location filename="tool_editform.cpp" line="404"/>
         <source>Drill (Ø%1 mm)</source>
         <translation>Drill (Ø%1 mm)</translation>
     </message>
     <message>
-        <location filename="tool_editform.cpp" line="352"/>
+        <location filename="tool_editform.cpp" line="405"/>
         <source>Laser (Ø%1 mm)</source>
         <translation>Laser (Ø%1 mm)</translation>
     </message>
     <message>
-        <location filename="tool_editform.cpp" line="353"/>
+        <location filename="tool_editform.cpp" line="406"/>
         <source>Thread (Ø%1 mm)</source>
         <translation>Thread (Ø%1 mm)</translation>
     </message>
@@ -287,36 +367,66 @@ These errors do not appear in the visualization.</translation>
 <context>
     <name>ToolModel</name>
     <message>
-        <location filename="tool_model.cpp" line="144"/>
+        <location filename="tool_model.cpp" line="155"/>
         <source>Name|Note|Id</source>
         <translation>Name|Note|Id</translation>
+    </message>
+    <message>
+        <location filename="tool_model.cpp" line="237"/>
+        <source>Cannot save tool database %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="tool_model.cpp" line="325"/>
+        <source>Tool database: tree refers to missing tool id %1, skipped</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
     <name>ToolSelectorForm</name>
     <message>
-        <location filename="tool_selectorform.cpp" line="113"/>
-        <location filename="tool_selectorform.cpp" line="158"/>
+        <location filename="tool_selectorform.cpp" line="66"/>
+        <source>The tool is not in the tool database: it was deleted from it or never selected.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="tool_selectorform.cpp" line="78"/>
+        <source>Damaged tool file %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="tool_selectorform.cpp" line="80"/>
+        <source>Cannot read tool file %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="tool_selectorform.cpp" line="92"/>
+        <source>Cannot save tool file %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="tool_selectorform.cpp" line="122"/>
+        <location filename="tool_selectorform.cpp" line="167"/>
         <source>Tool:</source>
         <translation>Tool:</translation>
     </message>
     <message>
-        <location filename="tool_selectorform.cpp" line="154"/>
+        <location filename="tool_selectorform.cpp" line="163"/>
         <source>Form</source>
         <translation>Form</translation>
     </message>
     <message>
-        <location filename="tool_selectorform.cpp" line="156"/>
+        <location filename="tool_selectorform.cpp" line="165"/>
         <source>Tool %1:</source>
         <translation>Tool %1:</translation>
     </message>
     <message>
-        <location filename="tool_selectorform.cpp" line="159"/>
+        <location filename="tool_selectorform.cpp" line="168"/>
         <source>Edit</source>
         <translation>Edit</translation>
     </message>
     <message>
-        <location filename="tool_selectorform.cpp" line="160"/>
+        <location filename="tool_selectorform.cpp" line="169"/>
         <source>Select</source>
         <translation>Select</translation>
     </message>
@@ -324,22 +434,22 @@ These errors do not appear in the visualization.</translation>
 <context>
     <name>ToolTreeView</name>
     <message>
-        <location filename="tool_treeview.cpp" line="43"/>
+        <location filename="tool_treeview.cpp" line="44"/>
         <source>New Group</source>
         <translation>New Group</translation>
     </message>
     <message>
-        <location filename="tool_treeview.cpp" line="63"/>
+        <location filename="tool_treeview.cpp" line="64"/>
         <source>New Tool </source>
         <translation>New Tool </translation>
     </message>
     <message>
-        <location filename="tool_treeview.cpp" line="70"/>
+        <location filename="tool_treeview.cpp" line="72"/>
         <source>Warning</source>
         <translation>Warning</translation>
     </message>
     <message>
-        <location filename="tool_treeview.cpp" line="70"/>
+        <location filename="tool_treeview.cpp" line="72"/>
         <source>Are you sure you want to delete the item and all content?</source>
         <translation>Are you sure you want to delete the item and all content?</translation>
     </message>

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "qwidget.h"
+#include <QHeaderView>
 #include "thr_form.h"
 
 namespace Threading {
@@ -11,7 +11,7 @@ class Header : public QHeaderView {
 public:
     Header(Qt::Orientation orientation, QWidget* parent = nullptr);
     ~Header() override;
-    Qt::CheckState checkBoxState;
+    Qt::CheckState checkBoxState{Qt::Unchecked};
 
     enum {
         XOffset = 5,
@@ -32,7 +32,7 @@ protected:
     void paintSection(QPainter* painter, const QRect& rect, int logicalIndex) const override;
 
 private:
-    int flag = Qt::Unchecked;
+    int lastMoveIndex_{-1}; // строка под мышью при протяжке правой кнопкой
     mutable std::vector<QRect> checkRect_;
     void setChecked(int index, bool ch);
     bool checked(int index) const;

@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -40,7 +38,7 @@ Plugin::Plugin(QObject* parent)
 // }
 
 QAction* Plugin::addAction(QMenu* menu, QToolBar* toolbar) {
-    auto action = toolbar->addAction(icon(), info()[u"Name"_s].toString());
+    auto action = toolbar->addAction(icon(), name());
     connect(action, &QAction::toggled, [=, this](bool checked) {
         if(checked && canToShow())
             emit setDockWidget(createForm());

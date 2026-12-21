@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /*******************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -51,7 +49,6 @@ Form::Form(GCode::Plugin* plugin)
 
     connect(ui->toolHolder, &ToolSelectorForm::updateName, this, &Form::updateName);
 
-    connect(leName, &QLineEdit::textChanged, this, &Form::onNameTextChanged);
 
     //
 }
@@ -104,7 +101,7 @@ void Form::updateName() {
     // ui->rbNormal->setChecked(true);
     // ui->rbFast->setEnabled(tool.type() == Tool::Laser);
     ui->dsbxHathStep->setMinimum(ui->toolHolder->tool().diameter());
-    leName->setText(names[side]);
+    setDefaultName(names[side]);
 }
 
 void Form::updatePixmap() {
@@ -139,9 +136,31 @@ void Form::showEvent(QShowEvent* event) {
     GCode::Form::showEvent(event);
 }
 
-void Form::onNameTextChanged(const QString& arg1) { fileName_ = arg1; }
 
-void Form::editFile(GCode::File* /*file*/) { }
+void Form::editFile(GCode::File* file) {
+    const GCode::Params& gcp = file->params();
+    auto value = [&gcp](const QString& key) {
+        auto it = gcp.params.find(key);
+        return it == gcp.params.end() ? GCode::Variant{} : it->second;
+    };
+
+    // Радиокнопки и инструмент первыми: rb_clicked() зовёт updateName() и
+    // перебил бы имя. Базовая ставит имя после этого.
+    if(gcp.params.contains(GCode::Params::Side))
+        (gcp.side() == GCode::Inner ? ui->rbInside : ui->rbOutside)->setChecked(true);
+    if(gcp.params.contains(GCode::Params::Convent))
+        (gcp.convent() ? ui->rbConventional : ui->rbClimb)->setChecked(true);
+    // Инструмент -- копия, снятая при расчёте: в базе его могло уже не остаться.
+    if(!gcp.tools.empty()) ui->toolHolder->setTool(gcp.tool());
+    rb_clicked(); // setChecked не шлёт clicked: сторону и направление снимаем сами
+
+    // Шаг -- после инструмента: updateName() поднимает минимум шага до диаметра.
+    if(gcp.params.contains(Creator::HathStep)) ui->dsbxHathStep->setValue(value(Creator::HathStep).toDouble());
+    if(gcp.params.contains(Creator::Pass)) ui->cbxPass->setCurrentIndex(static_cast<int>(value(Creator::Pass).toInt()));
+    if(gcp.params.contains(Creator::UseAngle)) ui->dsbxAngle->setValue(value(Creator::UseAngle).toDouble());
+
+    GCode::Form::editFile(file);
+}
 
 } // namespace CrossHatch
 

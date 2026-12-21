@@ -1,5 +1,3 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 // Нормализация «чертёжной» геометрии: склейка обрывков и even-odd.
 //
 // Проверяется ровно то, чем чертёж отличается от гербера: ориентация обхода
@@ -190,7 +188,7 @@ private slots:
     // навстречу.
     void evenOddDropsDuplicates() {
         Polyline direct = rect(0, 0, 20, 10, true);
-        Polyline shifted = rect(0, 0, 20, 10, false);                     // встречный обход...
+        Polyline shifted = rect(0, 0, 20, 10, false); // встречный обход...
         std::rotate(shifted.begin(), shifted.begin() + 2, shifted.end()); // ...и другой старт
 
         const Polygons region = evenOdd(Polylines{direct, shifted, direct}); // тройная копия
@@ -215,6 +213,39 @@ private slots:
             QCOMPARE(body.holes().size(), body.area() > 100.0 ? std::size_t{4} : std::size_t{0});
     }
 
+    // Слой в сотни контуров собирается деревом слияний, а не цепочкой XOR --
+    // результат обязан быть тем же: вложенные, пересекающиеся, с общими
+    // рёбрами и повторённые контуры вперемешку.
+    void evenOddTreeMatchesChain() {
+        Polylines input;
+        for(int x{}; x < 16; ++x)
+            for(int y{}; y < 16; ++y) {
+                const double left = x * 10.0, bottom = y * 10.0;
+                input.push_back(rect(left, bottom, 10, 10, (x + y) % 2)); // общие рёбра
+                Polyline hole = circle(6.0);
+                translate(hole, {left + 5, bottom + 5});
+                input.push_back(hole); // вложенный
+                if(x % 3 == 0) input.push_back(rect(left + 4, bottom + 4, 9.5, 3, false)); // внахлёст
+                if(y % 4 == 0) input.push_back(hole.reversed());                           // повтор
+            }
+        input.push_back(rect(-5, -5, 170, 170, true));
+
+        Polygons chain;
+        for(const Polyline& contour: input) {
+            // повторы -- только окружности с отрицательным обходом
+            if(contour.size() == 2 && contour.signedArea() < 0) continue;
+            Polyline body = contour;
+            if(body.signedArea() < 0) body.reverse();
+            chain ^= Polygons{Polylines{body}};
+        }
+        const Polygons tree = evenOdd(input);
+        QVERIFY(!tree.empty());
+        QCOMPARE(tree.size(), chain.size());
+        QCOMPARE(tree.contours().size(), chain.contours().size());
+        QVERIFY(std::abs(tree.area() - chain.area()) < 1e-6);
+        QVERIFY((tree ^ chain).empty());
+    }
+
     // Габарит платы в DXF -- десяток отдельных LINE и ARC.
     void stitchClosesCutContour() {
         Polylines pieces{
@@ -227,6 +258,44 @@ private slots:
         QVERIFY(norm.open.empty());
         QCOMPARE(norm.region.size(), std::size_t{1});
         QCOMPARE(norm.region.area(), 200.0);
+    }
+
+    // От угла рамки отходит ещё одна линия -- рамка обязана остаться контуром,
+    // в каком бы порядке куски ни лежали в файле.
+    void stitchKeepsOutlineTouchedByLine() {
+        const Polylines pieces{
+            Polyline{{0, 0},   {20, 0} },
+            Polyline{{20, 0},  {20, 10}},
+            Polyline{{20, 10}, {0, 10} },
+            Polyline{{0, 10},  {0, 0}  },
+            Polyline{{0, 0},   {-5, 0} },
+        };
+        std::vector<std::size_t> order{0, 1, 2, 3, 4};
+        do {
+            Polylines shuffled;
+            for(std::size_t i: order) shuffled.push_back(pieces[i]);
+            const Normalized norm = normalize(shuffled, exitWeldTolerance);
+            QCOMPARE(norm.region.size(), std::size_t{1});
+            QCOMPARE(norm.region.area(), 200.0);
+            QCOMPARE(norm.open.size(), std::size_t{1});
+            QCOMPARE(norm.open.front().size(), std::size_t{2});
+        } while(std::ranges::next_permutation(order).found);
+
+        // Две рамки с общим углом: каждая замыкается сама по себе, и дуга,
+        // выходящая из общего узла, остаётся при своём контуре.
+        Polylines two{
+            Polyline{{20, 0},       {20, 5} },
+            Polyline{{20, 5},       {10, 0} },
+            Polyline{{10, 0, 0.4},  {0, 0}  },
+            Polyline{{0, 0},        {5, -10}},
+            Polyline{{5, -10},      {10, 0} },
+            Polyline{{10, 0},       {20, 0} },
+        };
+        stitch(two, exitWeldTolerance);
+        QCOMPARE(two.size(), std::size_t{2});
+        QVERIFY(std::ranges::all_of(two, &Polyline::closed));
+        QVERIFY(std::ranges::all_of(two, [](const Polyline& p) { return p.size() == 3; }));
+        QCOMPARE(std::ranges::count_if(two | std::views::join, &Vertex::isArc), 1);
     }
 
     // Клей -- допуск, а не ноль: у чертежа концы соседних сущностей сходятся

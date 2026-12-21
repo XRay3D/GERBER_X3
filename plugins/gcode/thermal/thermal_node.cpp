@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /*******************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 13, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -45,7 +43,7 @@ Node::~Node() { childs.clear(); }
 
 Node* Node::child(int row) const { return childs.at(row).get(); }
 
-Node* Node::parentItem() { return parent_; }
+Node* Node::parentItem() const { return parent_; }
 
 int Node::childCount() const { return static_cast<int>(childs.size()); }
 
@@ -113,8 +111,7 @@ bool Node::setData(const QModelIndex& index, const QVariant& value, int role) {
         } else {
             switch(index.column()) {
             case Model::Name:
-                // case Model::Position:
-                // return false;
+                return false;
             case Model::GapAngle:
                 par.angle = value.toDouble();
                 item_->redraw();

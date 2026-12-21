@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -16,6 +14,7 @@
 #include "tool_editdialog.h"
 #include <QDebug>
 #include <QFile>
+#include <QSaveFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -28,7 +27,6 @@ ToolSelectorForm::ToolSelectorForm(QWidget* parent)
     , toolFileName_{App::settingsPath() + u'/' + parent->objectName() + QString::number(counter) + u".json"_s} {
     setupUi(this);
     readTool();
-    label_->setStyleSheet(tool_.id() < Tool::ID::Folder ? u"QLabel { color: red }"_s : QString{});
 }
 
 ToolSelectorForm::~ToolSelectorForm() {
@@ -37,7 +35,6 @@ ToolSelectorForm::~ToolSelectorForm() {
 
 void ToolSelectorForm::setTool(const Tool& tool) {
     tool_ = tool;
-    label_->setStyleSheet(tool.id() < Tool::ID::Folder ? u"QLabel { color: red }"_s : QString{});
     updateForm();
 }
 
@@ -62,27 +59,37 @@ void ToolSelectorForm::updateForm() {
     lblPixmap->setPixmap(tool_.icon().pixmap({22, 22}));
     lblName->setText(tool_.name());
     setToolTip(tool_.note());
+    // Красная подпись -- инструмента нет в базе: его удалили из базы или ни
+    // разу не выбирали. Считать им можно, форма держит свою копию.
+    const bool known = App::toolHolder().find(tool_.id());
+    label_->setStyleSheet(known ? QString{} : u"QLabel { color: red }"_s);
+    label_->setToolTip(known ? QString{} : tr("The tool is not in the tool database: it was deleted from it or never selected."));
     emit updateName();
 }
 
 void ToolSelectorForm::readTool() {
     QFile file{toolFileName_};
-    if(file.open(QIODevice::ReadOnly))
-        tool_.read(QJsonDocument::fromJson(file.readAll()).object());
-    else
-        qWarning("Couldn't open tools file.");
+    if(file.open(QIODevice::ReadOnly)) {
+        QJsonParseError error;
+        const QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &error);
+        if(doc.isObject())
+            tool_.read(doc.object());
+        else
+            qWarning().noquote() << tr("Damaged tool file %1: %2").arg(toolFileName_, error.errorString());
+    } else if(file.exists()) {
+        qWarning().noquote() << tr("Cannot read tool file %1: %2").arg(toolFileName_, file.errorString());
+    }
     updateForm();
 }
 
 void ToolSelectorForm::writeTool() const {
-    QFile file{toolFileName_};
-    if(file.open(QIODevice::WriteOnly)) {
-        QJsonObject json;
-        tool_.write(json);
-        file.write(QJsonDocument(json).toJson());
-    } else {
-        qWarning("Couldn't open tools file.");
-    }
+    QJsonObject json;
+    tool_.write(json);
+    QSaveFile file{toolFileName_};
+    if(!file.open(QIODevice::WriteOnly)
+        || file.write(QJsonDocument{json}.toJson()) < 0
+        || !file.commit())
+        qWarning().noquote() << tr("Cannot save tool file %1: %2").arg(toolFileName_, file.errorString());
 }
 
 QLabel* ToolSelectorForm::label() const {

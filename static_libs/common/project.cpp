@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -27,33 +25,38 @@
 #include <QIcon>
 #include <QLabel>
 #include <QMessageBox>
+#include <QSaveFile>
+#include <QTimer>
 
 const int isadfsdfg = qRegisterMetaType<AbstractFile*>("AbstractFile*");
 
 Project::Project(QObject* parent)
     : QObject{parent}
     , watcher(this) {
-    connect(&watcher, &QFileSystemWatcher::fileChanged, this, [this](const QString& path) {
-        if(!reloadPaths.emplace(path).second) return;
-        // Проверка id ДО обращения к files_: contains() отдаёт -1 для файла не
-        // из проекта, а files_[-1] у std::map вставляет пустой shared_ptr,
-        // который прежний код тут же разыменовывал.
-        if(contains(path) < 0 || !QFileInfo::exists(path)) {
-            reloadPaths.erase(path);
-            return;
-        }
-        // Не модальный вопрос на каждый файл, а строка в общем окне:
-        // пересборка платы в САПР переписывает все слои разом.
-        reloadDialog()->addRequest(path);
-    });
+    connect(&watcher, &QFileSystemWatcher::fileChanged, this, [this](const QString& path) { changedOnDisk(path); });
 
     connect(this, &Project::addFileDbg, this, qOverload<GCode::File*>(&Project::addFile), Qt::QueuedConnection);
 
-    App::project.set(this);
+    App::setProject(this);
 }
 
 Project::~Project() {
-    App::project.set(nullptr);
+    App::setProject(nullptr);
+}
+
+void Project::changedOnDisk(const QString& path, int attempts) {
+    if(contains(path) < 0) return; // файл уже закрыли
+    if(!QFileInfo::exists(path)) {
+        if(attempts) QTimer::singleShot(250, this, [=, this] { changedOnDisk(path, attempts - 1); });
+        return;
+    }
+    // Сохранение через временный файл и переименование подменяет сам файл, и
+    // за новым watcher уже не следит -- вернуть слежение надо ДО отсечки ниже.
+    if(!watcher.files().contains(path)) watcher.addPath(path);
+    if(!reloadPaths.emplace(path).second) return;
+    // Не модальный вопрос на каждый файл, а строка в общем окне:
+    // пересборка платы в САПР переписывает все слои разом.
+    reloadDialog()->addRequest(path);
 }
 
 ReloadRequestDialog* Project::reloadDialog() {
@@ -62,7 +65,7 @@ ReloadRequestDialog* Project::reloadDialog() {
         // вместе с приложением. Берём его через вид: MainWindow объявлен в
         // ggeasy, куда common не смотрит, а GraphicsView -- обычный QWidget,
         // и его window() и есть главное окно.
-        auto* view = App::grView.ptr();
+        auto* view = App::grViewPtr();
         reloadDialog_ = new ReloadRequestDialog{view ? view->window() : nullptr};
         connect(reloadDialog_, &ReloadRequestDialog::reloadRequested, this, [this](const QString& path) {
             const int id = contains(path);
@@ -74,7 +77,9 @@ ReloadRequestDialog* Project::reloadDialog() {
             // обратно: до тех пор повторные срабатывания watcher'а по этому
             // пути гасятся, иначе САПР, дописывающий файл кусками, наплодил бы
             // строк.
-            emit reloadFile(path, static_cast<int>(files_[id]->type()));
+            const auto type = files_[id]->type();
+            if(auto* plugin = App::filePlugin(type)) plugin->beginTask(path); // до постановки в очередь
+            emit reloadFile(path, static_cast<int>(type));
         });
         connect(reloadDialog_, &ReloadRequestDialog::skipRequested, this, [this](const QString& path) {
             // Забыли про этот файл -- о следующем его изменении спросим снова.
@@ -121,9 +126,12 @@ void Project::applyHeader(const Header& h) {
 }
 
 bool Project::save(const QString& fileName) {
-    QFile file{fileName};
+    lastError_.clear();
+    // QSaveFile: при сбое записи прежний файл проекта остаётся целым.
+    QSaveFile file{fileName};
     if(!file.open(QFile::WriteOnly)) {
-        qDebug() << file.errorString();
+        lastError_ = file.errorString();
+        qWarning() << lastError_;
         return false;
     }
     try {
@@ -180,28 +188,47 @@ bool Project::save(const QString& fileName) {
 
         std::string_view view;
         if(auto err = sb.view().get(view); err) {
-            qCritical() << simdjson::error_message(err);
+            lastError_ = QString::fromUtf8(simdjson::error_message(err));
+            qCritical() << lastError_;
             return false;
         }
-        if(file.write(view.data(), qint64(view.size())) != qint64(view.size())) {
-            qDebug() << file.errorString();
+        if(file.write(view.data(), qint64(view.size())) != qint64(view.size()) || !file.commit()) {
+            lastError_ = file.errorString();
+            qWarning() << lastError_;
             return false;
         }
         isModified_ = false;
         emit changed();
         return true;
     } catch(const std::exception& ex) {
-        qDebug() << ex.what();
+        lastError_ = QString::fromUtf8(ex.what());
     } catch(...) {
-        qDebug() << "Project::save failed";
+        lastError_ = u"Project::save failed"_s;
     }
+    qWarning() << lastError_;
     return false;
 }
 
 bool Project::open(const QString& fileName) {
+    lastError_.clear();
+    skipped_.clear();
+    auto skip = [this](std::string_view type, const QString& reason) {
+        skipped_ << (type.empty() ? reason : QString::fromUtf8(type) + u": "_s + reason);
+        qWarning() << "Project::open: skipped" << skipped_.back();
+    };
+    // Сам элемент прочитан, но внутри него что-то потеряно. Перечень длинным не
+    // делаем -- он идёт в окно, а полный есть в журнале.
+    auto skipParts = [this](std::string_view type, const QStringList& issues) {
+        static constexpr qsizetype maxShown = 5;
+        for(const QString& issue: issues.first(std::min(issues.size(), maxShown)))
+            skipped_ << QString::fromUtf8(type) + u": "_s + issue;
+        if(const auto rest = issues.size() - maxShown; rest > 0)
+            skipped_ << QString::fromUtf8(type) + u": "_s + tr("and %1 more").arg(rest);
+    };
     QFile file{fileName};
     if(!file.open(QFile::ReadOnly)) {
-        qDebug() << file.errorString();
+        lastError_ = file.errorString();
+        qWarning() << fileName << lastError_;
         return false;
     }
     const QByteArray raw = file.readAll();
@@ -211,12 +238,10 @@ bool Project::open(const QString& fileName) {
         };
         simdjson::ondemand::object root;
         if(parsed.error || parsed.doc.get_object().get(root)) {
-            const auto message = tr("The file is not a JSON project\n"
-                                    "(the old binary format is not supported)\n"
-                                    "or is corrupted.");
-            qWarning() << fileName << message;
-            if(!App::isDebug()) // headless/отладочный прогон не блокировать модальным окном
-                QMessageBox::information(nullptr, tr("Project loading error"), message);
+            lastError_ = tr("The file is not a JSON project\n"
+                            "(the old binary format is not supported)\n"
+                            "or is corrupted.");
+            qWarning() << fileName << lastError_;
             return false;
         }
 
@@ -225,7 +250,9 @@ bool Project::open(const QString& fileName) {
             simdjson::ondemand::object headerObj;
             if(!root["ggeasy"].get_object().get(headerObj)) {
                 Header h;
+                const Serial::IssueScope scope;
                 Serial::readFields(headerObj, h);
+                skipParts("ggeasy", scope.issues());
                 applyHeader(h);
                 sceneRect = h.viewRect;
             }
@@ -236,29 +263,31 @@ bool Project::open(const QString& fileName) {
             if(!root["files"].get_array().get(arr))
                 for(auto elem: arr) {
                     simdjson::ondemand::value v;
-                    if(elem.get(v)) continue;
+                    if(elem.get(v)) { skip({}, tr("damaged element")); continue; }
                     std::string_view slice; // сырой текст элемента — им же кормится плагин
-                    if(simdjson::to_json_string(v).get(slice)) continue;
+                    if(simdjson::to_json_string(v).get(slice)) { skip({}, tr("damaged element")); continue; }
                     Serial::Parsed peek{slice};
                     simdjson::ondemand::object obj;
-                    if(peek.error || peek.doc.get_object().get(obj)) continue;
+                    if(peek.error || peek.doc.get_object().get(obj)) { skip({}, tr("damaged element")); continue; }
                     std::string_view typeName;
-                    if(obj["type"].get_string().get(typeName)) continue;
+                    if(obj["type"].get_string().get(typeName)) { skip({}, tr("element without a type")); continue; }
                     const uint32_t type = md5::hash32(typeName);
                     AbstractFile* loaded{};
                     bool isFilePlugin{};
+                    const Serial::IssueScope scope;
                     if(App::gCodePlugins().contains(type))
                         loaded = App::gCodePlugin(type)->loadFile(slice);
                     else if(App::filePlugins().contains(type))
                         loaded = App::filePlugin(type)->loadFile(slice), isFilePlugin = true;
                     else { // неизвестный тип: элемент просто пропускается
-                        qWarning() << "unknown file type" << QLatin1StringView{typeName};
+                        skip(typeName, tr("no plugin for this type"));
                         continue;
                     }
                     if(!loaded) {
-                        qCritical() << "loadFile failed" << QLatin1StringView{typeName};
+                        skip(typeName, tr("could not be read"));
                         continue;
                     }
+                    skipParts(typeName, scope.issues());
                     std::shared_ptr<AbstractFile> filePtr{loaded};
                     if(isFilePlugin && !watcher.files().contains(filePtr->name()))
                         watcher.addPath(filePtr->name());
@@ -272,14 +301,14 @@ bool Project::open(const QString& fileName) {
             if(!root["shapes"].get_array().get(arr))
                 for(auto elem: arr) {
                     simdjson::ondemand::value v;
-                    if(elem.get(v)) continue;
+                    if(elem.get(v)) { skip({}, tr("damaged element")); continue; }
                     std::string_view slice;
-                    if(simdjson::to_json_string(v).get(slice)) continue;
+                    if(simdjson::to_json_string(v).get(slice)) { skip({}, tr("damaged element")); continue; }
                     Serial::Parsed peek{slice};
                     simdjson::ondemand::object obj;
-                    if(peek.error || peek.doc.get_object().get(obj)) continue;
+                    if(peek.error || peek.doc.get_object().get(obj)) { skip({}, tr("damaged element")); continue; }
                     std::string_view typeName;
-                    if(obj["type"].get_string().get(typeName)) continue;
+                    if(obj["type"].get_string().get(typeName)) { skip({}, tr("element without a type")); continue; }
                     // У шейпов type() — маленький int (Gi::Type), не хэш имени:
                     // плагин ищется сканом реестра по typeName.
                     Shapes::Plugin* plugin{};
@@ -289,17 +318,19 @@ bool Project::open(const QString& fileName) {
                             break;
                         }
                     if(!plugin) { // неизвестный тип: элемент просто пропускается
-                        qWarning() << "unknown shape type" << QLatin1StringView{typeName};
+                        skip(typeName, tr("no plugin for this type"));
                         continue;
                     }
                     try {
                         auto* shape = plugin->createShape({std::nan(""), std::nan("")});
+                        const Serial::IssueScope scope;
                         shape->deserialize(slice);
+                        skipParts(typeName, scope.issues());
                         shapes_.emplace(shape->id(), shape);
                     } catch(const std::exception& ex) {
-                        qCritical() << QLatin1StringView{typeName} << ex.what();
+                        skip(typeName, QString::fromUtf8(ex.what()));
                     } catch(...) {
-                        qCritical();
+                        skip(typeName, tr("could not be read"));
                     }
                 }
         }
@@ -334,12 +365,18 @@ bool Project::open(const QString& fileName) {
 
         return true;
     } catch(const QString& ex) {
-        qDebug() << ex;
+        lastError_ = ex;
     } catch(const std::exception& ex) {
-        qDebug() << ex.what();
+        lastError_ = QString::fromUtf8(ex.what());
     } catch(...) {
-        qDebug() << errno;
+        lastError_ = u"Project::open failed"_s;
     }
+    qWarning() << fileName << lastError_;
+    // Сорвались посреди загрузки: уже прочитанные файлы стоят на сцене и в
+    // files_, но не в дереве -- закрыть их оттуда нечем, убираем здесь.
+    App::fileModel().closeProject();
+    if(const auto paths = watcher.files(); !paths.isEmpty()) watcher.removePaths(paths);
+    files_.clear();
     return false;
 }
 
@@ -351,6 +388,10 @@ void Project::close() {
     setSpaceY(0.0);
     isPinsPlaced_ = false;
     isModified_ = false;
+    nextShapeId_ = 0;
+    App::undoStack().clear(); // команды помнят фигуры закрытого проекта по id
+    if(reloadDialog_) reloadDialog_->close(); // спрашивать больше не о чем
+    reloadPaths.clear();
     for(auto& fl: pinsUsed_)
         fl = true;
     App::grView().zoom100();
@@ -364,7 +405,7 @@ void Project::deleteFile(int32_t id) {
         files_.erase(id);
         setChanged();
         // Данных стало меньше -- корневой прямоугольник BSP пора ужать.
-        if(auto* view = App::grView.ptr()) view->scheduleSceneRectUpdate();
+        if(auto* view = App::grViewPtr()) view->scheduleSceneRectUpdate();
     } else
         qWarning() << u"Error id"_s << id << u"File not found"_s;
     isPinsPlaced_ = false;
@@ -376,6 +417,7 @@ void Project::deleteShape(int32_t id) {
         if(shapes_.contains(id)) {
             shapes_.erase(id);
             setChanged();
+            if(auto* view = App::grViewPtr()) view->scheduleSceneRectUpdate();
         } else
             qWarning() << u"Error id"_s << id << u"AbstractShape not found"_s;
     } catch(const std::exception& ex) {
@@ -405,7 +447,8 @@ int Project::addItem(Gi::Item* const item) {
 
 Gi::Item* Project::Item(int32_t id) {
     std::lock_guard _{mutex};
-    return items_[id];
+    auto it = items_.find(id); // operator[] вставил бы nullptr под чужой id
+    return it == items_.end() ? nullptr : it->second;
 }
 
 void Project::deleteItem(int32_t id) {
@@ -422,9 +465,9 @@ void Project::deleteItem(int32_t id) {
     isPinsPlaced_ = false;
 }
 
-int Project::size() { return int(files_.size() + shapes_.size()); }
+int Project::size() const { return int(files_.size() + shapes_.size()); }
 
-bool Project::isModified() { return isModified_; }
+bool Project::isModified() const { return isModified_; }
 
 void Project::setModified(bool fl) { isModified_ = fl; }
 
@@ -464,7 +507,9 @@ int Project::contains(const QString& name) {
     for(const auto& [id, sp]: files_) {
         AbstractFile* item = sp.get();
         // if (sp && (item->type() == FileType::Gerber_ || item->type() == FileType::Excellon_ || item->type() == FileType::Dxf_))
-        if(item && QFileInfo(item->name()).fileName() == QFileInfo(name).fileName())
+        // Полный путь, а не имя: два Top.gbr из разных папок -- разные файлы,
+        // по имени второй заменил бы первый.
+        if(item && QFileInfo(item->name()).absoluteFilePath() == QFileInfo(name).absoluteFilePath())
             return item->id();
     }
     return -1;
@@ -528,7 +573,8 @@ std::vector<AbstractFile*> Project::files(const std::vector<uint32_t>& types) {
 
 Shapes::AbstractShape* Project::shape(int32_t id) {
     std::lock_guard _{mutex};
-    return shapes_[id];
+    auto it = shapes_.find(id); // operator[] вставил бы nullptr, shapes<T>() его разыменует
+    return it == shapes_.end() ? nullptr : it->second;
 }
 
 int Project::addFile(AbstractFile* file) {
@@ -540,7 +586,9 @@ int Project::addFile(AbstractFile* file) {
     file->setVisible(true);
     const int32_t id = contains(file->name());
     if(id > -1 && files_[id]->type() == file->type()) {
+        const bool visible = files_[id]->isVisible();
         reload(id, file);
+        file->setVisible(visible); // спрятанный в дереве спрятанным и остаётся
     } else if(file->id() == -1) {
         const int newId = files_.size() ? (--files_.end())->first + 1 : 0;
         file->setId(newId);
@@ -559,18 +607,28 @@ int Project::addFile(GCode::File* file) {
     file->createGi();
     file->addToScene();
     file->setVisible(true);
-    const int32_t id = -1; // contains(file->name());
-    if(id > -1 && files_[id]->type() == file->type()) {
-        reload(id, file);
-    } else if(file->id() == -1) {
+    // УП не перезагружаются с диска: её имя -- метка программы, а не путь,
+    // поэтому ни поиска двойника, ни слежения watcher'ом.
+    if(file->id() == -1) {
         const int newId = files_.size() ? (--files_.end())->first + 1 : 0;
         file->setId(newId);
         files_.try_emplace(newId, file);
         App::fileModel().addFile(file);
         setChanged();
-        watcher.addPath(file->name());
     }
     return file->id();
+}
+
+void Project::insertShape(Shapes::AbstractShape* const shape) {
+    std::lock_guard _{mutex};
+    if(!shape) return;
+    isPinsPlaced_ = false;
+    const int32_t id = shape->id();
+    nextShapeId_ = std::max(nextShapeId_, id + 1);
+    shapes_.insert_or_assign(id, shape);
+    App::fileModel().addShape(shape);
+    setChanged();
+    if(auto* view = App::grViewPtr()) view->scheduleSceneRectUpdate();
 }
 
 int Project::addShape(Shapes::AbstractShape* const shape) {
@@ -578,13 +636,16 @@ int Project::addShape(Shapes::AbstractShape* const shape) {
     if(!shape)
         return -1;
     isPinsPlaced_ = false;
-    const int newId = shapes_.size() ? (--shapes_.end())->first + 1 : 0;
+    const int newId = std::max(nextShapeId_, shapes_.size() ? (--shapes_.end())->first + 1 : 0);
+    nextShapeId_ = newId + 1;
     shape->id_ = newId;
     shape->setToolTip(QString::number(newId));
     shape->setZValue(newId);
     shapes_.try_emplace(newId, shape); // NOTE destroy on filetree model
     App::fileModel().addShape(shape);
     setChanged();
+    // Как у файлов: фигура за краем сцены -- дальше края вид не прокрутить.
+    if(auto* view = App::grViewPtr()) view->scheduleSceneRectUpdate();
     return newId;
 }
 
@@ -619,7 +680,7 @@ bool Project::contains(AbstractFile* file) {
     return false;
 }
 
-QString Project::name() { return fileName_; }
+QString Project::name() const { return fileName_; }
 
 void Project::setName(const QString& name) {
     setUntitled(name.isEmpty());
@@ -657,7 +718,7 @@ bool Project::pinsPlacedMessage() {
      */
 }
 
-bool Project::isUntitled() { return isUntitled_; }
+bool Project::isUntitled() const { return isUntitled_; }
 
 bool Project::isPinsPlaced() const { return isPinsPlaced_; }
 

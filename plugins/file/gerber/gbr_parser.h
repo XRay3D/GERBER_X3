@@ -1,9 +1,9 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  March 25, 2023                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
- * Copyright :  Damir Bakiev 2016-2023                                          *
+ * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
  * Use, modification & distribution is subject to Boost Software License Ver 1. *
  * http://www.boost.org/LICENSE_1_0.txt                                         *
@@ -18,6 +18,7 @@ class AbstractFilePlugin;
 
 namespace Gerber {
 
+class AbstractAperture;
 class ApBlock;
 
 class Parser {
@@ -39,8 +40,18 @@ protected:
     };
     bool parseNumber(QString Str, /*PType*/ double& val, FormatDir dir);
 
+    // Законченный след или область и вспышка. Неверный примитив (нет такой
+    // апертуры, битый контур) пропускается с записью в журнал: отвергать из-за
+    // него весь файл незачем.
     void addPath();
     void addFlash();
+    void storePath();
+    void storeFlash();
+
+    // Запись о пропущенном: одна причина -- одна строка журнала на файл.
+    void skipped(const QString& reason);
+    // Выполняет f; сбой, кроме отмены, уходит в skipped(), а не наружу.
+    bool guarded(auto&& f);
 
     void reset();
     void resetStep();
@@ -70,6 +81,7 @@ protected:
 
     int lineNum_{};
     int goId_{};
+    bool quadrantGuessed_{}; // дуга без G74/G75 уже была -- предупреждение одно на файл
 
     StepRepeatStr stepRepeat_;
     QMap<QString, Comp::Component> components;
@@ -77,6 +89,7 @@ protected:
     QMap<int, Attr::Aperture> aperFunctionMap;
     QHash<QString, int32_t> netIds_;
     QStringList nets_;
+    QSet<QString> skipped_;
 
     Attr::File attFile;
     Attr::Aperture attAper;
@@ -99,6 +112,7 @@ protected:
     void closeStepRepeat();
 
     ApBlock* apBlock(int32_t id);
+    AbstractAperture* aperture(); // текущая; нет такой -- исключение
 
     File* file = nullptr;
 };

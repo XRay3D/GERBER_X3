@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /*******************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -20,6 +18,7 @@
 #include "geo/util.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace PocketRaster {
 
@@ -71,20 +70,9 @@ void Creator::createRaster(const Tool& tool, const double depth, const double an
             r::for_each(profilePaths, &Geo::Polyline::reverse);
     }
 
-    switch(prPass) {
-    case NoProfilePass: returnPss.insert(returnPss.begin(), returnPs); break;
-    case First:
-        if(!profilePaths.empty())
-            returnPss.insert(returnPss.begin(), profilePaths);
-        returnPss.insert(returnPss.begin(), returnPs);
-        break;
-    case Last:
-        returnPss.insert(returnPss.begin(), returnPs);
-        if(!profilePaths.empty())
-            returnPss.push_back(profilePaths);
-        break;
-    default: break;
-    }
+    returnPss.push_back(std::move(returnPs));
+    if(!profilePaths.empty())
+        returnPss.insert(prPass == First ? returnPss.begin() : returnPss.end(), std::move(profilePaths));
 
     for(auto&& paths: returnPss)
         std::erase_if(paths, [](auto&& path) { return path.size() < 2; });
@@ -108,10 +96,10 @@ void Creator::createRasterAccLaser(const Tool& tool, const double depth, const d
     case GCode::On   : return;
     }
 
-    // Кадры экспозиции: все группы разом, сжатые на пол-луча (луч тоньше
-    // фрезы, delta у Inflate -- полная ширина, граница уезжает на половину).
+    // Кадры экспозиции: все группы разом, сжатые на радиус луча, чтобы край
+    // засветки лёг по контуру (delta у Inflate -- полная ширина).
     const Geo::Polygons frames = Geo::Inflate(
-        Geo::Polygons{std::span<const Geo::Polygon>{groupedPss}}, -dOffset);
+        Geo::Polygons{std::span<const Geo::Polygon>{groupedPss}}, -toolDiameter);
     Geo::Polylines profilePaths = frames.contours();
     if(profilePaths.empty()) return;
 
@@ -131,14 +119,15 @@ void Creator::createRasterAccLaser(const Tool& tool, const double depth, const d
 
     Geo::Polyline zPath;
     { // create "snake"
-        auto y = rect.top();
-        while(y < rect.bottom()) {
-            zPath.emplace_back(rect.left(), y);
-            zPath.emplace_back(rect.right(), y);
-            y += stepOver;
-            zPath.emplace_back(rect.right(), y);
-            zPath.emplace_back(rect.left(), y);
-            y += stepOver;
+        // Строки симметрично по высоте, как в Geo::zigzagFill: вставшая ровно
+        // на границу при резке пропадает, и край остался бы незасвеченным.
+        const int rows = std::max(1, static_cast<int>(std::ceil(rect.height() / stepOver - 1e-9)));
+        const double top = rect.center().y() - (rows - 1) * stepOver / 2;
+        for(int row{}; row < rows; ++row) {
+            const double y = top + row * stepOver;
+            const bool back = row % 2;
+            zPath.emplace_back(back ? rect.right() : rect.left(), y);
+            zPath.emplace_back(back ? rect.left() : rect.right(), y);
         }
     }
 
@@ -152,6 +141,8 @@ void Creator::createRasterAccLaser(const Tool& tool, const double depth, const d
     if(!qFuzzyIsNull(angle)) // поворот обратно
         Geo::rotate(laserPath, -angle, center);
 
+    // Растр здесь всегда первый, и при First тоже: включать ли луч на отрезке,
+    // решает чётность его номера в первой группе (см. File::createGiLaser).
     returnPss.push_back(std::move(laserPath));
 
     if(!profilePaths.empty() && prPass != NoProfilePass) {
@@ -269,15 +260,19 @@ void Creator::addAcc(Geo::Polylines& src, const double accDistance) {
 File::File()
     : GCode::File() { }
 
+// Текст УП здесь не строится: конструктор зовёт Creator из рабочего потока,
+// а генерация трогает QJSEngine поста и буфер обмена -- это делает
+// GCode::Form::fileHandler уже в GUI-потоке.
 File::File(GCode::Params&& newGcp)
-    : GCode::File{std::move(newGcp)} {
-    if(gcp.tools.front().diameter()) {
-        regenerate();
-    }
+    : GCode::File{std::move(newGcp)} { }
+
+bool File::isFastLaser() const {
+    const auto fast = gcp.params.find(Creator::Fast);
+    return toolType() == Tool::Laser && fast != gcp.params.end() && fast->second.toBool();
 }
 
 void File::createGi() {
-    if(toolType == Tool::Laser)
+    if(isFastLaser())
         createGiLaser();
     else
         createGiRaster();

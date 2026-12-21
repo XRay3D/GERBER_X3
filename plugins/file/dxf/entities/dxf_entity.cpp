@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License:                                                                     *
@@ -13,6 +11,7 @@
 #include "dxf_entity.h"
 #include "dxf_allentities.h"
 #include "dxf_file.h"
+#include "geo/cancel.h"
 #include "tables/dxf_layer.h"
 #include <QDebug>
 #include <QMetaEnum>
@@ -84,19 +83,38 @@ Entity::Entity(SectionParser* sp)
 
 Entity::~Entity() { }
 
-void Entity::draw(const InsertEntity* const i) const {
-    if(i) {
-        for(int r{}; r < i->rowCount; ++r) {
-            for(int c{}; c < i->colCount; ++c) {
-                QPointF tr{r * i->rowSpacing, c * i->colSpacing};
-                DxfGo go(toGo());
-                i->transform(go, tr);
-                i->attachToLayer(std::move(go));
-            }
-        }
-    } else {
-        attachToLayer(toGo());
+void Entity::draw(const Placement* at) const {
+    try {
+        drawUnchecked(at);
+    } catch(const Geo::Cancelled&) {
+        throw; // отмена пользователем, ловим ДО std::exception
+    } catch(const QString& error) {
+        qWarning().noquote() << u"DXF: %1 skipped: %2"_s.arg(name(), error);
+    } catch(const std::exception& error) {
+        qWarning().noquote() << u"DXF: %1 skipped: %2"_s.arg(name(), QString::fromUtf8(error.what()));
     }
+}
+
+void Entity::drawUnchecked(const Placement* at) const {
+    DxfGo go(toGo());
+
+    QTransform transform = at ? at->transform : QTransform{};
+    if(extrusionZ < 0.0) transform.scale(-1.0, 1.0); // ОСК -> МСК
+
+    if(!transform.isIdentity()) {
+        go.path *= transform;
+        go.fill *= transform;
+        if(auto* diameter = std::any_cast<double>(&go.raw))
+            *diameter *= std::sqrt(std::abs(transform.determinant()));
+    }
+    if(!std::isnan(go.pos.x())) go.pos = transform.map(go.pos);
+    else if(at) go.pos = at->pos;
+
+    if(at) {
+        go.setScale(at->scaleX, at->scaleY);
+        go.setRotation(at->rotationAngle);
+    }
+    attachToLayer(std::move(go), at && at->layerName != u"0"_s ? at->layerName : layerName);
 }
 
 void Entity::parse(CodeData& code) {
@@ -122,7 +140,7 @@ void Entity::parse(CodeData& code) {
     case SoftPointerID    : softPointerID = code.string(); break; // 330 //
     case HardOwnerID      : break;                                // 360 //
     case SubclassMarker   : break;                                // 100 //
-    case E67              : break;                                // 67 //
+    case E67              : hidden |= int16_t(code) != 0; break;  // 67 // пространство листа
     case E410             : break;                                // 410 //
     case LayerName        : layerName = code.string(); break;     // 8 //
     case LineType         : break;                                // 6 //
@@ -130,7 +148,7 @@ void Entity::parse(CodeData& code) {
     case ColorNumber      : colorNumber = code; break;            // 62 //
     case LineWeight       : lineWeight = code; break;             // 370 //
     case LineTypeScale    : break;                                // 48 //
-    case Visibility       : break;                                // 60 //
+    case Visibility       : hidden |= int16_t(code) != 0; break;  // 60 //
     case NumberOfBytes    : break;                                // 92 //
     case BinaryChunk      : break;                                // 310 //
     case A24bitColor      : break;                                // 420 //
@@ -156,7 +174,7 @@ QString Entity::name() const { return QString::fromUtf8(staticMetaObject.enumera
 
 QColor Entity::color() const {
     if(auto layer = sp->file->layer(layerName); layer != nullptr) { //-V2006
-        QColor c(dxfColors[layer->colorNumber()]);
+        QColor c(dxfColor(layer->colorNumber()));
         c.setAlpha(200);
         return c;
     }
@@ -164,15 +182,15 @@ QColor Entity::color() const {
     return QColor(255, 0, 255, 100);
 }
 
-void Entity::attachToLayer(DxfGo&& go) const {
+void Entity::attachToLayer(DxfGo&& go, const QString& name) const {
     if(sp == nullptr)
         throw DxfObj::tr("SectionParser is null!");
     else if(sp->file == nullptr)
         throw DxfObj::tr("File in SectionParser is null!");
-    else if(sp->file->layer(layerName) == nullptr)
-        throw DxfObj::tr("Layer '%1' not found in file!").arg(layerName);
+    else if(sp->file->layer(name) == nullptr)
+        throw DxfObj::tr("Layer '%1' not found in file!").arg(name);
 
-    sp->file->layer(layerName)->addGraphicObject(std::move(go));
+    sp->file->layer(name)->addGraphicObject(std::move(go));
 }
 
 Entity::DataEnum Entity::toDataEnum(const QString& key) {

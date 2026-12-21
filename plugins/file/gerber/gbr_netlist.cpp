@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  October 04, 2026                                                *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -116,6 +116,11 @@ void NetList::fileClosed(int32_t fileId) {
     tree_->clear();
     fileId_ = -1;
     fileLabel_->clear();
+}
+
+// Под тем же id лежит уже новый файл: цепи в нём могут быть другими.
+void NetList::fileReloaded(const File* file) {
+    if(file->id() == fileId_) setFile(file);
 }
 
 void NetList::syncSelection() {

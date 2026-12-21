@@ -1,7 +1,6 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 #include "geo/util.h"
 
+#include "geo/mapping.h"
 #include "geo/polygon.h"
 
 #include <QPainterPath>
@@ -10,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <utility>
 
 namespace Geo {
 
@@ -77,34 +77,6 @@ double bulgeOf(double theta) { return std::tan(theta / 4.0); }
 
 double bulgeOf(QPointF p1, QPointF p2, QPointF center, Vertex::Dir dir) {
     return bulgeOf(arcSweep(p1, p2, center, dir));
-}
-
-double bulgeOf(QPointF p1, QPointF p2, QPointF p3) {
-    // Центр -- пересечение серединных перпендикуляров p1p2/p2p3, тем же
-    // способом, что и circumcenter треугольника.
-    const double ax = p1.x(), ay = p1.y();
-    const double bx = p2.x(), by = p2.y();
-    const double cx = p3.x(), cy = p3.y();
-    const double d = 2.0 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
-    if(std::abs(d) < eps) return 0.0; // p1/p2/p3 на одной прямой -- отрезок
-
-    const double a2 = ax * ax + ay * ay, b2 = bx * bx + by * by, c2 = cx * cx + cy * cy;
-    const QPointF center{
-        (a2 * (by - cy) + b2 * (cy - ay) + c2 * (ay - by)) / d,
-        (a2 * (cx - bx) + b2 * (ax - cx) + c2 * (bx - ax)) / d,
-    };
-
-    // Направление -- та из двух дуг p1->p3, что проходит через p2: сравниваем,
-    // какой угол (до p2 или до p3) короче при обходе против часовой от p1.
-    const auto angleOf = [center](QPointF p) { return std::atan2(p.y() - center.y(), p.x() - center.x()); };
-    const double a1 = angleOf(p1), aMid = angleOf(p2), a3 = angleOf(p3);
-    auto normCcw = [](double from, double to) {
-        double d = to - from;
-        while(d < 0.0) d += 2.0 * pi;
-        return d;
-    };
-    const Vertex::Dir dir = normCcw(a1, aMid) < normCcw(a1, a3) ? Vertex::Ccw : Vertex::Cw;
-    return bulgeOf(p1, p3, center, dir);
 }
 
 double distance(QPointF a, QPointF b) { return std::hypot(b.x() - a.x(), b.y() - a.y()); }
@@ -177,109 +149,6 @@ void stitchArcs(Polyline& poly, double tolerance) {
     out.closed = poly.closed;
     out.width = poly.width;
     poly = std::move(out);
-}
-
-namespace {
-
-// Расстояние от точки до ОТРЕЗКА (с зажимом проекции на концы): Дугласу-Пекеру
-// на замкнутых пробегах хорда может оказаться короче размаха точек, и
-// расстояние до бесконечной прямой занизило бы отклонение шипа за её концом.
-double distanceToSegment(QPointF p, QPointF a, QPointF b) {
-    const QPointF ab = b - a;
-    const double len2 = dot(ab, ab);
-    if(len2 < eps) return distance(p, a);
-    const double t = std::clamp(dot(p - a, ab) / len2, 0.0, 1.0);
-    return distance(p, a + ab * t);
-}
-
-} // namespace
-
-Polyline decimated(const Polyline& contour, double tolerance) {
-    if(tolerance <= 0.0 || contour.size() < 3) return contour;
-
-    const std::size_t n = contour.size();
-    Polyline work = contour;
-
-    // Спрямление мелких дуг: стрела -- точное тождество |bulge| * хорда / 2
-    // (см. arcOf). Замыкающий сегмент незамкнутого контура не существует, его
-    // прогиб не значит ничего.
-    const std::size_t lastSegment = work.closed ? n : n - 1;
-    for(std::size_t i{}; i < lastSegment; ++i) {
-        Vertex& v = work[i];
-        if(!v.isArc()) continue;
-        const double chord = distance(v, work[(i + 1) % n]);
-        if(std::abs(v.bulge) * chord / 2.0 <= tolerance / 2.0) v.bulge = 0.0;
-    }
-
-    // Якоря -- вершины, которые Дуглас-Пекер не трогает: смежные с дугами
-    // (прогиб описывает исходящий сегмент, а конец дуги -- следующая вершина),
-    // у незамкнутого контура -- оба конца.
-    std::vector<char> keep(n, 0);
-    bool hasAnchor = false;
-    for(std::size_t i{}; i < lastSegment; ++i)
-        if(work[i].isArc()) {
-            keep[i] = keep[(i + 1) % n] = 1;
-            hasAnchor = true;
-        }
-    if(!work.closed) {
-        keep.front() = keep.back() = 1;
-        hasAnchor = true;
-    }
-    // Целиком прямое кольцо: якорей нет, а без двух опор прореживать не от
-    // чего. Опоры -- произвольная вершина и самая далёкая от неё: дальше
-    // диаметра кольцо от такой хорды не отклонится.
-    if(!hasAnchor) {
-        std::size_t far{1};
-        for(std::size_t i{2}; i < n; ++i)
-            if(distance(work[0], work[i]) > distance(work[0], work[far])) far = i;
-        keep[0] = keep[far] = 1;
-    }
-
-    // Дуглас-Пекер на пробеге ПРЯМЫХ сегментов между якорями a и b (индексы по
-    // кольцу, между ними только прогиб 0). Итеративно со стеком -- пробеги на
-    // плате бывают в тысячи вершин, рекурсия здесь ни к чему.
-    auto at = [&](std::size_t i) -> const Vertex& { return work[i % n]; };
-    std::vector<std::pair<std::size_t, std::size_t>> stack;
-    auto douglasPeucker = [&](std::size_t a, std::size_t b) { // b > a, индексы без свёртки
-        stack.assign(1, {a, b});
-        while(!stack.empty()) {
-            const auto [from, to] = stack.back();
-            stack.pop_back();
-            if(to - from < 2) continue;
-            std::size_t worst = from;
-            double worstDist = 0.0;
-            for(std::size_t i = from + 1; i < to; ++i)
-                if(const double d = distanceToSegment(at(i), at(from), at(to)); d > worstDist)
-                    worstDist = d, worst = i;
-            if(worstDist <= tolerance / 2.0) continue; // весь пролёт в допуске -- вершины лишние
-            keep[worst % n] = 1;
-            stack.emplace_back(from, worst);
-            stack.emplace_back(worst, to);
-        }
-    };
-
-    // Пробеги между соседними якорями; у замкнутого контура последний идёт
-    // через начало (индексы поверх n, at сворачивает).
-    std::vector<std::size_t> anchors;
-    for(std::size_t i{}; i < n; ++i)
-        if(keep[i]) anchors.push_back(i);
-    for(std::size_t k{}; k + 1 < anchors.size(); ++k)
-        douglasPeucker(anchors[k], anchors[k + 1]);
-    if(work.closed && !anchors.empty())
-        douglasPeucker(anchors.back(), anchors.front() + n);
-
-    Polyline out;
-    out.closed = work.closed;
-    out.width = work.width;
-    out.reserve(n);
-    for(std::size_t i{}; i < n; ++i)
-        if(keep[i]) out.push_back(work[i]);
-
-    // Прореживание -- оптимизация, терять контур ей нельзя: выродившийся или
-    // самокоснувшийся (шея тоньше допуска) регион молча выбросил бы.
-    if(out.size() < (out.closed ? 3u : 2u)) return contour;
-    if(out.closed && !isExactContour(out)) return contour;
-    return out;
 }
 
 //------------------------------------------------------------------------------
@@ -385,6 +254,9 @@ bool hasArcs(const Polyline& polyline) {
 Polyline& transform(Polyline& polyline, const QTransform& tr) {
     if(tr.isIdentity()) return polyline;
 
+    if(hasArcs(polyline) && !isSimilarity(tr)) // дуга станет эллипсом -- собираем овал
+        return polyline = mapped(polyline, [&tr](QPointF p) { return tr.map(p); });
+
     for(auto& vertex: polyline)
         static_cast<QPointF&>(vertex) = tr.map(static_cast<const QPointF&>(vertex));
 
@@ -473,9 +345,17 @@ Polygons transformed(const Polygons& polygons, const QTransform& tr) {
 
 //------------------------------------------------------------------------------
 
-Polyline operator*(Polyline polyline, const QTransform& tr) { return transform(polyline, tr), polyline; }
+// Параметр возвращается отдельным return: в выражении через запятую он не
+// перемещается, а копируется.
+Polyline operator*(Polyline polyline, const QTransform& tr) {
+    transform(polyline, tr);
+    return polyline;
+}
 Polyline& operator*=(Polyline& polyline, const QTransform& tr) { return transform(polyline, tr); }
-Polylines operator*(Polylines polylines, const QTransform& tr) { return transform(polylines, tr), polylines; }
+Polylines operator*(Polylines polylines, const QTransform& tr) {
+    transform(polylines, tr);
+    return polylines;
+}
 Polylines& operator*=(Polylines& polylines, const QTransform& tr) { return transform(polylines, tr); }
 
 Polygon operator*(const Polygon& polygon, const QTransform& tr) { return transformed(polygon, tr); }
@@ -490,6 +370,11 @@ namespace {
 // Кубик Безье, оказавшийся дугой окружности: центр -- пересечение нормалей к
 // касательным в концах, а совпадение проверяется по нескольким точкам самой
 // кривой. nullopt -- не дуга (прямая, почти параллельные нормали, промах).
+//
+// tolerance -- в единицах пути, как и у дробления на отрезки: доля радиуса
+// пропускала у эллипса 100x100.4 промах в 33 мкм при обещанных 5. Но и сама
+// окружность в пути Qt -- кубики, и от настоящей они отходят до 2.73e-4
+// радиуса: на крупной это больше допуска, а дугой она быть обязана.
 std::optional<Arc> arcOfCubic(QPointF start, QPointF ctrl1, QPointF ctrl2, QPointF end,
     double tolerance) {
     const QPointF t0 = ctrl1 - start; // касательная в начале
@@ -510,11 +395,13 @@ std::optional<Arc> arcOfCubic(QPointF start, QPointF ctrl1, QPointF ctrl2, QPoin
         const double u = 1.0 - t;
         return u * u * u * start + 3.0 * u * u * t * ctrl1 + 3.0 * u * t * t * ctrl2 + t * t * t * end;
     };
-    constexpr int samples = 5;
-    for(int i = 1; i <= samples; ++i) {
-        const QPointF pt = at(i / static_cast<double>(samples + 1));
+    constexpr double qtCircleError = 2.8e-4;
+    const double allowed = std::max(tolerance, qtCircleError * radius);
+    constexpr int steps = 6; // последняя проба -- сам конец кривой
+    for(int i = 1; i <= steps; ++i) {
+        const QPointF pt = at(i / static_cast<double>(steps));
         const double d = std::hypot(pt.x() - center.x(), pt.y() - center.y());
-        if(std::abs(d - radius) > tolerance * radius) return {};
+        if(std::abs(d - radius) > allowed) return {};
     }
 
     // Направление -- по знаку поворота от радиуса к касательной в начале.
@@ -548,12 +435,13 @@ Polylines fromPath(const QPainterPath& path, double tolerance) {
     Polyline current;
 
     auto flush = [&] {
-        if(current.size() < 2) return current.clear();
+        if(current.size() < 2) return void(current = {});
         // Путь Qt замыкается повтором первой точки -- ровно то, что убирает close().
         if(static_cast<const QPointF&>(current.front()) == static_cast<const QPointF&>(current.back()))
             current.close();
-        result.emplace_back(std::move(current));
-        current.clear();
+        // Не clear(): флаг замкнутости тот оставляет, и следующий контур
+        // пути, хотя бы и открытый, выходил замкнутым.
+        result.push_back(std::exchange(current, {}));
     };
 
     for(int i{}; i < path.elementCount();) {

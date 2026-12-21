@@ -1,6 +1,7 @@
 {
     "Name" : "@PLUG_NAME@",
-    "Version" : "@CMAKE_PROJECT_VERSION@.@PLUG_LOCAL_VERSION@",
+    "Version" : "@CMAKE_PROJECT_VERSION@",
     "VendorAuthor" : "@PLUG_AUTHOR@",
-    "Info" : "@PLUG_INFO@"
+    "Info" : "@PLUG_INFO@",
+    "Help" : "@PROJECT_NAME@"
 }

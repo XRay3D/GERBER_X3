@@ -1,11 +1,9 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  March 25, 2023                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
- * Copyright :  Damir Bakiev 2016-2023                                          *
+ * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
  * Use, modification & distribution is subject to Boost Software License Ver 1. *
  * http://www.boost.org/LICENSE_1_0.txt                                         *
@@ -30,7 +28,12 @@ Node::Node(File* file)
     , file(file) {
 }
 
-Node::~Node() { App::project().deleteFile(file->id()); }
+Node::~Node() {
+    closeFormatDialog();
+    App::project().deleteFile(file->id());
+}
+
+void Node::closeFormatDialog() { delete formatDialog_; }
 
 bool Node::setData(const QModelIndex& index, const QVariant& value, int role) {
     switch(role) {
@@ -75,7 +78,7 @@ QVariant Node::data(const QModelIndex& index, int role) const {
         case FileTree::Column::Side:
             switch(role) {
             case Qt::DisplayRole:
-            case Qt::ToolTipRole: return sideStrList[file->side()];
+            case Qt::ToolTipRole: return sideStr(file->side());
             case Qt::EditRole   : return static_cast<bool>(file->side());
             case FileTree::Id   : return id();
             default             : return {};
@@ -107,7 +110,8 @@ void Node::menu(QMenu& menu, FileTree::View* tv) {
     menu.addSeparator();
     if(!FormatDialog::showed())
         menu.addAction(QIcon::fromTheme(u"configure-shortcuts"_s), QObject::tr("&Edit Format"), [this] {
-            (new FormatDialog{file})->show();
+            formatDialog_ = new FormatDialog{file};
+            formatDialog_->show();
         });
     menu.addSeparator();
     menu.addAction(QIcon::fromTheme(u"document-close"_s), QObject::tr("&Close"), tv, &FileTree::View::closeFile);

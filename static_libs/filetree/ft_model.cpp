@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -21,6 +19,7 @@
 #include "project.h"
 
 #include <QTimer>
+#include <QUndoStack>
 
 namespace FileTree {
 
@@ -30,12 +29,12 @@ Model::Model(QObject* parent)
     : QAbstractItemModel{parent}
     , rootItem(new FolderNode{u"rootItem"_s})
     , mimeType(u"application/GCodeItem"_s) {
-    App::fileModel.set(this);
+    App::setFileModel(this);
 }
 
 Model::~Model() {
     delete rootItem;
-    App::fileModel.set(nullptr);
+    App::setFileModel(nullptr);
 }
 
 QModelIndex Model::nodeIndex(Node* node) const {
@@ -107,6 +106,7 @@ void Model::addItem(Gi::Item* item) {
         return;
 
     static constexpr uint32_t type = "Gi::Item"_hash32;
+    if(App::shapePlugins().empty()) return; // имя папки берём у плагина фигур
     auto si = App::shapePlugins().begin()->second;
     auto node = new ItemNode{item};
     int rowCount = appendChild(folderNode(type, si->folderName()), node);
@@ -131,11 +131,12 @@ FolderNode* findSubFolder(Node* folder, const QString& name) {
 } // namespace
 
 void Model::moveNode(Node* node, Node* newParent) {
+    if(!node || !newParent) return;
     Node* oldParent = node->parent();
-    if(!node || !newParent || !oldParent || oldParent == newParent) return;
+    if(!oldParent || oldParent == newParent) return;
     const int from = node->row();
     const int to = newParent->childCount();
-    beginMoveRows(nodeIndex(oldParent), from, from, nodeIndex(newParent), to);
+    if(!beginMoveRows(nodeIndex(oldParent), from, from, nodeIndex(newParent), to)) return;
     newParent->adoptChild(oldParent->takeChild(from));
     endMoveRows();
 }
@@ -223,9 +224,14 @@ QVariant Model::data(const QModelIndex& index, int role) const {
 }
 
 bool Model::setData(const QModelIndex& index, const QVariant& value, int role) {
-    bool ok = getItem(index)->setData(index, value, role);
-    if(ok)
+    if(!index.isValid()) return false;
+    const bool ok = getItem(index)->setData(index, value, role);
+    // Выделение -- состояние вида, а не проекта: не помечаем проект изменённым
+    // и не перерисовываем строку (Select меняет только графику на сцене).
+    if(ok && role != Select) {
         App::project().setChanged();
+        emit dataChanged(index, index, {role});
+    }
     return ok;
 }
 
@@ -245,18 +251,32 @@ Qt::ItemFlags Model::flags(const QModelIndex& index) const {
     return getItem(index)->flags(index);
 }
 
-bool Model::removeRows(int row, int count, const QModelIndex& parent) {
-    Node* item = nullptr;
-    if(parent.isValid())
-        item = static_cast<Node*>(parent.internalPointer());
-    else
-        return false;
+bool Model::removeRows(int row, int count, const QModelIndex& index) {
+    // Дети числятся только за нулевой колонкой (см. parent()). С индексом другой
+    // колонки вид и выделение не нашли бы своих строк и остались с мёртвыми.
+    const QModelIndex parent = index.siblingAtColumn(0);
+    if(!parent.isValid() || count <= 0 || row < 0) return false;
+    auto* item = static_cast<Node*>(parent.internalPointer());
+    if(row + count > item->childCount()) return false;
+
+    // Несколько фигур разом («удалить все фигуры») -- один шаг отмены.
+    const bool shapes = count > 1 && r::any_of(v::iota(row, row + count), [item](int i) {
+        return item->child(i)->type_ == Type::AbstractShape;
+    });
+    if(shapes) App::undoStack().beginMacro(tr("Delete shapes"));
+    for(int i = row; i < row + count; ++i)
+        item->child(i)->beforeRemove();
+    if(shapes) App::undoStack().endMacro();
 
     beginRemoveRows(parent, row, row + count - 1);
     while(count--)
         item->remove(row);
     endRemoveRows();
     resetInternalData();
+    // Папка программы (УП на несколько инструментов) без УП не нужна, а меню,
+    // чтобы убрать её руками, у неё нет. Папки типов лежат в корне и остаются.
+    if(!item->childCount() && item->type_ == Type::Folder && item->parent() && item->parent() != rootItem)
+        removeNode(item);
     return true;
 }
 

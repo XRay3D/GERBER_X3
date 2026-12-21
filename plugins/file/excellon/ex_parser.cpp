@@ -1,11 +1,9 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  March 25, 2023                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
- * Copyright :  Damir Bakiev 2016-2023                                          *
+ * Copyright :  Damir Bakiev 2016-2026                                          *
  * License:                                                                     *
  * Use, modification & distribution is subject to Boost Software License Ver 1. *
  * http://www.boost.org/LICENSE_1_0.txt                                         *
@@ -18,6 +16,7 @@
 #include <ctre.hpp>
 
 #include <QFile>
+#include <QRegularExpression>
 #include <cmath>
 
 #include "abstract_fileplugin.h"
@@ -31,11 +30,16 @@ Parser::Parser(AbstractFilePlugin* const afp)
 
 AbstractFile* Parser::parseFile(const QString& fileName) {
     QFile file_{fileName};
-    if(!file_.open(QFile::ReadOnly | QFile::Text))
+    if(!file_.open(QFile::ReadOnly | QFile::Text)) {
+        emit afp->fileError(fileName, file_.errorString());
         return nullptr;
+    }
 
     file = new File;
-    toolIt = file->tools_.end();
+    holesizeOrder_ = false;
+    incremental_ = false;
+    unitsExplicit_ = false;
+    zerosExplicit_ = false;
     file->setFileName(fileName);
     state_.reset(&file->format_);
 
@@ -113,17 +117,23 @@ bool Parser::parseComment(QString line) {
             = ctre::match<R"(^;(.*)$)">(std::u16string_view{line});
             match) { // regexComment
 
-            if(auto [matchTool, tool, diam]
-                = ctre::match<R"(\s*(?:HOLESIZE)\s*(\d+\.?\d*)\s*=\s*(\d+\.?\d*).*)">(comment);
+            if(auto [matchTool, tool, diam, tail]
+                = ctre::match<R"(\s*(?:HOLESIZE)\s*(\d+\.?\d*)\s*=\s*(\d+\.?\d*)(.*))">(comment);
                 matchTool) { // tool
-                qDebug() << __FUNCTION__ << tool << diam;
                 const int tCode = static_cast<int>(CtreCapTo(tool).toDouble());
-                if(toolIt == file->tools_.end()) {
-                    toolIt = file->tools_.begin();
-                    state_.toolId = tCode; // state_.tCode = file->tools_.firstKey();
-                }
-                file->tools_[tCode] = CtreCapTo(diam).toDouble() * (file->format_.unitMode == Inches ? (0.0254 * 1 / 25.4) : 1.0);
-                // file->tools_[tCode] *= 0.0254 * (1.0 / 25.4);
+                if(!std::exchange(holesizeOrder_, true))
+                    state_.toolId = tCode;
+                // «;Holesize 1 = 32.000000 PLATED MILS»: единица -- слово в
+                // строке, без него -- mil в дюймовом файле и мм в метрическом.
+                // Хранится в мм: смена единиц в диалоге формата диаметр не трогает.
+                static const QRegularExpression nonLetters{u"[^A-Z]+"_s};
+                double scale = file->format_.unitMode == Inches ? 0.0254 : 1.0;
+                for(const QString& word: CtreCapTo(tail).toString().split(nonLetters, Qt::SkipEmptyParts))
+                    if(word == u"MIL"_s || word == u"MILS"_s) scale = 0.0254;
+                    else if(word == u"MM"_s || word == u"METRIC"_s) scale = 1.0;
+                    else if(word == u"IN"_s || word == u"INCH"_s || word == u"INCHES"_s) scale = 25.4;
+                file->holesizeMm_[tCode] = CtreCapTo(diam).toDouble() * scale;
+                file->tools_[tCode] = file->holesizeMm_[tCode]; // порядок для M00
             }
 
             // static constexpr ctll::fixed_string regexFormat(uR"(.*(?:FORMAT|format).*(\d).(\d))"};
@@ -169,9 +179,19 @@ bool Parser::parseGCode(const QString& line) {
             case G05:
                 state_.gCode = G05;
                 state_.wm = DrillMode;
+                // Подвод G00 перед возвратом к сверлению -- не паз.
+                state_.path.clear();
+                state_.rawPosList.clear();
                 break;
-            case G90: state_.gCode = G90; break;
-            default : break;
+            case G90:
+                state_.gCode = G90;
+                incremental_ = false;
+                break;
+            case G91:
+                state_.gCode = G91;
+                incremental_ = true;
+                break;
+            default: break;
             }
             return true;
         }
@@ -187,12 +207,11 @@ bool Parser::parseMCode(const QString& line) {
         if(auto [whole, c1] = ctre::match<regex>(std::u16string_view{line}); whole) {
             switch(CtreCapTo(c1).toInt()) {
             case M00: {
-                // auto tools = file->tools_;
-                // QList<int> keys;
-                // std::transform(begin(tools), end(tools), std::back_inserter(keys), [](auto& pair) { return pair.first; });
-                // if (keys.indexOf(state_.toolId) < (keys.size() - 1))
-                // state_.toolId = keys[keys.indexOf(state_.toolId) + 1];
-                state_.toolId = (++toolIt)->first;
+                // При командах T это лишь остановка станка, а после последнего
+                // инструмента из списка переходить не к чему.
+                if(!holesizeOrder_) break;
+                if(auto next = file->tools_.upper_bound(state_.toolId); next != file->tools_.end())
+                    state_.toolId = next->first;
             } break;
             case M15:
                 state_.mCode = M15;
@@ -201,7 +220,8 @@ bool Parser::parseMCode(const QString& line) {
                 state_.path = QPolygonF({state_.pos});
                 break;
             case M16:
-                state_.mCode = M16;
+            case M17: // то же без прижима: паз так же закончен
+                state_.mCode = static_cast<MCode>(CtreCapTo(c1).toInt());
                 state_.wm = RouteMode;
                 state_.rawPosList.append(state_.rawPos);
                 state_.path.append(state_.pos);
@@ -214,10 +234,12 @@ bool Parser::parseMCode(const QString& line) {
             case M71:
                 state_.mCode = M71;
                 file->format_.unitMode = Millimeters;
+                unitsExplicit_ = true;
                 break;
             case M72:
                 state_.mCode = M72;
                 file->format_.unitMode = Inches;
+                unitsExplicit_ = true;
                 break;
             case M95: state_.mCode = M95; break;
             default : break;
@@ -244,6 +266,7 @@ bool Parser::parseTCode(const QString& line) {
         static constexpr ctll::fixed_string regex2{R"(^.+C(\d*\.?\d+).*$)"};
         if(auto [whole, tool, cfs1, diam1, cfs2, diam2, cfs3, diam3] = ctre::match<regex>(std::u16string_view{line}); whole) {
             state_.toolId = CtreCapTo(tool).toInt();
+            holesizeOrder_ = false; // инструмент выбирают команды T, а не M00
             if(auto [whole, diam] = *ctre::search_all<regex2>(std::u16string_view{line}).begin(); whole) {
                 file->tools_[state_.toolId] = CtreCapTo(diam).toDouble();
                 return true;
@@ -274,14 +297,7 @@ bool Parser::parsePos(const QString& line) {
         if(!X && !Y)
             return false;
 
-        if(X) {
-            state_.rawPos.x = CtreCapTo(X).toString();
-            parseNumber(CtreCapTo(X), state_.pos.rx());
-        }
-        if(Y) {
-            state_.rawPos.y = CtreCapTo(Y).toString();
-            parseNumber(CtreCapTo(Y), state_.pos.ry());
-        }
+        moveTo(CtreCapTo(X).toString(), CtreCapTo(Y).toString());
         if(A)
             state_.rawPos.a = CtreCapTo(A).toString();
 
@@ -290,10 +306,19 @@ bool Parser::parsePos(const QString& line) {
         case RouteMode:
             switch(state_.gCode) {
             case G00:
-            case G01: state_.path.append(state_.pos); break;
+            case G01:
+                state_.path.append(state_.pos);
+                state_.rawPosList.append(state_.rawPos);
+                break;
             case G02:
-            case G03: circularRout(); break;
-            default : break;
+            case G03: {
+                double radius{};
+                parseNumber(state_.rawPos.a, radius);
+                arcTo(state_.path, state_.pos, radius, state_.gCode);
+                state_.rawPosList.append(state_.rawPos);
+                state_.rawPosList.last().arc = state_.gCode;
+            } break;
+            default: break;
             }
             break;
         }
@@ -320,28 +345,12 @@ bool Parser::parseSlot(const QString& line) {
         state_.path.clear();
         state_.rawPosList.clear();
 
-        if(X1) {
-            state_.rawPos.x = QString{QStringView{X1}};
-            parseNumber(CtreCapTo(X1), state_.pos.rx());
-        }
-
-        if(Y1) {
-            state_.rawPos.y = QString{QStringView{Y1}};
-            parseNumber(CtreCapTo(Y1), state_.pos.ry());
-        }
+        moveTo(CtreCapTo(X1).toString(), CtreCapTo(Y1).toString());
 
         state_.rawPosList.append(state_.rawPos);
         state_.path.append(state_.pos);
 
-        if(X2) {
-            state_.rawPos.x = QString{CtreCapTo(X2)};
-            parseNumber(CtreCapTo(X2), state_.pos.rx());
-        }
-
-        if(Y2) {
-            state_.rawPos.y = QString{CtreCapTo(Y2)};
-            parseNumber(CtreCapTo(Y2), state_.pos.ry());
-        }
+        moveTo(CtreCapTo(X2).toString(), CtreCapTo(Y2).toString());
 
         state_.rawPosList.append(state_.rawPos);
         state_.path.append(state_.pos);
@@ -366,8 +375,12 @@ bool Parser::parseRepeat(const QString& line) {
         QPointF p;
         parseNumber(CtreCapTo(CL2), p.rx());
         parseNumber(CtreCapTo(C3), p.ry());
+        state_.rawPos.steps.emplaceBack(CtreCapTo(CL2).toString(), CtreCapTo(C3).toString());
         for(int i{}; i < count; ++i) {
             state_.pos += p;
+            // Не через сохранённую ссылку: список общий с уже добавленными
+            // отверстиями, отделяет его только обращение через last().
+            ++state_.rawPos.steps.last().count;
             file->append(Hole(state_, file));
         }
         return true;
@@ -378,7 +391,15 @@ bool Parser::parseRepeat(const QString& line) {
 bool Parser::parseFormat(const QString& line) {
     static const QVector<QString> unitMode({u"INCH"_s, u"METRIC"_s});
     static const QVector<QString> zeroMode({u"LZ"_s, u"TZ"_s});
-    if(auto [whole, C1, CL2] = ctre::match<R"(^(METRIC|INCH).?(LZ|TZ)?$)">(std::u16string_view{line}); whole) {
+    // METRIC,LZ,000.000 -- третье поле задаёт число цифр до и после точки.
+    static constexpr ctll::fixed_string regex{R"(^(METRIC|INCH)(?:.?(LZ|TZ))?(?:,(0+)\.(0+))?.?$)"};
+    if(auto [whole, C1, CL2, integer, decimal] = ctre::match<regex>(std::u16string_view{line}); whole) {
+        if(integer && decimal) {
+            file->format_.integer = static_cast<int>(integer.size());
+            file->format_.decimal = static_cast<int>(decimal.size());
+        }
+        unitsExplicit_ = true;
+        zerosExplicit_ = zerosExplicit_ || CL2;
         if(C1)
             switch(unitMode.indexOf(CtreCapTo(C1))) {
             case Inches     : file->format_.unitMode = Inches; break;
@@ -393,13 +414,35 @@ bool Parser::parseFormat(const QString& line) {
             }
         return true;
     }
+    // FMAT,2 -- формат Excellon 2, по обычаю дюймы с ведущими нулями. Это
+    // только умолчание: «METRIC,LZ» до FMAT (Altium) остаётся метрикой.
     static constexpr ctll::fixed_string regex2{R"(^(FMAT).*(2)?$)"};
     if(auto [whole, C1, CL2] = ctre::match<regex2>(std::u16string_view{line}); whole) {
-        file->format_.unitMode = Inches;
-        file->format_.zeroMode = LeadingZeros;
+        if(!unitsExplicit_) file->format_.unitMode = Inches;
+        if(!zerosExplicit_) file->format_.zeroMode = LeadingZeros;
         return true;
     }
     return false;
+}
+
+void Parser::moveTo(const QString& x, const QString& y) {
+    if(!incremental_) {
+        if(!x.isEmpty()) {
+            state_.rawPos.setX(x);
+            parseNumber(x, state_.pos.rx());
+        }
+        if(!y.isEmpty()) {
+            state_.rawPos.setY(y);
+            parseNumber(y, state_.pos.ry());
+        }
+        return;
+    }
+
+    QPointF shift;
+    parseNumber(x, shift.rx());
+    parseNumber(y, shift.ry());
+    state_.pos += shift;
+    state_.rawPos.shiftBy(x, y);
 }
 
 bool Parser::parseNumber(QString Str, double& val) {
@@ -435,36 +478,33 @@ bool Parser::parseNumber(QString Str, double& val) {
     return flag;
 }
 
-void Parser::circularRout() {
+void Parser::arcTo(QPolygonF& path, QPointF end, double radius, GCode gCode) {
+    if(path.isEmpty()) { // дуге не от чего начаться
+        path.append(end);
+        return;
+    }
 
-    double radius{};
-    parseNumber(state_.rawPos.a, radius);
+    const QPointF start = path.last();
+    const QLineF chord{start, end};
+    // Радиус в файле округлён, и у полуокружности он бывает чуть короче
+    // половины хорды: корень из отрицательного дал бы NaN вместо дуги.
+    const double l = chord.length() * 0.5;
+    const double d = std::sqrt(std::max(radius * radius - l * l, 0.0));
+    if(qFuzzyIsNull(l)) return;
 
-    auto CalcCircleCenter = [this](QPointF a, QPointF b, float r) {
-        // находим центр отрезка ab
-        QPointF c = (a + b) / 2;
-        // находим перпендикуляр, нормируем его
-        QPointF n = QLineF(QPointF(), a - b).normalVector().unitVector().p2();
-        // n = new Vector2{n.y, -n.x}; //поворот на 90 градусов ;)
-        // находим высоту искомого центра на отрезок
-        double l = QLineF(QPointF(), a - b).length() / 2;
-        double d = sqrt(r * r - l * l);
-        // находм две точки
-        QPointF x1 = c + n * d;
-        QPointF x2 = c - n * d;
-        return state_.gCode == G03 ? (x1) : (x2);
-    };
+    // Перпендикуляр к хорде: центр лежит на нём по одну или другую сторону.
+    const QPointF n = QLineF(QPointF(), start - end).normalVector().unitVector().p2();
+    const QPointF center = chord.center() + n * (gCode == G03 ? d : -d);
 
-    QPointF center(CalcCircleCenter(state_.path.last(), state_.pos, radius));
-    state_.path.append(arc(state_.path.last(), state_.pos, center));
-    state_.path.last() = state_.pos;
+    path.append(arc(start, end, center, gCode));
+    path.last() = end;
 }
 
-QPolygonF Parser::arc(QPointF p1, QPointF p2, QPointF center) {
+QPolygonF Parser::arc(QPointF p1, QPointF p2, QPointF center, GCode gCode) {
     double radius = sqrt(pow((center.x() - p1.x()), 2) + pow((center.y() - p1.y()), 2));
     double start = atan2(p1.y() - center.y(), p1.x() - center.x());
     double stop = atan2(p2.y() - center.y(), p2.x() - center.x());
-    auto arc = [this](const QPointF& center, double radius, double start, double stop) {
+    auto arc = [gCode](const QPointF& center, double radius, double start, double stop) {
         const double da_sign[4]{0, 0, -1.0, +1.0};
         QPolygonF points;
 
@@ -472,14 +512,14 @@ QPolygonF Parser::arc(QPointF p1, QPointF p2, QPointF center) {
         // времён, когда дуга считалась в целых единицах Clipper.
         const int intSteps = App::settings().clpCircleSegments(radius); // MinStepsPerCircle;
 
-        if(state_.gCode == G02 && stop >= start)
+        if(gCode == G02 && stop >= start)
             stop -= 2.0 * pi;
-        else if(state_.gCode == G03 && stop <= start)
+        else if(gCode == G03 && stop <= start)
             stop += 2.0 * pi;
 
         double angle = qAbs(stop - start);
         double steps = std::max(static_cast<int>(ceil(angle / (2.0 * pi) * intSteps)), 2);
-        double delta_angle = da_sign[state_.gCode] * angle * 1.0 / steps;
+        double delta_angle = da_sign[gCode] * angle * 1.0 / steps;
         for(int i{}; i < steps; i++) {
             double theta = start + delta_angle * (i + 1);
             points.push_back(QPointF(

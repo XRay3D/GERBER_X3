@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License:                                                                     *
@@ -16,6 +14,7 @@
 #include "section/dxf_entities.h"
 #include "settings.h"
 #include <QGraphicsEllipseItem>
+#include <cmath>
 
 #include <QPainter>
 
@@ -23,7 +22,6 @@ namespace Dxf {
 
 void Arc::parse(CodeData& code) {
     do {
-        data.push_back(code);
         switch(static_cast<DataEnum>(code.code())) {
         case SubclassMarker     : break;
         case Thickness          : thickness = code; break;
@@ -35,7 +33,7 @@ void Arc::parse(CodeData& code) {
         case EndAngle           : endAngle = code; break;
         case ExtrusionDirectionX: break;
         case ExtrusionDirectionY: break;
-        case ExtrusionDirectionZ: break;
+        case ExtrusionDirectionZ: extrusionZ = code; break;
         default                 : Entity::parse(code);
         }
         code = sp->nextCode();
@@ -45,14 +43,16 @@ void Arc::parse(CodeData& code) {
 Entity::Type Arc::type() const { return Type::ARC; }
 
 DxfGo Arc::toGo() const {
-    assert(thickness == 0); // TODO thickness
-
     // По спецификации DXF дуга ARC всегда идёт против часовой стрелки (Ccw) от
     // startAngle к endAngle, независимо от величины дуги -- размах здесь не
     // вычисляется по кратчайшему углу, а берётся согласно спецификации.
     const double a1 = qDegreesToRadians(startAngle);
     double sweep = qDegreesToRadians(endAngle) - a1;
-    while(sweep <= 0.0) sweep += 2.0 * pi;
+    // Не циклом: прибавка к огромному числу его не меняет, и цикл не кончился бы.
+    if(sweep <= 0.0)
+        sweep = std::fmod(sweep, 2.0 * pi) + 2.0 * pi;
+    else if(sweep > 2.0 * pi + 1.0e-9) // углы записаны с лишними оборотами
+        sweep = std::fmod(sweep, 2.0 * pi);
 
     // Geo::arc режет размах на куски не длиннее полуокружности: прогиб
     // почти полного оборота уходит в бесконечность.

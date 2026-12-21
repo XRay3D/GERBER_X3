@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -27,7 +25,6 @@ namespace Dxf {
 
 void Ellipse::parse(CodeData& code) {
     do {
-        data.push_back(code);
         switch(static_cast<DataEnum>(code.code())) {
         case SubclassMarker             : break; // 100 Маркер подкласса (AcDbEllipse)
 
@@ -40,8 +37,8 @@ void Ellipse::parse(CodeData& code) {
         case EndpointOfMajorAxisZ       : break;                                 // 31 // 21, 31 Файл DXF: значения Y и Z для конечной точки главной оси относительно центральной точки (в МСК)
 
         case ExtrusionDirectionX        :        // 210
-        case ExtrusionDirectionY        :        // 220
-        case ExtrusionDirectionZ        : break; // 230 //
+        case ExtrusionDirectionY        : break; // 220
+        case ExtrusionDirectionZ        : fromBelow = double(code) < 0.0; break; // 230 //
 
         case RatioOfMinorAxisToMajorAxis: ratioOfMinorAxisToMajorAxis = code; break; // 40 Соотношение малой и главной осей
 
@@ -60,7 +57,9 @@ DxfGo Ellipse::toGo() const {
     if(qFuzzyIsNull(majorLen) || qFuzzyIsNull(ratioOfMinorAxisToMajorAxis))
         return {};
 
-    const double minorLen = majorLen * ratioOfMinorAxisToMajorAxis;
+    // Центр и большая ось заданы в МСК, но малая отсчитывается от направления
+    // выдавливания: у начерченного "снизу" дуга идёт в другую сторону.
+    const double minorLen = majorLen * ratioOfMinorAxisToMajorAxis * (fromBelow ? -1.0 : 1.0);
     const double rotation = std::atan2(EndpointOfMajorAxis.y(), EndpointOfMajorAxis.x());
     const double cosR = std::cos(rotation);
     const double sinR = std::sin(rotation);
@@ -74,10 +73,15 @@ DxfGo Ellipse::toGo() const {
         };
     };
 
+    // Дуга идёт от начального параметра к конечному в сторону возрастания.
+    // Конечный меньше начального у дуги, проходящей через ноль: размах
+    // дополняется до положительного, иначе вышла бы другая половина эллипса.
     double span = endParameter - startParameter;
-    const bool closed = qFuzzyIsNull(span) || span >= 2.0 * pi - 1.0e-9;
     if(qFuzzyIsNull(span))
         span = 2.0 * pi;
+    else if(span < 0.0)
+        span = std::fmod(span, 2.0 * pi) + 2.0 * pi;
+    const bool closed = span >= 2.0 * pi - 1.0e-9;
 
     // Эллипс представляется цепочкой круговых дуг: на каждом малом участке подбирается
     // окружность, проходящая через начало, середину и конец участка (как и Circle/Arc,

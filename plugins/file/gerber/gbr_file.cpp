@@ -1,16 +1,15 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  March 25, 2023                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
- * Copyright :  Damir Bakiev 2016-2023                                          *
+ * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
  * Use, modification & distribution is subject to Boost Software License Ver 1. *
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  *******************************************************************************/
 #include "gbr_file.h"
+#include "gbr_netlist.h"
 #include "gbr_node.h"
 #include "gbrcomp_item.h"
 #include "gbrcomp_onent.h"
@@ -97,7 +96,8 @@ std::vector<GraphicObject> File::getDataForGC(std::span<Criteria> criterias, GCT
                         drillDiameter = ap.drillDiameter();
                     else
                         drillDiameter = ap.minSize();
-                    drillDiameter *= std::min(transform_.scale.x(), transform_.scale.y());
+                    // Отрицательный масштаб -- зеркало, размера он не меняет.
+                    drillDiameter *= std::min(std::abs(transform_.scale.x()), std::abs(transform_.scale.y()));
                     name += QObject::tr(", drill Ø%1mm").arg(drillDiameter);
                     g.raw = drillDiameter;
                 } break;
@@ -285,9 +285,20 @@ std::vector<const ::GraphicObject*> File::graphicObjects() const {
     return go;
 }
 
+// Как у базы, но объекты очищающей полярности (LPC) -- не медь: они вырезают
+// окна в заливке и сами препятствием не являются.
+std::vector<Geo::Polygon> File::keepOut(bool ignoreCopper) const {
+    std::vector<Geo::Polygon> copper;
+    for(const GrObject& go: graphicObjects_)
+        if(go.state.imgPolarity() == Positive && !(ignoreCopper && go.isType(GraphicObject::Polygon)))
+            copper.append_range(go.fill.all());
+    return copper;
+}
+
 void File::initFrom(AbstractFile* file_) {
     AbstractFile::initFrom(file_);
     static_cast<Node*>(node_)->file = this;
+    if(auto* netList = NetList::existing()) netList->fileReloaded(this);
 }
 
 FileTree::Node* File::node() {
@@ -419,6 +430,22 @@ void File::createGi() {
         itemGroups_[Components]->shrink_to_fit();
     }
     if constexpr(1) { // add aperture paths
+        // Одних вершин мало: дуги с общими концами могут выгибаться в разные
+        // стороны. Середина звена от направления обхода не зависит.
+        auto sameArcs = [](const Geo::Polyline& a, const Geo::Polyline& b) {
+            auto middles = [](const Geo::Polyline& path) {
+                std::vector<QPointF> res;
+                for(auto&& [from, to]: Geo::segments(path)) {
+                    const QPointF half = (to - from) / 2;
+                    res.push_back(from + half + QPointF{half.y(), -half.x()} * from.bulge);
+                }
+                return res;
+            };
+            const auto other = middles(a);
+            return r::all_of(middles(b), [&](QPointF p) {
+                return r::any_of(other, [p](QPointF q) { return Geo::distance(p, q) < 0.001; });
+            });
+        };
         auto contains = [&](const Geo::Polyline& path) -> bool {
             constexpr double k = 0.001;
             for(const auto& chPath: checkList) { // find copy
@@ -433,7 +460,7 @@ void File::createGi() {
                         }
                     }
                 }
-                if(counter == path.size())
+                if(counter == path.size() && sameArcs(chPath, path))
                     return true;
             }
             return false;

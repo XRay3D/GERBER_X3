@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /*******************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -139,7 +137,7 @@ Geo::Polylines VoronoiJc::toPath(const Pairs& pairs) {
 
     Geo::Polylines paths = chainDiagramEdges(std::move(segments));
 
-    auto clean = [this, kAngle = 2.0](Geo::Polyline& path) {
+    auto clean = [this](Geo::Polyline& path) {
         for(size_t i = 1; i + 2 < path.size(); ++i) {
             QLineF line{path[i], path[i + 1]};
             if(line.length() < gcp.params[Tolerance].toDouble()) {
@@ -148,14 +146,7 @@ Geo::Polylines VoronoiJc::toPath(const Pairs& pairs) {
                 --i;
             }
         }
-        for(size_t i = 1; i + 1 < path.size(); ++i) {
-            const double a1 = Geo::angleTo(path[i - 1], path[i]);
-            const double a2 = Geo::angleTo(path[i], path[i + 1]);
-            if(std::abs(a1 - a2) < kAngle) {
-                path.erase(path.begin() + static_cast<std::ptrdiff_t>(i));
-                --i;
-            }
-        }
+        dropKinks(path);
     };
     r::for_each(paths, clean);
 

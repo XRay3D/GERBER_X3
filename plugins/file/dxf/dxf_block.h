@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License:                                                                     *
@@ -27,6 +27,11 @@ struct Block {
 
     void parseHeader(CodeData& code);
     void parseData(CodeData& code);
+
+    // ENDBLK; без него блок кончается там, где начался следующий или секция.
+    static bool isEnd(const CodeData& code) {
+        return code.isMark(u"ENDBLK") || code.isMark(u"BLOCK") || code.isMark(u"ENDSEC");
+    }
 
     enum DataEnum {
         EntityType = 0,                        // Тип объекта (BLOCK)
@@ -66,7 +71,6 @@ struct Block {
     QString blockDescription;
     QPointF basePoint;
     QString xrefPathName;
-    Codes bData;
     Entities entities;
     Blocks& blocks;
 };

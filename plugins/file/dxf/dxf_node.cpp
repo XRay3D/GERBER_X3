@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License:                                                                     *
@@ -51,13 +49,10 @@ class Dialog : public QDialog {
 
         QMetaObject::connectSlotsByName(dialog);
     }
-    bool& fl;
 
 public:
-    ~Dialog() { fl = true; }
-    Dialog(File* file, bool& fl, QWidget* parent = nullptr)
-        : QDialog{parent}
-        , fl(fl = false) {
+    Dialog(File* file, QWidget* parent = nullptr)
+        : QDialog{parent} {
         setupUi(this);
 
         setWindowTitle(file->shortName());
@@ -108,13 +103,9 @@ protected:
 };
 
 class TreeWidget : public QTreeWidget {
-    bool& fl;
-
 public:
-    ~TreeWidget() { fl = true; }
-    TreeWidget(File* file, bool& fl, QWidget* parent = nullptr)
-        : QTreeWidget{nullptr}
-        , fl(fl = false) {
+    TreeWidget(File* file, QWidget* parent = nullptr)
+        : QTreeWidget{nullptr} {
         setAlternatingRowColors(true);
         setAnimated(true);
         setUniformRowHeights(true);
@@ -157,7 +148,15 @@ Node::Node(File* file)
     , file(file) {
 }
 
-Node::~Node() { App::project().deleteFile(file->id()); }
+Node::~Node() {
+    closeWindows();
+    App::project().deleteFile(file->id());
+}
+
+void Node::closeWindows() {
+    delete headerWindow_;
+    delete layersWindow_;
+}
 
 bool Node::setData(const QModelIndex& index, const QVariant& value, int role) {
     switch(role) {
@@ -217,7 +216,7 @@ QVariant Node::data(const QModelIndex& index, int role) const {
     case FileTree::Column::Side:
         switch(role) {
         case Qt::DisplayRole:
-        case Qt::ToolTipRole: return sideStrList[file->side()];
+        case Qt::ToolTipRole: return sideStr(file->side());
         case Qt::EditRole   : return static_cast<bool>(file->side());
         }
         break;
@@ -254,15 +253,15 @@ void Node::menu(QMenu& menu, FileTree::View* tv) {
     });
 
     menu.addSeparator();
-    if(layer)
+    if(!layersWindow_)
         menu.addAction(QIcon::fromTheme(u"layer-visible-on"_s), DxfObj::tr("&Layers"), [tv, this] {
-            auto dialog = new Dialog{static_cast<File*>(file), layer, tv};
-            dialog->show();
+            layersWindow_ = new Dialog{file, tv};
+            layersWindow_->show();
         });
-    if(header)
+    if(!headerWindow_)
         menu.addAction(QIcon::fromTheme(u"/*document-close*/"_s), DxfObj::tr("Header"), [tv, this] {
-            auto tw = new TreeWidget{static_cast<File*>(file), header, tv};
-            tw->show();
+            headerWindow_ = new TreeWidget{file, tv};
+            headerWindow_->show();
         });
 
     menu.addSeparator();
@@ -284,18 +283,13 @@ bool NodeLayer::setData(const QModelIndex& index, const QVariant& value, int rol
     switch(FileTree::Column(index.column())) {
     case FileTree::Column::NameColorVisible:
         if(role == Qt::CheckStateRole) {
-            bool visible = value.value<Qt::CheckState>() == Qt::Checked;
-            layer->setVisible(visible);
-            layer->file()->layersVisible_[name] = visible;
-            if(visible) {
-                layer->file()->visible_ = visible;
-                emit App::fileModel().dataChanged(parent_ -> index(index.column()), parent_->index(index.column()), {role});
-            }
+            const bool visible = value.value<Qt::CheckState>() == Qt::Checked;
+            layer->file()->setLayerVisible(name, visible);
         }
         return true;
     case FileTree::Column::ItemsType:
         if(role == Qt::EditRole)
-            layer->setItemsType(static_cast<ItemsType>(value.toInt()));
+            layer->file()->setLayerItemsType(name, static_cast<ItemsType>(value.toInt()));
         return true;
     default: return false;
     }

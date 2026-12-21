@@ -4,64 +4,37 @@
 <context>
     <name>QObject</name>
     <message>
-        <location filename="voronoi.cpp" line="86"/>
-        <source>Create Offset</source>
-        <translation>Создать отступ</translation>
-    </message>
-    <message>
-        <location filename="voronoi_boost.cpp" line="108"/>
+        <location filename="voronoi_boost.cpp" line="115"/>
         <source>Calc BOOST Voronoi</source>
         <translation>Вороной BOOST</translation>
     </message>
     <message>
-        <location filename="voronoi_cgal.cpp" line="83"/>
-        <source>Calc CGAL Voronoi</source>
-        <translation>Вороной CGAL</translation>
-    </message>
-    <message>
-        <location filename="voronoi_file.cpp" line="441"/>
-        <source>Top|Bottom</source>
-        <translation>Верх|Низ</translation>
-    </message>
-    <message>
-        <location filename="voronoi_file.cpp" line="443"/>
-        <source>;	           Name: %1</source>
-        <translation>;	            Название: %1</translation>
-    </message>
-    <message>
-        <location filename="voronoi_file.cpp" line="444"/>
-        <source>;	           Tool: %1</source>
-        <translation>;	          Инструмент: %1</translation>
-    </message>
-    <message>
-        <location filename="voronoi_file.cpp" line="445"/>
-        <source>;	  Tool Stepover: %1</source>
-        <translation>;	  Отступ инструмента: %1</translation>
-    </message>
-    <message>
-        <location filename="voronoi_file.cpp" line="446"/>
-        <source>;	 Feed Rate mm/s: %1</source>
-        <translation>;	Скорость подачи мм/с: %1</translation>
-    </message>
-    <message>
-        <location filename="voronoi_file.cpp" line="447"/>
-        <source>;	Tool Pass Depth: %1</source>
-        <translation>;	     Глубина прохода: %1</translation>
-    </message>
-    <message>
-        <location filename="voronoi_file.cpp" line="448"/>
-        <source>;	          Depth: %1</source>
-        <translation>;	             Глубина: %1</translation>
-    </message>
-    <message>
-        <location filename="voronoi_file.cpp" line="449"/>
-        <source>;	           Side: %1</source>
-        <translation>;	             Сторона: %1</translation>
-    </message>
-    <message>
-        <location filename="voronoi_jc.cpp" line="118"/>
+        <location filename="voronoi_jc.cpp" line="129"/>
         <source>Merge Segments</source>
         <translation>Объединение сегментов</translation>
+    </message>
+</context>
+<context>
+    <name>Voronoi::Form</name>
+    <message>
+        <location filename="voronoi_form.cpp" line="27"/>
+        <source>Voronoi Toolpath</source>
+        <translation>Диаграмма Вороного</translation>
+    </message>
+    <message>
+        <location filename="voronoi_form.cpp" line="86"/>
+        <source>Voronoi</source>
+        <translation>Вороной</translation>
+    </message>
+    <message>
+        <location filename="voronoi_form.cpp" line="95"/>
+        <source>Warning</source>
+        <translation>Предупреждение</translation>
+    </message>
+    <message>
+        <location filename="voronoi_form.cpp" line="95"/>
+        <source>The width must be larger than the tool diameter!</source>
+        <translation>Ширина должна быть больше диаметра инструмента!</translation>
     </message>
 </context>
 <context>
@@ -107,40 +80,6 @@
         <location filename="voronoiform.ui" line="122"/>
         <source>Width:</source>
         <translation>Расширение:</translation>
-    </message>
-    <message>
-        <location filename="voronoi_form.cpp" line="27"/>
-        <source>Voronoi Toolpath</source>
-        <translation>Диаграмма Вороного</translation>
-    </message>
-    <message>
-        <location filename="voronoi_form.cpp" line="84"/>
-        <location filename="voronoi_form.cpp" line="113"/>
-        <location filename="voronoi_form.cpp" line="146"/>
-        <source>Warning</source>
-        <translation>Предупреждение</translation>
-    </message>
-    <message>
-        <location filename="voronoi_form.cpp" line="84"/>
-        <source>Work items from different files!
-Would you like to continue?</source>
-        <translation>Задание из разных файлов!
-Желаете ли вы продолжить?</translation>
-    </message>
-    <message>
-        <location filename="voronoi_form.cpp" line="113"/>
-        <source>No selected items for working...</source>
-        <translation>Нет выбранных элементов для работы...</translation>
-    </message>
-    <message>
-        <location filename="voronoi_form.cpp" line="134"/>
-        <source>Voronoi</source>
-        <translation>Вороной</translation>
-    </message>
-    <message>
-        <location filename="voronoi_form.cpp" line="146"/>
-        <source>The width must be larger than the tool diameter!</source>
-        <translation>Ширина должна быть больше диаметра инструмента!</translation>
     </message>
 </context>
 </TS>

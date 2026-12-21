@@ -1,11 +1,9 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  March 25, 2023                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
- * Copyright :  Damir Bakiev 2016-2023                                          *
+ * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
  * Use, modification & distribution is subject to Boost Software License Ver 1. *
  * http://www.boost.org/LICENSE_1_0.txt                                         *
@@ -42,6 +40,8 @@ void File::setFormat(const Format& value) {
 }
 
 double File::tool(unsigned t) const {
+    if(auto it = holesizeMm_.find(t); it != holesizeMm_.end())
+        return it->second;
     if(tools_.contains(t))
         return format_.unitMode == Inches ? tools_.at(t) * 25.4 : tools_.at(t);
     return {};
@@ -52,6 +52,8 @@ Tools File::tools() const {
     if(format_.unitMode == Inches)
         for(auto& [_, tool]: tools)
             tool *= 25.4;
+    for(const auto& [t, diam]: holesizeMm_)
+        tools[t] = diam;
     return tools;
 }
 
@@ -81,7 +83,9 @@ void File::createGi() {
 void File::initFrom(AbstractFile* file) {
     AbstractFile::initFrom(file);
     setFormat(static_cast<File*>(file)->format());
-    static_cast<Excellon::Node*>(node_)->file = this;
+    auto* node = static_cast<Excellon::Node*>(node_);
+    node->closeFormatDialog(); // прежний файл ещё жив, диалог правит его
+    node->file = this;
 }
 
 FileTree::Node* File::node() {
@@ -91,6 +95,8 @@ FileTree::Node* File::node() {
 std::vector<GraphicObject> File::getDataForGC(std::span<Criteria> criterias, GCType /*gcType*/, bool test) const {
     std::vector<GraphicObject> retData;
     const QTransform t = transform_.toQTransform();
+    // Отрицательный масштаб -- зеркало, размера он не меняет (как у Gerber).
+    const double scale = std::min(std::abs(transform_.scale.x()), std::abs(transform_.scale.y()));
     for(const Excellon::Hole& hole: *this) {
         // Диаметр -- уже в миллиметрах: у дюймового файла tool() пересчитывает
         // сам, а сырой tools_ отдал бы дюймы, и сверло уехало бы в 25.4 раза.
@@ -104,9 +110,10 @@ std::vector<GraphicObject> File::getDataForGC(std::span<Criteria> criterias, GCT
             go.path = Geo::Polyline{hole.state.path};
             go.fill = Geo::Inflate(Geo::Polylines{go.path}, diam);
         }
-        go.name = u"T%1|Ø%2"_s.arg(+hole.state.toolId).arg(diam);
+        // Заливку растянет go * t, а эти двое от него не меняются.
+        go.name = u"T%1|Ø%2"_s.arg(+hole.state.toolId).arg(diam * scale);
         go.type = GraphicObject::FlStamp;
-        go.raw = diam;
+        go.raw = diam * scale;
 
         auto transformedGo = go * t;
         for(auto&& criterion: criterias)

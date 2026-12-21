@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2026                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -30,10 +30,9 @@
 
 namespace GCode {
 
-// Габаритная рамка вокруг контуров, раздутая на `margin`. Заменяет прежний
-// boundOfPaths: рамка нужна там, где вырезы надо получить как «всё, что вне
-// тела» -- вычитанием региона из неё.
-Geo::Polyline boundingFrame(const Geo::Polylines& polylines, double margin);
+// Габаритная рамка вокруг прямоугольника (обычно boundingRect контуров),
+// раздутая на `margin`. Заменяет прежний boundOfPaths: рамка нужна там, где
+// вырезы надо получить как «всё, что вне тела» -- вычитанием региона из неё.
 Geo::Polyline boundingFrame(QRectF rect, double margin);
 
 // Дерево вложенности набора НЕПЕРЕСЕКАЮЩИХСЯ замкнутых контуров -- ровно то,
@@ -53,7 +52,7 @@ NestingForest nestingForest(const Geo::Polylines& contours);
 // собирается по even-odd (Geo::normalize), а не только маршруту инструмента.
 // Свою склейку в плагине не писать: сращивать куски -- только
 // Geo::Polyline::append, иначе теряется прогиб (дуга) первого сегмента куска.
-void mergePolylines(Geo::Polylines& polylines, double maxDist);
+void mergePolylines(Geo::Polylines& polylines, double maxDist, bool loops = false); // loops -- см. Geo::stitch
 
 // Жадный обход «от ближайшего к ближайшему»: каждый следующий путь тот, чьё
 // начало ближе к концу предыдущего. Не оптимум коммивояжёра, но именно так

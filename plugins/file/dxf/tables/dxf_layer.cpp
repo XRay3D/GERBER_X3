@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -33,7 +31,6 @@ Layer::Layer(SectionParser* sp, const QString& name)
 
 void Layer::parse(CodeData& code) {
     do {
-        data.push_back(code);
         switch(code.code()) {
         case SubclassMarker: break;
         case LayerName:
@@ -50,7 +47,10 @@ void Layer::parse(CodeData& code) {
         }
         code = sp->nextCode();
     } while(code.code() != 0);
-    setColor(dxfColors[colorNumber_]);
+    setColor(dxfColor(colorNumber_));
+    // Выключенный (цвет со знаком минус) и замороженный слой в САПР не виден --
+    // не показываем его и мы, а значит, и в УП он не идёт.
+    visible_ = colorNumber_ >= 0 && !(flags & Frozen);
 }
 
 QString Layer::name() const { return name_; }
@@ -59,7 +59,7 @@ int Layer::colorNumber() const { return colorNumber_; }
 
 const GraphicObjects& Layer::graphicObjects() const { return graphicObjects_; }
 
-void Layer::addGraphicObject(DxfGo&& go) { graphicObjects_.emplace_back(go); }
+void Layer::addGraphicObject(DxfGo&& go) { graphicObjects_.emplace_back(std::move(go)); }
 
 QColor Layer::color() const {
     return itemsType_ == ItemsType::Normal ? colorNorm_ : colorPath_;

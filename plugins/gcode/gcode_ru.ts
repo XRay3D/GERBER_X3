@@ -2,55 +2,22 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="ru_RU" sourcelanguage="en_US">
 <context>
-    <name>Dialog</name>
-    <message>
-        <source>Dialog</source>
-        <translation type="vanished">Диалог</translation>
-    </message>
-</context>
-<context>
-    <name>ErrorModel</name>
-    <message>
-        <source>Position</source>
-        <translation type="vanished">Позиция</translation>
-    </message>
-    <message>
-        <source>Area mm²</source>
-        <translation type="vanished">Площадь мм²</translation>
-    </message>
-</context>
-<context>
-    <name>GCode</name>
-    <message>
-        <location filename="gc_creator.cpp" line="207"/>
-        <source>createGc</source>
-        <translation>Создание УП</translation>
-    </message>
-    <message>
-        <location filename="gc_creator.cpp" line="347"/>
-        <source>Check milling for errors</source>
-        <translation>Проверка фрезерования на ошибки</translation>
-    </message>
-</context>
-<context>
     <name>GCode::Creator</name>
     <message>
+        <location filename="gc_creator.cpp" line="203"/>
         <source>createGc</source>
-        <translation type="vanished">Создание УП</translation>
+        <translation>Построение УП</translation>
     </message>
     <message>
-        <source>Merge Paths</source>
-        <translation type="vanished">Объединение траекторий</translation>
-    </message>
-    <message>
+        <location filename="gc_creator.cpp" line="357"/>
         <source>Check milling for errors</source>
-        <translation type="vanished">Проверка фрезерования на ошибки</translation>
+        <translation>Проверка фрезеровки на ошибки</translation>
     </message>
 </context>
 <context>
     <name>GCode::Dialog</name>
     <message>
-        <location filename="gc_programdialog.cpp" line="208"/>
+        <location filename="gc_programdialog.cpp" line="209"/>
         <source>3D preview is unavailable.
 
 %1</source>
@@ -59,37 +26,37 @@
 %1</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="226"/>
+        <location filename="gc_programdialog.cpp" line="227"/>
         <source>Fit</source>
         <translation>Вписать</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="230"/>
+        <location filename="gc_programdialog.cpp" line="231"/>
         <source>Iso</source>
         <translation>Изо</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="231"/>
+        <location filename="gc_programdialog.cpp" line="232"/>
         <source>Top</source>
         <translation>Сверху</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="232"/>
+        <location filename="gc_programdialog.cpp" line="233"/>
         <source>Front</source>
         <translation>Спереди</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="233"/>
+        <location filename="gc_programdialog.cpp" line="234"/>
         <source>Left</source>
         <translation>Слева</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="235"/>
+        <location filename="gc_programdialog.cpp" line="236"/>
         <source>Rapids</source>
         <translation>Холостые ходы</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="241"/>
+        <location filename="gc_programdialog.cpp" line="242"/>
         <source>Perspective</source>
         <translation>Перспектива</translation>
     </message>
@@ -97,149 +64,114 @@
 <context>
     <name>GCode::Form</name>
     <message>
-        <location filename="gc_form.cpp" line="177"/>
+        <location filename="gc_form.cpp" line="179"/>
         <source>Close</source>
         <translation>Закрыть</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="181"/>
-        <location filename="gc_form.cpp" line="397"/>
-        <location filename="gc_form.cpp" line="761"/>
+        <location filename="gc_form.cpp" line="183"/>
+        <location filename="gc_form.cpp" line="431"/>
+        <location filename="gc_form.cpp" line="839"/>
         <source>Create</source>
         <translation>Создать</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="222"/>
+        <location filename="gc_form.cpp" line="224"/>
         <source>Name:</source>
         <translation>Имя:</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="239"/>
+        <location filename="gc_form.cpp" line="241"/>
         <source>Continue</source>
         <translation>Продолжить</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="240"/>
+        <location filename="gc_form.cpp" line="242"/>
         <source>Break</source>
         <translation>Прервать</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="320"/>
+        <location filename="gc_form.cpp" line="329"/>
         <source>The tool doesn`t fit in the Working items!</source>
         <translation>Инструмент не вмещается в рабочую область!</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="324"/>
-        <location filename="gc_form.cpp" line="531"/>
+        <location filename="gc_form.cpp" line="333"/>
+        <location filename="gc_form.cpp" line="575"/>
         <source>Warning</source>
         <translation>Предупреждение</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="397"/>
-        <location filename="gc_form.cpp" line="761"/>
+        <location filename="gc_form.cpp" line="431"/>
+        <location filename="gc_form.cpp" line="839"/>
         <source>Update</source>
         <translation>Обновить</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="531"/>
+        <location filename="gc_form.cpp" line="575"/>
         <source>No data for working...</source>
         <translation>Нет данных для работы...</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="582"/>
+        <location filename="gc_form.cpp" line="655"/>
         <source>Toolpath name</source>
         <translation>Имя УП</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="604"/>
+        <location filename="gc_form.cpp" line="680"/>
         <source>Toolpath &quot;%1&quot; is open for editing, but the name has been changed to &quot;%2&quot;.</source>
         <translation>УП «%1» открыта для правки, но имя изменено на «%2».</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="606"/>
+        <location filename="gc_form.cpp" line="682"/>
         <source>Rename</source>
         <translation>Переименовать</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="606"/>
+        <location filename="gc_form.cpp" line="682"/>
         <source>Save as New</source>
         <translation>Сохранить как новую</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="621"/>
+        <location filename="gc_form.cpp" line="697"/>
         <source>Toolpath &quot;%1&quot; already exists in the project.</source>
         <translation>УП «%1» уже есть в проекте.</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="622"/>
+        <location filename="gc_form.cpp" line="698"/>
         <source>Replace</source>
         <translation>Заменить</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="622"/>
+        <location filename="gc_form.cpp" line="698"/>
         <source>Add Number</source>
         <translation>Добавить номер</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="759"/>
+        <location filename="gc_form.cpp" line="837"/>
         <source>Cancel</source>
         <translation>Отмена</translation>
     </message>
     <message>
-        <location filename="gc_form.h" line="97"/>
+        <location filename="gc_form.h" line="122"/>
         <source>Outside</source>
         <translation>Снаружи</translation>
     </message>
     <message>
-        <location filename="gc_form.h" line="98"/>
+        <location filename="gc_form.h" line="123"/>
         <source>Depth:</source>
         <translation>Глубина:</translation>
     </message>
     <message>
-        <location filename="gc_form.h" line="99"/>
+        <location filename="gc_form.h" line="124"/>
         <source>Tool:</source>
         <translation>Инструмент:</translation>
     </message>
 </context>
 <context>
-    <name>GCode::GCObj</name>
-    <message>
-        <source>Top|Bottom</source>
-        <translation type="vanished">Верх|Низ</translation>
-    </message>
-    <message>
-        <source>;	           Name: %1</source>
-        <translation type="vanished">;        Название: %1</translation>
-    </message>
-    <message>
-        <source>;	           Tool: %1</source>
-        <translation type="vanished">;      Инструмент: %1</translation>
-    </message>
-    <message>
-        <source>;	  Tool Stepover: %1</source>
-        <translation type="vanished">; Шаг инструмента: %1</translation>
-    </message>
-    <message>
-        <source>;	 Feed Rate mm/s: %1</source>
-        <translation type="vanished">;     Подача мм/с: %1</translation>
-    </message>
-    <message>
-        <source>;	Tool Pass Depth: %1</source>
-        <translation type="vanished">; Глубина прохода: %1</translation>
-    </message>
-    <message>
-        <source>;	          Depth: %1</source>
-        <translation type="vanished">;         Глубина: %1</translation>
-    </message>
-    <message>
-        <source>;	           Side: %1</source>
-        <translation type="vanished">;         Сторона: %1</translation>
-    </message>
-</context>
-<context>
     <name>GCode::Plugin</name>
     <message>
-        <location filename="gc_plugin.h" line="47"/>
+        <location filename="gc_plugin.h" line="49"/>
         <source>Tool Paths</source>
         <oldsource>Tool PathsD</oldsource>
         <translation>Траектории инструмента</translation>
@@ -263,10 +195,6 @@
 </context>
 <context>
     <name>GCodePropertiesForm</name>
-    <message>
-        <source>Form</source>
-        <translation type="vanished">Форма</translation>
-    </message>
     <message>
         <location filename="gcodepropertiesform.ui" line="14"/>
         <source>G-Code Properties</source>
@@ -389,323 +317,153 @@
 <context>
     <name>GCodeSettings</name>
     <message>
-        <location filename="gc_settings.cpp" line="33"/>
+        <location filename="gc_settings.cpp" line="68"/>
+        <source>G-code generation script:</source>
+        <translation>Скрипт построения G-кода:</translation>
+    </message>
+    <message>
+        <location filename="gc_settings.cpp" line="87"/>
+        <source>Default</source>
+        <translation>По умолчанию</translation>
+    </message>
+    <message>
+        <location filename="gc_settings.cpp" line="135"/>
         <source>Common Settings</source>
         <translation>Общие настройки</translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="40"/>
+        <location filename="gc_settings.cpp" line="141"/>
+        <source>Postprocessor (CNC controller dialect):</source>
+        <translation>Постпроцессор (диалект контроллера ЧПУ):</translation>
+    </message>
+    <message>
+        <location filename="gc_settings.cpp" line="147"/>
+        <source>Open scripts folder</source>
+        <translation>Открыть папку скриптов</translation>
+    </message>
+    <message>
+        <location filename="gc_settings.cpp" line="163"/>
         <source>Save the G-Code to the project folder.</source>
         <translation>Сохранять G-код в папку проекта.</translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="46"/>
+        <location filename="gc_settings.cpp" line="169"/>
         <source>Add a comment with the parameters G-Code</source>
         <translation>Добавлять комментарий с параметрами УП</translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="50"/>
-        <source>File Extension:</source>
-        <translation>Расширение файла:</translation>
+        <location filename="gc_settings.cpp" line="199"/>
+        <location filename="gc_settings.cpp" line="200"/>
+        <source>File extension: .%1</source>
+        <translation>Расширение файла: .%1</translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="63"/>
-        <location filename="gc_settings.cpp" line="88"/>
-        <source>Start with:</source>
-        <translation>Начинать с:</translation>
-    </message>
-    <message>
-        <location filename="gc_settings.cpp" line="69"/>
-        <location filename="gc_settings.cpp" line="94"/>
-        <source>Finish with:</source>
-        <translation>Заканчивать на:</translation>
-    </message>
-    <message>
-        <location filename="gc_settings.cpp" line="75"/>
-        <location filename="gc_settings.cpp" line="100"/>
-        <source>The format of the line with the coordinates:</source>
-        <translation>Формат строки с координатами:</translation>
-    </message>
-    <message>
-        <location filename="gc_settings.cpp" line="79"/>
-        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Default &lt;span style=&quot; font-weight:600;&quot;&gt;G?X?Y?I+J+Z?F?S?&lt;/span&gt;&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;?&lt;/span&gt; - only if the value has changed.&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;+&lt;/span&gt; - always.&lt;/p&gt;&lt;p&gt;If one of the commands &lt;span style=&quot; font-weight:600;&quot;&gt;G, X, Y, Z, F&lt;/span&gt; and&lt;span style=&quot; font-weight:600;&quot;&gt; S&lt;/span&gt; is missing, it will not be inserted into the G-code.&lt;/p&gt;&lt;p&gt;If there is a space between the teams, then it will also be inserted into the G-code.&lt;/p&gt;&lt;p&gt;&lt;br/&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;По умолчанию &lt;span style=&quot; font-weight:600;&quot;&gt;G?X?Y?I+J+Z?F?S?&lt;/span&gt;&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;?&lt;/span&gt; — только если значение изменилось.&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;+&lt;/span&gt; — всегда.&lt;/p&gt;&lt;p&gt;Если одной из команд &lt;span style=&quot; font-weight:600;&quot;&gt;G, X, Y, Z, F&lt;/span&gt; или&lt;span style=&quot; font-weight:600;&quot;&gt; S&lt;/span&gt; нет, она не попадёт в G-код.&lt;/p&gt;&lt;p&gt;Если между командами стоит пробел, он тоже попадёт в G-код.&lt;/p&gt;&lt;p&gt;&lt;br/&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
-    </message>
-    <message>
-        <location filename="gc_settings.cpp" line="81"/>
-        <source>Milling</source>
-        <translation>Фрезерование</translation>
-    </message>
-    <message>
-        <location filename="gc_settings.cpp" line="104"/>
-        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Default &lt;span style=&quot; font-weight:600;&quot;&gt;G?X?Y?Z?F?S?&lt;/span&gt;&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;?&lt;/span&gt; - only if the value has changed.&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;+&lt;/span&gt; - always.&lt;/p&gt;&lt;p&gt;If one of the commands &lt;span style=&quot; font-weight:600;&quot;&gt;G, X, Y, Z, F&lt;/span&gt; and&lt;span style=&quot; font-weight:600;&quot;&gt; S&lt;/span&gt; is missing, it will not be inserted into the G-code.&lt;/p&gt;&lt;p&gt;If there is a space between the teams, then it will also be inserted into the G-code.&lt;/p&gt;&lt;p&gt;&lt;br/&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;По умолчанию &lt;span style=&quot; font-weight:600;&quot;&gt;G?X?Y?Z?F?S?&lt;/span&gt;&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;?&lt;/span&gt; — только если значение изменилось.&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;+&lt;/span&gt; — всегда.&lt;/p&gt;&lt;p&gt;Если одна из команд &lt;span style=&quot; font-weight:600;&quot;&gt;G, X, Y, Z, F&lt;/span&gt; и&lt;span style=&quot; font-weight:600;&quot;&gt; S&lt;/span&gt; отсутствует, она не будет вставлена в G-код.&lt;/p&gt;&lt;p&gt;Если между командами есть пробел, он также будет вставлен в G-код.&lt;/p&gt;&lt;p&gt;&lt;br/&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
-    </message>
-    <message>
-        <location filename="gc_settings.cpp" line="107"/>
-        <source>Laser</source>
-        <translation>Лазер</translation>
-    </message>
-    <message>
-        <location filename="gc_settings.cpp" line="135"/>
-        <source>Spindle / Laser Control Code</source>
-        <translation>Код управления шпинделем/лазером</translation>
-    </message>
-    <message>
-        <location filename="gc_settings.cpp" line="140"/>
-        <source>Spindle On:</source>
-        <translation>Включение шпинделя:</translation>
-    </message>
-    <message>
-        <location filename="gc_settings.cpp" line="145"/>
-        <source>Constant Laser Power Mode On:</source>
-        <translation>Режим постоянной мощности лазера:</translation>
-    </message>
-    <message>
-        <location filename="gc_settings.cpp" line="150"/>
-        <source>Dynamic Laser Power Mode On:</source>
-        <translation>Режим динамической мощности лазера:</translation>
-    </message>
-    <message>
-        <location filename="gc_settings.cpp" line="155"/>
-        <source>Spindle/Laser Off:</source>
-        <translation>Шпиндель/Лазер выкл.:</translation>
-    </message>
-    <message>
-        <location filename="gc_settings.cpp" line="166"/>
-        <source>JavaScript file to use for G-code generation (leave blank to use built-in C++ logic):</source>
-        <translation>JavaScript-файл для генерации G-кода (пусто — встроенная логика на C++):</translation>
-    </message>
-    <message>
-        <location filename="gc_settings.cpp" line="176"/>
-        <source>built-in</source>
-        <translation>встроенный</translation>
-    </message>
-    <message>
-        <location filename="gc_settings.cpp" line="178"/>
+        <location filename="gc_settings.cpp" line="76"/>
         <source>Browse...</source>
         <translation>Обзор...</translation>
-    </message>
-    <message>
-        <location filename="gc_settings.cpp" line="192"/>
-        <source>Scripts</source>
-        <translation>Скрипты</translation>
-    </message>
-</context>
-<context>
-    <name>GcFormBase</name>
-    <message>
-        <source>Close</source>
-        <translation type="vanished">Закрыть</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation type="vanished">Создать</translation>
-    </message>
-    <message>
-        <source>Name:</source>
-        <translation type="vanished">Имя:</translation>
-    </message>
-    <message>
-        <source>Continue</source>
-        <translation type="vanished">Продолжить</translation>
-    </message>
-    <message>
-        <source>Break</source>
-        <translation type="vanished">Прервать</translation>
-    </message>
-    <message>
-        <source>Warning</source>
-        <translation type="vanished">Предупреждение</translation>
-    </message>
-    <message>
-        <source>The tool doesn`t fit in the Working items!</source>
-        <translation type="vanished">Инструмент не вмещается в рабочую область!</translation>
-    </message>
-    <message>
-        <source>Outside</source>
-        <translation type="vanished">Снаружи</translation>
-    </message>
-    <message>
-        <source>Depth:</source>
-        <translation type="vanished">Глубина:</translation>
-    </message>
-    <message>
-        <source>Tool:</source>
-        <translation type="vanished">Инструмент:</translation>
     </message>
 </context>
 <context>
     <name>QObject</name>
     <message>
-        <location filename="gc_node.cpp" line="145"/>
+        <location filename="gc_file.cpp" line="229"/>
+        <source>Error in the post-processor script:</source>
+        <translation>Ошибка в скрипте постпроцессора:</translation>
+    </message>
+    <message>
+        <location filename="gc_node.cpp" line="150"/>
         <source>&amp;Save Toolpath</source>
         <translation>&amp;Сохранить траекторию</translation>
     </message>
     <message>
-        <location filename="gc_node.cpp" line="149"/>
+        <location filename="gc_node.cpp" line="154"/>
         <source>&amp;Hide other</source>
         <translation>&amp;Скрыть остальные</translation>
     </message>
     <message>
-        <location filename="gc_node.cpp" line="153"/>
+        <location filename="gc_node.cpp" line="158"/>
         <source>&amp;Show source</source>
         <translation>&amp;Показать источник</translation>
     </message>
     <message>
-        <location filename="gc_node.cpp" line="157"/>
+        <location filename="gc_node.cpp" line="162"/>
         <source>&amp;Delete Toolpath</source>
         <translation>&amp;Удалить траекторию</translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="182"/>
+        <location filename="gc_settings.cpp" line="80"/>
         <source>Select Script</source>
         <translation>Выбрать скрипт</translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="184"/>
+        <location filename="gc_settings.cpp" line="82"/>
         <source>JavaScript (*.js);;All files (*)</source>
         <translation>JavaScript (*.js);;Все файлы (*)</translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="259"/>
-        <source>;	         Source: %1 [%2]</source>
-        <translation>;        Источник: %1 [%2]</translation>
+        <location filename="gc_file.cpp" line="333"/>
+        <source>	         Source: %1 [%2]</source>
+        <translation>	       Источник: %1 [%2]</translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="260"/>
+        <location filename="gc_file.cpp" line="334"/>
         <source>#%1 (deleted)</source>
         <translation>#%1 (удалён)</translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="266"/>
+        <location filename="gc_file.cpp" line="340"/>
         <source>Top|Bottom</source>
         <translation>Верх|Низ</translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="268"/>
-        <source>;	           Name: %1</source>
-        <translation>;        Название: %1</translation>
+        <location filename="gc_file.cpp" line="342"/>
+        <source>	           Name: %1</source>
+        <translation>	       Название: %1</translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="270"/>
-        <source>;	        Program: %1</source>
-        <translation>;       Программа: %1</translation>
+        <location filename="gc_file.cpp" line="344"/>
+        <source>	        Program: %1</source>
+        <translation>	      Программа: %1</translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="272"/>
-        <source>;	           Tool: %1</source>
-        <translation>;      Инструмент: %1</translation>
+        <location filename="gc_file.cpp" line="346"/>
+        <source>	           Tool: %1</source>
+        <translation>	     Инструмент: %1</translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="273"/>
-        <source>;	  Tool Stepover: %1</source>
-        <translation>; Шаг инструмента: %1</translation>
+        <location filename="gc_file.cpp" line="347"/>
+        <source>	  Tool Stepover: %1</source>
+        <translation>	Шаг инструмента: %1</translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="274"/>
-        <source>;	 Feed Rate mm/s: %1</source>
-        <translation>;     Подача мм/с: %1</translation>
+        <location filename="gc_file.cpp" line="348"/>
+        <source>	 Feed Rate mm/s: %1</source>
+        <translation>	    Подача мм/с: %1</translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="275"/>
-        <source>;	Tool Pass Depth: %1</source>
-        <translation>; Глубина прохода: %1</translation>
+        <location filename="gc_file.cpp" line="349"/>
+        <source>	Tool Pass Depth: %1</source>
+        <translation>	Глубина прохода: %1</translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="276"/>
-        <source>;	          Depth: %1</source>
-        <translation>;         Глубина: %1</translation>
+        <location filename="gc_file.cpp" line="350"/>
+        <source>	          Depth: %1</source>
+        <translation>	        Глубина: %1</translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="277"/>
-        <source>;	           Side: %1</source>
-        <translation>;         Сторона: %1</translation>
+        <location filename="gc_file.cpp" line="351"/>
+        <source>	           Side: %1</source>
+        <translation>	        Сторона: %1</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="109"/>
+        <location filename="gc_form.cpp" line="110"/>
         <source>Position</source>
         <translation>Позиция</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="111"/>
+        <location filename="gc_form.cpp" line="112"/>
         <source>Area mm²</source>
         <translation>Площадь мм²</translation>
-    </message>
-</context>
-<context>
-    <name>SettingsDialog</name>
-    <message>
-        <source>Save the G-Code to the project folder.</source>
-        <translation type="vanished">Сохранять G-код в папку проекта.</translation>
-    </message>
-    <message>
-        <source>Add a comment with the parameters G-Сode</source>
-        <translation type="vanished">Добавить комментарий с параметрами G-кода</translation>
-    </message>
-    <message>
-        <source>File Extension:</source>
-        <translation type="vanished">Расширение файла:</translation>
-    </message>
-    <message>
-        <source>Start with:</source>
-        <translation type="vanished">Начинать с:</translation>
-    </message>
-    <message>
-        <source>Finish with:</source>
-        <translation type="vanished">Заканчивать на:</translation>
-    </message>
-    <message>
-        <source>The format of the line with the coordinates:</source>
-        <translation type="vanished">Формат строки с координатами:</translation>
-    </message>
-    <message>
-        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Default &lt;span style=&quot; font-weight:600;&quot;&gt;G?X?Y?Z?F?S?&lt;/span&gt;&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;?&lt;/span&gt; - only if the value has changed.&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;+&lt;/span&gt; - always.&lt;/p&gt;&lt;p&gt;If one of the commands &lt;span style=&quot; font-weight:600;&quot;&gt;G, X, Y, Z, F&lt;/span&gt; and&lt;span style=&quot; font-weight:600;&quot;&gt; S&lt;/span&gt; is missing, it will not be inserted into the G-code.&lt;/p&gt;&lt;p&gt;If there is a space between the teams, then it will also be inserted into the G-code.&lt;/p&gt;&lt;p&gt;&lt;br/&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation type="vanished">&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;По умолчанию &lt;span style=&quot; font-weight:600;&quot;&gt;G?X?Y?Z?F?S?&lt;/span&gt;&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;?&lt;/span&gt; — только если значение изменилось.&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;+&lt;/span&gt; — всегда.&lt;/p&gt;&lt;p&gt;Если одна из команд &lt;span style=&quot; font-weight:600;&quot;&gt;G, X, Y, Z, F&lt;/span&gt; и&lt;span style=&quot; font-weight:600;&quot;&gt; S&lt;/span&gt; отсутствует, она не будет вставлена в G-код.&lt;/p&gt;&lt;p&gt;Если между командами есть пробел, он также будет вставлен в G-код.&lt;/p&gt;&lt;p&gt;&lt;br/&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
-    </message>
-    <message>
-        <source>Milling</source>
-        <translation type="vanished">Фрезерование</translation>
-    </message>
-    <message>
-        <source>Laser</source>
-        <translation type="vanished">Лазер</translation>
-    </message>
-    <message>
-        <source>Milling sequence:</source>
-        <translation type="vanished">Последовательность фрезерования:</translation>
-    </message>
-    <message>
-        <source>Profile</source>
-        <translation type="vanished">Профиль</translation>
-    </message>
-    <message>
-        <source>Simplify Hldi</source>
-        <translation type="vanished">Упростить HLDI</translation>
-    </message>
-    <message>
-        <source>HLDI</source>
-        <translation type="vanished">HLDI</translation>
-    </message>
-    <message>
-        <source>Spindle / Laser Control Code</source>
-        <translation type="vanished">Код управления шпинделем/лазером</translation>
-    </message>
-    <message>
-        <source>Spindle On:</source>
-        <translation type="vanished">Включение шпинделя:</translation>
-    </message>
-    <message>
-        <source>Constant Laser Power Mode On:</source>
-        <translation type="vanished">Режим постоянной мощности лазера:</translation>
-    </message>
-    <message>
-        <source>Dynamic Laser Power Mode On:</source>
-        <translation type="vanished">Режим динамической мощности лазера:</translation>
-    </message>
-    <message>
-        <source>Spindle/Laser Off:</source>
-        <translation type="vanished">Шпиндель/Лазер выкл.:</translation>
     </message>
 </context>
 </TS>

@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -86,16 +86,6 @@ public:
         return shapes;
     }
 
-    template <typename T>
-    std::vector<T*> count() {
-        QMutexLocker locker(&mutex);
-        int count{};
-        for(const auto& [id, sp]: files_)
-            if(dynamic_cast<T*>(sp.get()))
-                ++count;
-        return count;
-    }
-
     int addFile(AbstractFile* const file);
     int addFile(GCode::File* const file);
     // Заменить УП с данным id новой, сохранив узел дерева, id и сторону.
@@ -115,6 +105,8 @@ public:
 
     // AbstractShape
     int addShape(Shapes::AbstractShape* const shape);
+    // Вернуть фигуру под её прежним id (отмена удаления, повтор создания).
+    void insertShape(Shapes::AbstractShape* const shape);
     Shapes::AbstractShape* shape(int32_t id);
     void deleteShape(int32_t id);
 
@@ -129,20 +121,24 @@ public:
 
     // Project
     bool save(const QString& fileName);
+    const QString& lastError() const { return lastError_; } // причина последнего неудачного save()/open()
     bool open(const QString& fileName);
+    // Что последний open() прочитать не смог: сохранение поверх исходного файла
+    // стёрло бы эти элементы.
+    const QStringList& skipped() const { return skipped_; }
     void close();
 
-    int size();
+    int size() const;
 
-    bool isModified();
+    bool isModified() const;
     void setModified(bool fl);
 
-    QString name();
+    QString name() const;
     void setName(const QString& name);
     void setChanged();
     bool pinsPlacedMessage();
 
-    bool isUntitled();
+    bool isUntitled() const;
     bool isPinsPlaced() const;
     void setUntitled(bool value);
 
@@ -218,13 +214,21 @@ private:
 
     FilesMap files_;
     ShapesMap shapes_;
+    // id удалённой фигуры в пределах проекта не выдаётся повторно: по нему её
+    // помнит стек отмены.
+    int32_t nextShapeId_{};
     ItemMap items_;
 
     QMutex mutex;
 
     std::set<QString> reloadPaths;
+    // Файл проекта изменился на диске. Пока его нет (САПР удалила и пишет
+    // заново), заглядываем ещё несколько раз.
+    void changedOnDisk(const QString& path, int attempts = 20);
 
     QString fileName_;
+    QString lastError_;
+    QStringList skipped_;
     bool isModified_{};
     bool isUntitled_ = true;
     bool isPinsPlaced_{};
@@ -239,7 +243,7 @@ private:
     double copperThickness_{};
     double clearence_{};
     double plunge_{};
-    double glue_{};
+    double glue_{0.05}; // как в форме свойств G-кода
 
     struct Tailing {
         double spacingX{};
@@ -264,7 +268,7 @@ private:
         double copperThickness{};
         double clearence{};
         double plunge{};
-        double glue{};
+        double glue{0.05}; // в старом проекте ключа нет
         QRectF viewRect;
     };
     void applyHeader(const Header&); // применить всё, кроме viewRect

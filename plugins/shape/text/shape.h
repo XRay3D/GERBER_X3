@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -97,6 +97,8 @@ private:
     void saveData();
     ShapeData loadData();
 
+    // Правка из дерева окончательна: закрытие редактора её не отменяет.
+    void editedInTree();
     void save();
     void restore();
     void ok();
@@ -118,7 +120,11 @@ public:
         editor_.add(shape);
         return shape;
     }
-    Editor* editor() override { return &editor_; };
+    Editor* editor() override {
+        // Редактор -- поле плагина, строится до setInfo(): имени тогда ещё нет.
+        if(editor_.windowTitle().isEmpty()) editor_.setWindowTitle(name());
+        return &editor_;
+    }
 };
 
 } // namespace ShTxt

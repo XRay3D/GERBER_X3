@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -33,6 +31,7 @@
 #include <QOpenGLWidget>
 #include <QPropertyAnimation>
 #include <QPushButton>
+#include <QScreen>
 #include <QScrollBar>
 #include <QUndoCommand>
 
@@ -99,7 +98,7 @@ GraphicsView::GraphicsView(QWidget* parent)
         }
     };
     setScene(new Scene{this});
-    App::grView.set(this);
+    App::setGraphicsView(this);
 
     updateSceneRectToContents(); // пустой проект -- запасной прямоугольник
 
@@ -114,16 +113,24 @@ GraphicsView::GraphicsView(QWidget* parent)
     ::setCursor(vRuler);
 
     // add items to grid layout
-    QPushButton* corner = new QPushButton{App::settings().isBanana() ? u"I"_s : u"M"_s, this};
-    connect(corner, &QPushButton::clicked, this, [corner, this](bool fl) {
+    QPushButton* corner = new QPushButton{this};
+    auto showUnit = [corner](bool fl) {
         corner->setText(fl ? u"I"_s : u"M"_s);
         corner->setToolTip(fl ? u"Banana"_s : u"Metric"_s);
+    };
+    connect(corner, &QPushButton::clicked, this, [showUnit, this](bool fl) {
+        showUnit(fl);
         App::settings().setBanana(fl);
         viewport()->update(); // сменился шаг сетки -- она в drawForeground
         hRuler->update();
         vRuler->update();
     });
     corner->setCheckable(true);
+    // App::settings() ещё не прочитаны (их читает SettingsDialog уже после
+    // создания окна) -- берём сохранённое напрямую, как и OpenGL ниже.
+    const bool inch = QSettings{}.value(u"inch"_s).toBool();
+    corner->setChecked(inch);
+    showUnit(inch);
     corner->setFixedSize(Ruler::Breadth, Ruler::Breadth);
 
     // add grid layout
@@ -162,30 +169,41 @@ GraphicsView::GraphicsView(QWidget* parent)
     // Фон -- штатной кистью, а не таблицей стилей: drawBackground заливал
     // жёсткий Qt::black, из-за чего настройка GuiColors::Background до сцены
     // не доходила, а QStyleSheetStyle рисовал лишний примитив на каждый paint.
-    setBackgroundBrush(App::settings().guiColor(GuiColors::Background));
+    applyColors();
 
     scale(1.0, -1.0); // flip vertical
 }
 
-GraphicsView::~GraphicsView() { App::grView.set(nullptr); }
+GraphicsView::~GraphicsView() { App::setGraphicsView(nullptr); }
+
+void GraphicsView::applyColors() {
+    setBackgroundBrush(App::settings().guiColor(GuiColors::Background));
+    // Перекрестье курсора -- инверсия фона.
+    for(QWidget* widget: {viewport(), static_cast<QWidget*>(hRuler), static_cast<QWidget*>(vRuler)}) {
+        ::setCursor(widget);
+        widget->update();
+    }
+}
+
+namespace {
+
+bool isGuide(const QGraphicsItem* item) { return item->type() == Gi::Type::Guide; }
+
+} // namespace
 
 void GraphicsView::zoom100() {
     double x = 1.0, y = 1.0;
 
     const double m11 = QGraphicsView::transform().m11(), m22 = QGraphicsView::transform().m22();
-    if(/* DISABLES CODE */ (0)) {
-        x = std::abs(1.0 / m11 / (25.4 / physicalDpiX()));
-        y = std::abs(1.0 / m22 / (25.4 / physicalDpiY()));
-    } else {
-        const QSizeF size = screen()->physicalSize();                          // size in mm
-        const QRect scrGeometry(QGuiApplication::primaryScreen()->geometry()); // size in pix
-        x = std::abs(1.0 / m11 / (size.height() / scrGeometry.height()));
-        y = std::abs(1.0 / m22 / (size.width() / scrGeometry.width()));
-    }
-
-    (0 && App::settings().guiSmoothScSh())
-        ? animate(this, "scale"_ba, getScale(), x * zoomFactorAnim)
-        : scale(x, y);
+    // Миллиметры и пиксели -- одного и того же экрана, того, где стоит окно:
+    // раньше пиксели брались с основного, а ширина делилась на высоту.
+    const QScreen* scr = screen();
+    const QSizeF size = scr->physicalSize(); // мм
+    const QRect geometry = scr->geometry();  // логические пиксели
+    if(size.isEmpty() || geometry.isEmpty()) return;
+    x = std::abs(1.0 / m11 / (size.width() / geometry.width()));
+    y = std::abs(1.0 / m22 / (size.height() / geometry.height()));
+    scale(x, y);
 }
 
 void GraphicsView::zoomFit() {
@@ -198,10 +216,9 @@ void GraphicsView::zoomFit() {
 void GraphicsView::zoomToSelected() {
     QRectF rect;
     for(const QGraphicsItem* item: scene()->selectedItems()) {
-        const QRectF tmpRect(item->pos().isNull()
-                ? item->boundingRect()
-                : item->boundingRect().translated(item->pos()));
-        rect = /*rect.isEmpty() ? tmpRect :*/ rect.united(tmpRect);
+        if(isGuide(item)) continue;
+        auto* gi = dynamic_cast<const Gi::Item*>(item);
+        rect |= gi ? gi->contentRect() : item->sceneBoundingRect();
     }
     if(rect.isEmpty()) return;
     fitInView(rect);
@@ -239,7 +256,7 @@ void GraphicsView::fitInView(QRectF dstRect, bool withBorders) {
     if(App::settings().guiSmoothScSh()) {
         animate(this, "viewRect", getViewRect(), dstRect);
     } else {
-        QGraphicsView::fitInView(dstRect, Qt::KeepAspectRatio);
+        setViewRect(dstRect);
         onTransformChanged();
     }
 }
@@ -256,18 +273,14 @@ QPointF GraphicsView::toScenePos(QMouseEvent* event) {
     return scenePos;
 }
 
+// Дробные координаты: штатные перегрузки для QPointF округляют до QPoint.
+// Через матрицу, а не статический QPainterPath -- тот был общим на все вызовы.
 QPointF GraphicsView::mapFromScene(const QPointF& point) const {
-    static QPainterPath pp;
-    pp.clear();
-    pp.moveTo(point);
-    return QGraphicsView::mapFromScene(pp).elementAt(0);
+    return viewportTransform().map(point);
 }
 
 QPointF GraphicsView::mapToScene(const QPointF& point) const {
-    static QPainterPath pp;
-    pp.clear();
-    pp.moveTo(point);
-    return QGraphicsView::mapToScene(pp).elementAt(0);
+    return viewportTransform().inverted().map(point);
 }
 
 void GraphicsView::setScale(double s) noexcept {
@@ -329,7 +342,11 @@ void GraphicsView::updateSceneRectToContents() {
     // Глубину дерева Qt берёт от числа item'ов, но корневой прямоугольник --
     // именно sceneRect, и при таком перекосе почти все элементы падают в одну
     // горсть листьев: поиск вырождается в линейный перебор.
-    QRectF r = scene()->itemsBoundingRect();
+    // Направляющие не в счёт: они сами тянутся на весь sceneRect, и с каждым
+    // пересчётом он рос бы вдвое.
+    QRectF r;
+    for(const QGraphicsItem* item: scene()->items())
+        if(!isGuide(item)) r |= item->sceneBoundingRect();
     if(r.isEmpty()) r = {-100, -100, 200, 200};             // пустой проект, мм
     const auto pad = std::max(r.width(), r.height()) * 0.5; // запас на панорамирование
     scene()->setSceneRect(r.adjusted(-pad, -pad, pad, pad));
@@ -361,31 +378,43 @@ void GraphicsView::updateAnimationTimer() {
 }
 
 void GraphicsView::setViewRect(const QRectF& r) {
-    QGraphicsView::fitInView(r, Qt::KeepAspectRatio);
-    App::viewScaleFactor() = 1.0 / std::abs(transform().m11());
+    // Не QGraphicsView::fitInView: тот оставляет вокруг поля, и вид, снятый
+    // getViewRect и поставленный обратно, с каждым разом мельчал бы.
+    const QRectF port = viewport()->rect();
+    if(r.isEmpty() || port.isEmpty()) return;
+    const double scale = std::min(port.width() / r.width(), port.height() / r.height());
+    setTransform(QTransform::fromScale(scale, -scale)); // Y -- вверх
+    centerOn(r.center());
+    // centerOn отбрасывает доли пикселя в сторону нуля -- добираем до ближайшего.
+    const QPointF miss = mapFromScene(r.center()) - port.center();
+    horizontalScrollBar()->setValue(horizontalScrollBar()->value() + qRound(miss.x()));
+    verticalScrollBar()->setValue(verticalScrollBar()->value() + qRound(miss.y()));
+    App::viewScaleFactor() = 1.0 / scale;
 }
 
-QRectF GraphicsView::getViewRect() {
-    return mapToScene(rect()).boundingRect();
+QRectF GraphicsView::getViewRect() const {
+    // Видимая часть сцены -- по вьюпорту: rect() самого вида больше на линейки
+    // и полосы прокрутки.
+    return mapToScene(viewport()->rect()).boundingRect();
     // QPointF topLeft(horizontalScrollBar()->value(), verticalScrollBar()->value());
     // QPointF bottomRight(topLeft + viewport()->rect().bottomRight());
     // QRectF visible_scene_rect(transform().inverted().mapRect({topLeft, bottomRight}));
     // return visible_scene_rect;
 }
 
-QRectF GraphicsView::getSelectedBoundingRect() {
+QRectF GraphicsView::getSelectedBoundingRect() const {
     auto selectedItems{scene()->selectedItems()};
+    selectedItems.removeIf(isGuide);
     if(selectedItems.isEmpty()) return {};
     // Точный габарит по залитому контуру нужен только здесь. Раньше он
     // включался флагом прямо в Item::boundingRect() -- самой горячей
     // виртуальной функции сцены; теперь это отдельный метод.
     auto rectOf = [](QGraphicsItem* gi) {
         auto* item = dynamic_cast<Gi::Item*>(gi);
-        return item ? item->fillBoundingRect() : gi->boundingRect();
+        return item ? item->fillBoundingRect() : gi->sceneBoundingRect();
     };
     QRectF rect = rectOf(selectedItems.front());
     for(auto* gi: selectedItems) rect = rect.united(rectOf(gi));
-    if(!rect.isEmpty()) App::project().setWorckRect(rect);
     return rect;
 }
 
@@ -421,7 +450,7 @@ void GraphicsView::animate(QObject* target, const QByteArray& propertyName, T be
     if constexpr(std::is_same_v<T, QRectF>) {
         animation->setEasingCurve(QEasingCurve(QEasingCurve::InOutSine));
         animation->setDuration(200);
-    } else if constexpr(std::is_same_v<decltype(target), QScrollBar>) {
+    } else if(qobject_cast<QScrollBar*>(target)) { // тип известен только в рантайме
         animation->setEasingCurve(QEasingCurve(QEasingCurve::Linear));
         animation->setDuration(50);
     } else {
@@ -453,7 +482,7 @@ void GraphicsView::drawRuller(QPainter* painter) const {
             " Angle: {4:.3f}°",
             sz.x(),                                  // 0
             sz.y(),                                  // 1
-            line.length(),                           // 2
+            line.length() / App::settings().lenUnit(), // 2
             std::abs(sz.x() * sz.y()),               // 3
             normalizeAngleDegrees(angle),            // 4
             App::settings().isBanana() ? "in" : "mm" // 5
@@ -494,8 +523,9 @@ void GraphicsView::drawRuller(QPainter* painter) const {
     const auto size{QFontMetrics{font()}.size(Qt::AlignLeft | Qt::AlignJustify | Qt::TextDontClip, text)};
     const QRect vpRect = viewport()->rect();
     QPoint pt = QRectF{vp1, vp2}.center().toPoint();
-    pt.rx() = std::clamp(pt.x() - size.width() / 2, vpRect.left(), vpRect.right() - size.width());
-    pt.ry() = std::clamp(pt.y() - size.height() / 2, vpRect.top(), vpRect.bottom() - size.height());
+    // Не std::clamp: в окне уже подписи правая граница оказалась бы левее левой.
+    pt.rx() = std::max(std::min(pt.x() - size.width() / 2, vpRect.right() - size.width()), vpRect.left());
+    pt.ry() = std::max(std::min(pt.y() - size.height() / 2, vpRect.bottom() - size.height()), vpRect.top());
     painter->setFont(font());
 
     painter->setRenderHint(QPainter::TextAntialiasing);
@@ -526,8 +556,8 @@ public:
 
 public:
     // QGraphicsItem interface
+    int type() const override { return Type::Guide; }
     QRectF boundingRect() const override {
-        qDebug(__FUNCTION__);
         auto sceneRect{scene()->sceneRect()};
         auto k = 2 * scaleFactor();
         if(orientation == Qt::Horizontal)
@@ -535,7 +565,8 @@ public:
         else
             return {-k, sceneRect.top(), k * 2, sceneRect.height()};
     }
-    void paint(QPainter* painter, const QStyleOptionGraphicsItem* /*option*/, QWidget* /*widget*/) override {
+    void paint(QPainter* painter, const QStyleOptionGraphicsItem* /*option*/, QWidget* widget) override {
+        if(!widget) return; // печать и PDF: рисуется сцена, а не вид
         painter->fillRect(boundingRect(), Qt::magenta);
     }
 
@@ -548,56 +579,7 @@ protected:
 
 } // namespace Gi
 
-void GraphicsView::GiToShapeEvent(QMouseEvent* event, QGraphicsItem* item) {
-    QPointF center, radius, rect;
-    double maxX = -1000000, maxY = -1000000;
-
-    if(item->type() == Gi::Type::Drill) {
-        Gi::Drill* gitem = dynamic_cast<Gi::Drill*>(item);
-        center = item->boundingRect().center();
-        radius = QPointF{gitem->diameter() / 2, 0};
-        rect = QPointF{gitem->diameter() / 2, gitem->diameter() / 2};
-    }
-
-    if(item->type() == Gi::Type::DataSolid) {
-        Gi::DataFill* ditem = dynamic_cast<Gi::DataFill*>(item);
-        double distance{};
-        center = item->boundingRect().center();
-        qFatal("edit");
-        // for(const auto& paths: ditem->getPaths()) {
-        //     for(const auto& path: paths) {
-        //         QPointF point{path.x * dScale, path.y * dScale};
-        //         distance = std::max(distance,
-        //             std::sqrt(std::pow(point.x() - center.x(), 2)
-        //                 + std::pow(point.y() - center.y(), 2)));
-        //         maxX = std::max(maxX, point.x());
-        //         maxY = std::max(maxY, point.y());
-        //     }
-        // }
-
-        radius = QPointF{distance, 0};
-        rect = QPointF{maxX, maxY} - center;
-    }
-
-    QMenu menu;
-    QAction makeCircle(tr("Circle from Item"), &menu);
-    QAction makeRect(tr("Rectangle from Item"), &menu);
-    menu.addAction(&makeCircle);
-    menu.addAction(&makeRect);
-
-    connect(&makeCircle, &QAction::triggered, [&center, &radius]() {
-        App::project().makeShapeCircle(center, center + radius);
-    });
-
-    connect(&makeRect, &QAction::triggered, [&center, &rect]() {
-        App::project().makeShapeRectangle(center - rect, center + rect);
-    });
-    menu.exec(event->globalPosition().toPoint());
-    viewport()->update();
-}
-
 void GraphicsView::dragEnterEvent(QDragEnterEvent* event) {
-    qDebug(__FUNCTION__);
     auto mimeData{event->mimeData()};
 
     if(mimeData->hasFormat(Ruler::MimeType))
@@ -613,14 +595,11 @@ void GraphicsView::dragMoveEvent(QDragMoveEvent* event) {
 }
 
 void GraphicsView::dropEvent(QDropEvent* event) {
-    qDebug(__FUNCTION__);
     auto mimeData{event->mimeData()};
-    for(QUrl& var: mimeData->urls())
-        emit fileDroped(var.path()
-#ifdef Q_OS_WINDOWS
-                .remove(0, 1)
-#endif
-        );
+    // toLocalFile, а не path(): тот не раскодирует %-последовательности и
+    // оставляет «/C:/...» на Windows; не-файловые ссылки пропускаем.
+    for(const QUrl& url: mimeData->urls())
+        if(url.isLocalFile()) emit fileDroped(url.toLocalFile());
 
     if(mimeData->hasFormat(Ruler::MimeType) && event->source() != this)
         scene()->addItem(new Gi::Guide{
@@ -645,7 +624,7 @@ void GraphicsView::applyPendingViewRect() {
     if(pendingViewRect_.isNull()) return;
     // Без анимации: восстановление -- не переход из осмысленного вида, а
     // установка нужного, и анимировать её не от чего.
-    QGraphicsView::fitInView(std::exchange(pendingViewRect_, {}), Qt::KeepAspectRatio);
+    setViewRect(std::exchange(pendingViewRect_, {}));
     onTransformChanged();
 }
 
@@ -656,8 +635,15 @@ void GraphicsView::resizeEvent(QResizeEvent* event) {
 
 void GraphicsView::wheelEvent(QWheelEvent* event) {
     const auto delta = event->angleDelta();
+    // Зум по щелчкам колеса. Высокоточные колёса и тачпады шлют доли щелчка:
+    // раньше учитывался только ровно 120, и они не зумили вовсе.
+    auto zoomSteps = [this, &delta] {
+        wheelAccum_ += delta.y();
+        for(; wheelAccum_ >= QWheelEvent::DefaultDeltasPerStep; wheelAccum_ -= QWheelEvent::DefaultDeltasPerStep) zoomIn();
+        for(; wheelAccum_ <= -QWheelEvent::DefaultDeltasPerStep; wheelAccum_ += QWheelEvent::DefaultDeltasPerStep) zoomOut();
+    };
     if(event->buttons() & Qt::RightButton) {
-        if(abs(delta.y()) == 120) (delta.y() > 0) ? zoomIn() : zoomOut();
+        zoomSteps();
     } else {
         auto sbUpdate = [&delta, this, scale = 3](QScrollBar* sb) {
             auto value = sb->value();
@@ -667,7 +653,7 @@ void GraphicsView::wheelEvent(QWheelEvent* event) {
         };
         switch(event->modifiers()) {
         case Qt::ControlModifier:
-            if(abs(delta.y()) == 120) (delta.y() > 0) ? zoomIn() : zoomOut();
+            zoomSteps();
             break;
         case Qt::ShiftModifier:
             if(!delta.x()) sbUpdate(horizontalScrollBar());
@@ -704,21 +690,9 @@ void GraphicsView::scrollContentsBy(int dx, int dy) {
     viewport()->update(region | region.translated(dx, dy));
 }
 
-auto mouseDragEvent(QMouseEvent* event, QEvent::Type type, Qt::MouseButton button, bool add) {
-    return std::make_unique<QMouseEvent>(
-        type,
-        event->position(),
-        event->scenePosition(),
-        event->globalPosition(),
-        button,
-        add ? event->buttons() | button : event->buttons() & ~button,
-        event->modifiers());
-}
-
 void GraphicsView::mousePressEvent(QMouseEvent* event) {
-    pressPos = mapToScene(event->position());
+    pressViewPos = event->position();
     toScenePos(event);
-    qDebug() << event->button();
     if(event->buttons() & Qt::MiddleButton) {
         event->accept();
         setDragMode(ScrollHandDrag);
@@ -740,44 +714,16 @@ void GraphicsView::mousePressEvent(QMouseEvent* event) {
 
         // это что бы при вызове контекстного меню ничего постороннего не было
         emit mouseClickR(scenePos);
-#if 0
-        QGraphicsItem* item = scene()->itemAt(/*mapToScene(event->position().toPoint())*/
-            scenePos, transform());
-
-        if(item && contains<Gi::Type::Drill, Gi::Type::DataSolid>(item->type()))
-            GiToShapeEvent(event, item);
-#endif
     } else {
-        qInfo("else");
         QGraphicsView::mousePressEvent(event);
         // setDragMode(RubberBandDrag);
         // это для выделения рамкой  - работа по-умолчанию левой кнопки мыши
         if(ruler_ && !(rulerCtr++ & 0x1)) rulPt1 = scenePos;
 
-        if(auto item{scene()->itemAt(scenePos, transform())};
-            0 && item
-            && item->type() == QGraphicsPixmapItem::Type) { // NOTE  возможно DD для направляющих не сделаю.
-            QMimeData* mimeData = new QMimeData;
-            mimeData->setText(Ruler::MimeType);
-            mimeData->setData(Ruler::MimeType,
-                QByteArray::fromRawData(reinterpret_cast<const char*>(item),
-                    sizeof(void*)));
-
-            QPixmap pixmapIcon{Ruler::Breadth, Ruler::Breadth};
-            pixmapIcon.fill(Qt::magenta);
-
-            QDrag* drag = new QDrag{this};
-            drag->setMimeData(mimeData);
-            drag->setPixmap(pixmapIcon);
-            drag->setHotSpot(pixmapIcon.rect().center());
-            Qt::DropAction dropAction = drag->exec(); // Qt::CopyAction | Qt::MoveAction, Qt::CopyAction);
-            if(dropAction == Qt::MoveAction) { }
-        }
     }
 }
 
 void GraphicsView::mouseReleaseEvent(QMouseEvent* event) {
-    qWarning() << event->button();
     if(event->button() == Qt::MiddleButton) {
         event->accept();
         // отпускаем левую кнопку мыши которую виртуально зажали в mousePressEvent
@@ -795,19 +741,25 @@ void GraphicsView::mouseReleaseEvent(QMouseEvent* event) {
         // setInteractive(true);
         // emit mouseClickR(toScenePos(event));
     } else {
+        toScenePos(event);
         QGraphicsView::mouseReleaseEvent(event);
         emit mouseClickL(toScenePos(event));
     }
 }
 
 void GraphicsView::mouseMoveEvent(QMouseEvent* event) {
-    QGraphicsView::mouseMoveEvent(event);
+    // До базового обработчика: сцена берёт место из scenePos (он привязан к
+    // сетке), и со старым фигура отставала бы от курсора на одно движение.
+    toScenePos(event);
 
-    auto dir = pressPos - mapToScene(event->position());
-    if(dir.x() > 0 && dir.y() < 0)
-        setRubberBandSelectionMode(Qt::IntersectsItemShape);
-    else
-        setRubberBandSelectionMode(Qt::ContainsItemShape);
+    // Как в САПР: рамка справа налево выделяет всё, чего касается, слева
+    // направо -- только целиком попавшее. Направление -- по экрану, а не по
+    // сцене: у сцены ось Y перевёрнута, и вертикаль тут ни при чём.
+    setRubberBandSelectionMode(event->position().x() < pressViewPos.x()
+            ? Qt::IntersectsItemShape
+            : Qt::ContainsItemShape);
+
+    QGraphicsView::mouseMoveEvent(event);
 
     QPoint pt = event->position().toPoint();
     vRuler->setCursorPos(pt);

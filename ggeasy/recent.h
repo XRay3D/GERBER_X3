@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 13, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -9,7 +9,6 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  ********************************************************************************/
 #pragma once
-// #include "a_pch.h"
 #include <QObject>
 
 class QAction;
@@ -29,15 +28,15 @@ public:
     };
     void createMenu(QMenu* fileMenu, const QString& menuName);
 
-    QStringList readRecentFiles(QSettings& settings);
-    bool hasRecentFiles();
+    QStringList readRecentFiles(QSettings& settings) const;
+    bool hasRecentFiles() const;
     void openRecentFile();
     void prependToRecentFiles(const QString& fileName);
     void setRecentFilesVisible(bool visible);
     void updateRecentFileActions();
-    void writeRecentFiles(const QStringList& files, QSettings& settings);
+    void writeRecentFiles(const QStringList& files, QSettings& settings) const;
 
-    QString fileKey();
+    static QString fileKey();
     const QString recentFilesKey;
 
     QMenu* recentMenu = nullptr;

@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /*******************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -256,7 +254,7 @@ void Creator::createProfile(const Tool& tool, const double depth) {
         makeFinishing();
 
     if(gcp.side() == GCode::On && openSrcPaths.size()) {
-        GCode::mergePolylines(openSrcPaths, App::project().glue());
+        GCode::mergePolylines(openSrcPaths, App::project().glue(), true);
         GCode::sortByProximity(openSrcPaths, App::home().pos() + App::zero().pos());
         // Каждый открытый путь -- своя группа: одна врезка, один проход.
         returnPss.append_range(openSrcPaths | v::as_rvalue | v::transform(intoOwnGroup));
@@ -442,12 +440,11 @@ void Creator::makeFinishing() {
 File::File()
     : GCode::File() { }
 
+// Текст УП здесь не строится: конструктор зовёт Creator из рабочего потока,
+// а генерация трогает QJSEngine поста и буфер обмена -- это делает
+// GCode::Form::fileHandler уже в GUI-потоке.
 File::File(GCode::Params&& newGcp)
-    : GCode::File{std::move(newGcp)} {
-    if(gcp.tools.front().diameter()) {
-        regenerate();
-    }
-}
+    : GCode::File{std::move(newGcp)} { }
 
 //------------------------------------------------------------------------------
 // Мостики (табы): в отмеченных мостами местах деталь остаётся прихваченной к
@@ -464,7 +461,7 @@ QObject* File::createJsExtension(GCode::GcFileProxy& proxy, QJSEngine& /*engine*
 }
 
 bool File::hasBridges() const {
-    return toolType != Tool::Laser
+    return toolType() != Tool::Laser
         && !gcp.supportCurvess.empty()
         && gcp.params.contains(Creator::BridgeLen)
         && gcp.params.contains(Creator::BridgeHeight);

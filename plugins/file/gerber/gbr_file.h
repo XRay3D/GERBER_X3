@@ -1,9 +1,9 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  March 25, 2023                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
- * Copyright :  Damir Bakiev 2016-2023                                          *
+ * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
  * Use, modification & distribution is subject to Boost Software License Ver 1. *
  * http://www.boost.org/LICENSE_1_0.txt                                         *
@@ -55,6 +55,7 @@ public:
     void setColor(const QColor& color) override;
 
     std::vector<const ::GraphicObject*> graphicObjects() const override;
+    std::vector<Geo::Polygon> keepOut(bool ignoreCopper) const override;
     const auto& graphicObjects2() const { return graphicObjects_; };
 
 protected:

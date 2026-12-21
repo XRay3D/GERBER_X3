@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -46,14 +46,16 @@ public:
 private:
     Ui::ThreadForm* ui;
     class Model* model = nullptr;
-    class AbstractFile* file = nullptr;
+    int32_t sourceId() const;
+    class AbstractFile* sourceFile() const;
     class Header* header;
     class QCheckBox* checkBox;
     GCode::SideOfMilling side = GCode::Inner;
-    // УП, пересчитанные за текущий показ формы: id проекта по toolId, чтобы
+    // УП, пересчитанные за текущий показ формы: id проекта по источнику (файл
+    // из cbxFile) и инструменту, чтобы
     // повторный "Create" ЗАМЕНЯЛ их, а не плодил дубли. Сбрасывается в
     // showEvent() -- после закрытия/переоткрытия формы снова add-new.
-    std::map<Tool::ID, int32_t> createdFileIds_;
+    std::map<std::pair<int32_t, Tool::ID>, int32_t> createdFileIds_;
 
     void initToolTable();
 
@@ -62,6 +64,7 @@ private:
     void on_selectionChanged(const QItemSelection& selected, const QItemSelection& deselected);
     void on_customContextMenuRequested(const QPoint& pos);
     void customContextMenuRequested(const QPoint& pos);
+    void chooseToolForSelected();
 
     void pickUpTool();
     void updateState();
@@ -78,6 +81,7 @@ protected:
     void updateName() override;
     // QWidget interface
     void showEvent(QShowEvent* event) override {
+        if(event->spontaneous()) return GCode::Form::showEvent(event); // окно развернули: таблица цела
         updateFiles();
         createdFileIds_.clear();
         // Базовая, а не event->accept(): в GCode::Form::showEvent сбрасывается
@@ -105,7 +109,7 @@ public:
         return action;
     }
     QIcon icon() const override { return QIcon::fromTheme(u"thread-path"_s); }
-    QKeySequence keySequence() const override { return {u"Ctrl+Shift+T"_s}; }
+    QKeySequence keySequence() const override { return {u"Ctrl+Shift+H"_s}; }
     QWidget* createForm() override { return &form; }
     QString gcName() const override { return u"Threading"_s; }
     bool canToShow() const override { return Form::canToShow(); }

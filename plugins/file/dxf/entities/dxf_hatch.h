@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -11,6 +11,7 @@
 #pragma once
 
 #include "dxf_entity.h"
+#include <optional>
 
 namespace Dxf {
 
@@ -189,62 +190,22 @@ struct Hatch final : Entity {
         EndTangentY = 23,           // DXF: значение Y конечной касательной (в ОСК)
     };
 
-    struct Edge {
-        Edge(int type)
-            : type{type} {
-        }
-        virtual ~Edge() = default;
-        virtual QPolygonF toPolygon() const = 0;
-        const int type;
-    };
-    struct LineEdge : Edge {
-        LineEdge(int type)
-            : Edge{type} {
-        }
-        QPointF p1;
-        QPointF p2;
-        QPolygonF toPolygon() const override {
-            QPolygonF p(2);
-            p[0] = p1;
-            p[1] = p2;
-            return p;
-        }
-    };
-    struct CircularArcEdge : Edge {
-        CircularArcEdge(int type)
-            : Edge{type} {
-        }
-        QPolygonF toPolygon() const override {
-            QPolygonF p;
-            return p;
-        }
-    };
-    struct EllipticArcEdge : Edge {
-        EllipticArcEdge(int type)
-            : Edge{type} {
-        }
-        QPolygonF toPolygon() const override {
-            QPolygonF p;
-            return p;
-        }
-    };
-    struct SplineEdge : Edge {
-        SplineEdge(int type)
-            : Edge{type} {
-        }
-        QPolygonF toPolygon() const override {
-            QPolygonF p;
-            return p;
-        }
-    };
-
-    std::vector<std::vector<std::unique_ptr<Edge>>> edges;
-
+    // Петли контура (boundary paths), каждая -- замкнутая полилиния с
+    // прогибами: рёбра-дуги -- прогибом, эллипсы и сплайны -- дугами
+    // аппроксимации сущностей ELLIPSE и SPLINE.
+    Geo::Polylines loops;
     std::vector<QString> referencesToSourceBoundaryObject; // Ссылка на исходные объекты контура (несколько записей)
 
-    QPointF centerPoint;
-    std::vector<int> pathTypeFlags;
-    int16_t edgeType{};
+private:
+    // Коды петли читаются по порядку спецификации: те же 10/20, 72, 73, 93
+    // в петле значат не то, что в заголовке штриховки.
+    void readBoundaryPath();
+    Geo::Polyline readEdge(int edgeType);
+    // Следующий код, если он ожидаемый; иначе он остаётся непрочитанным.
+    std::optional<CodeData> take(int code) const;
+    double takeNum(int code, double def = 0.0) const;
+
+public:
     double thickness{};
     double radius{};
 };

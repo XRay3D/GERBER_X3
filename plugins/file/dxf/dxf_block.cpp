@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License:                                                                     *
@@ -22,15 +20,14 @@ Block::Block(Blocks& blocks, SectionParser* sp)
     CodeData code(*(sp->it - 1));
     parseHeader(code);
     parseData(code);
-    do {
+    // Дальше -- до следующего BLOCK, его прочтёт вызывающий.
+    while(!code.isMark(u"BLOCK") && sp->hasNext())
         code = sp->nextCode();
-    } while(code != u"BLOCK"_s && sp->hasNext());
-    code = sp->prevCode();
+    if(code.isMark(u"BLOCK")) sp->prevCode();
 }
 
 void Block::parseHeader(CodeData& code) {
     do { // Block header
-        bData.push_back(code);
         switch(code.code()) {
         case EntityType:
         case Handle:
@@ -56,16 +53,11 @@ void Block::parseHeader(CodeData& code) {
 }
 
 void Block::parseData(CodeData& code) {
-    do {
-        if(code == u"ENDBLK"_s)
-            break;
-        // sp->prevCode(); // unwind parser
-        SectionENTITIES se(blocks, code, sp);
-        entities = std::move(se.entities);
-        if(code == u"ENDBLK"_s)
-            break;
-        code = sp->nextCode();
-    } while(code != u"ENDBLK"_s);
+    if(isEnd(code)) return;
+    SectionENTITIES se(blocks, code, sp);
+    entities = std::move(se.entities);
+    if(!code.isMark(u"ENDBLK"))
+        qWarning() << u"DXF: block without ENDBLK:"_s << blockName;
 }
 
 } // namespace Dxf

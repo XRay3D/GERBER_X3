@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  October 04, 2026                                                *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -32,6 +32,7 @@ public:
 
     void setFile(const File* file);
     void fileClosed(int32_t fileId);
+    void fileReloaded(const File* file);
 
 private:
     explicit NetList(QWidget* parent = nullptr);

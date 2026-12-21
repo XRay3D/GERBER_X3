@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 13, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -88,6 +86,9 @@ QString Shape::name() const { return QObject::tr("Rectangle"); }
 QIcon Shape::icon() const { return QIcon::fromTheme(u"draw-rectangle"_s); }
 
 void Shape::setPt(const QPointF& pt) {
+    // setSize() снимает текущую ручку: следующее движение мыши при создании
+    // снова тянет противоположный угол, как в конструкторе.
+    if(!curHandle) curHandle = handles.data() + Point3;
     *curHandle = pt;
     redraw();
 }

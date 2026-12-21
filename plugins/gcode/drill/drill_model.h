@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -9,6 +9,8 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  *******************************************************************************/
 #pragma once
+
+#include <array>
 
 #include "tool.h"
 #include <QAbstractTableModel>
@@ -21,24 +23,24 @@ class Preview;
 }
 
 struct Row {
-    // Row(QString&& name = {},
-    // QIcon&& icon = {},
-    // int32_t id = {},
-    // double diameter = {})
-    // : icon{icon}
-    // , name(name)
-    // , diameter(diameter)
-    // , rowId(id)
-    // , toolId(-1) {
-    // }
+    // Превью держат Row& на строку, а деструктор строки удаляет превью:
+    // копия удалила бы их дважды. Строки создаются разом в конструкторе модели.
+    Row() = default;
+    Row(const Row&) = delete;
+    Row& operator=(const Row&) = delete;
     ~Row();
+    // Иконка, тонированная под состояние строки; кэш -- data() зовут на каждую отрисовку.
+    QIcon tinted(int state, QColor color) const;
     /*const*/ QIcon icon;
     /*const*/ QStringList name;
-    /*const*/ double diameter;
-    /*const*/ bool isSlot;
+    /*const*/ double diameter{};
+    /*const*/ bool isSlot{};
     bool useForCalc{};
     Tool::ID toolId{};
     std::vector<Gi::Preview*> items;
+
+private:
+    mutable std::array<QIcon, 3> tinted_;
 };
 
 class Model : public QAbstractTableModel {
@@ -57,15 +59,15 @@ signals:
 
 public:
     explicit Model(size_t rowCount, QObject* parent = nullptr);
-    ~Model() override { qDebug(__FUNCTION__); }
 
     bool isSlot(int row) const { return data_[row].isSlot; }
     bool useForCalc(int row) const { return data_[row].useForCalc; }
 
     Tool::ID toolId(int row) const { return data_[row].toolId; }
 
-    void setCreate(bool create);
     void setCreate(int row, bool create);
+    // Строки, чей инструмент удалили из базы, -- снова без инструмента.
+    void dropMissingTools();
     void setToolId(int row, Tool::ID id);
     // void setType(int type_) { type = type_; }
 

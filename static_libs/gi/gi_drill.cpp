@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 13, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -55,7 +53,7 @@ void Drill::paintGeometry(QPainter* painter, const RenderState& st) {
         painter->strokePath(shape_, QPen{penColor_, 0.0});
 }
 
-bool Drill::isSlot() { return path_.size() > 1; }
+bool Drill::isSlot() const { return path_.size() > 1; }
 
 void Drill::setDiameter(double diameter) {
     if(diameter_ == diameter)
@@ -63,6 +61,7 @@ void Drill::setDiameter(double diameter) {
     diameter_ = diameter;
 
     create();
+    setToolId(toolId_); // подсказка показывает диаметр
     update();
 }
 
@@ -70,6 +69,7 @@ void Drill::updatePath(const QPolygonF& path, double diameter) {
     diameter_ = diameter;
     path_ = path;
     create();
+    setToolId(toolId_); // подсказка показывает диаметр
     update();
 }
 

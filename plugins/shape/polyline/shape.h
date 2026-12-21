@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -43,13 +43,11 @@ protected:
     bool handleDoubleClick(Shapes::Handle& handle) override;
 
 private:
-    Shapes::Handle* lastCorner() const;      // последний угол (у замкнутой хвост — средняя ручка)
+    Shapes::Handle* lastCorner() const; // последний угол (у замкнутой хвост — средняя ручка)
     QPointF nextCorner(size_t midIdx) const; // угол после средней ручки (с заворотом)
     QPointF arcCenter(size_t midIdx) const;  // проекция ручки на серединный перпендикуляр хорды
     double segBulge(size_t midIdx) const;    // прогиб сегмента по его средней ручке
     void updMiddle(size_t midIdx);           // средняя ручка следует за углами
-    QPointF centroid();
-    QPointF centroidFast(); //??????
 };
 
 class Plugin : public Shapes::Plugin {
@@ -66,7 +64,7 @@ public:
     Shapes::AbstractShape* createShape(const QPointF& point = {}) override {
         auto shape = new Shape{
             this,
-            point, point + QPointF{1, 1}
+            point, point // второй угол плавающий: дальше его ведёт курсор
         };
         editor_.add(shape);
         return shape;

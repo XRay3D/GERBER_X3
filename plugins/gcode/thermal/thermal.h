@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -12,8 +12,6 @@
 
 #include "gc_creator.h"
 #include "gc_file.h"
-
-class AbstractFile;
 
 namespace Thermal {
 
@@ -27,14 +25,14 @@ public:
     static inline const QString IgnoreCopper = u"IgnoreCopper"_s;
 
 private:
-    void createThermal(AbstractFile* file, const Tool& tool, const double depth);
+    void createThermal(const Tool& tool, const double depth);
 
 protected:
     void create() override; // Creator interface
     uint32_t type() override { return THERMAL; }
 };
 
-class[[= Serial::name("Thermal")]] File final : public GCode::File {
+class [[= Serial::name("Thermal")]] File final : public GCode::File {
 public:
     void serialize(Serial::Writer& sb) const override { Serial::writeInto(sb, *this); }
     explicit File();

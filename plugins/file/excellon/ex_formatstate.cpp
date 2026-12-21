@@ -1,11 +1,9 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  March 25, 2023                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
- * Copyright :  Damir Bakiev 2016-2023                                          *
+ * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
  * Use, modification & distribution is subject to Boost Software License Ver 1. *
  * http://www.boost.org/LICENSE_1_0.txt                                         *
@@ -17,9 +15,26 @@
 namespace Excellon {
 
 void State::updatePos() {
-    pos = QPointF(Parser::parseNumber(rawPos.x, *this), Parser::parseNumber(rawPos.y, *this));
-    for(int i{}; i < rawPosList.size(); ++i)
-        path[i] = QPointF(Parser::parseNumber(rawPosList[i].x, *this), Parser::parseNumber(rawPosList[i].y, *this));
+    auto toPoint = [this](const Pos& raw) {
+        QPointF point{Parser::parseNumber(raw.x, *this), Parser::parseNumber(raw.y, *this)};
+        for(const Step& step: raw.steps)
+            point += QPointF{Parser::parseNumber(step.x, *this), Parser::parseNumber(step.y, *this)} * step.count;
+        return point;
+    };
+
+    pos = toPoint(rawPos);
+
+    // Проекты прежних версий хранили лишь концы маршрута. Восстановить по ним
+    // середину нельзя -- такой путь остаётся каким был.
+    if(const bool hasArc = r::any_of(rawPosList, &Pos::arc); !hasArc && rawPosList.size() != path.size())
+        return;
+
+    path.clear();
+    for(const Pos& raw: rawPosList)
+        if(raw.arc)
+            Parser::arcTo(path, toPoint(raw), Parser::parseNumber(raw.a, *this), static_cast<GCode>(raw.arc));
+        else
+            path.append(toPoint(raw));
 }
 
 double State::currentToolDiameter() const {

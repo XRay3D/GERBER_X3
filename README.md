@@ -1,5 +1,5 @@
 # GGEasy
-V0.9.5.0
+V0.9.9
 
 Программа для подготовки Г-кода из файлов Gerber (RS-274X Revision 2020.09) для фрезеровки плат на ЧПУ.
 Частичная поддержка файлов DXF.
@@ -30,7 +30,3 @@ Component placement from a Gerber X3 file (component attributes).
 Downloads are on the [Releases](https://github.com/XRay3D/GERBER_X3/releases) tab.
 
 Поддержать автора https://boosty.to/x-ray_3d
-
-## SAST Tools
-
-[PVS-Studio](https://pvs-studio.com/pvs-studio/?utm_source=website&utm_medium=github&utm_campaign=open_source) - static code analyzer for Enterprise (C, C++, C#, Go, and Java) and Web (JS and TS) development.

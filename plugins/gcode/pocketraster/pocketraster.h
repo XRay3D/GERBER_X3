@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -44,7 +44,7 @@ private:
     void addAcc(Geo::Polylines& src, const double accDistance);
 };
 
-class[[= Serial::name("PocketRaster")]] File final : public GCode::File {
+class [[= Serial::name("PocketRaster")]] File final : public GCode::File {
 public:
     void serialize(Serial::Writer& sb) const override { Serial::writeInto(sb, *this); }
     explicit File();
@@ -52,6 +52,12 @@ public:
     QIcon icon() const override { return QIcon::fromTheme(u"raster-path"_s); }
     uint32_t type() const override { return POCKET_RASTER; }
     void createGi() override;
+    // Построчная засветка: куски первой группы чередуются -- луч выключен,
+    // включён, выключен... (см. Creator::addAcc).
+    bool isIdle(size_t i, size_t j) const override { return isFastLaser() && i == 0 && j % 2 == 0; }
+
+private:
+    bool isFastLaser() const;
 };
 
 } // namespace PocketRaster

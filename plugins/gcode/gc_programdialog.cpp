@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -137,6 +135,10 @@ void Dialog::setProgram(const QString& text, const QString& windowTitle) {
     // смыслу, и терять место, на которое человек смотрел, незачем.
     const int cursorPos = tbCode->textCursor().position();
 
+    // Новая программа -- камера вписывается в её габариты, и уводить её на
+    // строку с курсором незачем: слежение включаем только после первой
+    // синхронизации. Снять его надо до замены текста -- та сама двигает курсор.
+    centeringArmed_ = false;
     tbCode->setPlainText(text);
 
     const int lineCount = text.count(u'\n') + 3;
@@ -151,9 +153,6 @@ void Dialog::setProgram(const QString& text, const QString& windowTitle) {
         tbCode->setTextCursor(cursor);
     }
 
-    // Новая программа -- камера уже вписана в её габариты, и уводить её на
-    // первую строку незачем: слежение включаем только после первой синхронизации.
-    centeringArmed_ = false;
     if(viewer) viewer->setProgramText(text);
     syncViewerFromText();
     centeringArmed_ = true;

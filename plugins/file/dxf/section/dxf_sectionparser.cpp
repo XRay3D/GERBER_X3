@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -44,10 +42,10 @@ SectionParser::SectionType SectionParser::toType(const QString& key) {
 }
 
 const CodeData& SectionParser::nextCode() const {
-    auto& val = *it;
-    ++it;
-    return val;
-    return *(++it);
+    // Сам ENDSEC (to) читать можно: на нём и кончается последний элемент.
+    if(std::distance(it, to) < 0)
+        throw DxfObj::tr("Unexpected end of section!");
+    return *it++;
 }
 
 const CodeData& SectionParser::prevCode() const {

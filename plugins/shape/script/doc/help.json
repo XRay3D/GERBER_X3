@@ -1,0 +1,7 @@
+{
+    "id": "shscript",
+    "title": "Скрипт",
+    "group": "Фигуры",
+    "order": 360,
+    "pages": ["index.md", "api.md"]
+}

@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 13, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -73,7 +73,6 @@ public:
     QPainterPath shape() const override;
     int type() const override;
 
-    static void setPinsPos(QPointF pos[4]);
 
     static double minX() { return qMin(App::pin0().x(), App::pin1().x()); }
     static double maxX() { return std::max(App::pin0().x(), App::pin1().x()); }

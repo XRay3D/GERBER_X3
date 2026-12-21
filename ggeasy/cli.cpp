@@ -1,6 +1,3 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
-// #include "a_pch.h"
 
 #include "app.h"
 #include "gc_file.h"
@@ -17,36 +14,10 @@
 #include <QtWidgets>
 #include <qfileinfo.h>
 
-void delay_ms(int ms) {
-    QEventLoop loop;
-    QTimer::singleShot(ms, [&loop] { loop.exit(); });
-    loop.exec();
-}
-
-namespace QtPrivate {
-template <>
-inline QDebug printSequentialContainer(QDebug debug, const char* which, const QList<QAction*>& c) {
-    const bool oldSetting = debug.autoInsertSpaces();
-    debug.nospace() << which << u"QList<QAction*>(\n\t"_s;
-    typename QList<QAction*>::const_iterator it = c.begin(), end = c.end();
-    if(it != end) {
-        debug << std::distance(c.begin(), it) << *it;
-        ++it;
-    }
-    while(it != end) {
-        debug << u",\n\t"_s << std::distance(c.begin(), it) << *it;
-        ++it;
-    }
-    debug << u"\n)"_s;
-    debug.setAutoInsertSpaces(oldSetting);
-    return debug.maybeSpace();
-}
-} // namespace QtPrivate
-
 bool MainWindow::cli(std::span<std::string_view> commands) {
 
     struct {
-        int time = 500;
+        int time  = 500;
         int delay = 500;
         operator int() { return time += delay; }
     } static time;
@@ -55,10 +26,10 @@ bool MainWindow::cli(std::span<std::string_view> commands) {
     static std::array commandsMap{
         pair{"LoadDir"sv,        [this] {
                  QSettings settings;
-                 QDir dir{(
-                     recentFiles.readRecentFiles(settings)
-                     | v::filter(qOverload<const QString&>(&QFileInfo::exists)) | v::take(1))
-                         .front()};
+                 auto existing = recentFiles.readRecentFiles(settings)
+                     | v::filter(qOverload<const QString&>(&QFileInfo::exists)) | v::take(1);
+                 if(r::empty(existing)) return; // нет ни одного живого недавнего файла
+                 QDir dir{existing.front()};
                  for(auto&& str: dir.entryList({u"*.dxf"_s}, QDir::Files)) {
                      str = dir.path() + u'/' + str;
                      QTimer::singleShot(time, [this, str] { loadFile(str); });
@@ -128,7 +99,6 @@ bool MainWindow::cli(std::span<std::string_view> commands) {
                  constexpr auto TYPE = "Profile"_hash32;
                  if(!toolpathActions.contains(TYPE)) return;
                  toolpathActions[TYPE]->toggle();
-                 // delay_ms(1000);
                  // QTimer::singleShot(time , this,
                  // [this] { selectAll(); });
                  // QTimer::singleShot(time , this,
@@ -137,17 +107,6 @@ bool MainWindow::cli(std::span<std::string_view> commands) {
                  // QTimer::singleShot(time , this,
                  // [] { App::grView().zoomFit(); });
              }       },
-        pair{"Thread"sv,         [this] {
-                 constexpr auto TYPE = "Thread"_hash32;
-                 if(!toolpathActions.contains(TYPE)) return;
-                 toolpathActions[TYPE]->toggle();
-
-                 // QTimer::singleShot(time , this, [this] { selectAll(); });
-                 // QTimer::singleShot(time , this, [this, PROFILE] { toolpathActions[PROFILE]->toggle(); });
-                 // // QTimer::singleShot(time , this,[this] { dockWidget_->findChild<QPushButton*>(u"pbAddBridge"_s)->click(); });
-                 // QTimer::singleShot(time , this,[this] { dockWidget_->findChild<QPushButton*>(u"pbCreate"_s)->click(); });
-                 // QTimer::singleShot(time , this, [this] { App::grView().zoomFit(); });
-             }        },
         pair{"Test"sv,           [this] {
                  /*
                  qDebug() << actionGroup.actions();
@@ -179,14 +138,20 @@ bool MainWindow::cli(std::span<std::string_view> commands) {
     //         it->second();
     // }
 
-    QTimer::singleShot(time, this, [this] { selectAll(); });
+    // Общее выделение нужно только сценариям: cli() зовётся при каждом запуске,
+    // и без проверки обычный старт выделял бы всю сцену.
+    auto requested = [&commands](const pair& cmd) { return r::contains(commands, cmd.first); };
+    if(r::any_of(commandsMap, requested))
+        QTimer::singleShot(time, this, [this] { selectAll(); });
 
     for(auto&& [name, func]: commandsMap)
-        if(r::find(commands, name) != commands.end()) {
+        if(r::contains(commands, name)) {
             func();
 
             QTimer::singleShot(time, this,
-                [this] { dockWidget_->findChild<QPushButton*>(u"pbCreate"_s)->click(); });
+                [this] {
+                    if(auto* pb = dockWidget_->findChild<QPushButton*>(u"pbCreate"_s)) pb->click();
+                });
 
             QTimer::singleShot(time, this, [] { App::grView().zoomFit(); });
         }
@@ -232,5 +197,11 @@ bool MainWindow::cli(std::span<std::string_view> commands) {
     // if (0)
     // QTimer::singleShot(time , this,[this] { toolpathActions[GCode::Drill]->toggle(); });
 
-    return {};
+    // Команды сценария, которые узнали (одни лишь имена файлов -- не сценарий).
+    auto scripted = [](std::string_view cmd) {
+        return r::any_of(std::array{"SaveProject="sv, "OpenProject="sv, "Post="sv, "SaveGCode="sv},
+                   [cmd](std::string_view prefix) { return cmd.starts_with(prefix); })
+            || cmd == "Quit"sv;
+    };
+    return r::any_of(commandsMap, requested) || r::any_of(commands, scripted);
 }

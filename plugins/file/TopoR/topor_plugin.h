@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  March 25, 2023                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  August 08, 2026                                                 *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -10,33 +10,39 @@
  *******************************************************************************/
 #pragma once
 
+#include "topor_parser.h"
+
 #include "abstract_fileplugin.h"
-#include "topor_types.h"
 
 #include <QObject>
+#include <QStack>
 
 namespace TopoR {
 
-class Plugin : public AbstractFilePlugin {
+class Plugin : public AbstractFilePlugin, Parser {
     Q_OBJECT
-    Q_PLUGIN_METADATA(IID ParserInterface_iid FILE "description.json")
+    Q_PLUGIN_METADATA(IID ParserInterface_iid FILE "topor.json")
     Q_INTERFACES(AbstractFilePlugin)
 
 public:
-    explicit Plugin(QObject* parent = nullptr);
+    Plugin(QObject* parent = nullptr);
 
-    // AbstractFilePlugin interface
     bool thisIsIt(const QString& fileName) override;
-    uint32_t type() const override { return TOPOR; }
-    QString folderName() const override { return tr("TopoR"); }
-    AbstractFile* loadFile(std::string_view json) const override;
-    std::string_view typeName() const override;
+
+    uint32_t type() const override;
+    QString folderName() const override;
+
+    AbstractFile* loadFile(QDataStream& stream) constoverride;
     QIcon icon() const override;
-    void updateFileModel(AbstractFile* file) override;
-    QString extension() const override { return tr("TopoR (*.fst)"); }
+    AbstractFileSettings* createSettingsTab(QWidget* parent) override;
+    void addToGcForm(AbstractFile* file, QComboBox* cbx) override;
+    // DrillPreviewGiMap createDrillPreviewGi(AbstractFile* file, std::vector<Row>& data) override;
 
     // public slots:
-    AbstractFile* parseFile(const QString& fileName, uint32_t type) override;
+    AbstractFile* parseFile(const QString& fileName, int type) override;
+
+    // AbstractFilePlugin interface
+    std::any getDataForGC(AbstractFile* file, GCode::Plugin* plugin, std::any param = {}) override;
 };
 
 } // namespace TopoR

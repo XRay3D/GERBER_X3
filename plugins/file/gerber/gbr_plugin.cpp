@@ -1,11 +1,9 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  March 25, 2023                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
- * Copyright :  Damir Bakiev 2016-2023                                          *
+ * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
  * Use, modification & distribution is subject to Boost Software License Ver 1. *
  * http://www.boost.org/LICENSE_1_0.txt                                         *
@@ -15,7 +13,6 @@
 #include "gbr_file.h"
 #include "settings.h"
 
-#include "doublespinbox.h"
 #include "utils.h"
 
 // #include "drill/drill_form.h"
@@ -37,7 +34,7 @@ AbstractFile* Plugin::parseFile(const QString& fileName, uint32_t type_) {
     if(type_ != type()) return nullptr;
     QFile file_{fileName};
     if(!file_.open(QFile::ReadOnly | QFile::Text)) {
-        qWarning() << file_.errorString();
+        emit fileError(fileName, file_.errorString());
         return nullptr;
     }
 
@@ -100,10 +97,7 @@ QIcon Plugin::icon() const { return decoration(Qt::lightGray, u'G'); }
 
 AbstractFileSettings* Plugin::createSettingsTab(QWidget* parent) {
     class Tab : public AbstractFileSettings, Settings {
-        QCheckBox* chbxCleanPolygons;
         QCheckBox* chbxSkipDuplicates;
-        QCheckBox* chbxSimplifyRegions;
-        DoubleSpinBox* dsbxCleanPolygonsDist;
 
     public:
         Tab(QWidget* parent = nullptr)
@@ -120,50 +114,27 @@ AbstractFileSettings* Plugin::createSettingsTab(QWidget* parent) {
                 groupBox1->setTitle(QApplication::translate("SettingsDialog", "Gerber", nullptr));
                 verticalLayout->addWidget(groupBox1);
 
-                chbxCleanPolygons = new QCheckBox{groupBox1};
-                chbxCleanPolygons->setObjectName(u"chbxCleanPolygons"_s);
-
-                chbxSimplifyRegions = new QCheckBox{groupBox1};
-                chbxSimplifyRegions->setObjectName(u"chbxSimplifyRegions"_s);
-
                 chbxSkipDuplicates = new QCheckBox{groupBox1};
                 chbxSkipDuplicates->setObjectName(u"chbxSkipDuplicates"_s);
 
-                dsbxCleanPolygonsDist = new DoubleSpinBox{groupBox1};
-                dsbxCleanPolygonsDist->setDecimals(4);
-                dsbxCleanPolygonsDist->setObjectName(u"dsbxCleanPolygonsDist"_s);
-                dsbxCleanPolygonsDist->setRange(0.0001, 1.0);
-                dsbxCleanPolygonsDist->setSingleStep(0.001);
-
                 auto vBoxLayout = new QVBoxLayout{groupBox1};
-                vBoxLayout->addWidget(chbxCleanPolygons);
-                vBoxLayout->addWidget(chbxSimplifyRegions);
                 vBoxLayout->addWidget(chbxSkipDuplicates);
-                vBoxLayout->addWidget(dsbxCleanPolygonsDist);
                 vBoxLayout->setContentsMargins(6, 9, 6, 6);
             }
 
             verticalLayout->addItem(new QSpacerItem{20, 40, QSizePolicy::Minimum, QSizePolicy::Expanding});
 
-            chbxCleanPolygons->setText(QApplication::translate("SettingsDialog", "Cleaning Polygons", nullptr));
             chbxSkipDuplicates->setText(QApplication::translate("SettingsDialog", "Skip duplicates", nullptr));
-            chbxSimplifyRegions->setText(QApplication::translate("SettingsDialog", "Simplify Regions", nullptr));
         }
         virtual ~Tab() override { }
         virtual void readSettings(MySettings& settings) override {
             settings.beginGroup(u"Gerber"_s);
-            cleanPolygons_ = settings.getValue(chbxCleanPolygons, cleanPolygons_);
-            cleanPolygonsDist_ = settings.getValue(dsbxCleanPolygonsDist, cleanPolygonsDist_);
-            simplifyRegions_ = settings.getValue(chbxSimplifyRegions, simplifyRegions_);
             skipDuplicates_ = settings.getValue(chbxSkipDuplicates, skipDuplicates_);
 
             settings.endGroup();
         }
         virtual void writeSettings(MySettings& settings) override {
             settings.beginGroup(u"Gerber"_s);
-            cleanPolygons_ = settings.setValue(chbxCleanPolygons);
-            cleanPolygonsDist_ = settings.setValue(dsbxCleanPolygonsDist);
-            simplifyRegions_ = settings.setValue(chbxSimplifyRegions);
             skipDuplicates_ = settings.setValue(chbxSkipDuplicates);
 
             settings.endGroup();

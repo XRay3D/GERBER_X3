@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -27,8 +27,6 @@ public:
     ~Form() override;
 
 private slots:
-    void onNameTextChanged(const QString& arg1);
-    void on_cbxSolver_currentIndexChanged(int index);
 
 private:
     Ui::VoronoiForm* ui;

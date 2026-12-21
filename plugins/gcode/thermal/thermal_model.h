@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 13, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -53,10 +53,12 @@ public:
     QVariant headerData(int section, Qt::Orientation orientation, int role) const override;
     Qt::ItemFlags flags(const QModelIndex& index) const override;
     bool removeRows(int row, int count, const QModelIndex& parent) override;
-    ThParam thParam();
+    ThParam thParam() const;
 
 private:
     Node* getItem(const QModelIndex& index) const;
+    // dataChanged по столбцу column во всём поддереве parent.
+    void notifyColumn(const QModelIndex& parent, int column, const QList<int>& roles);
 };
 
 } // namespace Thermal

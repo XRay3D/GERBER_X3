@@ -1,18 +1,15 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  March 25, 2023                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
- * Copyright :  Damir Bakiev 2016-2023                                          *
+ * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
  * Use, modification & distribution is subject to Boost Software License Ver 1. *
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  *******************************************************************************/
 #include "ex_settingstab.h"
 #include <QtWidgets>
-#include <doublespinbox.h>
 
 namespace Excellon {
 ExSettingsTab::ExSettingsTab(QWidget* parent)
@@ -83,36 +80,11 @@ ExSettingsTab::ExSettingsTab(QWidget* parent)
             hlay->setStretch(2, 1);
         }
 
-        auto grbxOffset = new QGroupBox{gboxDefaulValues};
-        {
-            grbxOffset->setTitle(QApplication::translate("ExcellonDialog", "Offset", nullptr));
-
-            dsbxX = new DoubleSpinBox{grbxOffset};
-            dsbxX->setObjectName(u"dsbxX"_s);
-            dsbxX->setAlignment(Qt::AlignLeading | Qt::AlignLeft | Qt::AlignVCenter);
-            dsbxX->setDecimals(4);
-            dsbxX->setMinimum(-1000.0);
-            dsbxX->setMaximum(1000.0);
-
-            dsbxY = new DoubleSpinBox{grbxOffset};
-            dsbxY->setObjectName(u"dsbxY"_s);
-            dsbxY->setAlignment(Qt::AlignLeading | Qt::AlignLeft | Qt::AlignVCenter);
-            dsbxY->setDecimals(4);
-            dsbxY->setMinimum(-1000.0);
-            dsbxY->setMaximum(1000.0);
-
-            auto formLay = new QFormLayout{grbxOffset};
-            formLay->setContentsMargins(6, 6, 6, 6);
-            formLay->addRow(new QLabel{QApplication::translate("ExcellonDialog", "X:", nullptr), grbxOffset}, dsbxX);
-            formLay->addRow(new QLabel{QApplication::translate("ExcellonDialog", "Y:", nullptr), grbxOffset}, dsbxY);
-        }
-
         auto vlay = new QVBoxLayout{gboxDefaulValues};
         vlay->setContentsMargins(6, 6, 6, 6);
         vlay->addWidget(grbxUnits);
         vlay->addWidget(grbxZeroes);
         vlay->addWidget(grbxFormat);
-        vlay->addWidget(grbxOffset);
         vlayTab->addWidget(gboxDefaulValues);
     }
     if(0) {
@@ -226,11 +198,16 @@ void ExSettingsTab::readSettings(MySettings& settings) {
     format_.decimal = settings.getValue(sbxDecimal, format_.decimal);
     format_.integer = settings.getValue(sbxInteger, format_.integer);
 
-    format_.unitMode = static_cast<UnitMode>(settings.getValue(rbInches, bool(format_.unitMode == Inches)));
-    format_.unitMode = static_cast<UnitMode>(settings.getValue(rbMillimeters, bool(format_.unitMode == Millimeters)));
+    // Режим -- состояние ВТОРОЙ кнопки пары (Inches = 0, Millimeters = 1), как и
+    // в writeSettings. Умолчания обеих берутся до присваивания: иначе без
+    // сохранённых ключей режим переворачивался при каждом чтении.
+    const bool millimeters = format_.unitMode == Millimeters;
+    settings.getValue(rbInches, !millimeters);
+    format_.unitMode = static_cast<UnitMode>(settings.getValue(rbMillimeters, millimeters));
 
-    format_.zeroMode = static_cast<ZeroMode>(settings.getValue(rbLeading, bool(format_.zeroMode == LeadingZeros)));
-    format_.zeroMode = static_cast<ZeroMode>(settings.getValue(rbTrailing, bool(format_.zeroMode == TrailingZeros)));
+    const bool trailing = format_.zeroMode == TrailingZeros;
+    settings.getValue(rbLeading, !trailing);
+    format_.zeroMode = static_cast<ZeroMode>(settings.getValue(rbTrailing, trailing));
 
     // parseZeroMode_ = settings.getValue(leParseZero, parseZeroMode_);
     // parseUnitMode_ = settings.getValue(leParseUnit, parseUnitMode_);

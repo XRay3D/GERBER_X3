@@ -1,9 +1,9 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  March 25, 2023                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
- * Copyright :  Damir Bakiev 2016-2023                                          *
+ * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
  * Use, modification & distribution is subject to Boost Software License Ver 1. *
  * http://www.boost.org/LICENSE_1_0.txt                                         *
@@ -12,15 +12,21 @@
 
 #include "ft_node.h"
 
+#include <QPointer>
+
 class ExcellonDialog;
 
 namespace Excellon {
 
 class File;
+class FormatDialog;
 
 class Node : public FileTree::Node {
     friend class File;
     File* file;
+    QPointer<FormatDialog> formatDialog_;
+    // Диалог держит файл по указателю, поэтому закрывается раньше него.
+    void closeFormatDialog();
 
 public:
     explicit Node(File* file);

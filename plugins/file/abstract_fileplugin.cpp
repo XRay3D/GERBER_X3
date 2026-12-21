@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 13, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -30,6 +28,12 @@ void AbstractFilePlugin::requestCancel(const QString& fileName) {
     // дойти до parseFileTask. Тогда токен ждёт его здесь, и слот, добравшись до
     // очереди, сразу увидит запрос и выйдет, не начав разбор.
     tasks_[fileName].request_stop();
+}
+
+void AbstractFilePlugin::beginTask(const QString& fileName) {
+    std::lock_guard lock{tasksMutex_};
+    if(auto it = tasks_.find(fileName); it != tasks_.end() && it->second.stop_requested())
+        tasks_.erase(it);
 }
 
 void AbstractFilePlugin::parseFileTask(const QString& fileName, uint32_t type_) {

@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -66,7 +66,7 @@ public:
     // Восстановление после чтения (зовёт движок Serial): хвост прежнего
     // operator>> — splash, createGi, transform, видимость.
     void postLoad() {
-        if(App::splashScreen.ptr())
+        if(App::splashScreenPtr())
             App::splashScreen().showMessage(QObject::tr("Preparing: ") + shortName() + u"\n\n\n"_s, Qt::AlignBottom | Qt::AlignHCenter, Qt::white);
         createGi();
         setTransform(transform_);
@@ -74,6 +74,10 @@ public:
     }
 
     AbstractFile() = default;
+    // Файл владеет группами графики (itemGroups_) по сырым указателям:
+    // копия удалила бы их дважды.
+    AbstractFile(const AbstractFile&) = delete;
+    AbstractFile& operator=(const AbstractFile&) = delete;
 
     virtual ~AbstractFile();
 
@@ -88,12 +92,15 @@ public:
     const std::vector<Gi::Group*>& itemGroups() const;
 
     Geo::Polygons mergedCurves() const;
-    Geo::Polygons groupedCurves() const;
 
     std::vector<QString>& lines();
     const std::vector<QString>& lines() const;
-    const QString lines2() const;
+    QString lines2() const;
     virtual std::vector<const GraphicObject*> graphicObjects() const;
+    // Медь, которую нельзя задеть, обрабатывая соседний пад, -- в координатах
+    // файла. ignoreCopper -- одноимённая настройка термобарьеров. Отдаётся
+    // копиями и без слияния: забирают её в GUI-потоке, а сливают в рабочем.
+    virtual std::vector<Geo::Polygon> keepOut(bool ignoreCopper) const;
 
     enum Group {
         CopperGroup,
@@ -107,13 +114,13 @@ public:
     virtual void setSide(Side side);
 
     virtual std::vector<GraphicObject> getDataForGC(
-        std::span<Criteria> criterias [[maybe_unused]],
-        GCType gcType [[maybe_unused]],
-        bool test [[maybe_unused]] = {}) const { return {}; };
+        std::span<Criteria> /*criterias*/,
+        GCType /*gcType*/,
+        bool /*test*/ = {}) const { return {}; };
     virtual void initFrom(AbstractFile* file);
     virtual uint32_t type() const = 0;
     virtual void createGi() = 0;
-    virtual void setItemType([[maybe_unused]] int type);
+    virtual void setItemType(int /*type*/);
     virtual int itemsType() const;
 
     virtual bool isVisible() const;
@@ -124,7 +131,7 @@ public:
     virtual FileTree::Node* node() = 0;
     virtual QIcon icon() const = 0;
 
-    void setTransform([[maybe_unused]] const Transform& transform);
+    void setTransform(const Transform& /*transform*/);
     const Transform& transform() const;
 
     int32_t id() const;
@@ -184,19 +191,26 @@ inline const std::vector<Gi::Group*>& AbstractFile::itemGroups() const { return 
 
 inline Geo::Polygons AbstractFile::mergedCurves() const { return !mergedCurves_.empty /*size*/ () ? mergedCurves_ : merge(); }
 
-inline Geo::Polygons AbstractFile::groupedCurves() const { return groupedCurves_; }
-
 inline std::vector<QString>& AbstractFile::lines() { return lines_; }
 
 inline const std::vector<QString>& AbstractFile::lines() const { return lines_; }
 
-inline const QString AbstractFile::lines2() const {
+inline QString AbstractFile::lines2() const {
     QString rstr;
     for(auto&& str: lines_) rstr.append(str).append(u'\n');
     return rstr;
 }
 
 inline std::vector<const GraphicObject*> AbstractFile::graphicObjects() const { return {}; }
+
+// Медь, которой не должна касаться обработка (Thermal). ignoreCopper убирает
+// из неё заливки -- полигоны (регионы), а дорожки и площадки остаются.
+inline std::vector<Geo::Polygon> AbstractFile::keepOut(bool ignoreCopper) const {
+    std::vector<Geo::Polygon> copper;
+    for(const GraphicObject* go: graphicObjects())
+        if(!ignoreCopper || !go->isType(GraphicObject::Polygon)) copper.append_range(go->fill.all());
+    return copper;
+}
 
 inline void AbstractFile::initFrom(AbstractFile* file) {
     id_ = file->id_;
@@ -213,7 +227,7 @@ inline void AbstractFile::initFrom(AbstractFile* file) {
 
 inline const LayerTypes& AbstractFile::displayedTypes() const { return layerTypes_; }
 
-inline void AbstractFile::setItemType(int type [[maybe_unused]]) { }
+inline void AbstractFile::setItemType(int /*type*/) { }
 
 inline int AbstractFile::itemsType() const { return itemsType_; }
 
@@ -228,14 +242,6 @@ inline void AbstractFile::setVisible(bool visible) { itemGroup()->setVisible(vis
 inline const QColor& AbstractFile::color() const { return color_; }
 
 inline void AbstractFile::setColor(const QColor& color) { color_ = color; }
-
-inline void AbstractFile::setTransform(const Transform& transform) {
-    transform_ = transform;
-    QTransform t{transform};
-    for(auto&& ig: itemGroups_)
-        for(auto&& gi: *ig)
-            gi->setTransform(t);
-}
 
 inline const Transform& AbstractFile::transform() const { return transform_; }
 
@@ -257,13 +263,16 @@ class TransformDialog : public QDialog {
         ScY
     };
     DoubleSpinBox* dsbx[5];
-    std::vector<AbstractFile*> files_;
-    std::unordered_map<AbstractFile*, Transform> backup;
+    // id, а не указатели: файл, изменившийся на диске, перечитывается и при
+    // открытом окне -- под тем же id встаёт другой объект.
+    std::map<int32_t, Transform> backup;
+    QPushButton* okButton{};
+
+    void apply(int32_t id, const Transform& transform);
 
 public:
-    TransformDialog(std::vector<AbstractFile*>&& files, QWidget* parent = nullptr)
-        : QDialog{parent}
-        , files_{std::move(files)} {
+    TransformDialog(const std::vector<AbstractFile*>& files, QWidget* parent = nullptr)
+        : QDialog{parent} {
 
         setMaximumSize(0, 0);
         setWindowTitle(tr("Affine Transform"));
@@ -273,8 +282,12 @@ public:
 
         dsbx[Ang]->setRange(-360, +360);
         dsbx[Ang]->setSuffix(tr(" °"));
-        dsbx[ScX]->setRange(-10, +10);
-        dsbx[ScY]->setRange(-10, +10);
+        // Масштаб -- в том числе перевод единиц (дюймы 25.4, мил 0.0254):
+        // нужны и большие множители, и мелкие доли.
+        for(auto* sc: {dsbx[ScX], dsbx[ScY]}) {
+            sc->setRange(-1000, +1000);
+            sc->setDecimals(5);
+        }
         dsbx[TrX]->setRange(-1000, +1000);
         dsbx[TrX]->setSuffix(tr(" mm"));
         dsbx[TrY]->setRange(-1000, +1000);
@@ -284,7 +297,7 @@ public:
         // layout.addRow(new QWidget{&d), &button};
         resize({0, 0});
 
-        auto transform = files_.front()->transform();
+        auto transform = files.front()->transform();
 
         dsbx[Ang]->setValue(transform.angle);
         dsbx[TrX]->setValue(transform.translate.x());
@@ -292,17 +305,18 @@ public:
         dsbx[ScX]->setValue(transform.scale.x());
         dsbx[ScY]->setValue(transform.scale.y());
 
-        for(auto* file: files_)
-            backup.try_emplace(file, file->transform());
+        for(auto* file: files)
+            backup.try_emplace(file->id(), file->transform());
 
         for(auto& dsbx: dsbx)
             connect(dsbx, &QDoubleSpinBox::valueChanged, this, &TransformDialog::setTransform);
 
         auto buttonBox = new QDialogButtonBox{this};
         buttonBox->setObjectName(u"buttonBox"_s);
-        buttonBox->setGeometry(QRect(30, 240, 341, 32));
         buttonBox->setOrientation(Qt::Horizontal);
         buttonBox->setStandardButtons(QDialogButtonBox::Cancel | QDialogButtonBox::Ok);
+
+        okButton = buttonBox->button(QDialogButtonBox::Ok);
 
         connect(buttonBox, &QDialogButtonBox::accepted, this, &TransformDialog::accept);
         connect(buttonBox, &QDialogButtonBox::rejected, this, &TransformDialog::reject);
@@ -315,8 +329,6 @@ public:
         layout->addRow(new QLabel{tr("Scale Y:"), this}, dsbx[ScY]);
         layout->setLabelAlignment(Qt::AlignRight);
         layout->addRow(buttonBox);
-
-        QMetaObject::connectSlotsByName(this);
     }
 
     ~TransformDialog() override = default;
@@ -327,13 +339,18 @@ public:
             .translate{dsbx[TrX]->value(), dsbx[TrY]->value()},
             .scale{dsbx[ScX]->value(), dsbx[ScY]->value()},
         };
-        for(auto* file: files_)
-            file->setTransform(transform);
+        // Нулевой масштаб схлопывает файл в точку. Набирая "0.5", через ноль
+        // проходят, поэтому он не исправляется, а просто не применяется.
+        const bool valid = !qFuzzyIsNull(transform.scale.x()) && !qFuzzyIsNull(transform.scale.y());
+        okButton->setEnabled(valid);
+        if(!valid) return;
+        for(int32_t id: backup | std::views::keys)
+            apply(id, transform);
     };
 
     void reject() override {
-        for(auto&& [file, transform]: backup)
-            file->setTransform(transform);
+        for(auto&& [id, transform]: backup)
+            apply(id, transform);
         QDialog::reject();
     }
 };

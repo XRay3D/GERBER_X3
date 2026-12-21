@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  August 11, 2026                                                 *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -43,7 +41,7 @@ void Group::setSelected(const std::vector<int>& ids) {
 }
 
 void Group::addToScene(QGraphicsScene* scene) {
-    auto* view = App::grView.ptr();
+    auto* view = App::grViewPtr();
     if(!scene) {
         if(!view) return;
         scene = view->scene();

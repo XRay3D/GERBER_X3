@@ -10,9 +10,7 @@
 // ********************************************************************************/
 #pragma once
 
-// #include "mathparser1.h"
 #include "mathparser2.h"
-// #include "mathparser3.h"
 
 using MathParser = MathParser2;
 using VarMap = MathParser2::VarMap;

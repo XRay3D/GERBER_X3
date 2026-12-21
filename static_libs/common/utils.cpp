@@ -1,5 +1,3 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 #include "utils.h"
 
 #include "geo/util.h"
@@ -149,7 +147,8 @@ bool isValidUtf8(std::string_view data) noexcept {
                 return false;
             // Кодовая точка должна быть ≤ 0x10FFFF и минимум 0x10000
             if(c == 0xF0 && (c1 & 0xF0) == 0x80) return false; // < 0x10000
-            if(c > 0xF4) return false;                         // > 0x10FFFF
+            if(c == 0xF4 && c1 > 0x8F) return false;           // > 0x10FFFF
+            if(c > 0xF4) return false;
             i += 4;
             continue;
         }

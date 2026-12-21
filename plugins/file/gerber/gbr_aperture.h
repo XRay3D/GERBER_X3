@@ -1,9 +1,9 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  March 25, 2023                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
- * Copyright :  Damir Bakiev 2016-2023                                          *
+ * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
  * Use, modification & distribution is subject to Boost Software License Ver 1. *
  * http://www.boost.org/LICENSE_1_0.txt                                         *
@@ -197,8 +197,8 @@ private:
     Geo::Polyline drawOutlineCustomPolygon(const std::vector<double>& mod);
     Geo::Polyline drawOutlineRegularPolygon(const std::vector<double>& mod);
     Geo::Polyline drawVectorLine(const std::vector<double>& mod);
-    void drawMoire(const std::vector<double>& mod);
-    void drawThermal(const std::vector<double>& mod);
+    Geo::Polygons drawMoire(const std::vector<double>& mod);
+    Geo::Polygons drawThermal(const std::vector<double>& mod);
 };
 /////////////////////////////////////////////////////
 /// \brief The ApBlock class

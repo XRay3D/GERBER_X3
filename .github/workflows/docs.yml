@@ -1,0 +1,94 @@
+name: Help (Pages & Wiki)
+
+# Справка программы (doc/ модулей) -- сайтом на GitHub Pages и страницами
+# Wiki. Источник один -- doc/ в репозитории: сайт и wiki пересобираются при
+# пуше в master, если менялась справка или её инструменты, и вручную.
+#
+# Pages: в Settings -> Pages -> Build and deployment -> Source один раз
+# выбрать «GitHub Actions», иначе шаг deploy откажет.
+# Wiki пушится токеном workflow (contents: write). Если GitHub его не примет,
+# положите токен с правом записи в репозиторий в секрет WIKI_TOKEN.
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "**/doc/**"
+      - "static_libs/help/tools/**"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: help-docs
+  cancel-in-progress: true
+
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install pandoc
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pandoc
+
+      - name: Build site
+        run: |
+          python3 static_libs/help/tools/make-site.py --book -o site \
+            --extra '<a href="https://github.com/${{ github.repository }}">GitHub</a> · <a href="https://github.com/${{ github.repository }}/releases">Выпуски</a> · <a href="https://github.com/${{ github.repository }}/wiki">Wiki</a> · <a href="../book.html">Одной страницей</a>' \
+            ggeasy plugins static_libs
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy
+        id: deploy
+        uses: actions/deploy-pages@v4
+
+  wiki:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Build wiki pages
+        run: |
+          python3 static_libs/help/tools/make-wiki.py --repo "${{ github.repository }}" \
+            --site "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/" \
+            -o wiki-out ggeasy plugins static_libs
+
+      - name: Push to wiki
+        env:
+          TOKEN: ${{ secrets.WIKI_TOKEN || github.token }}
+        run: |
+          set -eu
+          git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}.wiki.git" wiki
+          # Wiki целиком из справки: прежние страницы, которых в ней нет, уходят.
+          find wiki -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -r wiki-out/. wiki/
+          cd wiki
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Wiki без изменений"
+            exit 0
+          fi
+          git commit -q -m "Справка из ${GITHUB_SHA::8}"
+          git push origin HEAD

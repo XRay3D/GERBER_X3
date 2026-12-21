@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  March 25, 2023                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  April 20, 2026                                                  *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -11,15 +11,21 @@
 #pragma once
 
 #include "topor_types.h"
-#include <QString>
+
+class AbstractFile;
+class AbstractFilePlugin;
 
 namespace TopoR {
 
-// Разбор одного .fst в один TopoR::File с внутренними слоями (см. план:
-// /home/x-ray/.claude/plans/topor-silly-riddle.md, "слои как в DXF").
 class Parser {
+    AbstractFilePlugin* const interface;
+
 public:
-    File* parseFile(const QString& fileName);
+    explicit Parser(AbstractFilePlugin* const interface);
+    AbstractFile* parseFile(const QString& fileName);
+
+protected:
+    File* file = nullptr;
 };
 
 } // namespace TopoR

@@ -2,6 +2,14 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="ru_RU">
 <context>
+    <name>Excellon::FormatDialog</name>
+    <message>
+        <location filename="ex_formatdialog.cpp" line="83"/>
+        <source>Select one hole of this file and one pad of another file, then press the button again.</source>
+        <translation>Выделите одно отверстие этого файла и одну площадку другого файла, затем нажмите кнопку ещё раз.</translation>
+    </message>
+</context>
+<context>
     <name>Excellon::Plugin</name>
     <message>
         <location filename="ex_plugin.cpp" line="65"/>
@@ -23,61 +31,61 @@
     </message>
     <message>
         <location filename="excellondialog.ui" line="35"/>
-        <location filename="ex_settingstab.cpp" line="29"/>
+        <location filename="ex_settingstab.cpp" line="28"/>
         <source>Units</source>
         <translation>Единицы</translation>
     </message>
     <message>
         <location filename="excellondialog.ui" line="53"/>
-        <location filename="ex_settingstab.cpp" line="212"/>
+        <location filename="ex_settingstab.cpp" line="186"/>
         <source>Inches</source>
         <translation>Дюймы</translation>
     </message>
     <message>
         <location filename="excellondialog.ui" line="60"/>
-        <location filename="ex_settingstab.cpp" line="214"/>
+        <location filename="ex_settingstab.cpp" line="188"/>
         <source>Millimeters</source>
         <translation>Миллиметры</translation>
     </message>
     <message>
         <location filename="excellondialog.ui" line="70"/>
-        <location filename="ex_settingstab.cpp" line="43"/>
+        <location filename="ex_settingstab.cpp" line="42"/>
         <source>Zeroes</source>
         <translation>Нули</translation>
     </message>
     <message>
         <location filename="excellondialog.ui" line="88"/>
-        <location filename="ex_settingstab.cpp" line="213"/>
+        <location filename="ex_settingstab.cpp" line="187"/>
         <source>Leading</source>
         <translation>Ведущие</translation>
     </message>
     <message>
         <location filename="excellondialog.ui" line="95"/>
-        <location filename="ex_settingstab.cpp" line="215"/>
+        <location filename="ex_settingstab.cpp" line="189"/>
         <source>Trailing</source>
         <translation>Хвостовые</translation>
     </message>
     <message>
         <location filename="excellondialog.ui" line="105"/>
-        <location filename="ex_settingstab.cpp" line="58"/>
+        <location filename="ex_settingstab.cpp" line="57"/>
         <source>Format</source>
         <translation>Формат</translation>
     </message>
     <message>
         <location filename="excellondialog.ui" line="142"/>
-        <location filename="ex_settingstab.cpp" line="77"/>
+        <location filename="ex_settingstab.cpp" line="76"/>
         <source>:</source>
         <translation>:</translation>
     </message>
     <message>
         <location filename="excellondialog.ui" line="165"/>
-        <location filename="ex_settingstab.cpp" line="86"/>
         <source>Offset</source>
         <translation>Смещение</translation>
     </message>
     <message>
         <location filename="excellondialog.ui" line="183"/>
-        <source>Flatten by selected</source>
+        <source>Align by selected</source>
+        <oldsource>Flatten by selected</oldsource>
         <translation>Выровнять по выделенному</translation>
     </message>
     <message>
@@ -86,49 +94,39 @@
         <translation>Установить по умолчанию</translation>
     </message>
     <message>
-        <location filename="ex_settingstab.cpp" line="26"/>
+        <location filename="ex_settingstab.cpp" line="25"/>
         <source>Default values</source>
         <translation>Значения по умолчанию</translation>
     </message>
     <message>
-        <location filename="ex_settingstab.cpp" line="104"/>
-        <source>X:</source>
-        <translation>X:</translation>
-    </message>
-    <message>
-        <location filename="ex_settingstab.cpp" line="105"/>
-        <source>Y:</source>
-        <translation>Y:</translation>
-    </message>
-    <message>
-        <location filename="ex_settingstab.cpp" line="119"/>
+        <location filename="ex_settingstab.cpp" line="93"/>
         <source>Parse Reg.Expr.</source>
         <translation>Рег. выражения разбора</translation>
     </message>
     <message>
-        <location filename="ex_settingstab.cpp" line="192"/>
+        <location filename="ex_settingstab.cpp" line="166"/>
         <source>Parse Zero:</source>
         <translation>Разбор нулей:</translation>
     </message>
     <message>
-        <location filename="ex_settingstab.cpp" line="193"/>
-        <location filename="ex_settingstab.cpp" line="198"/>
-        <location filename="ex_settingstab.cpp" line="203"/>
+        <location filename="ex_settingstab.cpp" line="167"/>
+        <location filename="ex_settingstab.cpp" line="172"/>
+        <location filename="ex_settingstab.cpp" line="177"/>
         <source>Test String:</source>
         <translation>Тестовая строка:</translation>
     </message>
     <message>
-        <location filename="ex_settingstab.cpp" line="197"/>
+        <location filename="ex_settingstab.cpp" line="171"/>
         <source>Parse Unit:</source>
         <translation>Разбор единиц:</translation>
     </message>
     <message>
-        <location filename="ex_settingstab.cpp" line="202"/>
+        <location filename="ex_settingstab.cpp" line="176"/>
         <source>Parse Decimal And Integer:</source>
         <translation>Разбор дробной и целой части:</translation>
     </message>
     <message>
-        <location filename="ex_settingstab.cpp" line="207"/>
+        <location filename="ex_settingstab.cpp" line="181"/>
         <source>Test Output:</source>
         <translation>Результат теста:</translation>
     </message>
@@ -136,22 +134,22 @@
 <context>
     <name>QObject</name>
     <message>
-        <location filename="ex_node.cpp" line="87"/>
+        <location filename="ex_node.cpp" line="92"/>
         <source>&amp;Hide other</source>
         <translation>С&amp;крыть остальные</translation>
     </message>
     <message>
-        <location filename="ex_node.cpp" line="88"/>
+        <location filename="ex_node.cpp" line="93"/>
         <source>&amp;Show source</source>
         <translation>Показать &amp;исходный текст</translation>
     </message>
     <message>
-        <location filename="ex_node.cpp" line="107"/>
+        <location filename="ex_node.cpp" line="112"/>
         <source>&amp;Edit Format</source>
         <translation>&amp;Изменить формат</translation>
     </message>
     <message>
-        <location filename="ex_node.cpp" line="111"/>
+        <location filename="ex_node.cpp" line="117"/>
         <source>&amp;Close</source>
         <translation>&amp;Закрыть</translation>
     </message>

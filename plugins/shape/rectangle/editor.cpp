@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -11,7 +9,8 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  *******************************************************************************/
 #include "editor.h"
-#include "doublespinbox.h"
+#include "celldelegate.h"
+#include "project.h"
 #include "shape.h"
 
 #include <array>
@@ -117,6 +116,11 @@ bool Model::setData(const QModelIndex& index, const QVariant& value, int role) {
             for(auto* shape: sh) shape->setSize(nan, val);
             break;
         }
+        // Правка одной строки двигает и производные (радиус <-> диаметр, точки):
+        // перечитать всю таблицу.
+        emit dataChanged(createIndex(0, 0), createIndex(rowCount() - 1, columnCount() - 1));
+        Shapes::commitEdits(sh);
+        App::project().setChanged();
         return true;
     }
     return {};
@@ -171,41 +175,19 @@ bool Model::setData(const QModelIndex& index, const QVariant& value, int role) {
 // }
 //};
 
-class Delegate : public QStyledItemDelegate {
-    mutable QDoubleSpinBox* dsbx{};
-    mutable double last;
-
+class Delegate : public Shapes::CellDelegate {
 public:
-    Delegate(QObject* parent)
-        : QStyledItemDelegate{parent} { }
-    ~Delegate() override = default;
+    using CellDelegate::CellDelegate;
 
     // QAbstractItemDelegate interface
     QWidget* createEditor(QWidget* parent, const QStyleOptionViewItem& /*option*/, const QModelIndex& index) const override {
-        qDebug(__FUNCTION__);
-        dsbx = new QDoubleSpinBox{parent};
+        auto* dsbx = new DoubleSpinBox{parent};
         index.row() >= Shape::PtCount
             ? dsbx->setRange(0, +10000)
             : dsbx->setRange(-10000, +10000);
         dsbx->setDecimals(3);
-        connect(dsbx, &DoubleSpinBox::valueChanged, this, &Delegate::emitCommitData);
-        connect(dsbx, &QObject::destroyed, this, [] { qDebug(__FUNCTION__); });
-        return dsbx;
+        return track(dsbx);
     }
-
-    void setEditorData(QWidget* editor, const QModelIndex& index) const override {
-        dsbx = static_cast<QDoubleSpinBox*>(editor);
-        dsbx->setValue(last = *index.data(Qt::EditRole).value<std::set<double>>().begin());
-        last = dsbx->value();
-    }
-
-    void setModelData(QWidget* editor, QAbstractItemModel* model, const QModelIndex& index) const override {
-        dsbx = static_cast<QDoubleSpinBox*>(editor);
-        if(qFuzzyCompare(last, dsbx->value())) return;
-        model->setData(index, dsbx->value());
-    }
-
-    void emitCommitData() { emit commitData(qobject_cast<QWidget*>(sender())); }
 };
 
 //////////////////////////////////////////
@@ -260,10 +242,10 @@ Editor::Editor(Shapes::Plugin* plugin)
     vLayout->addWidget(pushButton);
     connect(pushButton, &QPushButton::clicked, this, [plugin] {
         plugin->finalizeShape();
-        App::project().addShape(plugin->createShape());
+        plugin->addNewShape(plugin->createShape());
     });
 
-    pushButton = new QPushButton{u"Close"_s, this};
+    pushButton = new QPushButton{tr("Close"), this};
     pushButton->setObjectName(u"pbClose"_s);
     pushButton->setIcon(QIcon::fromTheme(u"window-close"_s));
     vLayout->addWidget(pushButton);

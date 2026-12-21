@@ -1,9 +1,9 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  March 25, 2023                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
- * Copyright :  Damir Bakiev 2016-2023                                          *
+ * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
  * Use, modification & distribution is subject to Boost Software License Ver 1. *
  * http://www.boost.org/LICENSE_1_0.txt                                         *
@@ -58,8 +58,9 @@ public:
     enum MountType {
         TH,
         SMD,
-        Fiducial,
-        Other
+        Fiducial, // редакции спецификации расходятся: в одних Fiducial, в других BGA
+        Other,
+        BGA // в конце: номера уже лежат в проектах
     };
     Q_ENUM(MountType)
     bool setMountType(const QString& key);
@@ -105,7 +106,7 @@ public:
         Mfr, /* <field> Manufacturer. */
         MPN, /* <field> Manufacturer part number. */
         Val, /* <field> E.g. 220nF. */
-        Mnt, /* (TH|SMD|BGA|Other) Mount type. */
+        Mnt, /* (TH|SMD|BGA|Fiducial|Other) Mount type. */
         Ftp, /* <field> Footprint name. It is strongly recommended to comply with the IPC-7351 footprint names and pin numbering for all standard components. */
         PgN, /* <field> Package name. It is strongly recommended to comply with the JEDEC JEP95 standard. */
         PgD, /* <field> Package description. */

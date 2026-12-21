@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 13, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -20,7 +20,6 @@ namespace FileTree {
 
 class FolderNode final : public Node {
     QString name;
-    Qt::CheckState checkState_ = Qt::Checked;
 
 public:
     explicit FolderNode(const QString& name);

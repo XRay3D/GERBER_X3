@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License:                                                                     *
@@ -39,7 +37,7 @@ AbstractFile* Plugin::parseFile(const QString& fileName, uint32_t type_) {
     if(type_ != type()) return nullptr;
     QFile file{fileName};
     if(!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        qWarning() << file.errorString();
+        emit fileError(fileName, file.errorString());
         return nullptr;
     }
 
@@ -66,9 +64,16 @@ AbstractFile* Plugin::parseFile(const QString& fileName, uint32_t type_) {
     // короткое имя не уникально (два detail.dxf из разных папок делили бы одну).
     emit fileProgress(fileName, int(data.count('\n')) + 1, 0);
 
-    auto getCode = [&in, &codes, &line, this] {
+    QString ahead; // прочитанная наперёд строка кода
+    bool hasAhead{};
+    auto getCode = [&, this] {
         // Code
-        QString strCode(in.readLine());
+        QString strCode(std::exchange(hasAhead, false) ? std::move(ahead) : in.readLine());
+        // Пустой хвост: файл кончился без EOF, ставим его сами.
+        if(in.atEnd() && strCode.trimmed().isEmpty()) {
+            codes.emplace_back(0, u"EOF"_s, line);
+            return codes.back();
+        }
         file_->lines().push_back(strCode);
         bool ok;
         auto code(strCode.toInt(&ok));
@@ -78,14 +83,20 @@ AbstractFile* Plugin::parseFile(const QString& fileName, uint32_t type_) {
         QString strValue(in.readLine());
         file_->lines().push_back(strValue);
         int multi{};
-        while(strValue.endsWith(u"\\P"_s)) {
-            file_->lines().emplace_back(in.readLine());
-            strValue.append(u'\n' + file_->lines().back());
+        // Значение -- одна строка. Но встречаются файлы, где MTEXT после \P
+        // перенесён на следующую; её выдаёт то, что это не групповой код.
+        while(strValue.endsWith(u"\\P"_s) && !in.atEnd()) {
+            ahead = in.readLine();
+            bool isCode;
+            ahead.toInt(&isCode);
+            if(hasAhead = isCode; hasAhead) break;
+            file_->lines().push_back(ahead);
+            strValue.append(u'\n' + ahead);
             ++multi;
         }
         codes.emplace_back(code, strValue, line);
         line += 2 + multi;
-        return *(codes.end() - 1);
+        return codes.back();
     };
 
     try {
@@ -100,14 +111,15 @@ AbstractFile* Plugin::parseFile(const QString& fileName, uint32_t type_) {
                 // чаще незачем, а проверка не бесплатна.
                 Geo::checkCancelled();
             }
-        } while(!in.atEnd() || *(codes.end() - 1) != u"EOF"_s);
+            // После EOF читать нечего, даже если в файле остались пустые строки.
+        } while(!codes.back().isMark(u"EOF"));
         codes.shrink_to_fit();
 
         Timer t{"Section Parser"};
 
         for(auto it = codes.begin(), from = codes.begin(), to = codes.begin(); it != codes.end(); ++it) {
-            if(*it == u"SECTION"_s) from = it;
-            if(auto it_ = it + 1; *it == u"ENDSEC"_s && (*it_ == u"SECTION"_s || *it_ == u"EOF"_s)) {
+            if(it->isMark(u"SECTION")) from = it;
+            if(auto it_ = it + 1; it->isMark(u"ENDSEC") && (it_->isMark(u"SECTION") || it_->isMark(u"EOF"))) {
                 // emit fileProgress(file_->shortName(), 0, progressCtr++);
                 to = it;
                 // const auto type = SectionParser::toType(*(from + 1)); // FIXME
@@ -135,7 +147,11 @@ AbstractFile* Plugin::parseFile(const QString& fileName, uint32_t type_) {
                 case SectionParser::THUMBNAILIMAGE:
                     // dxfFile()->sections_[type] = new SectionTHUMBNAILIMAGE{dxfFile(), from, to};
                     continue;
-                default: throw u"Unknowh Section!"_s;
+                default:
+                    // Новые версии добавляют свои секции (ACDSDATA) -- чертежу
+                    // они не нужны.
+                    qWarning().noquote() << file_->shortName() << u"-- section skipped:"_s << code;
+                    continue;
                 }
             }
         }
@@ -148,6 +164,7 @@ AbstractFile* Plugin::parseFile(const QString& fileName, uint32_t type_) {
             // считаются долго -- отмена внутрь них уходит сама, областью
             // Geo::CancelScope, заведённой в AbstractFilePlugin::parseFileTask.
             file_->createProjectionLayers();
+            file_->applyUnits();
             emit fileReady(file_);
         }
     } catch(const Geo::Cancelled&) {
@@ -225,7 +242,7 @@ AbstractFileSettings* Plugin::createSettingsTab(QWidget* parent) {
 }
 
 void Plugin::updateFileModel(AbstractFile* file) {
-    const auto fm = App::fileModel.ptr();
+    const auto fm = App::fileModelPtr();
     // Индекс САМОГО узла файла, а не собранный вручную. Прежде здесь стояло
     // fm->createIndex(0, 0, fileIndex.internalId()): указатель настоящий, а
     // строка всегда 0. У первого файла это совпадало со строкой узла, у второго

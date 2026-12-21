@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 13, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -20,7 +20,7 @@ namespace ShArc {
 class Shape;
 
 class Model : public QAbstractTableModel {
-    // Q_OBJECT
+    Q_OBJECT
     friend class Shape;
     QStringList headerData_{
         tr(" Point 1"),
@@ -48,10 +48,9 @@ public:
 };
 
 class Editor : public Shapes::Editor {
-    // Q_OBJECT
+    Q_OBJECT
 
     QTableView* view;
-    QActionGroup actionGroup{this};
 
 public:
     Editor(class Shapes::Plugin* plugin);

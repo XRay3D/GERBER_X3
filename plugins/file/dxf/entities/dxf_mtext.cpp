@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -12,6 +10,7 @@
  *******************************************************************************/
 #include "dxf_mtext.h"
 #include "dxf_file.h"
+#include "dxf_textutils.h"
 #include "settings.h"
 #include "tables/dxf_style.h"
 
@@ -21,8 +20,8 @@
 namespace Dxf {
 
 void MText::parse(CodeData& code) {
+    bool columns{};
     do {
-        data.push_back(code);
         switch(code.code()) {
         case SubclassMarker                                        : break;                                 // 100 Маркер подкласса (AcDbMText)
         case InsertionPointPointX                                  : insertionPoint.rx() = code; break;     // 10 // Файл DXF: значение X; приложение: 3D-точка
@@ -32,25 +31,30 @@ void MText::parse(CodeData& code) {
         case ReferenceRectangleWidth                               : referenceRectangleWidth = code; break; // 41 Ширина ссылочного прямоугольника
         case AttachmentPoint                                       : attachmentPoint = code; break;         // 71 Точки вставки:
         case DrawingDirection                                      : drawingDirection = code; break;        // 72 Направление чертежа:
-        case TextString                                            : textString = code.string(); break;     // 1 Текстовая строка. Если длина текстовой строки меньше 250 символов, все символы отображаются в группе с кодом 1. Если длина текстовой строки больше 250 символов, строка делится на фрагменты по 250 символов, которые отображаются в одном или нескольких кодах группы 3. Если используются коды группы 3, последняя группа — это группа 1, которая содержит менее 250 символов
-        case AdditionalText                                        : break;                                 // 3 Дополнительный текст (всегда в виде фрагментов по 250 символов) (необязательно)
+        case TextString                                            : textString += code.string(); break;    // 1 Текстовая строка. Если длина текстовой строки меньше 250 символов, все символы отображаются в группе с кодом 1. Если длина текстовой строки больше 250 символов, строка делится на фрагменты по 250 символов, которые отображаются в одном или нескольких кодах группы 3. Если используются коды группы 3, последняя группа — это группа 1, которая содержит менее 250 символов
+        case AdditionalText                                        : textString += code.string(); break;    // 3 Дополнительный текст (всегда в виде фрагментов по 250 символов) (необязательно)
         case TextStyleName                                         : textStyleName = code.string(); break;  // 7 Имя стиля текста (СТАНДАРТ, если не указано) (необязательно)
         case ExtrusionDirectionX                                   : break;                                 // 210 Направление выдавливания (необязательно; значение по умолчанию = 0, 0, 1)
         case ExtrusionDirectionY                                   : break;                                 // 220 // 220, 230 Файл DXF: значения Y и Z для направления выдавливания (необязательно)
         case ExtrusionDirectionZ                                   : break;                                 // 230 //
-        case XAxisDirectionVector                                  : break;                                 // 11 Вектор направления осиX( в МСК)
-        case YAxisDirectionVector                                  : break;                                 // 21 // 21, 31 Файл DXF: значения Y и Z вектора направления оси X (в МСК)
+        case XAxisDirectionVector                                  : direction.rx() = code; break;                                 // 11 Вектор направления осиX( в МСК)
+        case YAxisDirectionVector                                  : direction.ry() = code; break;                                 // 21 // 21, 31 Файл DXF: значения Y и Z вектора направления оси X (в МСК)
         case ZAxisDirectionVector                                  : break;                                 // 31 //
         case HorizontalWidthOfTheCharactersThatMakeUpTheMtextEntity: break;                                 // 42 Горизонтальная ширина символов, образующих объект многострочного текста. Это значение всегда будет меньше либо равно значению группового кода 41 (только для чтения; игнорируется, если указано)
         case VerticalHeightOfTheMtextEntity                        : break;                                 // 43 Вертикальная высота объекта многострочного текста (только для чтения; игнорируется, если указано)
-        case RotationAngleInRadians                                : rotation = code; break;                // 50 ?????????? // 50 Угол поворота в радианах ??????????
+        case RotationAngle                                         :                                        // 50 Угол поворота, а после описания столбцов -- их высота
+            if(!columns) rotation = code;
+            break;
         case MtextLineSpacingStyle                                 : break;                                 // 73 Стиль межстрочного интервала многострочного текста (необязательно):
         case MtextLineSpacingFactor                                : break;                                 // 44 Коэффициент межстрочного интервала многострочного текста (необязательно):
         case BackgroundFillSetting                                 : break;                                 // 90 Настройка заливки фона:
         case FillBoxScale                                          : break;                                 // 45 Масштаб рамки заливки (необязательно):
         case BackgroundFillColor                                   : break;                                 // 63 Цвет заливки фона (необязательно):
         case TransparencyOfBackgroundFillColor                     : break;                                 // 441 Прозрачность цвета заливки фона (не поддерживается)
-        case ColumnType                                            : break;                                 // 75 Тип столбца
+        case EmbeddedObject: // столбцы в новых версиях: те же коды значат там другое
+            while(code.code() != 0) code = sp->nextCode();
+            return;
+        case ColumnType                                            : columns = true; break;                                 // 75 Тип столбца
         case ColumnCount                                           : break;                                 // 76 Число столбцов
         case ColumnFlowReversed                                    : break;                                 // 78 Обратный порядок столбцов
         case ColumnAutoheight                                      : break;                                 // 79 Автоматическая высота столбцов
@@ -75,19 +79,18 @@ DxfGo MText::toGo() const {
     double scaleX = {};
     double scaleY = {};
 
-    QString text{textString};
-    text.replace(u"\\P"_s, u"\n"_s);
-    QStringList list(text.split(u';').back().split(u'\n'));
+    const QStringList list(plainMText(textString).split(u'\n'));
+    const SettingsData& settings = sp->file->settings();
     QFont font;
     QPointF offset;
     QSizeF size;
     if(sp->file->styles().contains(textStyleName)) {
         Style* style = sp->file->styles()[textStyleName];
         font = style->font;
-        if(Settings::overrideFonts()) {
-            font.setFamily(Settings::defaultFont());
-            font.setBold(Settings::boldFont());
-            font.setItalic(Settings::italicFont());
+        if(settings.overrideFonts) {
+            font.setFamily(settings.defaultFont);
+            font.setBold(settings.boldFont);
+            font.setItalic(settings.italicFont);
         }
         QFontMetricsF fm{font};
         // offset.ry() -= fmf.descent();
@@ -103,11 +106,11 @@ DxfGo MText::toGo() const {
                 scaleY = -scaleY;
         }
     } else {
-        font.setFamily(Settings::defaultFont());
+        font.setFamily(settings.defaultFont);
         font.setPointSize(100);
-        if(Settings::overrideFonts()) {
-            font.setBold(Settings::boldFont());
-            font.setItalic(Settings::italicFont());
+        if(settings.overrideFonts) {
+            font.setBold(settings.boldFont);
+            font.setItalic(settings.italicFont);
         }
         QFontMetricsF fm{font};
         // offset.ry() -= fmf.descent();
@@ -125,7 +128,7 @@ DxfGo MText::toGo() const {
         case TopLeft     : return offset += {0, size.height() - descent};                     // вверху слева
         case TopCenter   : return offset += {-size.width() / 2, size.height() - descent};     // вверху по центру
         case TopRight    : return offset += {-size.width(), size.height() - descent};         // вверху справа
-        case MiddleLeft  : return offset += {0., -descent};                                   // посередине слева
+        case MiddleLeft  : return offset += {0, size.height() / 2 - descent};                  // посередине слева
         case MiddleCenter: return offset += {-size.width() / 2, size.height() / 2 - descent}; // посередине по центру
         case MiddleRight : return offset += {-size.width(), size.height() / 2 - descent};     // посередине справа
         case BottomLeft  : return offset;                                                     // снизу слева;
@@ -186,13 +189,10 @@ DxfGo MText::toGo() const {
 
     QTransform m;
     m.translate(insertionPoint.x(), insertionPoint.y());
-    // Групповой код 50 у MTEXT — угол поворота в радианах (в отличие от большинства
-    // других сущностей DXF, где код 50 задаётся в градусах), а QTransform::rotate() ждёт градусы.
-    m.rotate(qRadiansToDegrees(rotation));
+    m.rotate(direction.isNull() ? rotation : qRadiansToDegrees(std::atan2(direction.y(), direction.x())));
     m.scale(scaleX, -scaleY);
 
-    DxfGo go{id, {}, Geo::Polygons{Geo::fromPath(m.map(path))}};
-    return go;
+    return {id, {}, textFill(m.map(path))};
 }
 
 } // namespace Dxf

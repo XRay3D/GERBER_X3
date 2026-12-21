@@ -15,7 +15,7 @@ cmake_minimum_required(VERSION 4.0 FATAL_ERROR)
 
 # Единственное место, где задаётся версия продукта: отсюда её берут
 # подпроект GGEasy, ресурсы Windows (versioninfo.rc) и version.h.
-project(GERBER_X3 VERSION 0.9.7.5)
+project(GERBER_X3 VERSION 0.9.9)
 
 set(CMAKE_CXX_STANDARD 26)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -32,18 +32,18 @@ set(CMAKE_UNITY_BUILD ON)
 include(CheckLinkerFlag)
 find_program(MOLD_EXECUTABLE mold)
 if(MOLD_EXECUTABLE)
-  check_linker_flag(CXX "-fuse-ld=mold" CXX_LINKER_SUPPORTS_MOLD)
+    check_linker_flag(CXX "-fuse-ld=mold" CXX_LINKER_SUPPORTS_MOLD)
 endif()
 if(CXX_LINKER_SUPPORTS_MOLD)
-  set(CMAKE_LINKER_TYPE MOLD)
+    set(CMAKE_LINKER_TYPE MOLD)
 else()
-  find_program(LLD_EXECUTABLE NAMES ld.lld lld)
-  if(LLD_EXECUTABLE)
-    check_linker_flag(CXX "-fuse-ld=lld" CXX_LINKER_SUPPORTS_LLD)
-  endif()
-  if(CXX_LINKER_SUPPORTS_LLD)
-    set(CMAKE_LINKER_TYPE LLD)
-  endif()
+    find_program(LLD_EXECUTABLE NAMES ld.lld lld)
+    if(LLD_EXECUTABLE)
+        check_linker_flag(CXX "-fuse-ld=lld" CXX_LINKER_SUPPORTS_LLD)
+    endif()
+    if(CXX_LINKER_SUPPORTS_LLD)
+        set(CMAKE_LINKER_TYPE LLD)
+    endif()
 endif()
 
 # Проект собирают компилятором посвежее системного, и его libstdc++ требует
@@ -60,28 +60,30 @@ endif()
 # RPATH оставляет в процессе одну копию, и притом новую: она содержит и все
 # старые версии символов, которые нужны Qt.
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-  execute_process(
-    COMMAND ${CMAKE_CXX_COMPILER} -print-file-name=libstdc++.so
-    OUTPUT_VARIABLE CXX_RUNTIME_LIB
-    OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
-  if(CXX_RUNTIME_LIB AND IS_ABSOLUTE "${CXX_RUNTIME_LIB}")
-    cmake_path(SET CXX_RUNTIME_LIB NORMALIZE "${CXX_RUNTIME_LIB}")
-    cmake_path(GET CXX_RUNTIME_LIB PARENT_PATH CXX_RUNTIME_DIR)
-    # Системный каталог прописывать незачем -- он и так в путях загрузчика.
-    if(NOT CXX_RUNTIME_DIR MATCHES "^/(usr/)?lib(64)?$")
-      message(
-        STATUS "libstdc++ компилятора не системная, RPATH: ${CXX_RUNTIME_DIR}")
-      list(APPEND CMAKE_BUILD_RPATH "${CXX_RUNTIME_DIR}")
-      list(APPEND CMAKE_INSTALL_RPATH "${CXX_RUNTIME_DIR}")
+    execute_process(
+        COMMAND ${CMAKE_CXX_COMPILER} -print-file-name=libstdc++.so
+        OUTPUT_VARIABLE CXX_RUNTIME_LIB
+        OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    if(CXX_RUNTIME_LIB AND IS_ABSOLUTE "${CXX_RUNTIME_LIB}")
+        cmake_path(SET CXX_RUNTIME_LIB NORMALIZE "${CXX_RUNTIME_LIB}")
+        cmake_path(GET CXX_RUNTIME_LIB PARENT_PATH CXX_RUNTIME_DIR)
+        # Системный каталог прописывать незачем -- он и так в путях загрузчика.
+        if(NOT CXX_RUNTIME_DIR MATCHES "^/(usr/)?lib(64)?$")
+            message(
+                STATUS
+                    "libstdc++ компилятора не системная, RPATH: ${CXX_RUNTIME_DIR}"
+            )
+            list(APPEND CMAKE_BUILD_RPATH "${CXX_RUNTIME_DIR}")
+            list(APPEND CMAKE_INSTALL_RPATH "${CXX_RUNTIME_DIR}")
+        endif()
     endif()
-  endif()
 endif()
 
 # libggcore.so лежит рядом с GGEasy, а плагины — в подкаталоге plugins/:
 # $ORIGIN покрывает поиск ядра из exe, $ORIGIN/.. — из плагинов.
 if(CMAKE_SYSTEM_NAME STREQUAL Linux)
-  list(APPEND CMAKE_BUILD_RPATH "$ORIGIN" "$ORIGIN/..")
-  list(APPEND CMAKE_INSTALL_RPATH "$ORIGIN" "$ORIGIN/..")
+    list(APPEND CMAKE_BUILD_RPATH "$ORIGIN" "$ORIGIN/..")
+    list(APPEND CMAKE_INSTALL_RPATH "$ORIGIN" "$ORIGIN/..")
 endif()
 
 set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
@@ -100,18 +102,18 @@ set(SIMDJSON_STATIC_REFLECTION_MODE
 set(SIMDJSON_DEVELOPER_MODE OFF)
 
 fetchcontent_declare(
-  ctre
-  GIT_REPOSITORY
-    "https://github.com/hanickadot/compile-time-regular-expressions.git"
-  GIT_TAG main
-  GIT_SHALLOW ON)
+    ctre
+    GIT_REPOSITORY
+        "https://github.com/hanickadot/compile-time-regular-expressions.git"
+    GIT_TAG main
+    GIT_SHALLOW ON)
 # Пин на master: поддержка рефлексии GCC 16 (-freflection) появилась после
 # v4.6.6, как и опция SIMDJSON_STATIC_REFLECTION_MODE.
 fetchcontent_declare(
-  simdjson
-  GIT_REPOSITORY "https://github.com/simdjson/simdjson.git"
-  GIT_TAG v4.6.6
-  GIT_SHALLOW ON)
+    simdjson
+    GIT_REPOSITORY "https://github.com/simdjson/simdjson.git"
+    GIT_TAG v4.6.6
+    GIT_SHALLOW ON)
 # Сторонние цели собираются БЕЗ LTO под mingw. Наш код идёт с -Wa,-mbig-obj
 # (у COFF предел в 65535 секций, см. ниже), и объектные файлы получают иную
 # разновидность контейнера COFF. Сторонние цели наших флагов не наследуют --
@@ -120,17 +122,7 @@ fetchcontent_declare(
 # format mismatch". Без LTO их объекты несут готовый код, lto1 в них не
 # заглядывает, а линкер спокойно сливает оба формата.
 if(MINGW)
-  set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE OFF)
-
-  # Встроенная раскладка WHOLE_ARCHIVE у CMake для GNU-фронтенда --
-  # --push-state/--pop-state, а lld в MinGW-режиме (COFF) этих опций не
-  # знает и валит линковку libggcore. Простая пара
-  # --whole-archive/--no-whole-archive делает то же самое и понятна обоим
-  # линкерам -- и bfd, и lld. Переменная именно ЯЗЫКОВАЯ: у CMake фича
-  # задана per-language, и generic-вариант ею перекрывается.
-  set(CMAKE_CXX_LINK_LIBRARY_USING_WHOLE_ARCHIVE
-      "LINKER:--whole-archive" "<LINK_ITEM>" "LINKER:--no-whole-archive")
-  set(CMAKE_CXX_LINK_LIBRARY_USING_WHOLE_ARCHIVE_SUPPORTED TRUE)
+    set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE OFF)
 endif()
 
 fetchcontent_makeavailable(ctre simdjson)
@@ -157,22 +149,22 @@ option(GERBER_NATIVE_MARCH
        "Optimize for host CPU architecture (disables portability)" ON)
 
 if(CMAKE_BUILD_TYPE STREQUAL Debug)
-  add_compile_definitions(DEBUG=1)
+    add_compile_definitions(DEBUG=1)
 endif()
 
 # SET(CMAKE_FIND_PACKAGE_SORT_ORDER NATURAL)
 # SET(CMAKE_FIND_PACKAGE_SORT_DIRECTION DEC)
 
 add_compile_definitions(
-  QT_MESSAGELOGCONTEXT
-  QT_NO_CAST_TO_ASCII
-  QT_NO_CAST_FROM_ASCII
-  QT_NO_URL_CAST_FROM_STRING
-  QT_NO_CAST_FROM_BYTEARRAY
-  QT_USE_QSTRINGBUILDER
-  QT_USE_FAST_OPERATOR_PLUS
-  QT_DISABLE_DEPRECATED_BEFORE=0x070000
-  saturate_cast=saturating_cast)
+    QT_MESSAGELOGCONTEXT
+    QT_NO_CAST_TO_ASCII
+    QT_NO_CAST_FROM_ASCII
+    QT_NO_URL_CAST_FROM_STRING
+    QT_NO_CAST_FROM_BYTEARRAY
+    QT_USE_QSTRINGBUILDER
+    QT_USE_FAST_OPERATOR_PLUS
+    QT_DISABLE_DEPRECATED_BEFORE=0x070000
+    saturate_cast=saturating_cast)
 
 # Compile options for our own code only — заданы после FetchContent, чтобы
 # сторонние цели (ctre, simdjson) их не наследовали.
@@ -187,64 +179,65 @@ set(COMMON_COMPILE_OPTIONS
     $<$<CONFIG:Debug>:-Og>)
 
 if(GERBER_NATIVE_MARCH)
-  list(APPEND COMMON_COMPILE_OPTIONS -march=native)
+    list(APPEND COMMON_COMPILE_OPTIONS -march=native)
 endif()
 
 # -fhardened, -fstack-clash-protection и RELRO/BIND_NOW завязаны на специфику
 # glibc/ELF и не поддерживаются mingw-w64 GCC (Windows) и Homebrew GCC (macOS),
 # поэтому включаем их только под Linux.
 if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-  add_compile_options(
-    ${COMMON_COMPILE_OPTIONS}
-    # -fcf-protection=full -fvtable-verify=preinit
-    -freflection -fstack-protector-strong)
-  if(CMAKE_SYSTEM_NAME STREQUAL Linux)
-    add_compile_options(-fhardened -fstack-clash-protection)
-    add_link_options(-Wl,-z,relro -Wl,-z,now)
-  endif()
+    add_compile_options(
+        ${COMMON_COMPILE_OPTIONS}
+        # -fcf-protection=full -fvtable-verify=preinit
+        -freflection -fstack-protector-strong)
+    if(CMAKE_SYSTEM_NAME STREQUAL Linux)
+        add_compile_options(-fhardened -fstack-clash-protection)
+        add_link_options(-Wl,-z,relro -Wl,-z,now)
+    endif()
 elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-  add_compile_options(
-    ${COMMON_COMPILE_OPTIONS}
-    # -fcf-protection=full -fvtable-verify=preinit
-    -freflection -fstack-protector-strong)
-  if(CMAKE_SYSTEM_NAME STREQUAL Linux)
-    add_compile_options(-fhardened -fstack-clash-protection)
-    add_link_options(-Wl,-z,relro -Wl,-z,now)
-  endif()
-  # У COFF предел в 65535 секций на объектный файл, и unity-сборка вместе с
-  # шаблонами CGAL/Qt к нему вплотную подходит: ассемблер падает с "too many
-  # sections". У ELF такого предела нет, флага там тоже нет -- потому только
-  # для mingw.
-  if(MINGW)
-    add_compile_options(-Wa,-mbig-obj)
-  endif()
+    add_compile_options(
+        ${COMMON_COMPILE_OPTIONS}
+        # -fcf-protection=full -fvtable-verify=preinit
+        -freflection -fstack-protector-strong)
+    if(CMAKE_SYSTEM_NAME STREQUAL Linux)
+        add_compile_options(-fhardened -fstack-clash-protection)
+        add_link_options(-Wl,-z,relro -Wl,-z,now)
+    endif()
+    # У COFF предел в 65535 секций на объектный файл, и unity-сборка вместе с
+    # шаблонами CGAL/Qt к нему вплотную подходит: ассемблер падает с "too many
+    # sections". У ELF такого предела нет, флага там тоже нет -- потому только
+    # для mingw.
+    if(MINGW)
+        add_compile_options(-Wa,-mbig-obj)
+    endif()
 elseif(CMAKE_CXX_COMPILER_ID STREQUAL "Intel")
-  # Classic icc/icpc: no C++26 reflection support, but the driver is
-  # GCC-compatible enough to accept the same hardening flags.
-  add_compile_options(${COMMON_COMPILE_OPTIONS} -fstack-protector-strong)
-  if(CMAKE_SYSTEM_NAME STREQUAL Linux)
-    add_link_options(-Wl,-z,relro -Wl,-z,now)
-  endif()
+    # Classic icc/icpc: no C++26 reflection support, but the driver is
+    # GCC-compatible enough to accept the same hardening flags.
+    add_compile_options(${COMMON_COMPILE_OPTIONS} -fstack-protector-strong)
+    if(CMAKE_SYSTEM_NAME STREQUAL Linux)
+        add_link_options(-Wl,-z,relro -Wl,-z,now)
+    endif()
 elseif(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
-  # No C++26 reflection support yet. /GS (stack protector) is already on by
-  # default; approximate the rest of -fhardened with CFG + SDL checks.
-  add_compile_options(/sdl /guard:cf)
-  add_link_options(/DYNAMICBASE /NXCOMPAT /GUARD:CF)
+    # No C++26 reflection support yet. /GS (stack protector) is already on by
+    # default; approximate the rest of -fhardened with CFG + SDL checks.
+    add_compile_options(/sdl /guard:cf)
+    add_link_options(/DYNAMICBASE /NXCOMPAT /GUARD:CF)
 endif()
 
-if(CMAKE_SYSTEM_NAME STREQUAL Linux AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-  # Release: полный strip на линковке — symtab+strtab занимали ~28% каждого
-  # .so; плюс отсев несослатых секций.
-  add_compile_options("$<$<CONFIG:Release>:-ffunction-sections>"
-                      "$<$<CONFIG:Release>:-fdata-sections>")
-  add_link_options("$<$<CONFIG:Release>:LINKER:--strip-all>"
-                   "$<$<CONFIG:Release>:LINKER:--gc-sections>")
-  # Debug/RelWithDebInfo: DWARF уезжает в .dwo рядом с объектниками, сами
-  # .so/exe не тащат отладку в себе (плагин был ~90-110 МБ). Отладка локальная:
-  # gdb находит .dwo по путям build-каталога; переносить бинарь с отладкой на
-  # другую машину так нельзя — но Debug-сборки здесь и не переносятся.
-  add_compile_options("$<$<CONFIG:Debug,RelWithDebInfo>:-gsplit-dwarf>")
-  add_link_options("$<$<CONFIG:Debug,RelWithDebInfo>:LINKER:--gdb-index>")
+if(CMAKE_SYSTEM_NAME STREQUAL Linux AND CMAKE_CXX_COMPILER_ID MATCHES
+                                        "GNU|Clang")
+    # Release: полный strip на линковке — symtab+strtab занимали ~28% каждого
+    # .so; плюс отсев несослатых секций.
+    add_compile_options("$<$<CONFIG:Release>:-ffunction-sections>"
+                        "$<$<CONFIG:Release>:-fdata-sections>")
+    add_link_options("$<$<CONFIG:Release>:LINKER:--strip-all>"
+                     "$<$<CONFIG:Release>:LINKER:--gc-sections>")
+    # Debug/RelWithDebInfo: DWARF уезжает в .dwo рядом с объектниками, сами
+    # .so/exe не тащат отладку в себе (плагин был ~90-110 МБ). Отладка локальная:
+    # gdb находит .dwo по путям build-каталога; переносить бинарь с отладкой на
+    # другую машину так нельзя — но Debug-сборки здесь и не переносятся.
+    add_compile_options("$<$<CONFIG:Debug,RelWithDebInfo>:-gsplit-dwarf>")
+    add_link_options("$<$<CONFIG:Debug,RelWithDebInfo>:LINKER:--gdb-index>")
 endif()
 
 # FIND BOOST — version check is handled by find_package directly
@@ -252,9 +245,9 @@ find_package(Boost 1.85 REQUIRED)
 message(STATUS "==> Boost ${Boost_VERSION} found")
 
 find_package(
-  Qt6
-  COMPONENTS Widgets LinguistTools Qml
-  REQUIRED)
+    Qt6
+    COMPONENTS Widgets LinguistTools Qml
+    REQUIRED)
 
 include(${CMAKE_SOURCE_DIR}/PATHS.cmake)
 
@@ -263,6 +256,10 @@ set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
 include_directories(ggeasy)
+
+# ctest из корня сборки: тесты справки, geo (GEO_BUILD_TESTS) и проверка
+# справки модулей.
+enable_testing()
 
 # STATIC LIBS
 add_subdirectory(static_libs)
@@ -275,5 +272,7 @@ add_subdirectory(ggcore)
 
 # MAIN APP
 add_subdirectory(ggeasy)
+# Справка всех модулей: ссылки, разделы, картинки, привязки к виджетам.
+help_add_check_test(SOURCES ${CMAKE_SOURCE_DIR})
 
 # add_subdirectory(ToolTest)

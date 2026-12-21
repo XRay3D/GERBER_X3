@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2026                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 13, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -43,9 +43,6 @@ public:
     // Строка уходит; когда уходит последняя -- окно прячется.
     void removeTask(const QString& fileName);
 
-    bool hasTask(const QString& fileName) const { return rows_.contains(fileName); }
-    int activeCount() const { return rows_.size(); }
-
 signals:
     // Пользователь нажал отмену у строки или общую. Отменой занимается
     // владелец (MainWindow): окно само разбор не останавливает и строку не
@@ -84,4 +81,7 @@ private:
     // QWidget interface
 protected:
     void closeEvent(QCloseEvent* event) override;
+    // Esc зовёт reject(), минуя closeEvent: отменяем так же, как крестиком.
+    void reject() override;
+    void cancelAll();
 };

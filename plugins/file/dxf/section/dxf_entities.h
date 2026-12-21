@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -31,6 +31,8 @@ struct SectionENTITIES final : SectionParser {
 
 private:
     std::shared_ptr<Entity> entityParse(CodeData& code);
+    // Разобрать элемент и взять его в файл; негодный -- пропустить (nullptr).
+    Entity* parseEntity(CodeData& code);
     Entities entities;
     Entity::Type key;
     SectionParser* sp;

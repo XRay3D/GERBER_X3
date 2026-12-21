@@ -80,85 +80,72 @@
     </message>
 </context>
 <context>
-    <name>DrillPlugin::Form</name>
+    <name>DrillSettings</name>
     <message>
-        <source>Drill Toolpath</source>
-        <translation type="vanished">Сверловка</translation>
+        <location filename="drill_form.h" line="166"/>
+        <source>Drilling</source>
+        <translation>Сверловка</translation>
     </message>
     <message>
-        <source>No data to process.</source>
-        <translation type="vanished">Нет данных для расчёта.</translation>
+        <location filename="drill_form.h" line="170"/>
+        <source>Full retract above the board (chip removal)</source>
+        <translation>Полный вывод над платой (удаление стружки)</translation>
     </message>
     <message>
-        <source>&amp;Select Tool</source>
-        <translation type="vanished">&amp;Выбрать инструмент</translation>
+        <location filename="drill_form.h" line="171"/>
+        <source>Short retract in the hole (chip breaking)</source>
+        <translation>Короткий отскок в отверстии (ломка стружки)</translation>
     </message>
     <message>
-        <source>&quot; not suitable for T</source>
-        <translation type="vanished">&quot; не подходит для Т</translation>
-    </message>
-    <message>
-        <source>&amp;Remove Tool</source>
-        <translation type="vanished">&amp;Убрать инструмент</translation>
-    </message>
-    <message>
-        <source>&amp;Choose a Tool for everyone</source>
-        <translation type="vanished">&amp;Выбрать инструмент для всех</translation>
-    </message>
-    <message>
-        <source>&amp;Remove Tool for everyone</source>
-        <translation type="vanished">&amp;Удалить инструмент для всех</translation>
-    </message>
-</context>
-<context>
-    <name>DrillPlugin::Model</name>
-    <message>
-        <source>Tool</source>
-        <translation type="vanished">Инструмент</translation>
-    </message>
-    <message>
-        <source>Slot</source>
-        <translation type="vanished">Слот</translation>
-    </message>
-    <message>
-        <source>Select Tool</source>
-        <translation type="vanished">Выбрать инструмент</translation>
-    </message>
-    <message>
-        <source>Aperture</source>
-        <translation type="vanished">Апертура</translation>
+        <location filename="drill_form.h" line="175"/>
+        <source>Between drilling passes:</source>
+        <translation>Между проходами сверления:</translation>
     </message>
 </context>
 <context>
     <name>Drilling::Form</name>
     <message>
-        <location filename="drill_form.cpp" line="93"/>
+        <location filename="drill_form.cpp" line="101"/>
         <source>GCType::Drill Toolpath</source>
         <translation>УП сверловки</translation>
     </message>
     <message>
-        <location filename="drill_form.cpp" line="343"/>
+        <location filename="drill_form.cpp" line="390"/>
+        <source>&quot;%1&quot; is not suitable for slot %2.</source>
+        <translation>«%1» не подходит для паза %2.</translation>
+    </message>
+    <message>
+        <location filename="drill_form.cpp" line="403"/>
         <source>&amp;Select Tool</source>
         <translation>&amp;Выбрать инструмент</translation>
     </message>
     <message>
-        <location filename="drill_form.cpp" line="364"/>
-        <location filename="drill_form.cpp" line="409"/>
-        <source>&quot; not suitable for Tu</source>
-        <translation>» не подходит для Tu</translation>
+        <location filename="drill_form.cpp" line="727"/>
+        <source>Hole Pocket</source>
+        <translation>Карман отверстий</translation>
     </message>
     <message>
-        <location filename="drill_form.cpp" line="376"/>
+        <location filename="drill_form.cpp" line="728"/>
+        <source>Hole Profile</source>
+        <translation>Профиль отверстий</translation>
+    </message>
+    <message>
+        <location filename="drill_form.cpp" line="729"/>
+        <source>Drilling</source>
+        <translation>Сверловка</translation>
+    </message>
+    <message>
+        <location filename="drill_form.cpp" line="406"/>
         <source>&amp;Remove Tool</source>
         <translation>&amp;Убрать инструмент</translation>
     </message>
     <message>
-        <location filename="drill_form.cpp" line="389"/>
+        <location filename="drill_form.cpp" line="417"/>
         <source>&amp;Choose a Tool for everyone</source>
         <translation>&amp;Выбрать инструмент для всех</translation>
     </message>
     <message>
-        <location filename="drill_form.cpp" line="418"/>
+        <location filename="drill_form.cpp" line="421"/>
         <source>&amp;Remove Tool for everyone</source>
         <translation>&amp;Удалить инструмент для всех</translation>
     </message>
@@ -166,18 +153,18 @@
 <context>
     <name>Drilling::Model</name>
     <message>
-        <location filename="drill_model.cpp" line="103"/>
+        <location filename="drill_model.cpp" line="87"/>
         <source>Select Tool</source>
         <translation>Выбрать инструмент</translation>
     </message>
     <message>
-        <location filename="drill_model.cpp" line="124"/>
+        <location filename="drill_model.cpp" line="108"/>
         <source>Aperture</source>
         <translation>Апертура</translation>
     </message>
     <message>
-        <location filename="drill_model.cpp" line="124"/>
-        <location filename="drill_model.cpp" line="126"/>
+        <location filename="drill_model.cpp" line="108"/>
+        <location filename="drill_model.cpp" line="110"/>
         <source>Tool</source>
         <translation>Инструмент</translation>
     </message>

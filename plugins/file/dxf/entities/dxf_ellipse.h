@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -43,6 +43,7 @@ struct Ellipse final : Entity {
 
     double startParameter{};
     double endParameter{};
+    bool fromBelow{}; // выдавливание (0, 0, -1)
     double ratioOfMinorAxisToMajorAxis{};
     QPointF CenterPoint;
     QPointF EndpointOfMajorAxis;

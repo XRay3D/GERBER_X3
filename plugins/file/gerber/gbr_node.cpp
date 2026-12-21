@@ -1,11 +1,9 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  March 25, 2023                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
- * Copyright :  Damir Bakiev 2016-2023                                          *
+ * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
  * Use, modification & distribution is subject to Boost Software License Ver 1. *
  * http://www.boost.org/LICENSE_1_0.txt                                         *
@@ -34,6 +32,7 @@
 namespace Gerber {
 
 void Node::repaint(FileTree::Node* parent) {
+    if(!parent) return;
     const int count = parent->childCount();
     for(int i{}; i < count; ++i) {
         auto node = static_cast<Node*>(parent->child(i));
@@ -48,13 +47,13 @@ void Node::repaint(FileTree::Node* parent) {
 Node::Node(File* file)
     : FileTree::Node(FileTree::File)
     , file(file) {
-    QTimer::singleShot(500, [this] { repaint(parent_); });
+    QTimer::singleShot(500, &alive_, [this] { repaint(parent_); });
 }
 
 Node::~Node() {
     if(auto* netList = NetList::existing()) netList->fileClosed(file->id());
     App::project().deleteFile(file->id());
-    QTimer::singleShot(500, [parent = parent(), this] { repaint(parent); });
+    QTimer::singleShot(500, [parent = parent()] { repaint(parent); });
 }
 
 bool Node::setData(const QModelIndex& index, const QVariant& value, int role) {
@@ -107,7 +106,7 @@ QVariant Node::data(const QModelIndex& index, int role) const {
     case FileTree::Column::Side:
         switch(role) {
         case Qt::DisplayRole:
-        case Qt::ToolTipRole: return sideStrList[file->side()];
+        case Qt::ToolTipRole: return sideStr(file->side());
         case Qt::EditRole   : return static_cast<bool>(file->side());
         case FileTree::Id   : return id();
         default             : return {};

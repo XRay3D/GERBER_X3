@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License:                                                                     *
@@ -57,11 +57,23 @@ public:
     void setItemType(int type) override;
     int itemsType() const override;
 
+    // Правка одного слоя -- из дерева и из окна слоёв; обновляет и то и другое.
+    void setLayerVisible(const QString& name, bool visible);
+    void setLayerItemsType(const QString& name, ItemsType type);
+
+    // Настройки на момент создания файла -- одни на весь его разбор.
+    const SettingsData& settings() const { return settings_; }
+
     Model3D& mesh() { return mesh_; }
     // Создаёт по слою на каждый включённый в настройках вид, кладя туда
     // силуэт 3D-модели с этой стороны. Вызывается один раз после разбора файла;
     // при загрузке проекта слои приходят уже готовыми из потока.
     void createProjectionLayers();
+    // Единицы чертежа ($INSUNITS) -> миллиметры. Множитель и пересчёт всей
+    // готовой графики; вызывается один раз после разбора, проект хранит уже
+    // миллиметры.
+    double unitsToMm() const;
+    void applyUnits();
 
 private:
     // Разбор владеет секциями, блоками и стилями лишь пока идёт сам разбор:
@@ -71,6 +83,7 @@ private:
     [[= Serial::skip]] Model3D mesh_;
     [[= Serial::skip]] Blocks blocks_;
     [[= Serial::skip]] Styles styles_;
+    [[= Serial::skip]] SettingsData settings_{Settings::data()};
 
     HeaderData header_;
     Layers layers_;
@@ -80,6 +93,8 @@ private:
 
     // Слой при чтении цепляется к текущему файлу — крюк ДО чтения полей.
     static inline File* crutch;
+
+    void layersChanged();
 
     enum Group {
         CopperGroup,
@@ -101,6 +116,7 @@ public:
     void createGi() override;
     bool isVisible() const override;
     void setVisible(bool visible) override;
+    std::vector<Geo::Polygon> keepOut(bool ignoreCopper) const override;
     std::vector<GraphicObject> getDataForGC(std::span<Criteria> criterias, GCType gcType, bool test = {}) const override;
     QIcon icon() const override { return QIcon::fromTheme(u"crosshairs"_s); }
 

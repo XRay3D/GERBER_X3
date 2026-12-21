@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -12,6 +12,7 @@
 
 #include "serial.h"
 #include "utils.h"
+#include <QJsonObject>
 #include <QObject>
 #include <QPainterPath>
 
@@ -51,6 +52,10 @@ private:
         double spindleSpeed{12000.};
         double stepover{0.5};
         double lenght{1.}; //
+        // Скорость резания Vc, м/мин. 0 -- обороты задаются руками, иначе
+        // они считаются по ней и диаметру: n = 1000·Vc/(π·D).
+        double cuttingSpeed{0.};
+        int flutes{1}; // число зубьев z: подача = съём на зуб · z · n
         ID id{ID::Null};
         Type type{EndMill};
         bool autoName{true};
@@ -63,54 +68,56 @@ public:
     // name
     QString nameEnc() const;
     QString name() const { return data.name; }
-    void setName(const QString& name) { hash_ = {}, data.name = name; }
+    void setName(const QString& name) { hash_ = hash2_ = {}, data.name = name; }
     // note
     QString note() const { return data.note; }
-    void setNote(const QString& note) { hash_ = {}, data.note = note; }
+    void setNote(const QString& note) { hash_ = hash2_ = {}, data.note = note; }
     // type
     Type type() const { return data.type; }
-    void setType(int type) { hash_ = {}, data.type = static_cast<Type>(type); }
+    void setType(int type) { hash_ = hash2_ = {}, data.type = static_cast<Type>(type); }
     // angle
     double angle() const { return data.angle; }
-    void setAngle(double angle) { hash_ = {}, data.angle = angle; }
+    void setAngle(double angle) { hash_ = hash2_ = {}, data.angle = angle; }
     // diameter
     double diameter() const { return data.diameter; }
-    void setDiameter(double diameter) { hash_ = {}, data.diameter = diameter, updatePath(); }
+    void setDiameter(double diameter) { hash_ = hash2_ = {}, data.diameter = diameter, updatePath(); }
     // feedRate
     double feedRate_mmPerSec() const { return data.feedRate / 60.0; }
     double feedRate() const { return data.feedRate; }
-    void setFeedRate(double feedRate) { hash_ = {}, data.feedRate = feedRate; }
+    void setFeedRate(double feedRate) { hash_ = hash2_ = {}, data.feedRate = feedRate; }
     // oneTurnCut
     double oneTurnCut() const { return data.oneTurnCut; }
-    void setOneTurnCut(double oneTurnCut) { hash_ = {}, data.oneTurnCut = oneTurnCut; }
+    void setOneTurnCut(double oneTurnCut) { hash_ = hash2_ = {}, data.oneTurnCut = oneTurnCut; }
     // passDepth
     double passDepth() const { return data.passDepth; }
-    void setPassDepth(double passDepth) { hash_ = {}, data.passDepth = passDepth; }
+    void setPassDepth(double passDepth) { hash_ = hash2_ = {}, data.passDepth = passDepth; }
     // plungeRate
     double plungeRate() const { return data.plungeRate; }
-    void setPlungeRate(double plungeRate) { hash_ = {}, data.plungeRate = plungeRate; }
+    void setPlungeRate(double plungeRate) { hash_ = hash2_ = {}, data.plungeRate = plungeRate; }
     // spindleSpeed
     double spindleSpeed() const { return data.spindleSpeed; }
-    void setSpindleSpeed(double spindleSpeed) { hash_ = {}, data.spindleSpeed = spindleSpeed; }
+    void setSpindleSpeed(double spindleSpeed) { hash_ = hash2_ = {}, data.spindleSpeed = spindleSpeed; }
     // stepover
     double stepover() const { return data.stepover; }
-    void setStepover(double stepover) { hash_ = {}, data.stepover = stepover; }
+    void setStepover(double stepover) { hash_ = hash2_ = {}, data.stepover = stepover; }
     // autoName
     bool autoName() const { return data.autoName; }
-    void setAutoName(bool autoName) { hash_ = {}, data.autoName = autoName; }
+    void setAutoName(bool autoName) { hash_ = hash2_ = {}, data.autoName = autoName; }
     // lenght
     double lenght() const { return data.lenght; }
-    void setLenght(double lenght) { hash_ = {}, data.lenght = lenght; }
+    void setLenght(double lenght) { hash_ = hash2_ = {}, data.lenght = lenght; }
     // Thread Hole Diam
     double holeDiam() const { return data.angle; }
-    void setHoleDiam(double val) { hash_ = {}, data.angle = val; }
+    void setHoleDiam(double val) { hash_ = hash2_ = {}, data.angle = val; }
+    // cuttingSpeed (Vc)
+    double cuttingSpeed() const { return data.cuttingSpeed; }
+    void setCuttingSpeed(double vc) { hash_ = hash2_ = {}, data.cuttingSpeed = vc; }
+    // flutes (z)
+    int flutes() const { return data.flutes; }
+    void setFlutes(int flutes) { hash_ = hash2_ = {}, data.flutes = flutes; }
     // ID
     ID id() const { return data.id; }
-    void setId(ID id) { hash_ = {}, data.id = id; }
-
-    // depth_
-    static double depth() { return depth_; }
-    static void setDepth(double depth) { depth_ = depth; }
+    void setId(ID id) { hash_ = hash2_ = {}, data.id = id; }
 
     double getDiameter(double depth) const;
     double getDepth() const;
@@ -128,8 +135,6 @@ public:
     void updatePath(double depth = 0.0);
 
 private:
-    static inline double depth_;
-
     [[= Serial::skip]] mutable size_t hash_{};
     [[= Serial::skip]] mutable size_t hash2_{};
 
@@ -151,11 +156,27 @@ class ToolHolder {
 public:
     ToolHolder() = default;
 
-    const Tool& tool(Tool::ID id) { return tools_.at(id); }
-    const Tools& tools() { return tools_; }
+    const Tool& tool(Tool::ID id) const { return tools_.at(id); }
+    const Tool* find(Tool::ID id) const {
+        auto it = tools_.find(id);
+        return it != tools_.end() ? &it->second : nullptr;
+    }
+    const Tools& tools() const { return tools_; }
+    // Вернуть инструменты к снимку: отмена правок в окне базы.
+    void setTools(Tools tools) { tools_ = std::move(tools); }
     void readTools();
     void readTools(const QJsonObject& json);
-    void writeTools(QJsonObject& json);
+    void writeTools(QJsonObject& json) const;
+
+    // Содержимое tools.json: из каталога настроек, иначе дефолтный рядом
+    // с бинарником. writable == false -- файл настроек есть, но прочитать
+    // его не вышло и отложить в сторону тоже: писать поверх нельзя.
+    struct File {
+        QJsonObject json;
+        bool writable{true};
+    };
+    static File loadFile();
+    static QString filePath();
 };
 
 Q_DECLARE_METATYPE(Tool)

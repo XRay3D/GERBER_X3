@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /*******************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -31,10 +29,14 @@ Form::Form(GCode::Plugin* plugin)
     , ui(new ::Ui::PocketOffsetForm)
     , names{tr("Pocket On"), tr("Pocket Outside"), tr("Pocket Inside")} {
     ui->setupUi(content);
-    ui->toolHolder1->label()->setText(u"Tool 1:"_s);
-    ui->toolHolder2->label()->setText(u"Tool 2:"_s);
-    ui->toolHolder3->label()->setText(u"Tool 3:"_s);
-    ui->toolHolder4->label()->setText(u"Tool 4:"_s);
+    ui->toolHolder1->label()->setText(tr("Tool 1:"));
+    ui->toolHolder2->label()->setText(tr("Tool 2:"));
+    ui->toolHolder3->label()->setText(tr("Tool 3:"));
+    ui->toolHolder4->label()->setText(tr("Tool 4:"));
+    // Минимум метки ToolSelectorForm считан по «Tool:» -- «Tool N:» длиннее и
+    // без этого обрезается слева.
+    for(auto* holder: {ui->toolHolder1, ui->toolHolder2, ui->toolHolder3, ui->toolHolder4})
+        holder->label()->setMinimumWidth(holder->label()->sizeHint().width());
 
     setWindowTitle(tr("Pocket Offset Toolpath"));
 
@@ -61,7 +63,6 @@ Form::Form(GCode::Plugin* plugin)
     connect(ui->toolHolder3,    &ToolSelectorForm::updateName, this, &Form::updateName);
     connect(ui->toolHolder4,    &ToolSelectorForm::updateName, this, &Form::updateName);
 
-    connect(leName,             &QLineEdit::textChanged,       this, &Form::onNameTextChanged);
     connect(ui->sbxSteps,       &QSpinBox::valueChanged,       this, &Form::onSbxStepsValueChanged);
     // clang-format on
     if(ui->sbxSteps->value() == 0)
@@ -132,7 +133,7 @@ void Form::onSbxStepsValueChanged(int arg1) {
 }
 
 void Form::updateName() {
-    leName->setText(names[side]);
+    setDefaultName(names[side]);
 }
 
 void Form::updatePixmap() {
@@ -201,13 +202,14 @@ void Form::editFile(GCode::File* file) {
     for(size_t i{}; i < qty; ++i) holders[i]->setTool(gcp.tools[i]);
     if(qty) ui->sbxToolQty->setValue(static_cast<int>(qty));
 
+    rb_clicked(); // setChecked не шлёт clicked: сторону и направление снимаем сами
+
     if(auto it = gcp.params.find(Creator::OffsetSteps); it != gcp.params.end())
         ui->sbxSteps->setValue(static_cast<int>(it->second.toInt()));
 
     GCode::Form::editFile(file);
 }
 
-void Form::onNameTextChanged(const QString& arg1) { fileName_ = arg1; }
 
 } // namespace PocketOffset
 

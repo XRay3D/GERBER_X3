@@ -12,30 +12,30 @@
 <context>
     <name>Gerber::GbrObj</name>
     <message>
-        <location filename="gbrcomp_onent.cpp" line="65"/>
+        <location filename="gbrcomp_onent.cpp" line="68"/>
         <source>Rotation: %1
 </source>
         <translation>Поворот: %1
 </translation>
     </message>
     <message>
-        <location filename="gbrcomp_onent.cpp" line="66"/>
+        <location filename="gbrcomp_onent.cpp" line="69"/>
         <source>Value: %1
 </source>
         <translation>Номинал: %1
 </translation>
     </message>
     <message>
-        <location filename="gbrcomp_onent.cpp" line="67"/>
+        <location filename="gbrcomp_onent.cpp" line="70"/>
         <source>Footprint: %1
 </source>
         <translation>Посадочное место: %1
 </translation>
     </message>
     <message>
-        <location filename="gbrcomp_node.cpp" line="111"/>
-        <source>TH|SMD|BGA|Other</source>
-        <translation>TH|SMD|BGA|Другой</translation>
+        <location filename="gbrcomp_node.cpp" line="115"/>
+        <source>TH|SMD|Fiducial|Other|BGA</source>
+        <translation>TH|SMD|Репер|Другой|BGA</translation>
     </message>
     <message>
         <location filename="gbrcomp_model.cpp" line="37"/>
@@ -78,10 +78,16 @@ name</source>
     </message>
     <message>
         <location filename="gbrcomp_model.cpp" line="131"/>
-        <location filename="gbrcomp_model.cpp" line="134"/>
         <source>Package
 name</source>
         <translation>Имя
+корпуса</translation>
+    </message>
+    <message>
+        <location filename="gbrcomp_model.cpp" line="134"/>
+        <source>Package
+description</source>
+        <translation>Описание
 корпуса</translation>
     </message>
     <message>
@@ -90,83 +96,107 @@ name</source>
         <translation>Высота</translation>
     </message>
     <message>
-        <location filename="gbr_parser.cpp" line="555"/>
-        <location filename="gbr_parser.cpp" line="689"/>
+        <location filename="gbr_parser.cpp" line="529"/>
         <source>Aperture %1 not found! Available %2</source>
         <translation>Апертура %1 не найдена! Доступны %2</translation>
     </message>
     <message>
-        <location filename="gbr_parser.cpp" line="672"/>
-        <location filename="gbr_parser.cpp" line="675"/>
+        <location filename="gbr_parser.cpp" line="749"/>
+        <location filename="gbr_parser.cpp" line="752"/>
         <source>line num %1: &apos;%2&apos;, error value.</source>
         <translation>строка %1: «%2», неверное значение.</translation>
     </message>
     <message>
-        <location filename="gbr_node.cpp" line="126"/>
+        <location filename="gbr_node.cpp" line="130"/>
         <source>&amp;Hide other</source>
         <translation>С&amp;крыть остальные</translation>
     </message>
     <message>
-        <location filename="gbr_node.cpp" line="129"/>
+        <location filename="gbr_node.cpp" line="133"/>
         <source>&amp;Show source</source>
         <translation>Показать &amp;исходный текст</translation>
     </message>
     <message>
-        <location filename="gbr_node.cpp" line="152"/>
+        <location filename="gbr_node.cpp" line="156"/>
         <source>Show &amp;Components</source>
         <translation>Показать &amp;компоненты</translation>
     </message>
     <message>
-        <location filename="gbr_node.cpp" line="158"/>
+        <location filename="gbr_node.cpp" line="162"/>
+        <source>Show &amp;Netlist</source>
+        <translation>Показать &amp;цепи</translation>
+    </message>
+    <message>
+        <location filename="gbr_node.cpp" line="168"/>
         <source>Change color</source>
         <translation>Изменить цвет</translation>
     </message>
     <message>
-        <location filename="gbr_node.cpp" line="169"/>
+        <location filename="gbr_node.cpp" line="179"/>
         <source>&amp;Close</source>
         <translation>&amp;Закрыть</translation>
     </message>
     <message>
-        <location filename="gbr_file.cpp" line="67"/>
+        <location filename="gbr_file.cpp" line="68"/>
         <source>Normal</source>
         <translation>Обычный</translation>
     </message>
     <message>
-        <location filename="gbr_file.cpp" line="67"/>
+        <location filename="gbr_file.cpp" line="68"/>
         <source>Normal view</source>
         <translation>Обычный вид</translation>
     </message>
     <message>
-        <location filename="gbr_file.cpp" line="68"/>
+        <location filename="gbr_file.cpp" line="69"/>
         <source>Aperture paths</source>
         <translation>Пути апертур</translation>
     </message>
     <message>
-        <location filename="gbr_file.cpp" line="68"/>
+        <location filename="gbr_file.cpp" line="69"/>
         <source>Displays only aperture paths of copper
 without width and without contacts</source>
         <translation>Показывает только пути апертур меди,
 без ширины и без контактных площадок</translation>
     </message>
     <message>
-        <location filename="gbr_file.cpp" line="69"/>
+        <location filename="gbr_file.cpp" line="70"/>
         <source>Components</source>
         <translation>Компоненты</translation>
     </message>
     <message>
-        <location filename="gbr_file.cpp" line="69"/>
+        <location filename="gbr_file.cpp" line="70"/>
         <source>Show components</source>
         <translation>Показать компоненты</translation>
     </message>
     <message>
-        <location filename="gbr_aperture.cpp" line="462"/>
-        <source>Bad outline (regular polygon) macro!</source>
-        <translation>Неверный макрос контура (правильный многоугольник)!</translation>
+        <location filename="gbr_file.cpp" line="406"/>
+        <source>Short circuit:</source>
+        <translation>Замыкание:</translation>
     </message>
     <message>
-        <location filename="gbr_aperture.cpp" line="499"/>
-        <source>Bad thermal macro!</source>
-        <translation>Неверный макрос термобарьера!</translation>
+        <location filename="gbr_netlist.cpp" line="54"/>
+        <source>Netlist</source>
+        <translation>Цепи</translation>
+    </message>
+    <message>
+        <location filename="gbr_netlist.cpp" line="58"/>
+        <source>Filter</source>
+        <translation>Фильтр</translation>
+    </message>
+    <message>
+        <location filename="gbr_netlist.cpp" line="63"/>
+        <source>Net</source>
+        <translation>Цепь</translation>
+    </message>
+    <message>
+        <location filename="gbr_netlist.cpp" line="63"/>
+        <source>Objects</source>
+        <translation>Объекты</translation>
+    </message>
+    <message>
+        <location filename="gbr_netlist.cpp" line="72"/>
+        <source>Double click zooms to the selected nets</source>
+        <translation>Двойной щелчок показывает выделенные цепи крупно</translation>
     </message>
 </context>
 <context>
@@ -185,7 +215,7 @@ without width and without contacts</source>
 <context>
     <name>QObject</name>
     <message>
-        <location filename="gbr_file.cpp" line="99"/>
+        <location filename="gbr_file.cpp" line="101"/>
         <source>, drill Ø%1mm</source>
         <translation>, сверло Ø%1 мм</translation>
     </message>
@@ -193,24 +223,14 @@ without width and without contacts</source>
 <context>
     <name>SettingsDialog</name>
     <message>
-        <location filename="gbr_plugin.cpp" line="118"/>
+        <location filename="gbr_plugin.cpp" line="114"/>
         <source>Gerber</source>
         <translation>Gerber</translation>
     </message>
     <message>
-        <location filename="gbr_plugin.cpp" line="146"/>
-        <source>Cleaning Polygons</source>
-        <translation>Очистка полигонов</translation>
-    </message>
-    <message>
-        <location filename="gbr_plugin.cpp" line="147"/>
+        <location filename="gbr_plugin.cpp" line="127"/>
         <source>Skip duplicates</source>
         <translation>Пропускать дубликаты</translation>
-    </message>
-    <message>
-        <location filename="gbr_plugin.cpp" line="148"/>
-        <source>Simplify Regions</source>
-        <translation>Упрощать области</translation>
     </message>
 </context>
 </TS>

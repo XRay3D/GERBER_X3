@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /*******************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 13, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -48,17 +46,15 @@ void Creator::create() {
     case 1: jcVoronoi(); break;
     }
 
-    if(returnPs.empty()) {
-        emit fileReady(nullptr);
+    // Пустой результат -- просто без file_: fileReady один на прогон, его шлёт
+    // GCode::Creator::createGc после create(), второй сбил бы счёт файлов формы.
+    if(returnPs.empty())
         return;
-    }
 
     if(width < tool.getDiameter(depth)) {
         returnPs.resize(returnPs.size() - 1); // remove frame
-        if(returnPs.empty()) {                // ничего, кроме рамки, -- скелетить не между чем
-            emit fileReady(nullptr);
+        if(returnPs.empty()) // ничего, кроме рамки, -- скелетить не между чем
             return;
-        }
         GCode::sortByProximity(returnPs, App::home().pos() + App::zero().pos());
         gcp.toolPathss = {returnPs};
         file_ = new File{std::move(gcp)};
@@ -66,7 +62,8 @@ void Creator::create() {
     } else {
         Geo::Polylines copy{returnPs};
         copy.resize(copy.size() - 1); // remove frame
-        createOffset(tool, depth, width);
+        if(!createOffset(tool, depth, width))
+            return;
 
         Geo::Polygons milledArea;
         { // создание перемычек: куски скелета Вороного, до которых карман не
@@ -90,10 +87,8 @@ void Creator::create() {
         // erase empty groups
         std::erase_if(returnPss, [](const Geo::Polylines& p) { return p.empty(); });
 
-        if(returnPss.empty()) {
-            emit fileReady(nullptr);
+        if(returnPss.empty())
             return;
-        }
 
         gcp.toolPathss = std::move(returnPss);
         gcp.setPocketAreaCurves(std::move(milledArea));
@@ -102,7 +97,7 @@ void Creator::create() {
     }
 }
 
-void Creator::createOffset(const Tool& tool, double depth, const double width) {
+bool Creator::createOffset(const Tool& tool, double depth, const double width) {
     setMsg(tr("Create Offset"));
     toolDiameter = tool.getDiameter(depth);
     dOffset = toolDiameter * 0.5;
@@ -134,11 +129,10 @@ void Creator::createOffset(const Tool& tool, double depth, const double width) {
     openSrcPaths = region.contours();
     returnPs = concentricLoops(region, -stepOver);
 
-    if(returnPs.empty()) {
-        emit fileReady(nullptr);
-        return;
-    }
+    if(returnPs.empty())
+        return false; // карману негде пройти -- файла не будет
     stacking(returnPs);
+    return true;
 }
 
 /////////////////////////////////////////////////////////////
@@ -146,12 +140,11 @@ void Creator::createOffset(const Tool& tool, double depth, const double width) {
 File::File()
     : GCode::File() { }
 
+// Текст УП здесь не строится: конструктор зовёт Creator из рабочего потока,
+// а генерация трогает QJSEngine поста и буфер обмена -- это делает
+// GCode::Form::fileHandler уже в GUI-потоке.
 File::File(GCode::Params&& newGcp)
-    : GCode::File{std::move(newGcp)} {
-    if(gcp.tools.front().diameter()) {
-        regenerate();
-    }
-}
+    : GCode::File{std::move(newGcp)} { }
 
 void File::createGi() {
     if(gcp.toolPathss.size() > 1) {

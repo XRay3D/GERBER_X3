@@ -1,11 +1,9 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  March 25, 2023                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
- * Copyright :  Damir Bakiev 2016-2023                                          *
+ * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
  * Use, modification & distribution is subject to Boost Software License Ver 1. *
  * http://www.boost.org/LICENSE_1_0.txt                                         *
@@ -32,10 +30,13 @@ sNode::sNode(const QString& name)
 }
 
 sNode::sNode(const Component& component)
-    : item(Dialog::scene()->addRect(
-          component.componentitem()->boundingRect(),
-          Qt::NoPen,
-          component.componentitem()->file()->color()))
+    // Без опорной точки компонента на плате нет -- только строка в списке.
+    : item(component.componentitem()
+              ? Dialog::scene()->addRect(
+                    component.componentitem()->shape().boundingRect(), // корпус, без подписей
+                    Qt::NoPen,
+                    component.componentitem()->file()->color())
+              : nullptr)
     , component{component}
     , name{} {
 }
@@ -110,7 +111,8 @@ QVariant sNode::data(const QModelIndex& index, int role) const {
         return {};
     }
 
-    static const QStringList mountType(GbrObj::tr("TH|SMD|BGA|Other").split(u'|'));
+    // порядок -- как в Component::MountType
+    static const QStringList mountType(GbrObj::tr("TH|SMD|Fiducial|Other|BGA").split(u'|'));
     if(role == Qt::DisplayRole) {
         switch(index.column()) {
         case 0: /* <field> Manufacturer. */

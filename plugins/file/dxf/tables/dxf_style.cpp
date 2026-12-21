@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -23,7 +21,6 @@ Style::Style(SectionParser* sp)
 
 void Style::parse(CodeData& code) {
     do {
-        data.push_back(code);
         switch(code.code()) {
         case SubclassMarker: break; // 100
         case StyleName:             // 2
@@ -40,14 +37,8 @@ void Style::parse(CodeData& code) {
         case BigfontFileName    : break;                                // 4
 
         case ALongValueWhichContainsATruetypeFontsPitchAndFamily_CharacterSet_AndItalicAndBoldFlags: // 1071
-            if((int32_t(code) & 0xA) == 0xA) {
-                font.setBold(false);
-                font.setItalic(false);
-            }
-            if((int32_t(code) & 0x1000020) == 0x1000020)
-                font.setBold(true);
-            if((int32_t(code) & 0x2000030) == 0x2000030)
-                font.setItalic(true);
+            font.setItalic(int32_t(code) & 0x1000000);
+            font.setBold(int32_t(code) & 0x2000000);
             break;
         case FontFamily: // 1000
             font.setPointSize(100);
@@ -63,7 +54,7 @@ void Style::parse(CodeData& code) {
             }
             if(font.family() != code) {
                 qDebug() << font.family();
-                font.setFamily(Settings::defaultFont());
+                font.setFamily(file()->settings().defaultFont);
             }
             break;
         default: AbstractTable::parse(code);

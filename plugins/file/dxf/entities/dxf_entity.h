@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License:                                                                     *
@@ -23,6 +23,7 @@
 namespace Dxf {
 
 struct InsertEntity;
+struct Placement;
 
 class File;
 
@@ -81,12 +82,12 @@ public:
     Q_ENUM(Type)
     static Type toType(const QString& key);
 
-    // Сырые коды нужны только разбору; в проект уезжают уже разобранные поля.
-    [[= Serial::skip]] Codes data;
     SectionParser* sp = nullptr;
     Entity(SectionParser* sp);
     virtual ~Entity();
-    virtual void draw(const InsertEntity* const i = nullptr) const;
+    // at -- куда попадает содержимое блока; nullptr -- элемент лежит в чертеже сам.
+    virtual void draw(const Placement* at = nullptr) const;
+    void drawUnchecked(const Placement* at) const;
 
     virtual void parse(CodeData& code);
     virtual Type type() const = 0;
@@ -95,7 +96,7 @@ public:
     static QString typeName(int key);
     QString name() const;
     QColor color() const;
-    void attachToLayer(DxfGo&& go) const;
+    void attachToLayer(DxfGo&& go, const QString& name) const;
 
     QString layerName;
     QString handle;
@@ -103,6 +104,12 @@ public:
     double lineWeight{};
     int16_t colorNumber{};
     int32_t id{};
+    // Z направления выдавливания. Отрицательный -- элемент начерчен "снизу",
+    // и X его координат (ОСК) смотрит в обратную сторону. Заполняют только те
+    // элементы, чьи координаты заданы в ОСК.
+    double extrusionZ{1.0};
+    // Элемент листа (рамка, штамп) или скрытый: на плате его нет.
+    [[= Serial::skip]] bool hidden{};
 
 #ifdef QT_DEBUG
     static constexpr double u = 10.;

@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /*******************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -19,6 +17,7 @@
 #include "thermal_model.h"
 #include "thermal_node.h"
 #include "thermal_previewitem.h"
+#include <QScopedValueRollback>
 
 #include "graphicsview.h"
 
@@ -51,11 +50,13 @@ Form::Form(GCode::Plugin* plugin)
     settings.endGroup();
     setWindowTitle(tr("Thermal Insulation Toolpath"));
 
-    connect(leName, &QLineEdit::textChanged, this, &Form::onNameTextChanged);
     connect(ui->chbxAperture, &QCheckBox::toggled, this, &Form::updateThermalGi);
     connect(ui->chbxPath, &QCheckBox::toggled, this, &Form::updateThermalGi);
     connect(ui->chbxPour, &QCheckBox::toggled, this, &Form::updateThermalGi);
     connect(ui->toolHolder, &ToolSelectorForm::updateName, this, &Form::updateName);
+    // Глубина задаёт диаметр V-фрезы: без перерисовки перемычки остались бы от
+    // прежнего кольца, новое не пересекли, и пад вырезало бы целиком.
+    connect(dsbxDepth, &DepthForm::valueChanged, this, &Form::onDsbxDepthValueChanged);
     connect(ui->treeView, &QTreeView::clicked, ui->treeView, qOverload<const QModelIndex&>(&QTreeView::edit));
 
     connect(ui->dsbxAreaMin, &QDoubleSpinBox::editingFinished, this, &Form::onDsbxAreaMinEditingFinished);
@@ -73,11 +74,9 @@ Form::Form(GCode::Plugin* plugin)
         lay->setContentsMargins(3, 0, 0, 0);
     }
 
-    updateFiles();
-
-    if(ui->cbxFile->count() < 1)
-        return;
-
+    // Вид настраивается всегда: форма -- член плагина и создаётся при его
+    // загрузке, когда файлов в проекте ещё нет, а делегат с пределами полей
+    // нужен и потом.
     ui->treeView->setUniformRowHeights(true);
     ui->treeView->header()->setMinimumHeight(Size);
     ui->treeView->header()->setSectionResizeMode(QHeaderView::ResizeToContents);
@@ -85,16 +84,17 @@ Form::Form(GCode::Plugin* plugin)
     ui->treeView->header()->setStretchLastSection(false);
     // ui->treeView->hideColumn(1);
     ui->treeView->setItemDelegate(new Delegate{this});
+
+    updateFiles();
 }
 
 Form::~Form() {
     MySettings settings;
     settings.beginGroup(u"Thermal"_s);
-    if(model && model->data_.size()) {
-        settings.setValue("angle", model->thParam().angle);
-        settings.setValue("count", model->thParam().count);
-        settings.setValue("tickness", model->thParam().tickness);
-    }
+    if(model) par = model->thParam();
+    settings.setValue("angle", par.angle);
+    settings.setValue("count", par.count);
+    settings.setValue("tickness", par.tickness);
     settings.setValue(ui->dsbxAreaMax);
     settings.setValue(ui->dsbxAreaMin);
     settings.setValue(ui->chbxIgnoreCopper);
@@ -113,7 +113,7 @@ void Form::updateFiles() {
     for(auto file: App::project().files()) {
         auto gos = file->getDataForGC(criterias, GCType::Profile, true);
         if(gos.size())
-            ui->cbxFile->addItem(file->icon(), file->shortName(), QVariant::fromValue(file));
+            ui->cbxFile->addItem(file->icon(), file->shortName(), file->id());
     }
 
     if(ui->cbxFile->count())
@@ -124,14 +124,25 @@ void Form::updateFiles() {
     connect(ui->cbxFile, &QComboBox::currentIndexChanged, this, &Form::updateThermalGi);
 }
 
-void Form::onNameTextChanged(const QString& arg1) { fileName_ = arg1; }
+// В списке id, а не указатели: файл могли закрыть или перечитать с диска, пока
+// форма открыта.
+AbstractFile* Form::sourceFile() const {
+    const QVariant id = ui->cbxFile->currentData();
+    return id.isValid() ? App::project().file(id.toInt()) : nullptr;
+}
+
 
 void Form::computePaths() {
-    qDebug(__FUNCTION__);
     if(!tool.isValid()) {
         tool.errorMessageBox(this);
         return;
     }
+    AbstractFile* srcFile = sourceFile();
+    if(!srcFile) return; // нет ни одного подходящего файла или его закрыли
+
+    // Вопросы о совпавшем имени и то, какую УП заменить, -- до расчёта: свой
+    // gcp форма собирает сама, мимо getNewGcpWithGi().
+    if(!resolveFileName()) return;
 
     gcp = {};
 
@@ -151,36 +162,61 @@ void Form::computePaths() {
     gcp.setSide(GCode::Outer);
     gcp.tools.push_back(tool);
     gcp.params[GCode::Params::Depth] = dsbxDepth->value();
-    gcp.params[Creator::FileId] = ui->cbxFile->currentData().value<AbstractFile*>()->id();
+    gcp.params[GCode::Params::FileSide].setValue(srcFile->side());
+    gcp.params[Creator::FileId] = srcFile->id();
     gcp.params[Creator::IgnoreCopper] = ui->chbxIgnoreCopper->isChecked();
+    // Медь уходит в расчёт копией: сам файл можно закрыть, пока он идёт.
+    gcp.keepOut = srcFile->keepOut(ui->chbxIgnoreCopper->isChecked());
+    gcp.keepOutTransform = srcFile->transform();
     fileCount = 1;
     emit createToolpath(&gcp);
 }
 
 void Form::updateName() {
     tool = ui->toolHolder->tool();
-    leName->setText(tr("Thermal"));
+    setDefaultName(tr("Thermal"));
     redraw();
 }
 
 void Form::hideEvent(QHideEvent* event) { // NOTE clean and hide pr gi
-    delete ui->treeView->model();
-    model = nullptr;
-    items_.clear(); // static std::mutex m;
-    // std::lock_guard l{m};
+    if(event->spontaneous()) return; // окно программы свернули: форма ещё понадобится
+    setTreeModel(nullptr);
+    items_.clear();
     event->accept();
 }
 
+// setModel() заводит новую модель выделения, а старую не удаляет -- она
+// копилась бы на каждой пересборке вместе со своей связкой onSelectionChanged.
+void Form::setTreeModel(Model* newModel) {
+    if(model) par = model->thParam(); // строка «Все» переживает пересборку и закрытие
+    QItemSelectionModel* oldSelection = ui->treeView->selectionModel();
+    Model* oldModel = model;
+    model = newModel;
+    ui->treeView->setModel(newModel);
+    delete oldSelection;
+    delete oldModel;
+    if(newModel)
+        connect(ui->treeView->selectionModel(), &QItemSelectionModel::selectionChanged, this, &Form::onSelectionChanged);
+}
+
 void Form::updateThermalGi() {
-    auto file = ui->cbxFile->currentData(Qt::UserRole).value<AbstractFile*>();
+    AbstractFile* file = sourceFile();
     if(!file)
         return;
+    // Ниже крутится processEvents: флажки и поля формы при этом живы и снова
+    // зовут сюда же -- вложенный вызов перестроил бы thPaths и items_ прямо
+    // под циклом. Да и hideEvent может прийти посреди сборки.
+    if(updating_)
+        return;
+    QScopedValueRollback guard{updating_, true};
 
-    if(model)
-        delete ui->treeView->model();
+    depth_ = dsbxDepth->value();
 
-    model = new Model{ui->treeView};
-    model->appendRow(QIcon(), tr("All"), par);
+    setTreeModel(nullptr);
+    items_.clear();
+
+    auto* newModel = new Model{ui->treeView};
+    newModel->appendRow(QIcon(), tr("All"), par);
     boardSide = file->side();
 
     updateCriterias();
@@ -192,21 +228,21 @@ void Form::updateThermalGi() {
         0, [](int i, auto& val) { return i + int(val.second.size()); });
 
     QProgressDialog pd{u"create th"_s, {}, 0, count, this};
+    pd.setWindowModality(Qt::WindowModal);
     pd.setCancelButton(nullptr);
     count = 0;
     { // create Preview Items
         QColor color{App::settings().theme() == DarkTheme ? Qt::white : Qt::black};
 
-        items_.clear();
         for(const auto& [keyId, valVec]: thPaths) {
             if(valVec.empty())
                 continue;
-            auto node = model->appendRow(drawIcon(valVec.front().first, color), keyId, par);
+            auto node = newModel->appendRow(drawIcon(valVec.front().first, color), keyId, par);
             for(const auto& [paths, pos]: valVec) {
-                auto tprItem = items_.emplace_back(std::make_shared<PreviewItem>(paths, pos, tool));
+                auto tprItem = items_.emplace_back(std::make_shared<PreviewItem>(paths, pos, tool, depth_));
                 tprItem->setVisible(true);
                 tprItem->setOpacity(1.0);
-                node->append(new Node{drawIcon(paths), {}, par, pos, tprItem.get(), model});
+                node->append(new Node{drawIcon(paths), {}, par, pos, tprItem.get(), newModel});
             }
             qApp->processEvents();
             pd.setValue(++count);
@@ -218,8 +254,15 @@ void Form::updateThermalGi() {
         }
     }
 
-    ui->treeView->setModel(model);
-    connect(ui->treeView->selectionModel(), &QItemSelectionModel::selectionChanged, this, &Form::onSelectionChanged);
+    if(!isVisible()) { // форму закрыли, пока шла сборка
+        delete newModel;
+        items_.clear();
+        return;
+    }
+    setTreeModel(newModel);
+    // Обычно разрывают все найденные площадки, а не выбирают по одной:
+    // строка «Все» отмечает группы, те -- свои площадки, площадки красятся.
+    newModel->setData(newModel->index(0, 0, {}), Qt::Checked, Qt::CheckStateRole);
     if(0 && App::isDebug())
         ui->treeView->expandAll();
 }
@@ -281,7 +324,24 @@ void Form::onDsbxDepthValueChanged(double arg1) {
     redraw();
 }
 
-void Form::editFile(GCode::File* /*file*/) { }
+void Form::editFile(GCode::File* file) {
+    const GCode::Params& gcp = file->params();
+    // Инструмент -- копия, снятая при расчёте: в базе его могло уже не остаться.
+    if(!gcp.tools.empty()) ui->toolHolder->setTool(gcp.tool());
+    if(auto it = gcp.params.find(Creator::IgnoreCopper); it != gcp.params.end())
+        ui->chbxIgnoreCopper->setChecked(it->second.toBool());
+    // Исходный файл -- по id; список пересобирает дерево термобарьеров.
+    // Настройки отдельных падов в УП не сохраняются: их форма строит заново.
+    if(auto it = gcp.params.find(Creator::FileId); it != gcp.params.end()) {
+        const auto id = static_cast<int32_t>(it->second.toInt());
+        for(int i{}; i < ui->cbxFile->count(); ++i)
+            if(ui->cbxFile->itemData(i).toInt() == id) {
+                ui->cbxFile->setCurrentIndex(i);
+                break;
+            }
+    }
+    GCode::Form::editFile(file);
+}
 
 void Form::onDsbxAreaMinEditingFinished() {
     if(lastMin != ui->dsbxAreaMin->value()) // skip if dsbxAreaMin hasn't changed

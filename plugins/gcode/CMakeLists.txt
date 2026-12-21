@@ -62,3 +62,6 @@ foreach(SUBDIRECTORY ${GCODE_PLUGINS})
   add_subdirectory(${SUBDIRECTORY})
   target_link_ggcore(gc${SUBDIRECTORY})
 endforeach()
+
+# Справка модуля -- doc/ (ресурсы :/help/gcode/).
+help_add_module(${PROJECT_NAME})

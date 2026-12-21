@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -25,7 +23,10 @@ TypeDelegate::TypeDelegate(QObject* parent)
 
 QWidget* TypeDelegate::createEditor(QWidget* parent, const QStyleOptionViewItem& /*option*/, const QModelIndex& /*index*/) const {
     auto comboBox = new QComboBox{parent};
-    connect(comboBox, qOverload<int>(&QComboBox::currentIndexChanged), this, &TypeDelegate::emitCommitData);
+    connect(comboBox, qOverload<int>(&QComboBox::activated), this, &TypeDelegate::emitCommitData);
+    // Список раскрывается один раз -- здесь, а не в setEditorData: тот зовётся
+    // и на каждый dataChanged. Отложенно -- чтобы вид успел поставить редактор.
+    QMetaObject::invokeMethod(comboBox, &QComboBox::showPopup, Qt::QueuedConnection);
     return comboBox;
 }
 
@@ -42,7 +43,6 @@ void TypeDelegate::setEditorData(QWidget* editor, const QModelIndex& index) cons
         ++ctr;
     }
     comboBox->setCurrentIndex(index.data(Qt::EditRole).toInt());
-    comboBox->showPopup();
 }
 
 void TypeDelegate::setModelData(QWidget* editor, QAbstractItemModel* model, const QModelIndex& index) const {
@@ -50,7 +50,11 @@ void TypeDelegate::setModelData(QWidget* editor, QAbstractItemModel* model, cons
     model->setData(index, comboBox->currentData());
 }
 
-void TypeDelegate::emitCommitData() { emit commitData(qobject_cast<QWidget*>(sender())); }
+void TypeDelegate::emitCommitData() {
+    auto* editor = qobject_cast<QWidget*>(sender());
+    emit commitData(editor);
+    emit closeEditor(editor);
+}
 
 } // namespace FileTree
 

@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -12,8 +12,6 @@
 
 #include "gc_creator.h"
 #include "gc_file.h"
-
-#include <optional>
 
 namespace PocketOffset {
 
@@ -43,16 +41,21 @@ private:
     // Тела, внутри которых и ходит фреза. Результат живёт в groupedPss.
     const std::vector<Geo::Polygon>& pocketBodies(const double depth);
 
-    // Силуэт детали -- медь без дырок. Считается один раз за прогон.
-    const Geo::Polygons& solidBodies() const;
-    mutable std::optional<Geo::Polygons> solidCache_;
+    // Силуэт детали -- медь без дырок.
+    Geo::Polygons solidBodies() const;
 
     // Обход детали по внешнему контуру -- снаружи и не фиксированными шагами.
-    // Петли кладёт в returnPs, возвращает заметённую ими полосу.
-    Geo::Polygons outerContourPass();
+    // Петли кладёт в returnPs; swept -- заметённая ими полоса, keepOut --
+    // куда после них нельзя вести центр той же фрезы.
+    struct ContourPass {
+        Geo::Polygons swept;
+        Geo::Polygons keepOut;
+    };
+    ContourPass outerContourPass();
 
-    // Заливка одного тела концентрическими петлями.
-    Geo::Polylines fillBody(const Geo::Polygon& body, const Geo::Polygons& forbidden, double minFeature);
+    // Общая область заливки: врезка по телам в несколько потоков, вычет
+    // выбранного одной разностью.
+    Geo::Polygons fillRegion(const std::vector<Geo::Polygon>& bodies, const Geo::Polygons& forbidden, double minFeature);
 
     void createFixedSteps(const Tool& tool, const double depth, int steps);
     void createStdFull(const Tool& tool, const double depth);

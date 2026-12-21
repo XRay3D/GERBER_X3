@@ -73,13 +73,6 @@ inline constexpr double maxBulgeSweep = 2.0 * pi - 1e-9;
 double bulgeOf(double theta);
 double bulgeOf(QPointF p1, QPointF p2, QPointF center, Vertex::Dir dir);
 
-// Прогиб дуги p1 -> p3, проходящей через p2 (задание "начало-середина-конец",
-// TopoR ArcByMiddle/SegmentArcByMiddle). Центр -- пересечение серединных
-// перпендикуляров p1p2 и p2p3; направление -- та из двух дуг p1->p3, что
-// проходит через p2. 0.0, если p1/p2/p3 лежат на одной прямой (вырождено --
-// сегмент прямой).
-double bulgeOf(QPointF p1, QPointF p2, QPointF p3);
-
 // Расстояние между точками. Мелочь, но своя: geometry.h с его Length ушёл, а
 // считать hypot по разностям координат приходится всюду.
 double distance(QPointF a, QPointF b);
@@ -104,27 +97,6 @@ double segmentLength(const Vertex& from, const Vertex& to);
 // Замыкающая пара (последняя вершина -- первая) не трогается: сшивка там
 // сдвинула бы начало контура, а им задана врезка.
 void stitchArcs(Polyline& polyline, double tolerance = exitWeldTolerance);
-
-// Прореживание контура с гарантированным отклонением не больше tolerance --
-// для потребителей, которым нужна ФОРМА с допуском, а не сама граница:
-// офсет на дистанцию много больше tolerance (черновые витки кармана) от
-// прореженного контура неотличим в пределах допуска, а точному движку
-// достаётся в разы меньше кривых.
-//
-// Два прохода, каждый со своей половиной допуска:
-//   * дуга со стрелой (сагиттой) не больше tolerance/2 спрямляется в хорду --
-//     заодно её пересечения из алгебраических (Sqrt_extension) становятся
-//     рациональными, а они в точном домене ощутимо дешевле;
-//   * Дуглас-Пекер по пробегам подряд идущих ПРЯМЫХ сегментов; вершины,
-//     смежные с уцелевшими дугами, неприкосновенны, сами дуги не трогаются.
-//
-// Полная окружность (две вершины, |bulge| == 1) возвращается как есть: её
-// офсет и так один диск (см. Offset::fullCircleOf). Если прореженный
-// ЗАМКНУТЫЙ контур выходит вырожденным или самокасающимся (тонкая шея уже
-// допуска -- isExactContour его бракует, и регион молча потерял бы целый
-// контур), возвращается ИСХОДНЫЙ контур -- прореживание здесь оптимизация,
-// терять геометрию ей нельзя.
-Polyline decimated(const Polyline& contour, double tolerance);
 
 // Сегменты полилинии парами вершин. У ЗАМКНУТОЙ последним идёт сегмент от
 // последней вершины к первой -- тот самый, которого нет в списке вершин.
@@ -175,8 +147,10 @@ Polyline arc(QPointF center, double radius, double startAngle, double sweep);
 //
 // Прогиб безразмерен (отношение стрелы к полухорде), поэтому сдвиг, поворот и
 // РАВНОМЕРНЫЙ масштаб его не трогают вовсе, а зеркало лишь разворачивает обход
-// дуги -- меняет знак. Неравномерный же масштаб превращает дугу в эллипс,
-// которого в bulge-виде нет, поэтому для полилиний С ДУГАМИ он запрещён.
+// дуги -- меняет знак. Неравномерный же масштаб (и перекос) превращает дугу в
+// эллипс, которого в bulge-виде нет: такой контур приближается овалом из дуг с
+// точностью mappingTolerance. Другая точность и произвольные отображения --
+// Geo::mapped (geo/mapping.h).
 
 // Линейная часть -- подобие (поворот + равномерный масштаб, возможно с
 // зеркалом)? Только при нём дуга остаётся дугой.
@@ -185,8 +159,7 @@ bool isSimilarity(const QTransform& tr);
 // Есть ли в полилинии хоть один дуговой сегмент.
 bool hasArcs(const Polyline& polyline);
 
-Polyline& transform(Polyline& polyline, const QTransform& tr)
-    pre(isSimilarity(tr) || !hasArcs(polyline));
+Polyline& transform(Polyline& polyline, const QTransform& tr);
 Polylines& transform(Polylines& polylines, const QTransform& tr);
 
 Polyline& translate(Polyline& polyline, QPointF offset);
@@ -205,9 +178,8 @@ Polylines& rotate(Polylines& polylines, double angle, QPointF center = {});
 // остаётся точным до бита -- ни double, ни повторная сборка дуг тут не
 // участвуют. Поворот и масштаб точного пути не имеют (иррациональный
 // cos/sin негде хранить в рациональном домене CGAL) и проходят через
-// bulge-вид -- ровно тем же transform(), что и выше, с тем же контрактом:
-// дуга требует подобия (поворот + равномерный масштаб, возможно с
-// зеркалом), неравномерный масштаб для контуров с дугами не определён.
+// bulge-вид -- ровно тем же transform(), что и выше: при подобии дуги остаются
+// собой, при неравномерном масштабе приближаются овалами.
 Polygon transformed(const Polygon& polygon, const QTransform& tr);
 Polygons transformed(const Polygons& polygons, const QTransform& tr);
 
@@ -243,17 +215,6 @@ constexpr double angleTo(const QPointF& pt1, const QPointF& pt2) noexcept {
     const double theta = atan2(-d.y(), d.x()) * 360.0 / (pi * 2);
     const double theta_normalized = theta < 0 ? theta + 360 : theta;
     if(qFuzzyCompare(theta_normalized, double(360)))
-        return 0.0;
-    else
-        return theta_normalized;
-}
-
-constexpr double angleRadTo(const QPointF& pt1, const QPointF& pt2) noexcept {
-    const QPointF d = pt2 - pt1;
-    const double theta = atan2(-d.y(), d.x());
-    return theta;
-    const double theta_normalized = theta < 0 ? theta + (pi * 2) : theta; // NOTE theta_normalized
-    if(qFuzzyCompare(theta_normalized, (pi * 2)))
         return 0.0;
     else
         return theta_normalized;

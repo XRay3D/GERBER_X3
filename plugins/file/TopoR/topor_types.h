@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  March 25, 2023                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  April 20, 2026                                                  *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -9,24 +9,26 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  *******************************************************************************/
 #pragma once
+#include "datastream.h"
+#include <QPolygonF>
+#include <type_traits>
 
-#include "md5.h"
-#include <QObject>
+class Gi::Drill;
 
 namespace TopoR {
 
-constexpr auto TOPOR = "TopoR"_hash32;
-
 class File;
-class Layer;
 
-// File/Node/Layer -- не QObject (как AbstractFile/FileTree::Node вообще), а
-// голый tr() внутри них не резолвится. Тот же приём, что у Dxf::DxfObj.
-class TopoRObj : public QObject {
-    Q_OBJECT
+class Settings {
+protected:
+    static inline QString parseZeroMode_;
+    static inline QString parseUnitMode_;
+    static inline QString parseDecimalAndInteger_;
+
 public:
-    TopoRObj() = default;
-    ~TopoRObj() override = default;
+    static QString parseZeroMode() { return parseZeroMode_; }
+    static QString parseUnitMode() { return parseUnitMode_; }
+    static QString parseDecimalAndInteger() { return parseDecimalAndInteger_; }
 };
 
 } // namespace TopoR
