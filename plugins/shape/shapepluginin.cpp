@@ -9,8 +9,7 @@ void Plugin::addPoint(const QPointF& point) {
         item = createShape(point);
         App::project().addShape(item);
     } else if(!item->addPt(point)) {
-        item->setSelected(true);
-        item = nullptr;
+        finishShape();
     }
 }
 
@@ -21,10 +20,18 @@ void Plugin::updPoint(const QPointF& point) {
 void Plugin::finalizeShape() {
     if(item) {
         item->addPt({std::nan(""), std::nan("")});
-        item->setSelected(true);
-        item = nullptr;
+        finishShape();
     }
     emit actionUncheck();
+}
+
+// Фигура дорисована. Ручки включаются здесь, а не в конструкторе: при
+// рисовании они перехватывали бы щелчки, а загрузка проекта ставит
+// редактируемость из файла сама.
+void Plugin::finishShape() {
+    if(App::settings().newShapesEditable()) item->setEditable(true);
+    item->setSelected(true);
+    item = nullptr;
 }
 
 Shapes::Plugin::Plugin() = default;

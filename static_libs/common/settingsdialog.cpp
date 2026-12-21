@@ -159,6 +159,8 @@ void SettingsDialog::readSettings() {
         = settings.getValue(ui.chbxSmoothScSh, App::settings().guiSmoothScSh_);
     App::settings().animSelection_
         = settings.getValue(ui.chbxAnimSelection, App::settings().animSelection_);
+    App::settings().newShapesEditable_
+        = settings.getValue(ui.chbxNewShapesEditable, App::settings().newShapesEditable_);
     App::settings().theme_
         = settings.getValue(ui.cbxTheme, App::settings().theme_);
     App::settings().accentColor_
@@ -233,6 +235,7 @@ void SettingsDialog::saveSettings() {
         settings.setValue(ui.chbxAntialiasing);
     }
     App::settings().animSelection_ = settings.setValue(ui.chbxAnimSelection);
+    App::settings().newShapesEditable_ = settings.setValue(ui.chbxNewShapesEditable);
     App::settings().guiSmoothScSh_ = settings.setValue(ui.chbxSmoothScSh);
     App::settings().scaleHZMarkers_ = settings.setValue(ui.chbxScaleHZMarkers);
     App::settings().scalePinMarkers_ = settings.setValue(ui.chbxScalePinMarkers);
@@ -443,6 +446,11 @@ void SettingsDialog::Ui::setupUi(QDialog* SettingsDialog) {
     chbxAnimSelection->setObjectName(u"chbxAnimSelection"_s);
 
     verticalLayout_2->addWidget(chbxAnimSelection);
+
+    chbxNewShapesEditable = new QCheckBox{gbViewer};
+    chbxNewShapesEditable->setObjectName(u"chbxNewShapesEditable"_s);
+
+    verticalLayout_2->addWidget(chbxNewShapesEditable);
 
     gbxColor = new QGroupBox{gbViewer};
     gbxColor->setObjectName(u"gbxColor"_s);
@@ -657,6 +665,7 @@ void SettingsDialog::Ui::retranslateUi(QDialog* SettingsDialog) {
     chbxAntialiasing->setText(QCoreApplication::translate("SettingsDialog", "Anti aliasing", nullptr));
     chbxSmoothScSh->setText(QCoreApplication::translate("SettingsDialog", "Smooth scaling / shearing", nullptr));
     chbxAnimSelection->setText(QCoreApplication::translate("SettingsDialog", "Animated selection for paths", nullptr));
+    chbxNewShapesEditable->setText(QCoreApplication::translate("SettingsDialog", "New shapes are editable", nullptr));
     gbxColor->setTitle(QCoreApplication::translate("SettingsDialog", "Colors", nullptr));
     tabwMain->setTabText(tabwMain->indexOf(tabGui), QCoreApplication::translate("SettingsDialog", "UI", nullptr));
     groupBox_5->setTitle(QCoreApplication::translate("SettingsDialog", "Auto-placement for pins and markers", nullptr));

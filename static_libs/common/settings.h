@@ -184,6 +184,7 @@ public:
     /*GUI*/
     QColor& guiColor(int32_t id);
     bool animSelection() const;
+    bool newShapesEditable() const;
     bool guiSmoothScSh() const;
     bool scaleHZMarkers() const;
     bool scalePinMarkers() const;
@@ -230,6 +231,7 @@ private:
         QColor(Qt::red)                               // G0
     };
     bool animSelection_ = true;
+    bool newShapesEditable_ = true; // ручки у только что нарисованной фигуры
     bool guiSmoothScSh_{};
     bool scaleHZMarkers_{};
     bool scalePinMarkers_{};
