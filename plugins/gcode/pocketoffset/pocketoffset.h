@@ -57,9 +57,18 @@ private:
     // выбранного одной разностью.
     Geo::Polygons fillRegion(const std::vector<Geo::Polygon>& bodies, const Geo::Polygons& forbidden, double minFeature);
 
+    // Ровно steps витков текущей фрезой: изнутри -- в глубь тел, снаружи -- от
+    // детали наружу.
+    Geo::Polylines fixedStepLoops(const std::vector<Geo::Polygon>& bodies, int steps);
+
+    // Полоса, которую при steps витках должна выбрать эта фреза, не будь в ней
+    // тесных мест.
+    Geo::Polygons stepBand(const Tool& tool, const double depth, int steps) const;
+
     void createFixedSteps(const Tool& tool, const double depth, int steps);
     void createStdFull(const Tool& tool, const double depth);
-    void createMultiTool(const std::vector<Tool>& tools, double depth);
+    // steps == 0 -- до заполнения.
+    void createMultiTool(const std::vector<Tool>& tools, double depth, int steps);
 
 protected:
     void create() override; // Creator interface
