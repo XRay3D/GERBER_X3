@@ -40,6 +40,8 @@ void File::setFormat(const Format& value) {
 }
 
 double File::tool(unsigned t) const {
+    if(auto it = holesizeMm_.find(t); it != holesizeMm_.end())
+        return it->second;
     if(tools_.contains(t))
         return format_.unitMode == Inches ? tools_.at(t) * 25.4 : tools_.at(t);
     return {};
@@ -50,6 +52,8 @@ Tools File::tools() const {
     if(format_.unitMode == Inches)
         for(auto& [_, tool]: tools)
             tool *= 25.4;
+    for(const auto& [t, diam]: holesizeMm_)
+        tools[t] = diam;
     return tools;
 }
 

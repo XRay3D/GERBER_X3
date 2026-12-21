@@ -16,6 +16,7 @@
 #include <ctre.hpp>
 
 #include <QFile>
+#include <QRegularExpression>
 #include <cmath>
 
 #include "abstract_fileplugin.h"
@@ -116,15 +117,23 @@ bool Parser::parseComment(QString line) {
             = ctre::match<R"(^;(.*)$)">(std::u16string_view{line});
             match) { // regexComment
 
-            if(auto [matchTool, tool, diam]
-                = ctre::match<R"(\s*(?:HOLESIZE)\s*(\d+\.?\d*)\s*=\s*(\d+\.?\d*).*)">(comment);
+            if(auto [matchTool, tool, diam, tail]
+                = ctre::match<R"(\s*(?:HOLESIZE)\s*(\d+\.?\d*)\s*=\s*(\d+\.?\d*)(.*))">(comment);
                 matchTool) { // tool
-                qDebug() << __FUNCTION__ << tool << diam;
                 const int tCode = static_cast<int>(CtreCapTo(tool).toDouble());
                 if(!std::exchange(holesizeOrder_, true))
                     state_.toolId = tCode;
-                file->tools_[tCode] = CtreCapTo(diam).toDouble() * (file->format_.unitMode == Inches ? (0.0254 * 1 / 25.4) : 1.0);
-                // file->tools_[tCode] *= 0.0254 * (1.0 / 25.4);
+                // «;Holesize 1 = 32.000000 PLATED MILS»: единица -- слово в
+                // строке, без него -- mil в дюймовом файле и мм в метрическом.
+                // Хранится в мм: смена единиц в диалоге формата диаметр не трогает.
+                static const QRegularExpression nonLetters{u"[^A-Z]+"_s};
+                double scale = file->format_.unitMode == Inches ? 0.0254 : 1.0;
+                for(const QString& word: CtreCapTo(tail).toString().split(nonLetters, Qt::SkipEmptyParts))
+                    if(word == u"MIL"_s || word == u"MILS"_s) scale = 0.0254;
+                    else if(word == u"MM"_s || word == u"METRIC"_s) scale = 1.0;
+                    else if(word == u"IN"_s || word == u"INCH"_s || word == u"INCHES"_s) scale = 25.4;
+                file->holesizeMm_[tCode] = CtreCapTo(diam).toDouble() * scale;
+                file->tools_[tCode] = file->holesizeMm_[tCode]; // порядок для M00
             }
 
             // static constexpr ctll::fixed_string regexFormat(uR"(.*(?:FORMAT|format).*(\d).(\d))"};
