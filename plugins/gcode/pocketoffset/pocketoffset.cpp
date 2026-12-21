@@ -109,6 +109,35 @@ void removeSmall(Geo::Polygons& region, double minFeature) {
     region = kept.empty() ? Geo::Polygons{} : Geo::Polygons{std::span<const Geo::Polygon>{kept}};
 }
 
+// Угол или тупик: место, у которого с выбранным ровно один общий участок
+// границы. Если их два и больше, место лежит МЕЖДУ выбранными и разделяет
+// медь по сторонам, а если ни одного -- крупная фреза в карман вовсе не вошла.
+// Такое пропускать нельзя, какой бы мелочью оно ни было: осталось бы замыкание.
+bool isDeadEnd(const Geo::Polygon& place, const Geo::Polylines& forbidden) {
+    if(!place.holes().empty()) return false;
+    const Geo::Polyline contour = place.outer();
+    const QRectF rect = contour.boundingRect().adjusted(-1e-3, -1e-3, +1e-3, +1e-3);
+    // Прямой контур даёт габарит нулевой толщины, и QRectF::intersects его не видит.
+    auto near = forbidden | v::filter([&rect](const Geo::Polyline& path) {
+        return path.boundingRect().adjusted(-1e-3, -1e-3, +1e-3, +1e-3).intersects(rect);
+    });
+    auto cleared = [&near](QPointF point) {
+        return r::any_of(near, [point](const Geo::Polyline& path) {
+            return GCode::closestPoint(path, point).distance < Geo::exitWeldTolerance;
+        });
+    };
+
+    std::vector<bool> edges;
+    for(const auto& [from, to]: Geo::segments(contour)) {
+        const auto arc = Geo::arcOf(from, to, from.bulge);
+        edges.push_back(cleared(arc ? arc->pointAt(0.5) : (QPointF{from} + QPointF{to}) * 0.5));
+    }
+    int runs{};
+    for(size_t i{}; i < edges.size(); ++i)
+        runs += edges[i] && !edges[i ? i - 1 : edges.size() - 1];
+    return runs == 1;
+}
+
 // Полоса, которую фреза сняла вдоль петель. Замкнутый контур для Inflate --
 // залитая фигура, а при счётных витках середина остаётся нетронутой: петли
 // размыкаются, повторив первую вершину в конце.
@@ -406,6 +435,9 @@ void Creator::createMultiTool(const std::vector<Tool>& tools, double depth, int 
     setMax(2 * tools.size() + (steps ? std::max<size_t>(stepBodies.size(), 1) : 0));
     setCurrent();
 
+    const auto skip = gcp.params.find(SkipShort);
+    const double skipShort = skip != gcp.params.end() ? skip->second.toDouble() : 0.0;
+
     // Выбранное предыдущими, более крупными фрезами: инструменты приходят
     // отсортированными по убыванию диаметра, и каждый следующий дорабатывает
     // только то, куда предыдущий не дотянулся.
@@ -452,8 +484,15 @@ void Creator::createMultiTool(const std::vector<Tool>& tools, double depth, int 
         const Geo::Polygons region = counted
             ? Geo::Polygons{}
             : fillRegion(bodies, forbidden, forbidden.empty() ? 0.0 : dOffset * 0.5);
-        for(const Geo::Polygon& part: region.all())
-            fill.append_range(concentricLoops(Geo::Polygons{part}, -stepOver));
+        const Geo::Polylines edge = tIdx && skipShort > 0.0 ? forbidden.contours() : Geo::Polylines{};
+        std::vector<Geo::Polygon> skipped;
+        for(const Geo::Polygon& part: region.all()) {
+            Geo::checkCancelled();
+            if(!edge.empty() && part.perimeter() < skipShort && isDeadEnd(part, edge))
+                skipped.push_back(part);
+            else
+                fill.append_range(concentricLoops(Geo::Polygons{part}, -stepOver));
+        }
         incCurrent();
 
         if(!fill.empty()) {
@@ -477,6 +516,10 @@ void Creator::createMultiTool(const std::vector<Tool>& tools, double depth, int 
                 file_->setFileName(tool.nameEnc());
             }
         }
+
+        // Пропущенный угол следующей, ещё более тонкой фрезе тоже не достаётся.
+        if(!skipped.empty())
+            cleared |= Geo::InflateSpot(Geo::Polygons{std::span<const Geo::Polygon>{skipped}}, toolDiameter, toolShift);
 
         // Последний файл -- хоть готовый, хоть пустой -- отправит сам
         // Creator::createGc.

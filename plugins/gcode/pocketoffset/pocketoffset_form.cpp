@@ -48,6 +48,7 @@ Form::Form(GCode::Plugin* plugin)
     settings.getValue(ui->rbOutside);
     settings.getValue(ui->sbxSteps);
     settings.getValue(ui->sbxToolQty);
+    settings.getValue(ui->dsbxSkipShort);
     settings.endGroup();
 
     rb_clicked();
@@ -79,6 +80,7 @@ Form::~Form() {
     settings.setValue(ui->rbOutside);
     settings.setValue(ui->sbxSteps);
     settings.setValue(ui->sbxToolQty);
+    settings.setValue(ui->dsbxSkipShort);
     settings.endGroup();
     delete ui;
 }
@@ -123,6 +125,8 @@ void Form::computePaths() {
     gcp.params[GCode::Params::Depth] = dsbxDepth->value();
     if(ui->sbxSteps->isVisible())
         gcp.params[Creator::OffsetSteps] = ui->sbxSteps->value();
+    if(gcp.tools.size() > 1)
+        gcp.params[Creator::SkipShort] = ui->dsbxSkipShort->value();
 
     fileCount = static_cast<int>(gcp.tools.size());
     emit createToolpath(&gcp);
@@ -161,6 +165,10 @@ void Form::rb_clicked() {
 
         // ui->labelSteps->setVisible(fl < 2);
         // ui->sbxSteps->setVisible(fl < 2);
+
+        // Дорабатывать углы есть кому, только если фрез несколько.
+        ui->labelSkipShort->setVisible(fl > 1);
+        ui->dsbxSkipShort->setVisible(fl > 1);
 
         ui->toolHolder2->setVisible(--fl > 0);
         ui->toolHolder3->setVisible(--fl > 0);
@@ -206,6 +214,8 @@ void Form::editFile(GCode::File* file) {
 
     if(auto it = gcp.params.find(Creator::OffsetSteps); it != gcp.params.end())
         ui->sbxSteps->setValue(static_cast<int>(it->second.toInt()));
+    if(auto it = gcp.params.find(Creator::SkipShort); it != gcp.params.end())
+        ui->dsbxSkipShort->setValue(it->second.toDouble());
 
     GCode::Form::editFile(file);
 }
