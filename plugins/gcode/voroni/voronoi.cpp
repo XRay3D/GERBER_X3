@@ -51,7 +51,9 @@ void Creator::create() {
     if(returnPs.empty())
         return;
 
-    if(width < tool.getDiameter(depth)) {
+    if(gcp.params.contains(NarrowOnly) && gcp.params[NarrowOnly].toBool()) {
+        createNarrow(tool, depth, gcp.params[NarrowGap].toDouble());
+    } else if(width < tool.getDiameter(depth)) {
         returnPs.resize(returnPs.size() - 1); // remove frame
         if(returnPs.empty()) // ничего, кроме рамки, -- скелетить не между чем
             return;
@@ -95,6 +97,26 @@ void Creator::create() {
         file_ = new File{std::move(gcp)};
         file_->setFileName(tool.nameEnc());
     }
+}
+
+void Creator::createNarrow(const Tool& tool, double depth, double gap) {
+    returnPs.pop_back(); // рамка
+    if(returnPs.empty()) return;
+
+    // Центр инструмента шириной gap не подойдёт к меди ближе его половины: что
+    // от скелета лежит в этой полосе, туда карман и не заходит. Прежний режим
+    // с расширением оставляет те же куски, см. перемычки в create().
+    const Geo::Polygons copper{std::span<const Geo::Polygon>{groupedPss}};
+    const Geo::Polygons tight = gap > 0.0
+        ? Geo::Inflate(copper, gap)
+        : toolOffset(copper, tool.getDiameter(depth), tool);
+    Geo::Polylines lines = Geo::clipOpen(Geo::ClipType_::Intersection, returnPs, tight);
+    if(lines.empty()) return;
+
+    GCode::sortByProximity(lines, App::home().pos() + App::zero().pos());
+    gcp.toolPathss = {std::move(lines)};
+    file_ = new File{std::move(gcp)};
+    file_->setFileName(tool.nameEnc());
 }
 
 bool Creator::createOffset(const Tool& tool, double depth, const double width) {

@@ -70,8 +70,8 @@
     </message>
     <message>
         <location filename="gc_form.cpp" line="183"/>
-        <location filename="gc_form.cpp" line="431"/>
-        <location filename="gc_form.cpp" line="839"/>
+        <location filename="gc_form.cpp" line="433"/>
+        <location filename="gc_form.cpp" line="841"/>
         <source>Create</source>
         <translation>Create</translation>
     </message>
@@ -91,79 +91,79 @@
         <translation>Break</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="329"/>
+        <location filename="gc_form.cpp" line="363"/>
         <source>The tool doesn`t fit in the Working items!</source>
         <translation>The tool doesn`t fit in the Working items!</translation>
     </message>
     <message>
         <location filename="gc_form.cpp" line="333"/>
-        <location filename="gc_form.cpp" line="575"/>
+        <location filename="gc_form.cpp" line="577"/>
         <source>Warning</source>
         <translation>Warning</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="431"/>
-        <location filename="gc_form.cpp" line="839"/>
+        <location filename="gc_form.cpp" line="433"/>
+        <location filename="gc_form.cpp" line="841"/>
         <source>Update</source>
         <translation>Update</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="575"/>
+        <location filename="gc_form.cpp" line="577"/>
         <source>No data for working...</source>
         <translation>No data for working...</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="655"/>
+        <location filename="gc_form.cpp" line="657"/>
         <source>Toolpath name</source>
         <translation>Toolpath name</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="680"/>
+        <location filename="gc_form.cpp" line="682"/>
         <source>Toolpath &quot;%1&quot; is open for editing, but the name has been changed to &quot;%2&quot;.</source>
         <translation>Toolpath &quot;%1&quot; is open for editing, but the name has been changed to &quot;%2&quot;.</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="682"/>
+        <location filename="gc_form.cpp" line="684"/>
         <source>Rename</source>
         <translation>Rename</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="682"/>
+        <location filename="gc_form.cpp" line="684"/>
         <source>Save as New</source>
         <translation>Save as New</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="697"/>
+        <location filename="gc_form.cpp" line="699"/>
         <source>Toolpath &quot;%1&quot; already exists in the project.</source>
         <translation>Toolpath &quot;%1&quot; already exists in the project.</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="698"/>
+        <location filename="gc_form.cpp" line="700"/>
         <source>Replace</source>
         <translation>Replace</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="698"/>
+        <location filename="gc_form.cpp" line="700"/>
         <source>Add Number</source>
         <translation>Add Number</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="837"/>
+        <location filename="gc_form.cpp" line="839"/>
         <source>Cancel</source>
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="gc_form.h" line="122"/>
+        <location filename="gc_form.h" line="124"/>
         <source>Outside</source>
         <translation>Outside</translation>
     </message>
     <message>
-        <location filename="gc_form.h" line="123"/>
+        <location filename="gc_form.h" line="125"/>
         <source>Depth:</source>
         <translation>Depth:</translation>
     </message>
     <message>
-        <location filename="gc_form.h" line="124"/>
+        <location filename="gc_form.h" line="126"/>
         <source>Tool:</source>
         <translation>Tool:</translation>
     </message>

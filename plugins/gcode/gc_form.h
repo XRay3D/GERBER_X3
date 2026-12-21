@@ -95,6 +95,8 @@ protected:
     // Плагин зовёт его сам на каждую смену настроек, от которых зависит имя;
     // база -- при показе формы, если имени по умолчанию ещё нет.
     virtual void updateName() = 0;
+    // Что сказать, если обрабатывать оказалось нечего.
+    virtual QString emptyMessage() const;
 
     const Params& getNewGcpWithGi();
 

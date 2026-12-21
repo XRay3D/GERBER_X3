@@ -136,6 +136,45 @@
      </property>
     </widget>
    </item>
+   <item row="6" column="0" colspan="2">
+    <widget class="QCheckBox" name="chbxNarrow">
+     <property name="toolTip">
+      <string>Only the lines through the gaps a pocket tool cannot enter, without the pocket itself</string>
+     </property>
+     <property name="text">
+      <string>Narrow gaps only</string>
+     </property>
+    </widget>
+   </item>
+   <item row="7" column="0">
+    <widget class="QLabel" name="labelNarrowGap">
+     <property name="text">
+      <string>Narrower than:</string>
+     </property>
+    </widget>
+   </item>
+   <item row="7" column="1">
+    <widget class="DoubleSpinBox" name="dsbxNarrowGap">
+     <property name="toolTip">
+      <string>The diameter of the tool that milled the pocket</string>
+     </property>
+     <property name="specialValueText">
+      <string>the tool</string>
+     </property>
+     <property name="suffix">
+      <string> mm</string>
+     </property>
+     <property name="decimals">
+      <number>3</number>
+     </property>
+     <property name="maximum">
+      <double>10.000000000000000</double>
+     </property>
+     <property name="singleStep">
+      <double>0.100000000000000</double>
+     </property>
+    </widget>
+   </item>
   </layout>
  </widget>
  <customwidgets>

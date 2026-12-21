@@ -326,7 +326,7 @@ void Form::fileHandler(File* file) {
         // вышло ничего -- прежняя программа остаётся. Уборка -- до сообщения:
         // под ним крутится цикл событий.
         if(last && fileMade_) finishRun();
-        auto message = tr("The tool doesn`t fit in the Working items!");
+        const QString message = emptyMessage();
         if(App::isDebug())
             qDebug() << __FUNCTION__ << message;
         else
@@ -359,6 +359,8 @@ void Form::fileHandler(File* file) {
 
     if(last) finishRun();
 }
+
+QString Form::emptyMessage() const { return tr("The tool doesn`t fit in the Working items!"); }
 
 void Form::finishRun() {
     // Прежних файлов под этим именем могло быть больше, чем новых -- скажем, у

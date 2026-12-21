@@ -34,6 +34,8 @@ Form::Form(GCode::Plugin* plugin)
     settings.getValue(ui->dsbxWidth);
     settings.getValue(ui->dsbxOffset, 1.0);
     settings.getValue(ui->cbxSolver);
+    settings.getValue(ui->chbxNarrow);
+    settings.getValue(ui->dsbxNarrowGap);
 #ifdef _USE_CGAL_
 #else
     // ui->cbxSolver->setCurrentIndex(0);
@@ -45,7 +47,9 @@ Form::Form(GCode::Plugin* plugin)
     //
     connect(ui->dsbxWidth, &QDoubleSpinBox::valueChanged, this, &Form::setWidth);
     connect(ui->toolHolder, &ToolSelectorForm::updateName, this, &Form::updateName);
+    connect(ui->chbxNarrow, &QCheckBox::toggled, this, &Form::updateNarrow);
 
+    updateNarrow();
     updateName();
     updateButtonIconSize();
 }
@@ -56,6 +60,8 @@ Form::~Form() {
     settings.setValue(ui->dsbxPrecision);
     settings.setValue(ui->dsbxWidth);
     settings.setValue(ui->cbxSolver);
+    settings.setValue(ui->chbxNarrow);
+    settings.setValue(ui->dsbxNarrowGap);
     settings.setValue(ui->dsbxOffset);
     settings.endGroup();
     delete ui;
@@ -78,6 +84,8 @@ void Form::computePaths() {
     gcp.params[Tolerance] = ui->dsbxPrecision->value();
     gcp.params[VoronoiType] = ui->cbxSolver->currentIndex();
     gcp.params[Width] = ui->dsbxWidth->value() + 0.001;
+    gcp.params[NarrowOnly] = ui->chbxNarrow->isChecked();
+    gcp.params[NarrowGap] = ui->dsbxNarrowGap->value();
 
     emit createToolpath(&gcp);
 }
@@ -87,8 +95,23 @@ void Form::updateName() {
     setWidth(0.0);
 }
 
+QString Form::emptyMessage() const {
+    return ui->chbxNarrow->isChecked()
+        ? tr("There are no gaps that narrow between the selected items.")
+        : GCode::Form::emptyMessage();
+}
+
+void Form::updateNarrow() {
+    const bool narrow = ui->chbxNarrow->isChecked();
+    ui->labelNarrowGap->setVisible(narrow);
+    ui->dsbxNarrowGap->setVisible(narrow);
+    ui->label_5->setEnabled(!narrow);
+    ui->dsbxWidth->setEnabled(!narrow);
+    setWidth(0.0); // пока поле не действовало, инструмент могли сменить
+}
 
 void Form::setWidth(double) {
+    if(ui->chbxNarrow->isChecked()) return; // расширение не участвует
     const auto tool{ui->toolHolder->tool()};
     const double d = tool.getDiameter(dsbxDepth->value());
     if(ui->dsbxWidth->value() > 0.0 && (qFuzzyCompare(ui->dsbxWidth->value(), d) || ui->dsbxWidth->value() < d)) {
@@ -107,9 +130,15 @@ void Form::editFile(GCode::File* file) {
         ui->dsbxPrecision->setValue(it->second.toDouble());
     if(auto it = gcp.params.find(FrameOffset); it != gcp.params.end())
         ui->dsbxOffset->setValue(it->second.toDouble());
+    if(auto it = gcp.params.find(NarrowGap); it != gcp.params.end())
+        ui->dsbxNarrowGap->setValue(it->second.toDouble());
     GCode::Form::editFile(file); // глубина -- до ширины: setWidth сверяет её с диаметром
     if(auto it = gcp.params.find(Width); it != gcp.params.end())
         ui->dsbxWidth->setValue(it->second.toDouble() - 0.001); // computePaths прибавляет 0.001
+    // Флажок -- после ширины: снимая его, форма сверяет её с диаметром. В УП
+    // прежних версий его нет, это обычный режим.
+    const auto narrow = gcp.params.find(NarrowOnly);
+    ui->chbxNarrow->setChecked(narrow != gcp.params.end() && narrow->second.toBool());
 }
 
 } // namespace Voronoi
