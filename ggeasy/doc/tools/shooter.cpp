@@ -89,11 +89,16 @@ QDockWidget* dock() { return mw()->findChild<QDockWidget*>(u"dwCreatePath"_s); }
 QWidget* dockForm() { return dock()->widget(); }
 QWidget* modal() { return QApplication::activeModalWidget(); }
 
+// Снимать ли name: SHOT_ONLY пуст или его называет.
+bool wanted(const QString& name) {
+    static const QStringList only = qEnvironmentVariable("SHOT_ONLY").split(u',', Qt::SkipEmptyParts);
+    return only.isEmpty() || only.contains(name);
+}
+
 // Снимок виджета. overlays -- окна поверх него (меню, диалоги): дорисовываются,
 // и снимок обрезается до них с полем справа и снизу; crop -- явная область.
 void save(const QString& name, QWidget* base, const QList<QWidget*>& overlays = {}, QRect crop = {}) {
-    static const QStringList only = qEnvironmentVariable("SHOT_ONLY").split(u',', Qt::SkipEmptyParts);
-    if(!only.isEmpty() && !only.contains(name)) return;
+    if(!wanted(name)) return;
     if(!base) return log(u"no widget for "_s + name);
     QPixmap pix = base->grab();
     const qreal dpr = pix.devicePixelRatio();
@@ -670,6 +675,7 @@ void boardSteps() {
         once([] {
             auto d = topLevel("Excellon::FormatDialog");
             if(!d) return;
+            if(!wanted(u"excellon-format"_s)) return void(d->close());
             QPixmap pix = mw()->grab();
             QPainter p{&pix};
             p.drawPixmap(d->mapToGlobal(QPoint{}) - mw()->mapToGlobal(QPoint{}), d->grab());
@@ -794,7 +800,7 @@ void boardSteps() {
         once([] { save(u"ggeasy-help-search"_s, helpWindow()); helpWindow()->close(); }),
 
         // О программе, плагины
-        once([] { trigger(u"О G2G"_s); }),
+        once([] { trigger(u"О программе"_s); }),
         {[] { return shotModal(u"ggeasy-about"_s); }},
         once([] { trigger(u"О плагинах…"_s); }),
         {[] { if(modal()) modal()->resize(800, 600); return shotModal(u"ggeasy-plugins"_s); }},
