@@ -30,7 +30,6 @@ public:
 
 private slots:
     void onSbxStepsValueChanged(int arg1);
-    void onNameTextChanged(const QString& arg1);
 
 private:
     Ui::PocketOffsetForm* ui;

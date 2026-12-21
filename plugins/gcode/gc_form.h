@@ -66,6 +66,15 @@ protected:
     // Имя по умолчанию для выбранных настроек. У правящейся УП заменяет только
     // прежнее имя по умолчанию: данное пользователем остаётся.
     void setDefaultName(const QString& name);
+    // Подстановки в шаблон имени файла fileNameFormat_, кроме {name}.
+    using NameVars = std::initializer_list<std::pair<QStringView, QString>>;
+    // Положить в проект УП, которую плагин собрал сам, без Creator (Drill,
+    // Thread). Имя программы -- из поля «Имя», имя файла -- по шаблону
+    // fileNameFormat_. reuseId -- файл, созданный этим же показом формы под
+    // тот же ключ: повторный Create заменяет его. Иначе при правке файл
+    // встаёт на место правящейся УП, если прогон его ещё не занял (editTaken).
+    // Возвращает id файла в проекте.
+    int32_t placeFile(File* gcode, NameVars vars, int32_t reuseId, bool editTaken);
     // Вернуть сцену в состояние, из которого УП считали: видимость файлов по
     // снимку и выделение исходных элементов по Params::GrItems.
     void restoreContext(File* file);
@@ -82,6 +91,9 @@ protected:
     void showEvent(QShowEvent* event) override;
     // Form interface
     virtual void computePaths() = 0;
+    // Имя новой УП по текущим настройкам формы: обязано звать setDefaultName().
+    // Плагин зовёт его сам на каждую смену настроек, от которых зависит имя;
+    // база -- при показе формы, если имени по умолчанию ещё нет.
     virtual void updateName() = 0;
 
     const Params& getNewGcpWithGi();
@@ -101,6 +113,9 @@ protected:
     std::vector<int32_t> replacedIds_;
 
     QString fileName_;
+    // Шаблон имени файла для placeFile: программа одна, а файлов в ней по
+    // одному на инструмент. {name} -- имя программы, прочее даёт плагин.
+    QString fileNameFormat_{u"{name}_{tool}"_s};
     QString defaultName_; // последнее из setDefaultName
     QString autoName_;    // в которое правящаяся УП переименовалась сама
 

@@ -42,7 +42,6 @@ private:
     void onDsbxAreaMinEditingFinished();
     void onDsbxAreaMaxEditingFinished();
     void onDsbxDepthValueChanged(double arg1);
-    void onNameTextChanged(const QString& arg1);
 
     Ui::ThermalForm* ui;
 

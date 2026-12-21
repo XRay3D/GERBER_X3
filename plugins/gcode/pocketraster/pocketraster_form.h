@@ -29,7 +29,6 @@ public:
     ~Form();
 
 private slots:
-    void onNameTextChanged(const QString& arg1);
 
 private:
     Ui::PocketRasterForm* ui;

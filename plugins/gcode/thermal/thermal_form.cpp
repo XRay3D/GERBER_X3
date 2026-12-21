@@ -50,7 +50,6 @@ Form::Form(GCode::Plugin* plugin)
     settings.endGroup();
     setWindowTitle(tr("Thermal Insulation Toolpath"));
 
-    connect(leName, &QLineEdit::textChanged, this, &Form::onNameTextChanged);
     connect(ui->chbxAperture, &QCheckBox::toggled, this, &Form::updateThermalGi);
     connect(ui->chbxPath, &QCheckBox::toggled, this, &Form::updateThermalGi);
     connect(ui->chbxPour, &QCheckBox::toggled, this, &Form::updateThermalGi);
@@ -132,7 +131,6 @@ AbstractFile* Form::sourceFile() const {
     return id.isValid() ? App::project().file(id.toInt()) : nullptr;
 }
 
-void Form::onNameTextChanged(const QString& arg1) { fileName_ = arg1; }
 
 void Form::computePaths() {
     if(!tool.isValid()) {

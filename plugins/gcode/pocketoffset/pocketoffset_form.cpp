@@ -59,7 +59,6 @@ Form::Form(GCode::Plugin* plugin)
     connect(ui->toolHolder3,    &ToolSelectorForm::updateName, this, &Form::updateName);
     connect(ui->toolHolder4,    &ToolSelectorForm::updateName, this, &Form::updateName);
 
-    connect(leName,             &QLineEdit::textChanged,       this, &Form::onNameTextChanged);
     connect(ui->sbxSteps,       &QSpinBox::valueChanged,       this, &Form::onSbxStepsValueChanged);
     // clang-format on
     if(ui->sbxSteps->value() == 0)
@@ -207,7 +206,6 @@ void Form::editFile(GCode::File* file) {
     GCode::Form::editFile(file);
 }
 
-void Form::onNameTextChanged(const QString& arg1) { fileName_ = arg1; }
 
 } // namespace PocketOffset
 

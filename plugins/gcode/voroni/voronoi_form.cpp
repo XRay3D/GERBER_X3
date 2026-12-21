@@ -42,7 +42,6 @@ Form::Form(GCode::Plugin* plugin)
     settings.endGroup();
 
     connect(dsbxDepth, &DepthForm::valueChanged, this, &Form::setWidth);
-    connect(leName, &QLineEdit::textChanged, this, &Form::onNameTextChanged);
     //
     connect(ui->dsbxWidth, &QDoubleSpinBox::valueChanged, this, &Form::setWidth);
     connect(ui->toolHolder, &ToolSelectorForm::updateName, this, &Form::updateName);
@@ -88,9 +87,6 @@ void Form::updateName() {
     setWidth(0.0);
 }
 
-void Form::onNameTextChanged(const QString& arg1) {
-    fileName_ = arg1;
-}
 
 void Form::setWidth(double) {
     const auto tool{ui->toolHolder->tool()};

@@ -49,7 +49,6 @@ Form::Form(GCode::Plugin* plugin)
 
     connect(ui->toolHolder, &ToolSelectorForm::updateName, this, &Form::updateName);
 
-    connect(leName, &QLineEdit::textChanged, this, &Form::onNameTextChanged);
 
     //
 }
@@ -137,7 +136,6 @@ void Form::showEvent(QShowEvent* event) {
     GCode::Form::showEvent(event);
 }
 
-void Form::onNameTextChanged(const QString& arg1) { fileName_ = arg1; }
 
 void Form::editFile(GCode::File* file) {
     const GCode::Params& gcp = file->params();
