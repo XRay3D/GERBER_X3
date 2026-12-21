@@ -37,12 +37,11 @@ license from GeometryFactory. All other components are compatible with GPL versi
 | [GMP](https://gmplib.org/), [MPFR](https://www.mpfr.org/) | LGPL-3.0-or-later |
 | [ICU](https://github.com/unicode-org/icu) | Unicode-3.0 |
 | [oneTBB](https://github.com/uxlfoundation/oneTBB) (Linux) | Apache-2.0 |
-| [mimalloc](https://github.com/microsoft/mimalloc) (Linux) | MIT |
 | [Mesa](https://www.mesa3d.org/) and [LLVM](https://llvm.org/) (Windows, software OpenGL) | MIT; Apache-2.0 with LLVM exceptions |
 | GCC runtime (libstdc++, libgcc) | GPL-3.0-or-later with the GCC Runtime Library Exception |
 
 The remaining shared libraries are unmodified packages of
-[MSYS2](https://packages.msys2.org/) (Windows) and [Debian](https://packages.debian.org/sid/)
+[MSYS2](https://packages.msys2.org/) (Windows) and [conda-forge](https://conda-forge.org/packages/)
 (Linux), pulled in by the ones above. Their licenses and sources are available there.
 
 ## In the repository, but not part of the program

@@ -63,7 +63,8 @@ endif()
 # линковка отбросила бы их до dlopen. simdjson здесь по той же причине.
 list(JOIN GGCORE_LIBS "," GGCORE_LIBS_COMMA)
 target_link_libraries(${PROJECT_NAME}
-    PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,${GGCORE_LIBS_COMMA},simdjson>")
+    PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,${GGCORE_LIBS_COMMA},simdjson>"
+    ${CMAKE_DL_LIBS})
 
 # Потребителям (GGEasy, плагины) — только compile-требования статлиб
 # (заголовки, дефайны, транзитивные Qt/ICU): линковать их архивы нельзя,
@@ -74,8 +75,9 @@ endforeach()
 
 # Header-only ctre и stdc++exp инстанцируются на стороне вызывающего.
 # Qt-модули — INTERFACE: $<COMPILE_ONLY:...> выше отдаёт только заголовки,
-# а плагины собираются с -z,defs и обязаны долинковать Qt-DSO сами.
-target_link_libraries(${PROJECT_NAME} INTERFACE ctre
+# а плагины собираются с -z,defs и обязаны долинковать Qt-DSO сами. libdl --
+# dladdr() из заголовков boost::stacktrace: в самой libc он только с glibc 2.34.
+target_link_libraries(${PROJECT_NAME} INTERFACE ctre ${CMAKE_DL_LIBS}
     $<$<CXX_COMPILER_ID:GNU>:stdc++exp>
     Qt6::Widgets Qt6::Qml Qt6::OpenGL Qt6::OpenGLWidgets)
 

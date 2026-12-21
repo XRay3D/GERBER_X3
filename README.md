@@ -27,7 +27,11 @@ Component placement from a Gerber X3 file (component attributes).
 
 Скачать сборки — на вкладке [Releases](https://github.com/XRay3D/GERBER_X3/releases).
 
+Архив для Linux (x86-64) распаковать в любую папку и запустить `GGEasy`; ярлык в меню ставит `install-desktop.sh`. Подходят Ubuntu 22.04, Debian 12 и более свежие системы.
+
 Downloads are on the [Releases](https://github.com/XRay3D/GERBER_X3/releases) tab.
+
+Unpack the Linux (x86-64) archive anywhere and run `GGEasy`; `install-desktop.sh` adds a menu entry. It runs on Ubuntu 22.04, Debian 12 and anything newer.
 
 ## Лицензия / License
 
