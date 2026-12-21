@@ -10,6 +10,7 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  *******************************************************************************/
 #include "dxf_lwpolyline.h"
+#include "dxf_width.h"
 
 #include "geo/boolean.h"
 #include "gi_dbg.h"
@@ -109,8 +110,12 @@ void LwPolyline::parse(CodeData& code) {
             if(poly.size()) poly.back().ry() = code;
             break;
         case VertexID           : break;
-        case StartWidth         : startWidth = code; break;
-        case EndWidth           : endWidth = code; break;
+        case StartWidth         :
+            if(poly.size()) poly.back().startWidth = code;
+            break;
+        case EndWidth           :
+            if(poly.size()) poly.back().endWidth = code;
+            break;
         case Bulge: // betven points
             if(poly.size()) poly.back().bulge = code;
             break;
@@ -126,15 +131,19 @@ void LwPolyline::parse(CodeData& code) {
 Entity::Type LwPolyline::type() const { return Type::LWPOLYLINE; }
 
 DxfGo LwPolyline::toGo() const {
-    if(startWidth || endWidth)
-        qWarning("TODO startWidth | endWidth");
+    // У открытой последняя вершина сегмента не начинает -- её ширины не в счёт.
+    const bool closedPoly = polylineFlag & Closed;
+    const double width = polylineWidth(constantWidth,
+        poly | v::take(closedPoly || poly.empty() ? poly.size() : poly.size() - 1)
+            | v::transform([](const Segment& s) { return std::pair{s.startWidth, s.endWidth}; }),
+        id);
 
     if((polylineFlag & Closed)
         && poly.size() == 2
         && qFuzzyCompare(poly.front().bulge, 1.)
         && qFuzzyCompare(poly.back().bulge, 1.)) {
         QPointF center = (poly.front() + poly.back()) / 2;
-        Geo::Polyline circle = Geo::circle(Geo::distance(poly.front(), poly.back()) + constantWidth, center);
+        Geo::Polyline circle = Geo::circle(Geo::distance(poly.front(), poly.back()) + width, center);
 
         DxfGo go{
             id,
@@ -156,16 +165,12 @@ DxfGo LwPolyline::toGo() const {
     };
 
     if(polylineFlag & Closed) curve.close();
+    curve.width = width;
 
     // Замкнутая полилиния -- это ТЕЛО, которое она ограничивает, а не штрих
-    // вдоль неё: у чертежа ширина линии (код 43) чаще всего нулевая, и
-    // раздувание на неё давало пустой регион -- контур не доходил ни до
-    // заливки на экране, ни до g-кода. Even-odd потому, что ориентация обхода
-    // в DXF произвольна: по канону Geo::Polygons контур, обойдённый по
-    // часовой, читался бы как пустота.
-    Geo::Polygons curves = curve.isClosed()
-        ? Geo::evenOdd(Geo::Polylines{curve})
-        : Geo::Inflate(Geo::Polylines{curve}, constantWidth);
+    // вдоль неё (у чертежа ширина чаще всего нулевая); с шириной к телу
+    // прибавляется полоса по контуру. См. polylineFill.
+    Geo::Polygons curves = polylineFill(curve, width);
 
     DxfGo go{id, std::move(curve), std::move(curves)}; // return {id, ~p.value(0), paths};
 
