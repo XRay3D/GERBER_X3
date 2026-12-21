@@ -70,9 +70,12 @@ SettingsDialog::SettingsDialog(QWidget* parent, int tab)
     else
         ui.chbxOpenGl->setToolTip(OpenGlCheck::report());
 
-    for(int i{}; i < GuiColors::Count; ++i) {
-        ui.formLayout->setWidget(i, QFormLayout::FieldRole, new ColorSelector{App::settings().guiColor_[i], defaultColor[i], ui.gbxColor});
-        ui.formLayout->setWidget(i, QFormLayout::LabelRole, new QLabel{QObject::tr(colorName[i]) + u":"_s, ui.gbxColor});
+    for(int i{}, row{}; i < GuiColors::Count; ++i) {
+        // Цвет отверстий на поле ничем не используется: строка в настройках
+        // только сбивала бы с толку. Сам цвет хранится, как и раньше.
+        if(i == GuiColors::Hole) continue;
+        ui.formLayout->setWidget(row, QFormLayout::FieldRole, new ColorSelector{App::settings().guiColor_[i], defaultColor[i], ui.gbxColor});
+        ui.formLayout->setWidget(row++, QFormLayout::LabelRole, new QLabel{QObject::tr(colorName[i]) + u":"_s, ui.gbxColor});
     }
 
     connect(ui.cbxFontSize, &QComboBox::currentTextChanged, [](const QString& fontSize) {
