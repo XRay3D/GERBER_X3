@@ -97,8 +97,14 @@ double segmentLength(const Vertex& from, const Vertex& to) {
 //
 // Замыкающая пара (последняя вершина -- первая) намеренно не трогается: сшивка
 // там означала бы сдвиг начала контура, а начало у него задаёт врезку.
+//
+// Две вершины -- тоже работа: окружность, которую первый заход собрал из
+// кусков разных построений, приходит дугами в три четверти и в четверть.
+// Уже разрезанную пополам окружность (канон Geo::circle) не трогаем вовсе,
+// чтобы не пересчитывать её вторую точку с новой ошибкой округления.
 void stitchArcs(Polyline& poly, double tolerance) {
-    if(poly.size() < 3) return;
+    if(poly.size() < 2) return;
+    if(poly.size() == 2 && std::abs(poly[0].bulge) == 1.0 && poly[1].bulge == poly[0].bulge) return;
 
     Polyline out;
     out.reserve(poly.size());
@@ -112,9 +118,14 @@ void stitchArcs(Polyline& poly, double tolerance) {
             const auto prev = arcOf(out.back(), vertex, out.back().bulge);
             const auto curr = arcOf(vertex, next, vertex.bulge);
             const double sweep = keptSweep + (curr ? curr->theta : 0.0);
+            // Замыкание проверяется прежде предела прогиба: размах окружности
+            // -- полный оборот, и под предел он попадает, только если
+            // округление концов случайно недобрало до 2*pi.
+            const bool closes = std::abs(sweep) > pi && std::abs(sweep) < 2.0 * pi + 1e-6
+                && distance(next, out.back()) <= tolerance;
             if(prev && curr
                 && (prev->theta > 0.0) == (curr->theta > 0.0)
-                && std::abs(sweep) < maxBulgeSweep
+                && (closes || std::abs(sweep) < maxBulgeSweep)
                 && distance(prev->center, curr->center) <= tolerance
                 && std::abs(prev->radius - curr->radius) <= tolerance) {
                 // Дуга, кончающаяся в собственном начале, -- окружность: её
@@ -125,7 +136,7 @@ void stitchArcs(Polyline& poly, double tolerance) {
                 // швам) сшивались бы в четверть и три четверти. Размах больше
                 // полуоборота отсекает микродугу, у которой конец тоже у самого
                 // начала. См. Cgal::toPolyline о том же.
-                if(std::abs(sweep) > pi && distance(next, out.back()) <= tolerance) {
+                if(closes) {
                     // Недобор до оборота -- шум, половины ровно по pi:
                     // прогиб +-1, как у Geo::circle.
                     const double half = std::copysign(pi, sweep);

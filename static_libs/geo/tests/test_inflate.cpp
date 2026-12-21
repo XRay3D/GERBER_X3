@@ -212,8 +212,9 @@ void InflateTest::shrunkDiscKeepsTwoVertices() {
         // одной командой вывод УП, и такой её пересобирает поворот начала.
         const Polyline& loop0 = contours.front();
         QVERIFY2(loop0.size() == 2, qPrintable(u"виток %1: вершин %2"_s.arg(i).arg(loop0.size())));
-        QVERIFY(std::abs(std::abs(loop0.front().bulge) - 1.0) < 1e-9);
-        QVERIFY(std::abs(std::abs(loop0.back().bulge) - 1.0) < 1e-9);
+        const bool halves = std::abs(std::abs(loop0.front().bulge) - 1.0) < 1e-9
+            && std::abs(std::abs(loop0.back().bulge) - 1.0) < 1e-9;
+        QVERIFY2(halves, qPrintable(u"виток %1: прогибы %2 и %3"_s.arg(i).arg(loop0.front().bulge).arg(loop0.back().bulge)));
         QVERIFY(std::abs(loop0.perimeter() - 2.0 * std::numbers::pi * r) < 1e-6);
     }
 }
