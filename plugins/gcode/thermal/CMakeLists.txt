@@ -15,7 +15,6 @@ project(gcthermal LANGUAGES CXX)
 set(PLUG_NAME "Thermal")
 set(PLUG_INFO "Thermal")
 set(PLUG_AUTHOR "X-Ray aka Bakiev Damir")
-set(PLUG_LOCAL_VERSION "0")
 
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/../../description.json.in
                ${CMAKE_CURRENT_BINARY_DIR}/description.json NEWLINE_STYLE UNIX)

@@ -15,7 +15,6 @@ project(file_dxf LANGUAGES CXX)
 set(PLUG_NAME "DXF")
 set(PLUG_INFO "Opening DXF Files")
 set(PLUG_AUTHOR "X-Ray aka Bakiev Damir")
-set(PLUG_LOCAL_VERSION "2")
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/../../description.json.in
                ${CMAKE_CURRENT_BINARY_DIR}/description.json NEWLINE_STYLE UNIX)
 
