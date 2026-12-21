@@ -75,6 +75,7 @@ jobs:
 
           mkdir -p "$OUT"
           cp -r "$BIN_DIR"/* "$OUT"/
+          cp -r LICENSE LICENSES THIRD-PARTY.md "$OUT"/
 
           # Qt-плагины (platforms/, styles/, imageformats/, iconengines/) и
           # сами Qt6*.dll. Плагины приложения передаём windeployqt явно, иначе
@@ -202,6 +203,7 @@ jobs:
 
           mkdir -p "$OUT"
           cp -r "$BIN_DIR"/* "$OUT"/
+          cp -r LICENSE LICENSES THIRD-PARTY.md "$OUT"/
 
           # Qt-плагины (platforms/xcb, imageformats, iconengines/svg, styles,
           # tls -- HTTPS проверки обновлений) складываем в тот же plugins/,
