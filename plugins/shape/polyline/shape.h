@@ -64,7 +64,7 @@ public:
     Shapes::AbstractShape* createShape(const QPointF& point = {}) override {
         auto shape = new Shape{
             this,
-            point, point + QPointF{1, 1}
+            point, point // второй угол плавающий: дальше его ведёт курсор
         };
         editor_.add(shape);
         return shape;
