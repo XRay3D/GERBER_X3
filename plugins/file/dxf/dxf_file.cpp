@@ -146,6 +146,38 @@ Layer* File::layer(const QString& name) {
 
 uint32_t File::type() const { return DXF; }
 
+double File::unitsToMm() const {
+    const auto var = header_.find(u"$INSUNITS"_s);
+    if(var == header_.end()) return 1.0;
+    const auto code = var->second.find(70);
+    if(code == var->second.end()) return 1.0;
+    switch(code->second.toInt()) {
+    case 1 : return 25.4;   // дюймы
+    case 2 : return 304.8;  // футы
+    case 4 : return 1.0;    // мм
+    case 5 : return 10.0;   // см
+    case 6 : return 1000.0; // м
+    case 9 : return 0.0254; // mil
+    case 13: return 0.001;  // мкм
+    case 14: return 100.0;  // дм
+    default: return 1.0;    // 0 -- без единиц, прочие -- редкость: как мм
+    }
+}
+
+void File::applyUnits() {
+    const double k = unitsToMm();
+    if(k == 1.0) return;
+    qInfo("Dxf: %s -- $INSUNITS, scale %g to mm", qPrintable(shortName()), k);
+    const QTransform t = QTransform::fromScale(k, k);
+    for(auto& [name, layer]: layers_)
+        for(DxfGo& go: layer->graphicObjects_) {
+            go.fill = Geo::transformed(go.fill, t);
+            Geo::transform(go.path, t);
+            if(!std::isnan(go.pos.x())) go.pos *= k;
+            if(auto* diameter = std::any_cast<double>(&go.raw)) *diameter *= k;
+        }
+}
+
 void File::createProjectionLayers() {
     if(mesh_.empty()) return;
 
