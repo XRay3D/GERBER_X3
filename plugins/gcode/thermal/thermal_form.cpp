@@ -262,6 +262,9 @@ void Form::updateThermalGi() {
         return;
     }
     setTreeModel(newModel);
+    // Обычно разрывают все найденные площадки, а не выбирают по одной:
+    // строка «Все» отмечает группы, те -- свои площадки, площадки красятся.
+    newModel->setData(newModel->index(0, 0, {}), Qt::Checked, Qt::CheckStateRole);
     if(0 && App::isDebug())
         ui->treeView->expandAll();
 }
