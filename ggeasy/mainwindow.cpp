@@ -862,8 +862,9 @@ void MainWindow::createActionsZoom() {
     // Fit best
     zoomToolBar->addAction(QIcon::fromTheme(u"zoom-fit-best"_s), tr("Fit best"), ui.grView, &GraphicsView::zoomFit);
     action = vievMenu->addAction(QIcon::fromTheme(u"zoom-fit-best"_s), tr("Fit best"), ui.grView, &GraphicsView::zoomFit);
-    action->setShortcut(QKeySequence::FullScreen);
-    vievMenu->addAction(action);
+    // Не QKeySequence::FullScreen: в GNOME это Ctrl+F11, а справка и
+    // привычка -- просто F11.
+    action->setShortcut(Qt::Key_F11);
 
     // 100%
     zoomToolBar->addAction(QIcon::fromTheme(u"zoom-original"_s), tr("100%"), ui.grView, &GraphicsView::zoom100);
