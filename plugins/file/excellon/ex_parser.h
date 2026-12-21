@@ -47,6 +47,10 @@ private:
     // порядку списка, а M00 между ними переходит к следующему.
     bool holesizeOrder_{};
     bool incremental_{}; // между G91 и G90
+    // Единицы и нули, заданные файлом явно (METRIC/INCH, M71/M72): FMAT их
+    // не перекрывает, а лишь подставляет, если их не было.
+    bool unitsExplicit_{};
+    bool zerosExplicit_{};
 
 protected:
     File* file = nullptr;

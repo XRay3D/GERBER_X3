@@ -37,6 +37,8 @@ AbstractFile* Parser::parseFile(const QString& fileName) {
     file = new File;
     holesizeOrder_ = false;
     incremental_ = false;
+    unitsExplicit_ = false;
+    zerosExplicit_ = false;
     file->setFileName(fileName);
     state_.reset(&file->format_);
 
@@ -223,10 +225,12 @@ bool Parser::parseMCode(const QString& line) {
             case M71:
                 state_.mCode = M71;
                 file->format_.unitMode = Millimeters;
+                unitsExplicit_ = true;
                 break;
             case M72:
                 state_.mCode = M72;
                 file->format_.unitMode = Inches;
+                unitsExplicit_ = true;
                 break;
             case M95: state_.mCode = M95; break;
             default : break;
@@ -385,6 +389,8 @@ bool Parser::parseFormat(const QString& line) {
             file->format_.integer = static_cast<int>(integer.size());
             file->format_.decimal = static_cast<int>(decimal.size());
         }
+        unitsExplicit_ = true;
+        zerosExplicit_ = zerosExplicit_ || CL2;
         if(C1)
             switch(unitMode.indexOf(CtreCapTo(C1))) {
             case Inches     : file->format_.unitMode = Inches; break;
@@ -399,10 +405,12 @@ bool Parser::parseFormat(const QString& line) {
             }
         return true;
     }
+    // FMAT,2 -- формат Excellon 2, по обычаю дюймы с ведущими нулями. Это
+    // только умолчание: «METRIC,LZ» до FMAT (Altium) остаётся метрикой.
     static constexpr ctll::fixed_string regex2{R"(^(FMAT).*(2)?$)"};
     if(auto [whole, C1, CL2] = ctre::match<regex2>(std::u16string_view{line}); whole) {
-        file->format_.unitMode = Inches;
-        file->format_.zeroMode = LeadingZeros;
+        if(!unitsExplicit_) file->format_.unitMode = Inches;
+        if(!zerosExplicit_) file->format_.zeroMode = LeadingZeros;
         return true;
     }
     return false;
