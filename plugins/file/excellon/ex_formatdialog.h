@@ -10,6 +10,7 @@
  *******************************************************************************/
 #pragma once
 #include "ex_types.h"
+#include "plugintypes.h"
 #include <QDialog>
 
 namespace Ui {
@@ -39,6 +40,7 @@ private:
     Excellon::File* file_;
     const Excellon::Format format_;
     Excellon::Format tmpFormat_;
+    const Transform transform_; // до окна: «Отмена» возвращает и сдвиг
 
     void updateFormat();
 

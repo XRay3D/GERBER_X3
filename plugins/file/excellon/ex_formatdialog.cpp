@@ -12,7 +12,10 @@
 #include "ui_excellondialog.h"
 
 #include "ex_file.h"
+#include "gi.h"
 #include "graphicsview.h"
+#include "project.h"
+#include <QMessageBox>
 #include <cmath>
 
 #include "ex_settingstab.h"
@@ -23,7 +26,8 @@ FormatDialog::FormatDialog(Excellon::File* file)
     : ui(new Ui::ExcellonDialog)
     , file_(file)
     , format_(file->format())
-    , tmpFormat_(file->format()) {
+    , tmpFormat_(file->format())
+    , transform_(file->transform()) {
     showed_ = true;
 
     ui->setupUi(this);
@@ -59,27 +63,31 @@ FormatDialog::~FormatDialog() {
     delete ui;
 }
 
+// Сдвиг файла так, чтобы выделенное отверстие встало в центр выделенной
+// площадки (или другого элемента не из этого файла). Сдвиг -- в translate
+// преобразования файла: он применяется последним, поэтому разница центров на
+// сцене прибавляется к нему как есть, и поворот файла не мешает.
 void FormatDialog::on_pushButton_clicked() {
-    QPair<QPointF, QPointF> pair;
-    int c{};
-    for(QGraphicsItem* item: App::grView().selectedItems()) {
-        if(item->type() == Gi::Type::Drill) {
-            pair.first = item->boundingRect().center();
-            ++c;
-        }
-        if(item->type() != Gi::Type::Drill) {
-            pair.second = item->boundingRect().center();
-            ++c;
-        }
-        if(c == 2) {
-            QPointF p{pair.second - pair.first};
-            if(QLineF{pair.first, pair.second}.length() < 0.001) // 1 uMetr
-                return;
-
-            App::grView().zoomFit();
-            return;
-        }
+    const QGraphicsItem* hole{};
+    const QGraphicsItem* target{};
+    int holes{}, targets{};
+    for(const QGraphicsItem* item: App::grView().selectedItems()) {
+        const auto* gi = dynamic_cast<const Gi::Item*>(item);
+        if(item->type() == Gi::Type::Drill && gi && gi->file() == file_)
+            hole = item, ++holes;
+        else if(!gi || gi->file() != file_)
+            target = item, ++targets;
     }
+    if(holes != 1 || targets != 1) {
+        QMessageBox::information(this, windowTitle(),
+            tr("Select one hole of this file and one pad of another file, then press the button again."));
+        return;
+    }
+    const QPointF delta = target->sceneBoundingRect().center() - hole->sceneBoundingRect().center();
+    if(QLineF{{}, delta}.length() < 0.001) return; // 1 мкм
+    Transform transform = file_->transform();
+    transform.translate += delta;
+    file_->setTransform(transform);
 }
 
 void FormatDialog::updateFormat() {
@@ -95,6 +103,7 @@ void FormatDialog::updateFormat() {
 
 void FormatDialog::acceptFormat() {
     accepted = true;
+    if(file_->transform().translate != transform_.translate) App::project().setChanged();
     App::grView().zoomFit();
 }
 
@@ -104,6 +113,7 @@ void FormatDialog::resetFormat() {
     if(accepted)
         return;
     file_->setFormat(format_);
+    file_->setTransform(transform_);
     App::grView().zoomFit();
 }
 
