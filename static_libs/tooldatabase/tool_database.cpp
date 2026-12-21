@@ -79,6 +79,20 @@ ToolDatabase::~ToolDatabase() {
 
 Tool ToolDatabase::tool() const { return tool_; }
 
+void ToolDatabase::accept() {
+    ui->treeView->toolModel()->save();
+    QDialog::accept();
+}
+
+void ToolDatabase::reject() {
+    auto* model = ui->treeView->toolModel();
+    if((model->isModified() || ui->toolEdit->isChanged())
+        && QMessageBox::question(this, tr("Tool Database"), tr("Discard changes to the tool database?")) != QMessageBox::Yes)
+        return;
+    model->revert();
+    QDialog::reject();
+}
+
 void ToolDatabase::keyPressEvent(QKeyEvent* evt) {
     if(evt->key() == Qt::Key_Enter || evt->key() == Qt::Key_Return) {
         ui->toolEdit->on_pbApply_clicked();

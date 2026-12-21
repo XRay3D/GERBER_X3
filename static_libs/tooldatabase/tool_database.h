@@ -33,6 +33,12 @@ public:
 public:
     Tool tool() const;
 
+public slots:
+    // OK пишет базу в файл, Cancel (и Esc, и закрытие окна) откатывает
+    // правки, спросив, если они были.
+    void accept() override;
+    void reject() override;
+
 private:
     Ui::ToolDatabase* ui;
     Tool tool_;

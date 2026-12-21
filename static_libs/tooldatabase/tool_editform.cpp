@@ -388,6 +388,8 @@ double ToolEditForm::unitScale(const QDoubleSpinBox* dsbx) const {
     return dsbx == ui->dsbxFeedRate || dsbx == ui->dsbxPlungeRate ? feed : 1.0;
 }
 
+bool ToolEditForm::isChanged() const { return ui->pbApply->isEnabled(); }
+
 void ToolEditForm::setDialog() {
     ui->pbApply->setVisible(false);
     ui->cbxToolType->setEnabled(false);

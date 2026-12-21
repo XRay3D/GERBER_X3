@@ -36,6 +36,8 @@ public:
     void setItem(ToolItem* item);
     void setTool(const Tool& tool);
     void setDialog();
+    // В форме есть правки, ещё не применённые кнопкой Apply.
+    bool isChanged() const;
     enum Feeds {
         mmPerSec,
         mmPerMin,

@@ -24,6 +24,7 @@ public:
     ~ToolTreeView() override = default;
     void updateItem();
     void setButtons(const std::vector<QPushButton*>& buttons);
+    ToolModel* toolModel() const { return model_; }
 
 signals:
     void itemSelected(ToolItem* item);

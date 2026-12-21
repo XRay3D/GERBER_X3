@@ -162,6 +162,8 @@ public:
         return it != tools_.end() ? &it->second : nullptr;
     }
     const Tools& tools() const { return tools_; }
+    // Вернуть инструменты к снимку: отмена правок в окне базы.
+    void setTools(Tools tools) { tools_ = std::move(tools); }
     void readTools();
     void readTools(const QJsonObject& json);
     void writeTools(QJsonObject& json) const;
