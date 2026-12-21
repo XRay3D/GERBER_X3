@@ -22,8 +22,13 @@
 
 namespace Gi {
 
+Bridge*& Bridge::moveBrPtr() { static Bridge* p; return p; }
+double& Bridge::lenght() { static double v; return v; }
+double& Bridge::toolDiam() { static double v; return v; }
+GCode::SideOfMilling& Bridge::millingSide() { static GCode::SideOfMilling v; return v; }
+
 Bridge::Bridge() {
-    pPath.addEllipse(QPointF(), lenght / 2, lenght / 2);
+    pPath.addEllipse(QPointF(), lenght() / 2, lenght() / 2);
     setFlags(QGraphicsItem::ItemIsMovable | QGraphicsItem::ItemSendsGeometryChanges);
     setZValue(Gi::Z::Top);
 }
@@ -76,7 +81,7 @@ QPointF Bridge::snapedPos(const QPointF& pos) {
     auto transform = [](auto* item) { return static_cast<Item*>(item); };
 
     QPointF retPos{pos};
-    double minDist{lenght}; // дальше длины моста не прилипаем
+    double minDist{lenght()}; // дальше длины моста не прилипаем
     double angle{};
     ok_ = false;
 
@@ -128,9 +133,9 @@ QPointF Bridge::snapedPos(const QPointF& pos) {
 }
 
 void Bridge::updatePath() {
-    prepareGeometryChange(); // lenght мог смениться -- boundingRect вместе с ним
+    prepareGeometryChange(); // lenght() мог смениться -- boundingRect вместе с ним
     pPath = QPainterPath();
-    pPath.addEllipse(QPointF(), lenght / 2, lenght / 2);
+    pPath.addEllipse(QPointF(), lenght() / 2, lenght() / 2);
 
     cutoff.clear();
 
@@ -139,26 +144,26 @@ void Bridge::updatePath() {
         return;
     }
 
-    QLineF lTool, lCenter = QLineF::fromPolar(toolDiam + lenght, angle_);
+    QLineF lTool, lCenter = QLineF::fromPolar(toolDiam() + lenght(), angle_);
     double start{}, span = 180;
-    switch(side) {
+    switch(millingSide()) {
     case GCode::On:
         lCenter.translate(-lCenter.center());
-        lTool = QLineF::fromPolar(toolDiam, start = angle_ - 90);
+        lTool = QLineF::fromPolar(toolDiam(), start = angle_ - 90);
         break;
     case GCode::Outer:
-        lTool = QLineF::fromPolar(toolDiam, start = angle_ - 90);
+        lTool = QLineF::fromPolar(toolDiam(), start = angle_ - 90);
         lCenter.translate(lTool.center() - lCenter.center());
         break;
     case GCode::Inner:
-        lTool = QLineF::fromPolar(toolDiam, start = angle_ + 90);
+        lTool = QLineF::fromPolar(toolDiam(), start = angle_ + 90);
         lCenter.translate(lTool.center() - lCenter.center());
         span = -180;
         break;
     }
 
-    const QPointF offset{toolDiam / 2., toolDiam / 2};
-    const QSizeF size{toolDiam, toolDiam};
+    const QPointF offset{toolDiam() / 2., toolDiam() / 2};
+    const QSizeF size{toolDiam(), toolDiam()};
 
     lTool.translate(lCenter.p1() - lTool.center());
     cutoff.moveTo(lTool.p2());
@@ -177,7 +182,7 @@ bool Bridge::ok() const { return ok_; }
 bool Bridge::overlapsOther() const {
     // Круги длиной моста пересекаются -- места заняты одни и те же. Нулевая
     // длина -- всё равно не ставить два моста в одну точку.
-    const double minDist = std::max(lenght, 1e-3);
+    const double minDist = std::max(lenght(), 1e-3);
     for(Bridge* other: App::grView().items<Bridge>())
         if(other != this && QLineF{pos(), other->pos()}.length() < minDist)
             return true;
@@ -190,16 +195,16 @@ void Bridge::mouseReleaseEvent(QGraphicsSceneMouseEvent* event) {
         // Щелчок по месту, где мост уже стоит, мост не ставит: этот так и
         // едет за курсором.
         if(overlapsOther()) return;
-        moveBrPtr = new Bridge;
-        scene()->addItem(moveBrPtr);
-        moveBrPtr->setPos(pos());
-        moveBrPtr->setVisible(true);
+        moveBrPtr() = new Bridge;
+        scene()->addItem(moveBrPtr());
+        moveBrPtr()->setPos(pos());
+        moveBrPtr()->setVisible(true);
     } else if(ok_ && overlapsOther()) {
         setPos(lastPos); // перетащили на другой мост -- вернуть на место
     } else if(!ok_) {
         // Удалять себя внутри собственного обработчика мыши нельзя: сцена ещё
         // дорабатывает событие. Снимаем со сцены сейчас, удаляем после.
-        if(moveBrPtr == this) moveBrPtr = nullptr;
+        if(moveBrPtr() == this) moveBrPtr() = nullptr;
         scene()->removeItem(this);
         QTimer::singleShot(0, [this] { delete this; });
     }
@@ -209,6 +214,6 @@ int Bridge::type() const { return Type::Bridge; }
 
 // След моста на плане -- круг длиной моста плюс диаметр фрезы вокруг позиции.
 // В расчёт УП мосты уходят не отсюда, а центрами (см. комментарий к классу).
-Geo::Polylines Bridge::curves(int /*alternate*/) const { return {Geo::circle(lenght + toolDiam, pos())}; }
+Geo::Polylines Bridge::curves(int /*alternate*/) const { return {Geo::circle(lenght() + toolDiam(), pos())}; }
 
 } // namespace Gi
