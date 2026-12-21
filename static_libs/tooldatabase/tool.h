@@ -109,6 +109,18 @@ public:
     // Thread Hole Diam
     double holeDiam() const { return data.angle; }
     void setHoleDiam(double val) { hash_ = hash2_ = {}, data.angle = val; }
+    // Пятно лазера: ширина -- diameter, высота -- lenght, поворот -- angle.
+    // При угле 0 ширина идёт по X, высота по Y; угол -- против часовой.
+    double spotHeight() const { return data.lenght; }
+    void setSpotHeight(double val) { setLenght(val); }
+    // Предел стороны пятна, мм. У лазеров из прежних версий в lenght лежит 1
+    // по умолчанию: такой инструмент недействителен, пока высоту не зададут.
+    static constexpr double spotLimit = 1.0;
+    static bool isSpotSide(double side) { return side > 0.0 && side < spotLimit; }
+    // Половина разницы сторон вдоль длинной: на столько концы вытянутого пятна
+    // отстоят от его середины. mirrored -- плата снизу, УП зеркалится по X.
+    // Ноль у круга и у всего, что не лазер.
+    QPointF spotShift(bool mirrored = false) const;
     // cuttingSpeed (Vc)
     double cuttingSpeed() const { return data.cuttingSpeed; }
     void setCuttingSpeed(double vc) { hash_ = hash2_ = {}, data.cuttingSpeed = vc; }

@@ -21,7 +21,17 @@
             <source>Default</source>
             <translation>默认</translation>
         </message>
-    </context>
+        <message>
+        <location filename="tool.cpp" line="130"/>
+        <source>The laser spot width must be less than %1 mm.</source>
+        <translation>激光光斑宽度必须小于 %1 毫米。</translation>
+    </message>
+    <message>
+        <location filename="tool.cpp" line="132"/>
+        <source>The laser spot height is not set: it must be greater than 0 and less than %1 mm. For a round spot, make it equal to the width.</source>
+        <translation>未设置激光光斑高度：必须大于 0 且小于 %1 毫米。圆形光斑请设为与宽度相等。</translation>
+    </message>
+</context>
     <context>
         <name>ToolDatabase</name>
         <message>
@@ -270,7 +280,32 @@ These errors do not appear in the visualization.</source>
             <source>Thread (Ø%1 mm)</source>
             <translation>螺纹刀 (Ø%1 mm)</translation>
         </message>
-    </context>
+        <message>
+        <location filename="tooleditform.ui" line="249"/>
+        <source>Height</source>
+        <translation>高度</translation>
+    </message>
+    <message>
+        <location filename="tooleditform.ui" line="256"/>
+        <source>Laser spot size along Y at an angle of 0°, less than 1 mm. Equal to the width: a round spot.</source>
+        <translation>角度为 0° 时激光光斑沿 Y 的尺寸，小于 1 毫米。与宽度相等即为圆形光斑。</translation>
+    </message>
+    <message>
+        <location filename="tooleditform.ui" line="282"/>
+        <source>Rotation of the laser spot on the machine, counterclockwise</source>
+        <translation>激光光斑在机床上的旋转角度，逆时针</translation>
+    </message>
+    <message>
+        <location filename="tool_editform.cpp" line="295"/>
+        <source>Width</source>
+        <translation>宽度</translation>
+    </message>
+    <message>
+        <location filename="tool_editform.cpp" line="445"/>
+        <source>Laser (%1×%2 mm %3°)</source>
+        <translation>激光 (%1×%2 mm %3°)</translation>
+    </message>
+</context>
     <context>
         <name>ToolModel</name>
         <message>

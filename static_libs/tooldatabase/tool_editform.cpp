@@ -38,6 +38,8 @@ ToolEditForm::ToolEditForm(QWidget* parent)
         {ui->dsbxDepth,             &ToolEditForm::updateDsbxPassDepth        },
         {ui->dsbxPass,              &ToolEditForm::updateDsbxPassDepth        },
         {ui->dsbxThreadPitch,       &ToolEditForm::updateDsbxPassDepth        },
+        {ui->dsbxSpotHeight,        &ToolEditForm::updateDsbxSpotHeight       },
+        {ui->dsbxSpotAngle,         &ToolEditForm::updateDsbxAngle            },
     };
     for(auto [dsbx, _]: updaters_)
         connect(dsbx, &QDoubleSpinBox::valueChanged, this, &ToolEditForm::valueChanged);
@@ -53,7 +55,10 @@ ToolEditForm::ToolEditForm(QWidget* parent)
         setChanged();
     });
 
+    // Высота пятна -- раньше ширины и шага: от неё зависит предел шага.
     getters_ = {
+        std::pair{ui->dsbxSpotHeight,   &Tool::spotHeight  },
+        std::pair{ui->dsbxSpotAngle,    &Tool::angle       },
         std::pair{ui->dsbxAngle,        &Tool::angle       },
         std::pair{ui->dsbxMDiam,     &Tool::angle       },
         std::pair{ui->dsbxDepth,        &Tool::passDepth   },
@@ -81,6 +86,8 @@ ToolEditForm::ToolEditForm(QWidget* parent)
         std::pair{ui->dsbxSpindleSpeed, &Tool::setSpindleSpeed},
         std::pair{ui->dsbxStepover,     &Tool::setStepover    },
         std::pair{ui->dsbxThreadPitch,  &Tool::setPassDepth   },
+        std::pair{ui->dsbxSpotHeight,   &Tool::setSpotHeight  },
+        std::pair{ui->dsbxSpotAngle,    &Tool::setAngle       },
     };
 
     connect(ui->cbxFeedSpeeds, &QComboBox::currentIndexChanged, this, [this](int index) {
@@ -167,6 +174,7 @@ void ToolEditForm::setItem(ToolItem* item) {
 
 void ToolEditForm::setTool(const Tool& tool) {
     // qDebug(__FUNCTION__);
+    const QScopedValueRollback loading{loading_, true};
     tool_ = tool;
 
     const std::array dsbxList{
@@ -178,6 +186,8 @@ void ToolEditForm::setTool(const Tool& tool) {
         ui->dsbxOneTurnCut,
         ui->dsbxPass,
         ui->dsbxPlungeRate,
+        ui->dsbxSpotAngle,
+        ui->dsbxSpotHeight,
         ui->dsbxStepover,
         ui->dsbxThreadPitch,
     };
@@ -188,6 +198,9 @@ void ToolEditForm::setTool(const Tool& tool) {
     // Инструмент хранит подачи в мм/мин, поля показывают единицы cbxFeedSpeeds.
     for(auto [dsbx, getter]: getters_)
         dsbx->setValue((tool.*getter)() * unitScale(dsbx));
+    // Поля делят одно значение, а знаков у них разное число: длина в 0.05
+    // округлилась бы до 0.1 и попала бы в высоту пятна.
+    tool_ = tool;
 
     for(DoubleSpinBox* dsbx: dsbxList)
         dsbx->setProperty("lastVal", qFuzzyIsNull(dsbx->value()) ? QVariant{} : QVariant{dsbx->value()});
@@ -195,6 +208,15 @@ void ToolEditForm::setTool(const Tool& tool) {
     // Угол и размер резьбы M лежат в инструменте в одном поле, так что чужое
     // значение при смене типа восстанавливать нельзя: M120 или сверло в 4°.
     (tool.type() == Tool::ThreadMill ? ui->dsbxAngle : ui->dsbxMDiam)->setProperty("lastVal", QVariant{});
+    // То же с пятном лазера: его высота лежит в длине, а поворот -- в угле.
+    if(tool.type() == Tool::Laser) {
+        ui->dsbxAngle->setProperty("lastVal", QVariant{});
+        ui->dsbxMDiam->setProperty("lastVal", QVariant{});
+        ui->dsbxLenght->setProperty("lastVal", Tool{}.lenght());
+    } else {
+        ui->dsbxSpotAngle->setProperty("lastVal", QVariant{});
+        ui->dsbxSpotHeight->setProperty("lastVal", QVariant{});
+    }
 
     for(int i{}; i < ui->cbxToolType->count(); ++i) {
         if(ui->cbxToolType->itemData(i).value<Tool::Type>() == tool.type()) {
@@ -254,11 +276,14 @@ void ToolEditForm::setupToolWidgets(int) {
         ui->dsbxPlungeRate,
         ui->dsbxStepover,
         ui->dsbxMDiam,
+        ui->dsbxSpotHeight,
+        ui->dsbxSpotAngle,
     };
 
     // перед скрытием запоминаем значения ещё видимых полей, чтобы восстановить их при возврате к этому типу
+    // (при загрузке инструмента запомнено всё, что надо, а видимы ещё поля прежнего)
     for(auto* dsbx: trackedDsbx)
-        if(dsbx->isVisible()) dsbx->setProperty("lastVal", dsbx->value());
+        if(!loading_ && dsbx->isVisible()) dsbx->setProperty("lastVal", dsbx->value());
 
     // скрываем все строки во всех формах — дальше покажем только нужные для currType
     for(QFormLayout* form: {ui->formGeometry, ui->formCutParam, ui->formFeedSpeeds})
@@ -269,6 +294,7 @@ void ToolEditForm::setupToolWidgets(int) {
     ui->formGeometry->setRowVisible(ui->lblUnits, true);
     ui->formGeometry->setRowVisible(ui->dsbxDiameter, true);
     ui->formFeedSpeeds->setRowVisible(ui->dsbxSpindleSpeed, true);
+    ui->diameterLabel->setText(currType == Tool::Laser ? tr("Width") : tr("Diameter"));
     // Vc и число зубьев -- у всего, что режет; у лазера резания нет.
     ui->formCutParam->setRowVisible(ui->lblVc, currType != Tool::Laser);
 
@@ -327,8 +353,10 @@ void ToolEditForm::setupToolWidgets(int) {
         showPair(ui->formCutParam, ui->hlayStepover, ui->dsbxStepover, diameter);
         break;
     case Tool::Laser:
+        show(ui->formGeometry, ui->dsbxSpotHeight, 100., diameter);
+        show(ui->formGeometry, ui->dsbxSpotAngle, 180., 0.);
         show(ui->formFeedSpeeds, ui->dsbxFeedRate, 100000.);
-        showPair(ui->formCutParam, ui->hlayStepover, ui->dsbxStepover, diameter);
+        showPair(ui->formCutParam, ui->hlayStepover, ui->dsbxStepover, cutWidth());
         break;
     default: break;
     }
@@ -348,7 +376,7 @@ void ToolEditForm::valueChanged(double val) {
 void ToolEditForm::updateWarn() {
     // qFuzzyCompare гасит всплеск на ровно 50% из-за погрешности double
     const double stepover = ui->dsbxStepover->value();
-    const double halfDiam = ui->dsbxDiameter->value() * 0.5;
+    const double halfDiam = cutWidth() * 0.5;
     ui->lblWarn->setVisible(stepover > halfDiam && !qFuzzyCompare(stepover, halfDiam));
 }
 
@@ -356,7 +384,7 @@ void ToolEditForm::on_pbApply_clicked() {
     bool fl{};
 
     for(auto [dsbx, setter]: setters_)
-        if(dsbx->isVisible() && qFuzzyIsNull(dsbx->value()))
+        if(dsbx->isVisible() && !isAcceptable(dsbx))
             dsbx->flicker(), fl = true;
 
     if(fl)
@@ -371,6 +399,13 @@ void ToolEditForm::on_pbApply_clicked() {
         emit itemChanged(item_);
         setChanged(false);
     }
+}
+
+bool ToolEditForm::isAcceptable(const DoubleSpinBox* dsbx) const {
+    if(dsbx == ui->dsbxSpotAngle) return true; // 0° -- обычное положение пятна
+    if(tool_.type() == Tool::Laser && (dsbx == ui->dsbxDiameter || dsbx == ui->dsbxSpotHeight))
+        return Tool::isSpotSide(dsbx->value());
+    return !qFuzzyIsNull(dsbx->value());
 }
 
 void ToolEditForm::syncTool() {
@@ -402,7 +437,10 @@ void ToolEditForm::updateName() {
         case Tool::EndMill   : return tr("End Mill (Ø%1 mm)").arg(ui->dsbxDiameter->value());
         case Tool::Engraver  : return tr("Engrave (%2\302\260 %1 mm tip)").arg(ui->dsbxDiameter->value()).arg(ui->dsbxAngle->value());
         case Tool::Drill     : return tr("Drill (Ø%1 mm)").arg(ui->dsbxDiameter->value());
-        case Tool::Laser     : return tr("Laser (Ø%1 mm)").arg(ui->dsbxDiameter->value());
+        case Tool::Laser     :
+            return qFuzzyCompare(ui->dsbxDiameter->value(), ui->dsbxSpotHeight->value())
+                ? tr("Laser (Ø%1 mm)").arg(ui->dsbxDiameter->value())
+                : tr("Laser (%1×%2 mm %3°)").arg(ui->dsbxDiameter->value()).arg(ui->dsbxSpotHeight->value()).arg(ui->dsbxSpotAngle->value());
         case Tool::ThreadMill: return tr("Thread (Ø%1 mm)").arg(ui->dsbxDiameter->value());
         case Tool::Group     :
         default              : return QString{};
@@ -419,25 +457,33 @@ void ToolEditForm::updateDsbxHoleDiam(double val) {
     tool_.setAngle(val);
 }
 
+// Шаг и съём -- доля ширины реза, она и сохраняется. Сигналы полей молчат:
+// иначе на каждой набранной цифре процент пересчитывался бы из
+// округлённых и зажатых максимумом миллиметров ("10" идёт через "1").
+static double keepPercent(DoubleSpinBox* dsbx, QDoubleSpinBox* percentDsbx, double defVal, double width) {
+    const double percent = qFuzzyIsNull(percentDsbx->value()) ? defVal : percentDsbx->value();
+    const QSignalBlocker b1{dsbx}, b2{percentDsbx};
+    dsbx->setMaximum(width);
+    dsbx->setValue(width * percent * 0.01);
+    percentDsbx->setValue(percent);
+    return dsbx->value();
+}
+
+void ToolEditForm::keepStepoverPercent() {
+    if(const double width = cutWidth(); width > 0.)
+        tool_.setStepover(keepPercent(ui->dsbxStepover, ui->dsbxStepoverPercent, 50., width));
+}
+
 void ToolEditForm::updateDsbxDiameter(double val) {
     // qDebug() << __FUNCTION__ << val;
+    const double oldWidth = tool_.diameter();
     tool_.setDiameter(val);
+    followSpotWidth(oldWidth, val);
     // Набор "0.5" проходит через 0: процентов от нуля нет, ждём продолжения.
     if(val <= 0.) return;
 
-    // Шаг и съём -- доля диаметра, она и сохраняется. Сигналы полей молчат:
-    // иначе на каждой набранной цифре процент пересчитывался бы из
-    // округлённых и зажатых максимумом миллиметров ("10" идёт через "1").
-    auto keepPercent = [val](DoubleSpinBox* dsbx, QDoubleSpinBox* percentDsbx, double defVal) {
-        const double percent = qFuzzyIsNull(percentDsbx->value()) ? defVal : percentDsbx->value();
-        const QSignalBlocker b1{dsbx}, b2{percentDsbx};
-        dsbx->setMaximum(val);
-        dsbx->setValue(val * percent * 0.01);
-        percentDsbx->setValue(percent);
-        return dsbx->value();
-    };
-    tool_.setStepover(keepPercent(ui->dsbxStepover, ui->dsbxStepoverPercent, 50.));
-    tool_.setOneTurnCut(keepPercent(ui->dsbxOneTurnCut, ui->dsbxOneTurnCutPercent, 10.));
+    keepStepoverPercent();
+    tool_.setOneTurnCut(keepPercent(ui->dsbxOneTurnCut, ui->dsbxOneTurnCutPercent, 10., val));
     spindleFromVc(); // скорость резания та же -- меньшей фрезе нужны большие обороты
     updateRates();
 }
@@ -495,12 +541,27 @@ void ToolEditForm::updateDsbxSpindleSpeed(double val) {
 void ToolEditForm::updateDsbxStepover(double val) {
     // qDebug() << __FUNCTION__ << val;
     tool_.setStepover(val);
-    ui->dsbxStepoverPercent->setValue(tool_.diameter() > 0. ? val / (tool_.diameter() * 0.01) : 0.);
+    ui->dsbxStepoverPercent->setValue(cutWidth() > 0. ? val / (cutWidth() * 0.01) : 0.);
 }
 
 void ToolEditForm::updateDsbxLenght(double val) {
     // qDebug() << __FUNCTION__ << val;
     tool_.setLenght(val);
+}
+
+void ToolEditForm::updateDsbxSpotHeight(double val) {
+    tool_.setSpotHeight(val);
+    keepStepoverPercent();
+}
+
+void ToolEditForm::followSpotWidth(double oldWidth, double width) {
+    if(tool_.type() == Tool::Laser && qFuzzyCompare(1.0 + ui->dsbxSpotHeight->value(), 1.0 + oldWidth))
+        ui->dsbxSpotHeight->setValue(width);
+}
+
+double ToolEditForm::cutWidth() const {
+    const double width = ui->dsbxDiameter->value();
+    return tool_.type() == Tool::Laser ? std::min(width, ui->dsbxSpotHeight->value()) : width;
 }
 
 void ToolEditForm::updateDsbxOneTurnCutPercent(double val) {
@@ -510,7 +571,7 @@ void ToolEditForm::updateDsbxOneTurnCutPercent(double val) {
 
 void ToolEditForm::updateDsbxStepoverPercent(double val) {
     // qDebug() << __FUNCTION__ << val;
-    ui->dsbxStepover->setValue(val * (tool_.diameter() * 0.01));
+    ui->dsbxStepover->setValue(val * (cutWidth() * 0.01));
 }
 
 #include "moc_tool_editform.cpp"
