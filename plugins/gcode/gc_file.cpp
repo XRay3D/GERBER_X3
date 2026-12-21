@@ -186,6 +186,7 @@ void File::setSide(Side side) {
 
 void File::regenerate(unsigned sections) {
     App::gcSettings().post().clearCallError();
+    jsError_.clear();
     initSave();
     if(sections & Header) writeHeader();
     addInfo();
@@ -199,14 +200,18 @@ void File::regenerate(unsigned sections) {
             // файл без плагина (отладочный) -- текста не имеет
         } else if(scriptPath.isEmpty() || !QFile::exists(scriptPath)) {
             qCritical() << "GCode: no script for" << plugin->gcName() << scriptPath;
-            lines_.emplace_back(comment(u"ERROR: no G-code script for "_s + plugin->gcName()));
+            jsError_ = u"no G-code script for "_s + plugin->gcName();
         } else if(!runJsScript(scriptPath)) {
             qCritical() << "GCode: script failed" << scriptPath << jsError_;
-            lines_.emplace_back(comment(u"ERROR: G-code script failed: "_s + jsError_));
         }
     }
 
-    if(sections & Footer) writeFooter();
+    // Оборванную на полпути траекторию не показываем и не отдаём в буфер
+    // обмена: вместо всей УП -- одна строка с причиной.
+    if(!jsError_.isEmpty())
+        lines_ = {comment(u"ERROR: "_s + jsError_)};
+    else if(sections & Footer)
+        writeFooter();
 
     if(const QString error = App::gcSettings().post().error(); !error.isEmpty())
         lines_.emplace(lines_.begin(), comment(u"ERROR: post-processor "_s + error));
@@ -220,13 +225,20 @@ void File::regenerate(unsigned sections) {
             | r::to<QString>());
 }
 
+QString File::generationError() const {
+    if(!jsError_.isEmpty())
+        return QObject::tr("Error in the G-code script:") + u'\n' + jsError_;
+    if(const QString error = App::gcSettings().post().error(); !error.isEmpty())
+        return QObject::tr("Error in the post-processor script:") + u'\n' + error;
+    return {};
+}
+
 bool File::save(const QString& name) {
     saveError_.clear();
     if(name.isEmpty()) return false;
 
     regenerate();
-    if(saveError_ = App::gcSettings().post().error(); !saveError_.isEmpty()) {
-        saveError_.prepend(QObject::tr("Error in the post-processor script:") + u'\n');
+    if(saveError_ = generationError(); !saveError_.isEmpty()) {
         qWarning() << "GCode save refused:" << saveError_;
         return false;
     }

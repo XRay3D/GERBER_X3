@@ -366,7 +366,7 @@
 <context>
     <name>QObject</name>
     <message>
-        <location filename="gc_file.cpp" line="229"/>
+        <location filename="gc_file.cpp" line="232"/>
         <source>Error in the post-processor script:</source>
         <translation>Error in the post-processor script:</translation>
     </message>
@@ -401,57 +401,62 @@
         <translation>JavaScript (*.js);;All files (*)</translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="333"/>
+        <location filename="gc_file.cpp" line="230"/>
+        <source>Error in the G-code script:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="gc_file.cpp" line="345"/>
         <source>	         Source: %1 [%2]</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="334"/>
+        <location filename="gc_file.cpp" line="346"/>
         <source>#%1 (deleted)</source>
         <translation>#%1 (deleted)</translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="340"/>
+        <location filename="gc_file.cpp" line="352"/>
         <source>Top|Bottom</source>
         <translation>Top|Bottom</translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="342"/>
+        <location filename="gc_file.cpp" line="354"/>
         <source>	           Name: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="344"/>
+        <location filename="gc_file.cpp" line="356"/>
         <source>	        Program: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="346"/>
+        <location filename="gc_file.cpp" line="358"/>
         <source>	           Tool: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="347"/>
+        <location filename="gc_file.cpp" line="359"/>
         <source>	  Tool Stepover: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="348"/>
+        <location filename="gc_file.cpp" line="360"/>
         <source>	 Feed Rate mm/s: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="349"/>
+        <location filename="gc_file.cpp" line="361"/>
         <source>	Tool Pass Depth: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="350"/>
+        <location filename="gc_file.cpp" line="362"/>
         <source>	          Depth: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="351"/>
+        <location filename="gc_file.cpp" line="363"/>
         <source>	           Side: %1</source>
         <translation type="unfinished"></translation>
     </message>

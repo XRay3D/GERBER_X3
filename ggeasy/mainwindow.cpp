@@ -1149,7 +1149,7 @@ void MainWindow::saveSelectedGCodeFiles() {
             if(name.isEmpty())
                 return;
             std::vector<QString> sl;
-            QString postError;
+            QString error;
 
             sl.emplace_back(GCode::File::comment(tr("\tContains files:")));
             for(auto file: files)
@@ -1162,12 +1162,14 @@ void MainWindow::saveSelectedGCodeFiles() {
                 if(file == files.back()) sections |= GCode::File::Footer;
                 file->regenerate(sections);
                 sl.append_range(file->gCodeText());
-                if(postError.isEmpty()) postError = App::gcSettings().post().error();
+                if(error.isEmpty())
+                    if(error = file->generationError(); !error.isEmpty())
+                        error.prepend(file->shortName() + u'\n');
                 file->regenerate(); // вернуть файлу его полный текст для предпросмотра и одиночного сохранения
             }
-            if(!postError.isEmpty()) { // как и File::save: с неисправным постом не пишем
+            if(!error.isEmpty()) { // как и File::save: с ошибкой в скрипте или посте не пишем
                 QMessageBox::warning(this, tr("Warning"), tr("Cannot write file %1:\n%2.")
-                        .arg(QDir::toNativeSeparators(name), postError));
+                        .arg(QDir::toNativeSeparators(name), error));
                 return;
             }
             QSaveFile out_file{name};
