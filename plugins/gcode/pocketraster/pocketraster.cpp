@@ -183,32 +183,22 @@ void Creator::addAcc(Geo::Polylines& src, const double accDistance) {
                 return p1.front().x() < p2.front().x();
         });
         if(pPath.size()) { // acc
-            Geo::Polyline acc;
-            {
-                const Geo::Polyline& path = pPath.back();
-                if(path.front().x() < path.back().x()) // acc
-                    acc.append_range(Geo::Polyline{
-                        path.back(), {path.back().x() + accDistance, path.front().y()}
-                    });
-                else
-                    acc.append_range(Geo::Polyline{
-                        path.back(), {path.back().x() - accDistance, path.front().y()}
-                    });
-            }
-            {
-                const Geo::Polyline& path = paths.front();
-                if(path.front().x() > path.back().x()) // acc
-                    acc.append_range(Geo::Polyline{
-                        {path.front().x() + accDistance, path.front().y()},
-                        path.front()
-                    });
-                else
-                    acc.append_range(Geo::Polyline{
-                        {path.front().x() - accDistance, path.front().y()},
-                        path.front()
-                    });
-            }
-            pPath.push_back(acc);
+            // С конца строки -- наискось сразу к разгону следующей, без прямого
+            // выбега: на этом ходу головка и тормозит. Поворот у конца строки
+            // пологий и скорости не сбивает, если тормозить есть где, поэтому
+            // точка разгона не ближе accDistance и от конца прошлой строки.
+            const QPointF end = pPath.back().back(), start = paths.front().front();
+            const double turn = paths.front().front().x() > paths.front().back().x()
+                ? std::max(end.x(), start.x()) + accDistance
+                : std::min(end.x(), start.x()) - accDistance;
+            Geo::Polyline& acc = pPath.emplace_back();
+            acc.emplace_back(end);
+            // Через пустое место между фигурами ход выходит крутым: головка
+            // тормозила бы ещё на строке, с лучом. Там выбег остаётся прямым.
+            if(std::abs(start.y() - end.y()) > std::abs(turn - end.x()))
+                acc.emplace_back(turn, end.y());
+            acc.emplace_back(turn, start.y());
+            acc.emplace_back(start);
         } else { // acc first
             pPath.emplace_back(Geo::Polyline{
                 {paths.front().front().x() - accDistance, paths.front().front().y()},
