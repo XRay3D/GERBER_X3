@@ -548,13 +548,11 @@ void boardSteps() {
         once([] { saveDock(u"gcdrill-form"_s); }),
         once([drills] { const QRectF b = bounds(drills); saveFit(u"gcdrill-scene"_s, QRectF{b.center(), b.size() / 3}.translated(-b.width() / 6, -b.height() / 6), 0.1); }),
 
-        // Термоизоляция: все площадки отмечены
+        // Термоизоляция: форма сама отмечает все площадки
         openForm(u"Thermal"_s, "Thermal::Form"),
         pause(2),
         once([] {
-            auto t = child<QTreeView>(dockForm(), u"treeView"_s);
-            if(t && t->model()->rowCount()) t->model()->setData(t->model()->index(0, 0), Qt::Checked, Qt::CheckStateRole);
-            if(t) t->expandToDepth(0);
+            if(auto t = child<QTreeView>(dockForm(), u"treeView"_s)) t->expandToDepth(0);
         }),
         pause(2),
         once([] { saveDock(u"gcthermal-form"_s); }),
