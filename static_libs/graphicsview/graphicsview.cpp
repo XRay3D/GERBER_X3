@@ -691,7 +691,7 @@ void GraphicsView::scrollContentsBy(int dx, int dy) {
 }
 
 void GraphicsView::mousePressEvent(QMouseEvent* event) {
-    pressPos = mapToScene(event->position());
+    pressViewPos = event->position();
     toScenePos(event);
     if(event->buttons() & Qt::MiddleButton) {
         event->accept();
@@ -752,11 +752,12 @@ void GraphicsView::mouseMoveEvent(QMouseEvent* event) {
     // сетке), и со старым фигура отставала бы от курсора на одно движение.
     toScenePos(event);
 
-    auto dir = pressPos - mapToScene(event->position());
-    if(dir.x() > 0 && dir.y() < 0)
-        setRubberBandSelectionMode(Qt::IntersectsItemShape);
-    else
-        setRubberBandSelectionMode(Qt::ContainsItemShape);
+    // Как в САПР: рамка справа налево выделяет всё, чего касается, слева
+    // направо -- только целиком попавшее. Направление -- по экрану, а не по
+    // сцене: у сцены ось Y перевёрнута, и вертикаль тут ни при чём.
+    setRubberBandSelectionMode(event->position().x() < pressViewPos.x()
+            ? Qt::IntersectsItemShape
+            : Qt::ContainsItemShape);
 
     QGraphicsView::mouseMoveEvent(event);
 
