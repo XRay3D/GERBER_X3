@@ -4,12 +4,12 @@
 <context>
     <name>Help</name>
     <message>
-        <location filename="helpcontext.cpp" line="187"/>
+        <location filename="helpcontext.cpp" line="191"/>
         <source>What&apos;s This?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="helpcontext.cpp" line="190"/>
+        <location filename="helpcontext.cpp" line="194"/>
         <source>Click an element to open its help</source>
         <translation type="unfinished"></translation>
     </message>

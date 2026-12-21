@@ -4,24 +4,29 @@
 <context>
     <name>FileTree::Model</name>
     <message>
-        <location filename="ft_model.cpp" line="79"/>
+        <location filename="ft_model.cpp" line="80"/>
         <source>GCode</source>
         <translation>GCode</translation>
     </message>
     <message>
-        <location filename="ft_model.cpp" line="232"/>
+        <location filename="ft_model.cpp" line="240"/>
         <source>Name</source>
         <translation>Name</translation>
     </message>
     <message>
-        <location filename="ft_model.cpp" line="232"/>
+        <location filename="ft_model.cpp" line="240"/>
         <source>Side</source>
         <translation>Side</translation>
     </message>
     <message>
-        <location filename="ft_model.cpp" line="232"/>
+        <location filename="ft_model.cpp" line="240"/>
         <source>Type</source>
         <translation>Type</translation>
+    </message>
+    <message>
+        <location filename="ft_model.cpp" line="266"/>
+        <source>Delete shapes</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -35,9 +40,14 @@
 <context>
     <name>FileTree::View</name>
     <message>
-        <location filename="ft_view.cpp" line="157"/>
+        <location filename="ft_view.cpp" line="144"/>
         <source>Delete Selected</source>
         <translation>Delete Selected</translation>
+    </message>
+    <message>
+        <location filename="ft_view.cpp" line="150"/>
+        <source>Delete shapes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="ft_view.cpp" line="170"/>
@@ -48,9 +58,14 @@
 <context>
     <name>QObject</name>
     <message>
-        <location filename="ft_node.h" line="96"/>
+        <location filename="ft_node.h" line="101"/>
         <source>Top|Bottom</source>
         <translation>Top|Bottom</translation>
+    </message>
+    <message>
+        <location filename="ft_foldernode.cpp" line="73"/>
+        <source>Item %1</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 </TS>

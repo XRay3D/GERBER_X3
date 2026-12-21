@@ -4,12 +4,12 @@
 <context>
     <name>QObject</name>
     <message>
-        <location filename="thermal_previewitem.cpp" line="134"/>
+        <location filename="thermal_previewitem.cpp" line="129"/>
         <source>Exclude from the calculation</source>
         <translation>Исключить из расчёта</translation>
     </message>
     <message>
-        <location filename="thermal_previewitem.cpp" line="143"/>
+        <location filename="thermal_previewitem.cpp" line="138"/>
         <source>Include in the calculation</source>
         <translation>Включить в расчёт</translation>
     </message>
@@ -17,22 +17,17 @@
 <context>
     <name>Thermal::Form</name>
     <message>
-        <location filename="thermal_form.cpp" line="48"/>
+        <location filename="thermal_form.cpp" line="51"/>
         <source>Thermal Insulation Toolpath</source>
         <translation>Термоизоляция</translation>
     </message>
     <message>
-        <location filename="thermal_form.cpp" line="151"/>
-        <source>No data to process.</source>
-        <translation>Нет данных для расчёта.</translation>
-    </message>
-    <message>
-        <location filename="thermal_form.cpp" line="189"/>
+        <location filename="thermal_form.cpp" line="177"/>
         <source>Thermal</source>
         <translation>Термоизоляция</translation>
     </message>
     <message>
-        <location filename="thermal_form.cpp" line="207"/>
+        <location filename="thermal_form.cpp" line="219"/>
         <source>All</source>
         <translation>Все</translation>
     </message>
@@ -40,7 +35,7 @@
 <context>
     <name>Thermal::Model</name>
     <message>
-        <location filename="thermal_model.cpp" line="86"/>
+        <location filename="thermal_model.cpp" line="103"/>
         <source>     Name|Angle|Tickness|Count</source>
         <translation>     Назв.|Угол|Толщина|Кол-во</translation>
     </message>

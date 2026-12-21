@@ -93,16 +93,16 @@
 
 | Пункт | Клавиши | Обработка |
 |---|---|---|
-| Profile | `Ctrl+Shift+F` | [Обход контура](help:gcprofile/index.md) |
-| Pocket Offset | `Ctrl+Shift+P` | [Карман эквидистантами](help:gcpocketoffset/index.md) |
-| Pocket Raster | `Ctrl+Shift+R` | [Карман растром](help:gcpocketraster/index.md) |
-| Voronoi | `Ctrl+Shift+V` | [Разделение по Вороному](help:gcvoroni/index.md) |
-| Thermal | `Ctrl+Shift+T` | [Термобарьеры](help:gcthermal/index.md) |
-| Drill | `Ctrl+Shift+D` | [Сверловка](help:gcdrill/index.md) |
-| Crosshatch | `Ctrl+Shift+C` | [Штриховка](help:gchatching/index.md) |
-| Thread | `Ctrl+Shift+H` | [Фрезерование резьбы](help:gcthread/index.md) |
+| Профиль | `Ctrl+Shift+F` | [Обход контура](help:gcprofile/index.md) |
+| Карман | `Ctrl+Shift+P` | [Карман эквидистантами](help:gcpocketoffset/index.md) |
+| Карман растровый | `Ctrl+Shift+R` | [Карман растром](help:gcpocketraster/index.md) |
+| Вороной | `Ctrl+Shift+V` | [Разделение по Вороному](help:gcvoroni/index.md) |
+| Термоизоляция | `Ctrl+Shift+T` | [Термобарьеры](help:gcthermal/index.md) |
+| Сверловка | `Ctrl+Shift+D` | [Сверловка](help:gcdrill/index.md) |
+| Штриховка | `Ctrl+Shift+C` | [Штриховка](help:gchatching/index.md) |
+| Резьба | `Ctrl+Shift+H` | [Фрезерование резьбы](help:gcthread/index.md) |
 
-Названия пунктов берутся из плагинов и показываются по-английски. Порядок пунктов зависит от набора плагинов. Общие поля форм обработки описаны в [G-код](help:gcode/index.md).
+Названия пунктов берутся из плагинов. Порядок пунктов зависит от набора плагинов. Общие поля форм обработки описаны в [G-код](help:gcode/index.md).
 
 ## Меню «Помощь»
 <!-- help-widget: MainWindow/helpMenu -->

@@ -2,22 +2,22 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="en_US">
 <context>
-    <name>GCode</name>
+    <name>GCode::Creator</name>
     <message>
-        <location filename="gc_creator.cpp" line="207"/>
+        <location filename="gc_creator.cpp" line="203"/>
         <source>createGc</source>
-        <translation>createGc</translation>
+        <translation type="unfinished">createGc</translation>
     </message>
     <message>
-        <location filename="gc_creator.cpp" line="347"/>
+        <location filename="gc_creator.cpp" line="357"/>
         <source>Check milling for errors</source>
-        <translation>Check milling for errors</translation>
+        <translation type="unfinished">Check milling for errors</translation>
     </message>
 </context>
 <context>
     <name>GCode::Dialog</name>
     <message>
-        <location filename="gc_programdialog.cpp" line="208"/>
+        <location filename="gc_programdialog.cpp" line="209"/>
         <source>3D preview is unavailable.
 
 %1</source>
@@ -26,37 +26,37 @@
 %1</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="226"/>
+        <location filename="gc_programdialog.cpp" line="227"/>
         <source>Fit</source>
         <translation>Fit</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="230"/>
+        <location filename="gc_programdialog.cpp" line="231"/>
         <source>Iso</source>
         <translation>Iso</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="231"/>
+        <location filename="gc_programdialog.cpp" line="232"/>
         <source>Top</source>
         <translation>Top</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="232"/>
+        <location filename="gc_programdialog.cpp" line="233"/>
         <source>Front</source>
         <translation>Front</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="233"/>
+        <location filename="gc_programdialog.cpp" line="234"/>
         <source>Left</source>
         <translation>Left</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="235"/>
+        <location filename="gc_programdialog.cpp" line="236"/>
         <source>Rapids</source>
         <translation>Rapids</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="241"/>
+        <location filename="gc_programdialog.cpp" line="242"/>
         <source>Perspective</source>
         <translation>Perspective</translation>
     </message>
@@ -64,106 +64,106 @@
 <context>
     <name>GCode::Form</name>
     <message>
-        <location filename="gc_form.cpp" line="177"/>
+        <location filename="gc_form.cpp" line="179"/>
         <source>Close</source>
         <translation>Close</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="181"/>
-        <location filename="gc_form.cpp" line="397"/>
-        <location filename="gc_form.cpp" line="761"/>
+        <location filename="gc_form.cpp" line="183"/>
+        <location filename="gc_form.cpp" line="431"/>
+        <location filename="gc_form.cpp" line="839"/>
         <source>Create</source>
         <translation>Create</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="222"/>
+        <location filename="gc_form.cpp" line="224"/>
         <source>Name:</source>
         <translation>Name:</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="239"/>
+        <location filename="gc_form.cpp" line="241"/>
         <source>Continue</source>
         <translation>Continue</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="240"/>
+        <location filename="gc_form.cpp" line="242"/>
         <source>Break</source>
         <translation>Break</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="320"/>
+        <location filename="gc_form.cpp" line="329"/>
         <source>The tool doesn`t fit in the Working items!</source>
         <translation>The tool doesn`t fit in the Working items!</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="324"/>
-        <location filename="gc_form.cpp" line="531"/>
+        <location filename="gc_form.cpp" line="333"/>
+        <location filename="gc_form.cpp" line="575"/>
         <source>Warning</source>
         <translation>Warning</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="397"/>
-        <location filename="gc_form.cpp" line="761"/>
+        <location filename="gc_form.cpp" line="431"/>
+        <location filename="gc_form.cpp" line="839"/>
         <source>Update</source>
         <translation>Update</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="531"/>
+        <location filename="gc_form.cpp" line="575"/>
         <source>No data for working...</source>
         <translation>No data for working...</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="582"/>
+        <location filename="gc_form.cpp" line="655"/>
         <source>Toolpath name</source>
         <translation>Toolpath name</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="604"/>
+        <location filename="gc_form.cpp" line="680"/>
         <source>Toolpath &quot;%1&quot; is open for editing, but the name has been changed to &quot;%2&quot;.</source>
         <translation>Toolpath &quot;%1&quot; is open for editing, but the name has been changed to &quot;%2&quot;.</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="606"/>
+        <location filename="gc_form.cpp" line="682"/>
         <source>Rename</source>
         <translation>Rename</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="606"/>
+        <location filename="gc_form.cpp" line="682"/>
         <source>Save as New</source>
         <translation>Save as New</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="621"/>
+        <location filename="gc_form.cpp" line="697"/>
         <source>Toolpath &quot;%1&quot; already exists in the project.</source>
         <translation>Toolpath &quot;%1&quot; already exists in the project.</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="622"/>
+        <location filename="gc_form.cpp" line="698"/>
         <source>Replace</source>
         <translation>Replace</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="622"/>
+        <location filename="gc_form.cpp" line="698"/>
         <source>Add Number</source>
         <translation>Add Number</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="759"/>
+        <location filename="gc_form.cpp" line="837"/>
         <source>Cancel</source>
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="gc_form.h" line="97"/>
+        <location filename="gc_form.h" line="122"/>
         <source>Outside</source>
         <translation>Outside</translation>
     </message>
     <message>
-        <location filename="gc_form.h" line="98"/>
+        <location filename="gc_form.h" line="123"/>
         <source>Depth:</source>
         <translation>Depth:</translation>
     </message>
     <message>
-        <location filename="gc_form.h" line="99"/>
+        <location filename="gc_form.h" line="124"/>
         <source>Tool:</source>
         <translation>Tool:</translation>
     </message>
@@ -171,7 +171,7 @@
 <context>
     <name>GCode::Plugin</name>
     <message>
-        <location filename="gc_plugin.h" line="47"/>
+        <location filename="gc_plugin.h" line="49"/>
         <source>Tool Paths</source>
         <oldsource>Tool PathsD</oldsource>
         <translation>Tool Paths</translation>
@@ -317,208 +317,151 @@
 <context>
     <name>GCodeSettings</name>
     <message>
-        <location filename="gc_settings.cpp" line="33"/>
+        <location filename="gc_settings.cpp" line="68"/>
+        <source>G-code generation script:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="gc_settings.cpp" line="87"/>
+        <source>Default</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="gc_settings.cpp" line="135"/>
         <source>Common Settings</source>
         <translation>Common Settings</translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="40"/>
+        <location filename="gc_settings.cpp" line="141"/>
+        <source>Postprocessor (CNC controller dialect):</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="gc_settings.cpp" line="147"/>
+        <source>Open scripts folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="gc_settings.cpp" line="163"/>
         <source>Save the G-Code to the project folder.</source>
         <translation>Save the G-Code to the project folder.</translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="46"/>
+        <location filename="gc_settings.cpp" line="169"/>
         <source>Add a comment with the parameters G-Code</source>
         <translation>Add a comment with the parameters G-Code</translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="50"/>
-        <source>File Extension:</source>
-        <translation>File Extension:</translation>
+        <location filename="gc_settings.cpp" line="199"/>
+        <location filename="gc_settings.cpp" line="200"/>
+        <source>File extension: .%1</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="63"/>
-        <location filename="gc_settings.cpp" line="88"/>
-        <source>Start with:</source>
-        <translation>Start with:</translation>
-    </message>
-    <message>
-        <location filename="gc_settings.cpp" line="69"/>
-        <location filename="gc_settings.cpp" line="94"/>
-        <source>Finish with:</source>
-        <translation>Finish with:</translation>
-    </message>
-    <message>
-        <location filename="gc_settings.cpp" line="75"/>
-        <location filename="gc_settings.cpp" line="100"/>
-        <source>The format of the line with the coordinates:</source>
-        <translation>The format of the line with the coordinates:</translation>
-    </message>
-    <message>
-        <location filename="gc_settings.cpp" line="79"/>
-        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Default &lt;span style=&quot; font-weight:600;&quot;&gt;G?X?Y?I+J+Z?F?S?&lt;/span&gt;&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;?&lt;/span&gt; - only if the value has changed.&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;+&lt;/span&gt; - always.&lt;/p&gt;&lt;p&gt;If one of the commands &lt;span style=&quot; font-weight:600;&quot;&gt;G, X, Y, Z, F&lt;/span&gt; and&lt;span style=&quot; font-weight:600;&quot;&gt; S&lt;/span&gt; is missing, it will not be inserted into the G-code.&lt;/p&gt;&lt;p&gt;If there is a space between the teams, then it will also be inserted into the G-code.&lt;/p&gt;&lt;p&gt;&lt;br/&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Default &lt;span style=&quot; font-weight:600;&quot;&gt;G?X?Y?I+J+Z?F?S?&lt;/span&gt;&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;?&lt;/span&gt; - only if the value has changed.&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;+&lt;/span&gt; - always.&lt;/p&gt;&lt;p&gt;If one of the commands &lt;span style=&quot; font-weight:600;&quot;&gt;G, X, Y, Z, F&lt;/span&gt; and&lt;span style=&quot; font-weight:600;&quot;&gt; S&lt;/span&gt; is missing, it will not be inserted into the G-code.&lt;/p&gt;&lt;p&gt;If there is a space between the teams, then it will also be inserted into the G-code.&lt;/p&gt;&lt;p&gt;&lt;br/&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
-    </message>
-    <message>
-        <location filename="gc_settings.cpp" line="81"/>
-        <source>Milling</source>
-        <translation>Milling</translation>
-    </message>
-    <message>
-        <location filename="gc_settings.cpp" line="104"/>
-        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Default &lt;span style=&quot; font-weight:600;&quot;&gt;G?X?Y?Z?F?S?&lt;/span&gt;&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;?&lt;/span&gt; - only if the value has changed.&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;+&lt;/span&gt; - always.&lt;/p&gt;&lt;p&gt;If one of the commands &lt;span style=&quot; font-weight:600;&quot;&gt;G, X, Y, Z, F&lt;/span&gt; and&lt;span style=&quot; font-weight:600;&quot;&gt; S&lt;/span&gt; is missing, it will not be inserted into the G-code.&lt;/p&gt;&lt;p&gt;If there is a space between the teams, then it will also be inserted into the G-code.&lt;/p&gt;&lt;p&gt;&lt;br/&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Default &lt;span style=&quot; font-weight:600;&quot;&gt;G?X?Y?Z?F?S?&lt;/span&gt;&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;?&lt;/span&gt; - only if the value has changed.&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;+&lt;/span&gt; - always.&lt;/p&gt;&lt;p&gt;If one of the commands &lt;span style=&quot; font-weight:600;&quot;&gt;G, X, Y, Z, F&lt;/span&gt; and&lt;span style=&quot; font-weight:600;&quot;&gt; S&lt;/span&gt; is missing, it will not be inserted into the G-code.&lt;/p&gt;&lt;p&gt;If there is a space between the teams, then it will also be inserted into the G-code.&lt;/p&gt;&lt;p&gt;&lt;br/&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
-    </message>
-    <message>
-        <location filename="gc_settings.cpp" line="107"/>
-        <source>Laser</source>
-        <translation>Laser</translation>
-    </message>
-    <message>
-        <location filename="gc_settings.cpp" line="135"/>
-        <source>Spindle / Laser Control Code</source>
-        <translation>Spindle / Laser Control Code</translation>
-    </message>
-    <message>
-        <location filename="gc_settings.cpp" line="140"/>
-        <source>Spindle On:</source>
-        <translation>Spindle On:</translation>
-    </message>
-    <message>
-        <location filename="gc_settings.cpp" line="145"/>
-        <source>Constant Laser Power Mode On:</source>
-        <translation>Constant Laser Power Mode On:</translation>
-    </message>
-    <message>
-        <location filename="gc_settings.cpp" line="150"/>
-        <source>Dynamic Laser Power Mode On:</source>
-        <translation>Dynamic Laser Power Mode On:</translation>
-    </message>
-    <message>
-        <location filename="gc_settings.cpp" line="155"/>
-        <source>Spindle/Laser Off:</source>
-        <translation>Spindle/Laser Off:</translation>
-    </message>
-    <message>
-        <location filename="gc_settings.cpp" line="166"/>
-        <source>JavaScript file to use for G-code generation (leave blank to use built-in C++ logic):</source>
-        <translation>JavaScript file to use for G-code generation (leave blank to use built-in C++ logic):</translation>
-    </message>
-    <message>
-        <location filename="gc_settings.cpp" line="176"/>
-        <source>built-in</source>
-        <translation>built-in</translation>
-    </message>
-    <message>
-        <location filename="gc_settings.cpp" line="178"/>
+        <location filename="gc_settings.cpp" line="76"/>
         <source>Browse...</source>
         <translation>Browse...</translation>
-    </message>
-    <message>
-        <location filename="gc_settings.cpp" line="192"/>
-        <source>Scripts</source>
-        <translation>Scripts</translation>
     </message>
 </context>
 <context>
     <name>QObject</name>
     <message>
-        <location filename="gc_file.cpp"/>
+        <location filename="gc_file.cpp" line="229"/>
         <source>Error in the post-processor script:</source>
         <translation>Error in the post-processor script:</translation>
     </message>
     <message>
-        <location filename="gc_node.cpp" line="145"/>
+        <location filename="gc_node.cpp" line="150"/>
         <source>&amp;Save Toolpath</source>
         <translation>&amp;Save Toolpath</translation>
     </message>
     <message>
-        <location filename="gc_node.cpp" line="149"/>
+        <location filename="gc_node.cpp" line="154"/>
         <source>&amp;Hide other</source>
         <translation>&amp;Hide other</translation>
     </message>
     <message>
-        <location filename="gc_node.cpp" line="153"/>
+        <location filename="gc_node.cpp" line="158"/>
         <source>&amp;Show source</source>
         <translation>&amp;Show source</translation>
     </message>
     <message>
-        <location filename="gc_node.cpp" line="157"/>
+        <location filename="gc_node.cpp" line="162"/>
         <source>&amp;Delete Toolpath</source>
         <translation>&amp;Delete Toolpath</translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="182"/>
+        <location filename="gc_settings.cpp" line="80"/>
         <source>Select Script</source>
         <translation>Select Script</translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="184"/>
+        <location filename="gc_settings.cpp" line="82"/>
         <source>JavaScript (*.js);;All files (*)</source>
         <translation>JavaScript (*.js);;All files (*)</translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="259"/>
-        <source>;	         Source: %1 [%2]</source>
-        <translation>;	         Source: %1 [%2]</translation>
+        <location filename="gc_file.cpp" line="333"/>
+        <source>	         Source: %1 [%2]</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="260"/>
+        <location filename="gc_file.cpp" line="334"/>
         <source>#%1 (deleted)</source>
         <translation>#%1 (deleted)</translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="266"/>
+        <location filename="gc_file.cpp" line="340"/>
         <source>Top|Bottom</source>
         <translation>Top|Bottom</translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="268"/>
-        <source>;	           Name: %1</source>
-        <translation>;	           Name: %1</translation>
+        <location filename="gc_file.cpp" line="342"/>
+        <source>	           Name: %1</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="270"/>
-        <source>;	        Program: %1</source>
-        <translation>;	        Program: %1</translation>
+        <location filename="gc_file.cpp" line="344"/>
+        <source>	        Program: %1</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="272"/>
-        <source>;	           Tool: %1</source>
-        <translation>;	           Tool: %1</translation>
+        <location filename="gc_file.cpp" line="346"/>
+        <source>	           Tool: %1</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="273"/>
-        <source>;	  Tool Stepover: %1</source>
-        <translation>;	  Tool Stepover: %1</translation>
+        <location filename="gc_file.cpp" line="347"/>
+        <source>	  Tool Stepover: %1</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="274"/>
-        <source>;	 Feed Rate mm/s: %1</source>
-        <translation>;	 Feed Rate mm/s: %1</translation>
+        <location filename="gc_file.cpp" line="348"/>
+        <source>	 Feed Rate mm/s: %1</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="275"/>
-        <source>;	Tool Pass Depth: %1</source>
-        <translation>;	Tool Pass Depth: %1</translation>
+        <location filename="gc_file.cpp" line="349"/>
+        <source>	Tool Pass Depth: %1</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="276"/>
-        <source>;	          Depth: %1</source>
-        <translation>;	          Depth: %1</translation>
+        <location filename="gc_file.cpp" line="350"/>
+        <source>	          Depth: %1</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="277"/>
-        <source>;	           Side: %1</source>
-        <translation>;	           Side: %1</translation>
+        <location filename="gc_file.cpp" line="351"/>
+        <source>	           Side: %1</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="109"/>
+        <location filename="gc_form.cpp" line="110"/>
         <source>Position</source>
         <translation>Position</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="111"/>
+        <location filename="gc_form.cpp" line="112"/>
         <source>Area mm²</source>
         <translation>Area mm²</translation>
     </message>
