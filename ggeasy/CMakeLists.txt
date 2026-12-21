@@ -139,6 +139,15 @@ install(
     BUNDLE DESTINATION .
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})
 
+# Linux: ярлык меню приложений и значки hicolor (для пакетов и make install).
+if(UNIX AND NOT APPLE)
+    include(GNUInstallDirs)
+    install(FILES ${CMAKE_SOURCE_DIR}/packaging/linux/ggeasy.desktop
+            DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+    install(DIRECTORY ${CMAKE_SOURCE_DIR}/packaging/linux/icons/
+            DESTINATION ${CMAKE_INSTALL_DATADIR}/icons)
+endif()
+
 qt_finalize_executable(${PROJECT_NAME})
 
 if(WIN32) # windeployqt

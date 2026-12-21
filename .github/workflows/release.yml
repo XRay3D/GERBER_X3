@@ -261,8 +261,11 @@ jobs:
             patchelf --set-rpath '$ORIGIN' {} +
 
           # .desktop для тех, кто кладёт архив в ~/.local/opt.
-          mkdir -p "$OUT/share"
-          cp packaging/linux/ggeasy.desktop "$OUT/share/"
+          # Ярлык и значки в раскладке XDG; install-desktop.sh ставит их в меню.
+          mkdir -p "$OUT/share/applications"
+          cp packaging/linux/ggeasy.desktop "$OUT/share/applications/"
+          cp -r packaging/linux/icons "$OUT/share/"
+          cp packaging/linux/install-desktop.sh "$OUT/"
 
           echo "Файлов в архиве: $(find "$OUT" -type f | wc -l), размер: $(du -sh "$OUT" | cut -f1)"
           tar -czf "${OUT}.tar.gz" "$OUT"
