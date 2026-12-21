@@ -183,7 +183,7 @@ void Form::hideEvent(QHideEvent* event) {
     if(event->spontaneous()) return; // свернули окно -- сцену тоже не видно
     auto* view = App::grViewPtr(); // на выходе из приложения его уже нет
     if(!view) return;
-    delete Gi::Bridge::moveBrPtr; // деструктор сам обнулит указатель
+    delete Gi::Bridge::moveBrPtr(); // деструктор сам обнулит указатель
     for(Gi::Bridge* bridge: view->items<Gi::Bridge>())
         bridge->setVisible(false);
 }
@@ -198,7 +198,7 @@ void Form::onAddBridgeClicked() {
 
     const double value = ui->dsbxBridgeValue->value();
     // Место, которое мост занимает на контуре: перемычка плюс след фрезы.
-    const double footprint = Gi::Bridge::lenght + Gi::Bridge::toolDiam;
+    const double footprint = Gi::Bridge::lenght() + Gi::Bridge::toolDiam();
 
     // Мост в точке: добавить, прилипить, оставить -- если прилип и место
     // свободно. Свободу проверяем ПОСЛЕ прилипания: повторное нажатие кнопки
@@ -323,12 +323,12 @@ void Form::onAddBridgeClicked() {
 
     switch(auto at = BridgeAlign(ui->cbxBridgeAlignType->currentIndex()); at) {
     case Manually: {
-        if(Gi::Bridge::moveBrPtr) break; // один уже едет за курсором
+        if(Gi::Bridge::moveBrPtr()) break; // один уже едет за курсором
         auto brItem = new Gi::Bridge;
         App::grView().addItem(brItem);
         brItem->setVisible(true);
         brItem->setOpacity(1.0);
-        Gi::Bridge::moveBrPtr = brItem; // ездит за курсором до клика
+        Gi::Bridge::moveBrPtr() = brItem; // ездит за курсором до клика
     } break;
     case Horizontally:
     case Vertically:
@@ -353,9 +353,9 @@ void Form::onAddBridgeClicked() {
 }
 
 void Form::updateBridges() {
-    Gi::Bridge::lenght = ui->dsbxBridgeLenght->value();
-    Gi::Bridge::toolDiam = ui->toolHolder->tool().getDiameter(dsbxDepth->value());
-    Gi::Bridge::side = side;
+    Gi::Bridge::lenght() = ui->dsbxBridgeLenght->value();
+    Gi::Bridge::toolDiam() = ui->toolHolder->tool().getDiameter(dsbxDepth->value());
+    Gi::Bridge::millingSide() = side;
     r::for_each(App::grView().items<Gi::Bridge>(), &Gi::Bridge::updatePath);
 }
 
@@ -410,8 +410,8 @@ void Form::updateAllowanceLimits() {
 }
 
 void Form::updateBridgePos(QPointF pos) {
-    if(Gi::Bridge::moveBrPtr)
-        Gi::Bridge::moveBrPtr->setPos(pos);
+    if(Gi::Bridge::moveBrPtr())
+        Gi::Bridge::moveBrPtr()->setPos(pos);
 }
 
 
