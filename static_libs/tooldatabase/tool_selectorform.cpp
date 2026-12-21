@@ -27,7 +27,6 @@ ToolSelectorForm::ToolSelectorForm(QWidget* parent)
     , toolFileName_{App::settingsPath() + u'/' + parent->objectName() + QString::number(counter) + u".json"_s} {
     setupUi(this);
     readTool();
-    label_->setStyleSheet(tool_.id() < Tool::ID::Folder ? u"QLabel { color: red }"_s : QString{});
 }
 
 ToolSelectorForm::~ToolSelectorForm() {
@@ -36,7 +35,6 @@ ToolSelectorForm::~ToolSelectorForm() {
 
 void ToolSelectorForm::setTool(const Tool& tool) {
     tool_ = tool;
-    label_->setStyleSheet(tool.id() < Tool::ID::Folder ? u"QLabel { color: red }"_s : QString{});
     updateForm();
 }
 
@@ -61,6 +59,11 @@ void ToolSelectorForm::updateForm() {
     lblPixmap->setPixmap(tool_.icon().pixmap({22, 22}));
     lblName->setText(tool_.name());
     setToolTip(tool_.note());
+    // Красная подпись -- инструмента нет в базе: его удалили из базы или ни
+    // разу не выбирали. Считать им можно, форма держит свою копию.
+    const bool known = App::toolHolder().find(tool_.id());
+    label_->setStyleSheet(known ? QString{} : u"QLabel { color: red }"_s);
+    label_->setToolTip(known ? QString{} : tr("The tool is not in the tool database: it was deleted from it or never selected."));
     emit updateName();
 }
 
