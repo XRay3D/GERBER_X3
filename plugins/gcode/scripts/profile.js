@@ -83,10 +83,20 @@ function bridgesTile(file, pathss, depths) {
                         appendLines(file, ext.lines(piece.id, 0, 0));
                     } else if (piece.bridge && depth < tabTop) {
                         var hump = ext.split(piece.id);
-                        appendLines(file, ext.lines(hump.up, ext.perimeter(hump.up), tabTop));
+                        // On an open end the tab runs to the very end of the
+                        // path: no ramp on that side, stay at the tab top.
+                        if (zigzag && k === 0) {
+                            plungeTo(file, tabTop);
+                            appendLines(file, ext.lines(hump.up, 0, 0));
+                        } else {
+                            appendLines(file, ext.lines(hump.up, ext.perimeter(hump.up), tabTop));
+                        }
                         if (hump.flat >= 0)
                             appendLines(file, ext.lines(hump.flat, 0, 0));
-                        appendLines(file, ext.lines(hump.down, ext.perimeter(hump.down), depth));
+                        if (zigzag && k === chain.length - 1)
+                            appendLines(file, ext.lines(hump.down, 0, 0));
+                        else
+                            appendLines(file, ext.lines(hump.down, ext.perimeter(hump.down), depth));
                     } else if (first && ramp) {
                         // A closed pass can end at clearance just after a tab.
                         if (full && file.z > 0 && d > 0)
