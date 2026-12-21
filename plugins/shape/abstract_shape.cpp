@@ -143,10 +143,16 @@ void AbstractShape::paint(QPainter* painter, const QStyleOptionGraphicsItem* /*o
         penColor_.setAlpha(255);
         pen_.setColor(penColor_);
     }
+    const QBrush brush = QGraphicsItem::flags().testFlag(ItemIsSelectable)
+        ? QBrush{brushColor_}
+        : QBrush{Qt::NoBrush};
     painter->setPen(pen_);
-    painter->setBrush(QGraphicsItem::flags().testFlag(ItemIsSelectable)
-            ? QBrush{brushColor_}
-            : QBrush{Qt::NoBrush});
+    if(hasOpen_) {
+        painter->fillPath(fill_, brush);
+        painter->setBrush(Qt::NoBrush);
+    } else {
+        painter->setBrush(brush);
+    }
     painter->drawPath(shape_);
 
     if(!isEditable()) return;
@@ -210,15 +216,24 @@ QRectF AbstractShape::boundingRect() const {
     return shape_.boundingRect();
 }
 
+// Открытый контур ловится полосой вдоль линии в полручки шириной на
+// экране, замкнутый -- как прежде, всей площадью.
+QPainterPath AbstractShape::hitPath() const {
+    if(!hasOpen_) return shape_;
+    QPainterPathStroker stroker;
+    stroker.setWidth(HandleSize * 0.5 * scale());
+    stroker.setCapStyle(Qt::RoundCap);
+    stroker.setJoinStyle(Qt::RoundJoin);
+    QPainterPath path = stroker.createStroke(shape_);
+    path.addPath(fill_);
+    path.setFillRule(Qt::WindingFill);
+    return path;
+}
+
 QPainterPath AbstractShape::shape() const {
-    if(isSelected() && isEditable()) [[unlikely]] {
-        // if(curHandle) return pPathHandle;
-        QPainterPath pPath{pPathHandle | shape_};
-        // pPath.addPath(shape_);
-        // pPath.setFillRule(Qt::WindingFill);
-        return pPath;
-    }
-    return shape_;
+    if(isSelected() && isEditable()) [[unlikely]]
+        return pPathHandle | hitPath();
+    return hitPath();
 }
 
 // Paths AbstractShape::paths(int) const { return paths_; }
@@ -238,6 +253,8 @@ void AbstractShape::updateColors() {
 void AbstractShape::redraw() {
     prepareGeometryChange(); // индекс сцены инвалидируется по СТАРОМУ rect
     rebuild();
+    hasOpen_ = !r::all_of(curves_, &Geo::Polyline::closed);
+    fill_ = hasOpen_ ? Geo::toPath(curves_ | v::filter(&Geo::Polyline::closed) | r::to<Geo::Polylines>()) : QPainterPath{};
     // Групповое перемещение двигает pos() item'а, а UndoMove потом вносит
     // этот сдвиг в ручки -- сам pos() надо обнулить, иначе сдвиг удвоится.
     if(!pos().isNull()) setPos({});

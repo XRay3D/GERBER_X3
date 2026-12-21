@@ -169,6 +169,13 @@ protected:
     static UndoPair toPair(AbstractShape* sh) { return {sh, sh->handles}; }
     static constexpr auto toPairs = v::transform(toPair);
     [[= Serial::skip]] std::vector<Handle> undoHandles;
+
+    // Заливаются только замкнутые контуры: открытая ломаная или дуга,
+    // залитая по неявной хорде, выглядела бы областью, а щелчок внутри неё
+    // выделял бы фигуру. Строится в redraw() после rebuild().
+    [[= Serial::skip]] QPainterPath fill_;
+    [[= Serial::skip]] bool hasOpen_{};
+    QPainterPath hitPath() const;
 };
 
 } // namespace Shapes
