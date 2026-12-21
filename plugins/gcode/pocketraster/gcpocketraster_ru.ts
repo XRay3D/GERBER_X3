@@ -24,12 +24,12 @@
         <translation>Карман растровый</translation>
     </message>
     <message>
-        <location filename="pocketraster_form.cpp" line="137"/>
+        <location filename="pocketraster_form.cpp" line="141"/>
         <source>Fast exposure</source>
         <translation>Быстрая засветка</translation>
     </message>
     <message>
-        <location filename="pocketraster_form.cpp" line="138"/>
+        <location filename="pocketraster_form.cpp" line="142"/>
         <source>The laser spot is elongated: %1×%2 mm. Rows running across its long side expose the board %3 times faster: the row spacing becomes %4 mm, and the raster angle follows the spot.
 
 The exposure dose decreases by the same factor: check the feed rate and the power. The edge is exposed by the profile pass: it will be turned on if it is off.
@@ -143,6 +143,16 @@ Set the angle and the stepover for the spot?</source>
         <location filename="pocketrasterform.ui" line="291"/>
         <source>Angle and stepover for the laser spot</source>
         <translation>Угол и шаг под пятно лазера</translation>
+    </message>
+    <message>
+        <location filename="pocketrasterform.ui" line="298"/>
+        <source>The laser is on only while moving in one direction, the head returns with the laser off. The machine backlash does not shift neighbouring rows, but the exposure takes about twice as long</source>
+        <translation>Луч включён только при ходе в одну сторону, обратно головка идёт с выключенным. Люфт станка не сдвигает соседние строки, но засветка идёт примерно вдвое дольше</translation>
+    </message>
+    <message>
+        <location filename="pocketrasterform.ui" line="301"/>
+        <source>Expose in one direction only</source>
+        <translation>Засвечивать только в одну сторону</translation>
     </message>
 </context>
 </TS>

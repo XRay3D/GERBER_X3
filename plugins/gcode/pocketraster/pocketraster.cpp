@@ -153,7 +153,8 @@ void Creator::createRasterAccLaser(const Tool& tool, const double depth, double 
         const Geo::Polygons region{laserPath};
         laserPath = Geo::clipOpen(Geo::ClipType_::Intersection, {zPath}, region); // laser on
         if(laserPath.empty()) return;
-        addAcc(laserPath, gcp.params[AccDistance].toDouble()); // add laser off paths
+        const bool oneWay = gcp.params.contains(OneWay) && gcp.params[OneWay].toBool();
+        addAcc(laserPath, gcp.params[AccDistance].toDouble(), oneWay); // add laser off paths
     }
 
     if(!qFuzzyIsNull(angle)) // поворот обратно
@@ -178,7 +179,7 @@ void Creator::createRasterAccLaser(const Tool& tool, const double depth, double 
     }
 }
 
-void Creator::addAcc(Geo::Polylines& src, const double accDistance) {
+void Creator::addAcc(Geo::Polylines& src, const double accDistance, bool oneWay) {
     Geo::Polylines pPath;
     pPath.reserve(src.size() * 2 + 1);
     std::sort(src.begin(), src.end(),
@@ -193,7 +194,7 @@ void Creator::addAcc(Geo::Polylines& src, const double accDistance) {
         return src;
     };
 
-    auto adder = [&reverse, &pPath, accDistance](Geo::Polylines& paths) {
+    auto adder = [&reverse, &pPath, accDistance, oneWay](Geo::Polylines& paths) {
         std::sort(paths.begin(), paths.end(), [reverse](const Geo::Polyline& p1, const Geo::Polyline& p2) {
             if(reverse)
                 return p1.front().x() > p2.front().x();
@@ -206,6 +207,21 @@ void Creator::addAcc(Geo::Polylines& src, const double accDistance) {
             // пологий и скорости не сбивает, если тормозить есть где, поэтому
             // точка разгона не ближе accDistance и от конца прошлой строки.
             const QPointF end = pPath.back().back(), start = paths.front().front();
+            if(oneWay) {
+                // Назад -- с погашенным лучом. Здесь головка разворачивается
+                // полностью, и тормозить ей надо за концом строки, на прямой.
+                pPath.emplace_back(Geo::Polyline{
+                    end, {end.x() + accDistance, end.y()},
+                     {start.x() - accDistance, start.y()},
+                     start
+                });
+                pPath.push_back(paths.front());
+                for(size_t j{1}; j < paths.size(); ++j) {
+                    pPath.emplace_back(Geo::Polyline{paths[j - 1].back(), paths[j].front()});
+                    pPath.push_back(paths[j]);
+                }
+                return;
+            }
             const double turn = paths.front().front().x() > paths.front().back().x()
                 ? std::max(end.x(), start.x()) + accDistance
                 : std::min(end.x(), start.x()) - accDistance;
@@ -237,7 +253,7 @@ void Creator::addAcc(Geo::Polylines& src, const double accDistance) {
         for(size_t i{}; i < src.size(); ++i) {
             if(yLast != src[i].front().y()) {
                 adder(paths);
-                reverse = !reverse;
+                reverse = !reverse && !oneWay;
                 yLast = src[i].front().y();
                 paths = Geo::Polylines{format(src[i])};
             } else {

@@ -292,6 +292,16 @@
      </property>
     </widget>
    </item>
+   <item row="9" column="0" colspan="3">
+    <widget class="QCheckBox" name="chbxOneWay">
+     <property name="toolTip">
+      <string>The laser is on only while moving in one direction, the head returns with the laser off. The machine backlash does not shift neighbouring rows, but the exposure takes about twice as long</string>
+     </property>
+     <property name="text">
+      <string>Expose in one direction only</string>
+     </property>
+    </widget>
+   </item>
   </layout>
  </widget>
  <customwidgets>

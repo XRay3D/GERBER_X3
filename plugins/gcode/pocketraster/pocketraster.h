@@ -26,6 +26,7 @@ public:
     static inline const QString Fast = u"Fast"_s;
     static inline const QString Pass = u"Pass"_s;
     static inline const QString UseAngle = u"UseAngle"_s;
+    static inline const QString OneWay = u"OneWay"_s;     // HLDI: луч только при ходе в одну сторону
     static inline const QString SpotScan = u"SpotScan"_s; // угол и шаг -- по пятну лазера
 
     // Самая быстрая засветка вытянутым пятном: строки поперёк его длинной
@@ -52,7 +53,7 @@ protected:
 private:
     void createRaster(const Tool& tool, const double depth, const double angle, const int prPass);
     void createRasterAccLaser(const Tool& tool, const double depth, double angle, const int prPass);
-    void addAcc(Geo::Polylines& src, const double accDistance);
+    void addAcc(Geo::Polylines& src, const double accDistance, bool oneWay);
 };
 
 class [[= Serial::name("PocketRaster")]] File final : public GCode::File {
