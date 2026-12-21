@@ -251,17 +251,9 @@ struct StepRepeatStr {
 
 class Settings {
 protected:
-    static inline bool cleanPolygons_;
-    static inline double cleanPolygonsDist_ = 0.0005;
-
-    static inline bool simplifyRegions_;
     static inline bool skipDuplicates_;
 
 public:
-    static bool cleanPolygons() { return cleanPolygons_; }
-    static double cleanPolygonsDist() { return cleanPolygonsDist_; }
-
-    static bool simplifyRegions() { return simplifyRegions_; }
     static bool skipDuplicates() { return skipDuplicates_; }
 };
 
