@@ -24,51 +24,6 @@ namespace Shapes {
 
 static constexpr int HandleSize = 20;
 
-enum Move : bool {
-    SimgleMove,
-    MultipleMove,
-};
-
-struct UndoMove final : QUndoCommand {
-    UndoMove(UndoHandles&& undo, Move all = SimgleMove) {
-        if(all)
-            for(auto&& [sh, hs]: undo) // update handle pos after moving
-                for(auto&& h: hs) h += sh->pos();
-        else
-            std::swap(undo.front().first->handles, undo.front().second);
-        undo_.reserve(undo.size());
-        for(auto&& [sh, hs]: undo)
-            undo_.emplace_back(sh->id(), std::move(hs), sh->closed);
-    }
-
-    void undo() override { swapHandles(); }
-    void redo() override { swapHandles(); }
-
-private:
-    void swapHandles() {
-        std::map<Plugin*, AbstractShape*> touched; // редактор один на тип фигур
-        for(auto&& [id, hs, closed]: undo_)
-            if(auto* sh = App::project().shape(id)) // фигуру могли уже удалить
-                std::swap(sh->handles, hs),
-                    std::swap(sh->closed, closed),
-                    sh->curHandle = {},
-                    sh->AbstractShape::redraw(), // set pos to zero
-                    touched[sh->plugin] = sh,
-                    App::project().setChanged();
-        for(auto [plugin, sh]: touched) sh->notifyEditor();
-    }
-
-    // id, а не указатель: команда живёт в стеке дольше фигуры.
-    // closed -- вместе с ручками: у замкнутой полилинии в хвосте лишняя ручка,
-    // и порознь они разъезжаются.
-    struct State {
-        int32_t id;
-        std::vector<Handle> handles;
-        bool closed;
-    };
-    std::vector<State> undo_;
-};
-
 void drawPos(QPainter* painter, const QPointF& pos, double scale) {
     auto text = std::format(
         "  X = {0:.6g} {2}\n  Y = {1:.6g} {2}\n",
@@ -385,7 +340,7 @@ void AbstractShape::notifyEditor() const {
 
 void AbstractShape::mouseDoubleClickEvent(QGraphicsSceneMouseEvent* event) {
     QGraphicsItem::mouseDoubleClickEvent(event);
-    if(isEditable() && inHandle(event->pos()) && handleDoubleClick(*curHandle)) return App::project().setChanged();
+    if(isEditable() && inHandle(event->pos()) && handleDoubleClick(*curHandle)) return commitEdit(), App::project().setChanged();
     App::shapePlugin(type())->requestEditor();
 }
 
@@ -401,14 +356,16 @@ void AbstractShape::mousePressEvent(QGraphicsSceneMouseEvent* event) {
 void AbstractShape::mouseReleaseEvent(QGraphicsSceneMouseEvent* event) {
     QGraphicsItem::mouseReleaseEvent(event);
     if(moveFlag > +1) {
-        App::undoStack() // redo with redraw
-            .push(new UndoMove{
-                {std::from_range, shapes() | toPairs},
-                MultipleMove
-        });
+        // Группу таскали за pos(): сдвиг -- в ручки, redraw обнуляет pos().
+        const auto moved = shapes();
+        for(AbstractShape* shape: moved) {
+            for(Handle& handle: shape->handles) handle += shape->pos();
+            shape->redraw();
+        }
+        commitEdits(moved);
+        for(AbstractShape* shape: moved) shape->notifyEditor();
     } else if(moveFlag < -1) {
-        App::undoStack() // redo with redraw
-            .push(new UndoMove{{{this, undoHandles}}});
+        commitEdit();
         curHandle = {};
     }
     moveFlag = 0;
@@ -419,7 +376,7 @@ void AbstractShape::mouseMoveEvent(QGraphicsSceneMouseEvent* event) {
         QGraphicsItem::mouseMoveEvent(event);
         ++moveFlag;
     } else if(moveFlag < 0) {
-        if(--moveFlag == -2) undoHandles = handles; // copy for undo
+        --moveFlag;
         if(curHandle && isEditable()) {
             *curHandle = event->pos();
             AbstractShape::redraw();
@@ -476,6 +433,7 @@ void AbstractShape::contextMenuEvent(QGraphicsSceneContextMenuEvent* event) {
                     // новый угол: прежний номер -- у новой средней ручки, и
                     // каждая следующая цифра добавляла бы ещё по углу.
                     if(as->curHandle) idx = as->curHandle - as->handles.data();
+                    as->commitEdit(MergeHandleCoord); // цифры одного поля -- один шаг
                     as->notifyEditor();
                     App::project().setChanged();
                 });

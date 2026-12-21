@@ -105,6 +105,8 @@ public:
 
     // AbstractShape
     int addShape(Shapes::AbstractShape* const shape);
+    // Вернуть фигуру под её прежним id (отмена удаления, повтор создания).
+    void insertShape(Shapes::AbstractShape* const shape);
     Shapes::AbstractShape* shape(int32_t id);
     void deleteShape(int32_t id);
 

@@ -619,6 +619,18 @@ int Project::addFile(GCode::File* file) {
     return file->id();
 }
 
+void Project::insertShape(Shapes::AbstractShape* const shape) {
+    std::lock_guard _{mutex};
+    if(!shape) return;
+    isPinsPlaced_ = false;
+    const int32_t id = shape->id();
+    nextShapeId_ = std::max(nextShapeId_, id + 1);
+    shapes_.insert_or_assign(id, shape);
+    App::fileModel().addShape(shape);
+    setChanged();
+    if(auto* view = App::grViewPtr()) view->scheduleSceneRectUpdate();
+}
+
 int Project::addShape(Shapes::AbstractShape* const shape) {
     std::lock_guard _{mutex};
     if(!shape)

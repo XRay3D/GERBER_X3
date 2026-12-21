@@ -19,6 +19,7 @@
 #include "project.h"
 
 #include <QTimer>
+#include <QUndoStack>
 
 namespace FileTree {
 
@@ -257,6 +258,15 @@ bool Model::removeRows(int row, int count, const QModelIndex& index) {
     if(!parent.isValid() || count <= 0 || row < 0) return false;
     auto* item = static_cast<Node*>(parent.internalPointer());
     if(row + count > item->childCount()) return false;
+
+    // Несколько фигур разом («удалить все фигуры») -- один шаг отмены.
+    const bool shapes = count > 1 && r::any_of(v::iota(row, row + count), [item](int i) {
+        return item->child(i)->type_ == Type::AbstractShape;
+    });
+    if(shapes) App::undoStack().beginMacro(tr("Delete shapes"));
+    for(int i = row; i < row + count; ++i)
+        item->child(i)->beforeRemove();
+    if(shapes) App::undoStack().endMacro();
 
     beginRemoveRows(parent, row, row + count - 1);
     while(count--)

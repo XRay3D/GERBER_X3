@@ -156,6 +156,7 @@ void Editor::updateText() {
         shape->redraw();
         App::project().setChanged();
     }
+    Shapes::commitEdits(shapes | filter, Shapes::MergeTextEdit);
 }
 
 void Editor::updateFont() {
@@ -169,6 +170,7 @@ void Editor::updateFont() {
         shape->redraw();
         App::project().setChanged();
     }
+    Shapes::commitEdits(shapes | filter);
 }
 
 void Editor::updateAngle() {
@@ -178,6 +180,7 @@ void Editor::updateAngle() {
         shape->redraw();
         App::project().setChanged();
     }
+    Shapes::commitEdits(shapes | filter, Shapes::MergeTextAngle);
 }
 
 void Editor::updateHeight() {
@@ -187,6 +190,7 @@ void Editor::updateHeight() {
         shape->redraw();
         App::project().setChanged();
     }
+    Shapes::commitEdits(shapes | filter, Shapes::MergeTextHeight);
 }
 
 void Editor::updateXY() {
@@ -196,6 +200,7 @@ void Editor::updateXY() {
         shape->redraw();
         App::project().setChanged();
     }
+    Shapes::commitEdits(shapes | filter, Shapes::MergeTextXY);
 }
 
 void Editor::updateX() {
@@ -205,6 +210,7 @@ void Editor::updateX() {
         shape->redraw();
         App::project().setChanged();
     }
+    Shapes::commitEdits(shapes | filter, Shapes::MergeTextX);
 }
 
 void Editor::updateY() {
@@ -214,6 +220,7 @@ void Editor::updateY() {
         shape->redraw();
         App::project().setChanged();
     }
+    Shapes::commitEdits(shapes | filter, Shapes::MergeTextY);
 }
 
 void Editor::updateCenterAlign() {
@@ -236,6 +243,7 @@ void Editor::updateCenterAlign() {
         shape->redraw();
         App::project().setChanged();
     }
+    Shapes::commitEdits(shapes | filter);
 }
 
 void Editor::updateSide() {
@@ -246,6 +254,7 @@ void Editor::updateSide() {
         shape->redraw();
         App::project().setChanged();
     }
+    Shapes::commitEdits(shapes | filter);
 }
 
 Editor::Editor(Shapes::Plugin* plugin)

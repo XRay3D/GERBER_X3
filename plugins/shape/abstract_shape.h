@@ -61,14 +61,24 @@ struct Handle final : QPointF {
     bool operator==(Type type) const noexcept { return type_ == type; }
 };
 
-using UndoPair = std::pair<AbstractShape*, std::vector<Handle>>;
-using UndoHandles = std::vector<UndoPair>;
+// Ключи слияния правок для commitEdits: подряд идущие с одним ключом --
+// один шаг отмены. Свои у каждого поля, что меняется по цифре или букве.
+enum MergeKey : int {
+    MergeHandleCoord = 1000, // поле координат ручки (контекстное меню)
+    MergeTextEdit,           // текст фигуры «Текст»
+    MergeTextAngle,
+    MergeTextHeight,
+    MergeTextXY,
+    MergeTextX,
+    MergeTextY,
+};
 
 // keep: наследование от Gi::Item (QGraphicsItem) иначе выводит базу из
 // сериализации целиком — вместе с handles/closed/id.
 class [[= Serial::keep]] AbstractShape : public Gi::Item, public ::FileTree::Node {
     friend class Node;
-    friend struct UndoMove;
+    friend struct UndoEdit;
+    friend struct UndoLife;
 
     [[= Serial::skip]] QPainterPath pPathHandle;
     [[= Serial::skip]] double handleScale_{}; // scale(), под который построен pPathHandle
@@ -105,6 +115,17 @@ public:
 
     int32_t id() const override { return Item::id(); }
     void setId(int32_t id) override { Item::setId(id); }
+    void beforeRemove() override; // шаг отмены «фигура удалена»
+
+    // Отмена правок. У фигуры хранится снимок -- её JSON (тот же, что в
+    // проекте) после последней зафиксированной правки. Правка через редактор,
+    // мышь или поле координат заканчивается commitEdits: шаг отмены «снимок
+    // -> сейчас». mergeKey != -1 сливает подряд идущие правки того же поля
+    // (спинбокс, набор текста) в один шаг.
+    std::string toJson() const;
+    void commitEdit(int mergeKey = -1);
+    static void commitEdits(std::span<AbstractShape* const> shapes, int mergeKey = -1);
+    void pushCreated(); // шаг отмены «фигура создана», снимок -- текущий
 
 protected:
     double scale() const; // 1 / масштаб вида: мировой размер экранного пикселя
@@ -157,6 +178,7 @@ public:
         setToolTip(name() % QString::number(serialId_));
         setZValue(serialId_);
         redraw();
+        snapshot_ = toJson();
     }
 
 protected:
@@ -166,16 +188,22 @@ protected:
 
     // групповое перемещение
     [[= Serial::skip]] int moveFlag{};
-    static UndoPair toPair(AbstractShape* sh) { return {sh, sh->handles}; }
-    static constexpr auto toPairs = v::transform(toPair);
-    [[= Serial::skip]] std::vector<Handle> undoHandles;
 
     // Заливаются только замкнутые контуры: открытая ломаная или дуга,
     // залитая по неявной хорде, выглядела бы областью, а щелчок внутри неё
     // выделял бы фигуру. Строится в redraw() после rebuild().
+    [[= Serial::skip]] std::string snapshot_; // см. commitEdits
     [[= Serial::skip]] QPainterPath fill_;
     [[= Serial::skip]] bool hasOpen_{};
     QPainterPath hitPath() const;
 };
+
+// commitEdits по любому диапазону фигур (вид с фильтром выделенных и т.п.).
+template <std::ranges::input_range R>
+    requires(!std::convertible_to<R, std::span<AbstractShape* const>>)
+void commitEdits(R&& shapes, int mergeKey = -1) {
+    const std::vector<AbstractShape*> list{std::from_range, shapes};
+    AbstractShape::commitEdits(list, mergeKey);
+}
 
 } // namespace Shapes
