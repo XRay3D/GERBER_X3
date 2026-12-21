@@ -43,6 +43,17 @@ ToolEditForm::ToolEditForm(QWidget* parent)
     for(auto [dsbx, _]: updaters_)
         connect(dsbx, &QDoubleSpinBox::valueChanged, this, &ToolEditForm::valueChanged);
 
+    connect(ui->dsbxVc, &QDoubleSpinBox::valueChanged, this, [this](double vc) {
+        tool_.setCuttingSpeed(vc);
+        spindleFromVc();
+        setChanged();
+    });
+    connect(ui->sbxNTeeth, &QSpinBox::valueChanged, this, [this](int flutes) {
+        tool_.setFlutes(flutes);
+        updateRates();
+        setChanged();
+    });
+
     getters_ = {
         std::pair{ui->dsbxAngle,        &Tool::angle       },
         std::pair{ui->dsbxMDiam,     &Tool::angle       },
@@ -196,6 +207,12 @@ void ToolEditForm::setTool(const Tool& tool) {
         }
     }
 
+    { // Обороты уже стоят: пересчитывать их по Vc при открытии незачем.
+        const QSignalBlocker b1{ui->dsbxVc}, b2{ui->sbxNTeeth};
+        ui->dsbxVc->setValue(tool.cuttingSpeed());
+        ui->sbxNTeeth->setValue(tool.flutes());
+    }
+
     ui->chbxAutoName->setChecked(tool.autoName());
     ui->leName->setText(tool.name());
     ui->teNote->setText(tool.note());
@@ -254,7 +271,8 @@ void ToolEditForm::setupToolWidgets(int) {
     ui->formGeometry->setRowVisible(ui->lblUnits, true);
     ui->formGeometry->setRowVisible(ui->dsbxDiameter, true);
     ui->formFeedSpeeds->setRowVisible(ui->dsbxSpindleSpeed, true);
-    ui->formCutParam->setRowVisible(ui->label_2, true); // Vc и число зубьев
+    // Vc и число зубьев -- у всего, что режет; у лазера резания нет.
+    ui->formCutParam->setRowVisible(ui->lblVc, currType != Tool::Laser);
 
     // одиночное поле: виджет сам является и меткой, и полем своей строки формы
     auto show = [](QFormLayout* form, DoubleSpinBox* dsbx, double max, std::optional<double> defVal = {}) {
@@ -362,6 +380,8 @@ void ToolEditForm::syncTool() {
         if(dsbx->isVisible())
             (tool_.*setter)(dsbx->value() / unitScale(dsbx));
     tool_.setAutoName(ui->chbxAutoName->isChecked());
+    tool_.setCuttingSpeed(ui->dsbxVc->value());
+    tool_.setFlutes(ui->sbxNTeeth->value());
 }
 
 double ToolEditForm::unitScale(const QDoubleSpinBox* dsbx) const {
@@ -418,14 +438,23 @@ void ToolEditForm::updateDsbxDiameter(double val) {
     };
     tool_.setStepover(keepPercent(ui->dsbxStepover, ui->dsbxStepoverPercent, 50.));
     tool_.setOneTurnCut(keepPercent(ui->dsbxOneTurnCut, ui->dsbxOneTurnCutPercent, 10.));
+    spindleFromVc(); // скорость резания та же -- меньшей фрезе нужны большие обороты
     updateRates();
 }
 
+void ToolEditForm::spindleFromVc() {
+    if(tool_.cuttingSpeed() <= 0. || tool_.diameter() <= 0.) return;
+    const QScopedValueRollback guard{spindleFromVc_, true};
+    ui->dsbxSpindleSpeed->setValue(1000. * tool_.cuttingSpeed() / (std::numbers::pi * tool_.diameter()));
+}
+
 void ToolEditForm::updateRates() {
+    // Съём -- на зуб: подача fz·z·n. При одном зубе -- прежнее «съём за оборот».
+    const double rate = tool_.oneTurnCut() * tool_.flutes() * tool_.spindleSpeed() * feed;
     if(ui->chbxFeedRate->isChecked())
-        ui->dsbxFeedRate->setValue(tool_.oneTurnCut() * tool_.spindleSpeed() * feed);
+        ui->dsbxFeedRate->setValue(rate);
     if(ui->chbxPlungeRate->isChecked())
-        ui->dsbxPlungeRate->setValue(tool_.oneTurnCut() * tool_.spindleSpeed() * feed);
+        ui->dsbxPlungeRate->setValue(rate);
 }
 
 void ToolEditForm::updateDsbxFeedRate(double val) {
@@ -453,6 +482,13 @@ void ToolEditForm::updateDsbxPlungeRate(double val) {
 void ToolEditForm::updateDsbxSpindleSpeed(double val) {
     // qDebug() << __FUNCTION__ << val;
     tool_.setSpindleSpeed(val); /*rpm*/
+    // Обороты сменили руками -- Vc вслед за ними, иначе смена диаметра
+    // вернула бы прежние обороты.
+    if(!spindleFromVc_ && tool_.cuttingSpeed() > 0. && tool_.diameter() > 0.) {
+        const QSignalBlocker blocker{ui->dsbxVc};
+        ui->dsbxVc->setValue(std::numbers::pi * tool_.diameter() * val / 1000.);
+        tool_.setCuttingSpeed(ui->dsbxVc->value());
+    }
     updateRates();
 }
 

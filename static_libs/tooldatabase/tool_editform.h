@@ -60,7 +60,10 @@ private:
 
     void updateName();
     void updateWarn();
-    void updateRates(); // подачи по съёму за оборот, если они с ним связаны
+    void updateRates(); // подачи по съёму на зуб, если они с ним связаны
+    // Обороты по скорости резания и диаметру, если Vc задана.
+    void spindleFromVc();
+    bool spindleFromVc_{}; // обороты ставит spindleFromVc, а не пользователь
     void setChanged(bool fl = true);
     void setVisibleToolWidgets(bool visible);
     void setupToolWidgets(int type);

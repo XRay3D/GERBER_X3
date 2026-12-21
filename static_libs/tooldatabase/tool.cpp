@@ -63,8 +63,11 @@ double Tool::getDepth() const {
 }
 
 void Tool::read(const QJsonObject& json) {
+    // Ключа нет (база из прежней версии) -- поле остаётся по умолчанию, а не
+    // обнуляется: нулевое число зубьев дало бы нулевую подачу.
     for_each_field(data, [&json]<typename T>(T& field, std::string_view name) {
-        field = json[QLatin1StringView{name}].toVariant().value<T>();
+        if(const QJsonValue value = json[QLatin1StringView{name}]; !value.isUndefined())
+            field = value.toVariant().value<T>();
     });
 }
 
@@ -141,6 +144,8 @@ size_t Tool::hash() const {
     push_back(data.plungeRate);
     push_back(data.spindleSpeed);
     push_back(data.stepover);
+    push_back(data.cuttingSpeed);
+    push_back(data.flutes);
     push_back(data.autoName);
     push_back(data.id);
     return hash_ = qHash(hashData);
