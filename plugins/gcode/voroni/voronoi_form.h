@@ -34,11 +34,13 @@ private:
     double size_{};
     double lenght_{};
     void setWidth(double w);
+    void updateNarrow();
 
     // FormsUtil interface
 protected:
     void computePaths() override;
     void updateName() override;
+    QString emptyMessage() const override;
 
 public:
     void editFile(GCode::File* file) override;

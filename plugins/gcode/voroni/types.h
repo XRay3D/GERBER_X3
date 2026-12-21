@@ -27,6 +27,8 @@ inline const QString FrameOffset = u"FrameOffset"_s;
 inline const QString Tolerance = u"Tolerance"_s;
 inline const QString VoronoiType = u"VoronoiType"_s;
 inline const QString Width = u"Width"_s;
+inline const QString NarrowOnly = u"NarrowOnly"_s; // только узкие места, без кармана
+inline const QString NarrowGap = u"NarrowGap"_s;   // мм, 0 -- уже самого инструмента
 
 // Стрела прогиба, с которой дуги меди крошатся в хорды для диаграммы. Своя,
 // а не «Precision» формы: та -- шаг РАССТАНОВКИ ТОЧЕК вдоль контура у

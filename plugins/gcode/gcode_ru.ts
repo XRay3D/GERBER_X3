@@ -70,8 +70,8 @@
     </message>
     <message>
         <location filename="gc_form.cpp" line="183"/>
-        <location filename="gc_form.cpp" line="431"/>
-        <location filename="gc_form.cpp" line="839"/>
+        <location filename="gc_form.cpp" line="433"/>
+        <location filename="gc_form.cpp" line="841"/>
         <source>Create</source>
         <translation>Создать</translation>
     </message>
@@ -91,79 +91,79 @@
         <translation>Прервать</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="329"/>
+        <location filename="gc_form.cpp" line="363"/>
         <source>The tool doesn`t fit in the Working items!</source>
         <translation>Инструмент не вмещается в рабочую область!</translation>
     </message>
     <message>
         <location filename="gc_form.cpp" line="333"/>
-        <location filename="gc_form.cpp" line="575"/>
+        <location filename="gc_form.cpp" line="577"/>
         <source>Warning</source>
         <translation>Предупреждение</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="431"/>
-        <location filename="gc_form.cpp" line="839"/>
+        <location filename="gc_form.cpp" line="433"/>
+        <location filename="gc_form.cpp" line="841"/>
         <source>Update</source>
         <translation>Обновить</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="575"/>
+        <location filename="gc_form.cpp" line="577"/>
         <source>No data for working...</source>
         <translation>Нет данных для работы...</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="655"/>
+        <location filename="gc_form.cpp" line="657"/>
         <source>Toolpath name</source>
         <translation>Имя УП</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="680"/>
+        <location filename="gc_form.cpp" line="682"/>
         <source>Toolpath &quot;%1&quot; is open for editing, but the name has been changed to &quot;%2&quot;.</source>
         <translation>УП «%1» открыта для правки, но имя изменено на «%2».</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="682"/>
+        <location filename="gc_form.cpp" line="684"/>
         <source>Rename</source>
         <translation>Переименовать</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="682"/>
+        <location filename="gc_form.cpp" line="684"/>
         <source>Save as New</source>
         <translation>Сохранить как новую</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="697"/>
+        <location filename="gc_form.cpp" line="699"/>
         <source>Toolpath &quot;%1&quot; already exists in the project.</source>
         <translation>УП «%1» уже есть в проекте.</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="698"/>
+        <location filename="gc_form.cpp" line="700"/>
         <source>Replace</source>
         <translation>Заменить</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="698"/>
+        <location filename="gc_form.cpp" line="700"/>
         <source>Add Number</source>
         <translation>Добавить номер</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="837"/>
+        <location filename="gc_form.cpp" line="839"/>
         <source>Cancel</source>
         <translation>Отмена</translation>
     </message>
     <message>
-        <location filename="gc_form.h" line="122"/>
+        <location filename="gc_form.h" line="124"/>
         <source>Outside</source>
         <translation>Снаружи</translation>
     </message>
     <message>
-        <location filename="gc_form.h" line="123"/>
+        <location filename="gc_form.h" line="125"/>
         <source>Depth:</source>
         <translation>Глубина:</translation>
     </message>
     <message>
-        <location filename="gc_form.h" line="124"/>
+        <location filename="gc_form.h" line="126"/>
         <source>Tool:</source>
         <translation>Инструмент:</translation>
     </message>

@@ -27,6 +27,9 @@ protected:
     uint32_t type() override { return VORONOI; }
 
 private:
+    // Линии скелета там, где зазор между медью уже заданного, и больше ничего.
+    void createNarrow(const Tool& tool, double depth, double gap);
+
     // false -- карману негде пройти, файла не будет.
     bool createOffset(const Tool& tool, double depth, const double width);
 };
