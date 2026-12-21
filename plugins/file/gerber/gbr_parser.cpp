@@ -172,6 +172,7 @@ void Parser::parseLines(const QString& gerberLines, const QString& fileName) {
         emit afp->fileProgress(file->name(), static_cast<int>(file->lines().size()), 0);
 
         lineNum_ = 0;
+        quadrantGuessed_ = false;
 
         // std::map<int, int> rel;
         QElapsedTimer t;
@@ -1174,10 +1175,20 @@ bool Parser::parseCircularInterpolation(const QString& gLine) {
     state_.setInterpolation(mode);
     state_.setGCode(mode == ClockwiseCircular ? G02 : G03);
 
-    if(state_.quadrant() == Undef) {
-        qWarning() << u"Found arc without preceding quadrant specification G74 or G75. (%1)"_s.arg(lineNum_);
-        qWarning() << QString(gLine);
-        return true;
+    // Без G74/G75 режим угадывается по самой дуге. Пропускать её нельзя: текущая
+    // точка осталась бы в начале, и следующий D01 провёл бы отрезок не оттуда.
+    // В G75 I/J знаковые и центр -- ровно начало + (I, J); в G74 они без знака,
+    // и такая проверка для четверти, где центр не в +I +J, не сходится. Там,
+    // где сходится, обе трактовки дают одну и ту же дугу.
+    QuadrantMode quadrant = state_.quadrant();
+    if(quadrant == Undef && state_.dCode() == D01) {
+        const QPointF center{state_.curPos().x() + i, state_.curPos().y() + j};
+        quadrant = std::abs(std::hypot(i, j) - std::hypot(center.x() - x, center.y() - y)) <= 5e-4 ? Multi : Single;
+        if(!std::exchange(quadrantGuessed_, true))
+            qWarning().noquote() << u"%1, line %2: arc without G74/G75, quadrant mode guessed from the arc (%3)"_s
+                                        .arg(file->shortName())
+                                        .arg(lineNum_)
+                                        .arg(quadrant == Multi ? u"G75"_s : u"G74"_s);
     }
 
     switch(state_.dCode()) {
@@ -1240,7 +1251,7 @@ bool Parser::parseCircularInterpolation(const QString& gLine) {
     };
 
     Geo::Polyline arcPath;
-    switch(state_.quadrant()) {
+    switch(quadrant) {
     case Multi: { // G75
         const double radius1 = sqrt(pow(i, 2.0) + pow(j, 2.0));
         const double start = atan2(-j, -i); // Start angle
