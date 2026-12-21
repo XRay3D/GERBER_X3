@@ -81,6 +81,7 @@ protected:
 
     int lineNum_{};
     int goId_{};
+    bool quadrantGuessed_{}; // дуга без G74/G75 уже была -- предупреждение одно на файл
 
     StepRepeatStr stepRepeat_;
     QMap<QString, Comp::Component> components;
