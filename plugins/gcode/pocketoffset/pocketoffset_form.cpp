@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -33,6 +33,10 @@ Form::Form(GCode::Plugin* plugin)
     ui->toolHolder2->label()->setText(tr("Tool 2:"));
     ui->toolHolder3->label()->setText(tr("Tool 3:"));
     ui->toolHolder4->label()->setText(tr("Tool 4:"));
+    // Минимум метки ToolSelectorForm считан по «Tool:» -- «Tool N:» длиннее и
+    // без этого обрезается слева.
+    for(auto* holder: {ui->toolHolder1, ui->toolHolder2, ui->toolHolder3, ui->toolHolder4})
+        holder->label()->setMinimumWidth(holder->label()->sizeHint().width());
 
     setWindowTitle(tr("Pocket Offset Toolpath"));
 
