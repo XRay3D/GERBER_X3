@@ -1,9 +1,10 @@
 name: Build & Release
 
-# Собирает GGEasy для Windows (MSYS2 UCRT64) при пуше в master и при пуше тега
-# версии, затем публикует zip-архив в GitHub Releases.
+# Собирает GGEasy для Windows (MSYS2 UCRT64) и Linux (conda-forge) при пуше в
+# master и при пуше тега версии, затем публикует архивы в GitHub Releases.
+# Ручной запуск собирает и проверяет, но ничего не публикует.
 #
-# Архив самодостаточен: рядом с бинарниками кладутся Qt-плагины (windeployqt)
+# Архив для Windows самодостаточен: рядом с бинарниками кладутся Qt-плагины (windeployqt)
 # и весь рантайм MSYS2/UCRT64 (libgcc, libstdc++, libwinpthread, Boost, ICU
 # и прочие транзитивные зависимости из /ucrt64/bin).
 #
@@ -70,7 +71,8 @@ jobs:
         run: |
           set -eu
           BIN_DIR="$(dirname "$(find bin -maxdepth 3 -type d -name plugins)")"
-          VERSION="${{ github.ref_name }}"
+          # Слэш из имени ветки в имя архива попасть не должен.
+          VERSION="$(echo '${{ github.ref_name }}' | tr '/' '-')"
           OUT="GGEasy-${VERSION}-windows-x64"
 
           mkdir -p "$OUT"
@@ -136,141 +138,79 @@ jobs:
           path: GGEasy-*-windows-x64.zip
           if-no-files-found: error
 
-  # Linux-сборка (amd64) в контейнере Debian sid.
+  # Linux-сборка (amd64) из пакетов conda-forge.
   #
-  # Почему sid, а не ubuntu-latest: проекту нужен релизный GCC 16 со статической
-  # рефлексией (-freflection). В Ubuntu 26.04 gcc-16 есть только мартовским
-  # снапшотом 16-20260322, который НЕ собирает serial.h (строже правила
-  # odr-use/consteval у consteval-инициализированных переменных). Нормальный
-  # g++-16 16.2.0 есть в Debian sid; заодно оттуда же CGAL 6.2 (теневая
-  # Lazy.h требует ровно её), Qt 6.11 (operator""_sv для QStringView появился
-  # в 6.10) и Boost >= 1.85 (stacktrace::from_current_exception).
+  # Нужны одновременно свежий тулчейн и старая glibc. Релизный GCC 16 со
+  # статической рефлексией, CGAL 6.2 (теневая Lazy.h требует ровно её),
+  # Qt >= 6.10 (operator""_sv для QStringView) и Boost >= 1.85
+  # (stacktrace::from_current_exception) из обычных дистрибутивов есть только в
+  # Debian sid, но программа, собранная там, требует glibc самого sid и не
+  # запускается почти нигде. В conda-forge всё это собрано под glibc 2.17, а
+  # своя glibc выбирается пакетом sysroot -- независимо от системы раннера.
+  # При glibc 2.28 нижнюю границу ставит уже FreeType: он берётся из системы, а
+  # Qt с HarfBuzz нужен 2.11. Это Ubuntu 22.04, Debian 12 и новее.
   #
-  # Побочный эффект sid -- свежий glibc: архив требует glibc >= 2.43 на машине
-  # пользователя (Ubuntu 26.04+, Debian trixie+). libstdc++ кладём в архив
-  # свой, так что он не ограничение.
-  #
-  # Архив самодостаточен: Qt-библиотеки и плагины, ICU, mimalloc и прочие
-  # зависимости собираем ldd-обходом до фиксированной точки (как в Windows-job),
-  # RPATH всех ELF -- на $ORIGIN. Ядро glibc (libc, libm, ld-linux, ...) не
-  # копируем: подмена libc в каталоге рядом с бинарником ломает загрузку.
+  # Что кладётся в архив, а что берётся из системы -- packaging/linux/bundle.sh.
   build-linux:
     runs-on: ubuntu-latest
-    container:
-      image: debian:sid
+    env:
+      GLIBC: "2.28"
+    defaults:
+      run:
+        # -l: окружение conda включается в профиле оболочки.
+        shell: bash -leo pipefail {0}
     steps:
-      # git и ca-certificates нужны ДО checkout: сабмодули в контейнере
-      # качаются системным git, которого в debian:sid нет.
-      - name: Install toolchain
-        run: |
-          apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            gcc-16 g++-16 \
-            cmake ninja-build \
-            qt6-base-dev qt6-declarative-dev qt6-tools-dev qt6-l10n-tools \
-            libcgal-dev libboost-dev libmimalloc-dev libicu-dev libtbb-dev \
-            patchelf file tar git ca-certificates
-
       - name: Checkout
         uses: actions/checkout@v5
         with:
           submodules: "true"
 
+      - name: Install toolchain
+        uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: ggeasy
+          create-args: >-
+            --override-channels -c conda-forge
+            gxx_linux-64=16.2
+            sysroot_linux-64=${{ env.GLIBC }}
+            cmake ninja patchelf
+            qt6-main=6.11
+            cgal-cpp==6.2
+            libboost-devel icu tbb-devel gmp mpfr
+            libgl-devel libegl-devel libopengl-devel
+
+      # Флаги, которые выставляет пакет компилятора, не нужны: у проекта свои,
+      # а -fvisibility-inlines-hidden разорвал бы общие для ядра и плагинов
+      # статические переменные. Остаются только пути к окружению.
       - name: Configure
         run: |
+          unset CFLAGS CPPFLAGS
+          export CXXFLAGS="-isystem $CONDA_PREFIX/include"
+          export LDFLAGS="-L$CONDA_PREFIX/lib -Wl,-rpath-link,$CONDA_PREFIX/lib"
           cmake -S . -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_C_COMPILER=gcc-16 \
-            -DCMAKE_CXX_COMPILER=g++-16 \
+            -DCMAKE_C_COMPILER="$CC" \
+            -DCMAKE_CXX_COMPILER="$CXX" \
+            -DCMAKE_PREFIX_PATH="$CONDA_PREFIX" \
+            -DCMAKE_FIND_ROOT_PATH="$CONDA_PREFIX;$CONDA_BUILD_SYSROOT" \
+            -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY \
+            -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=ONLY \
             -DGERBER_NATIVE_MARCH=OFF \
             -DGIT_REF_NAME=${{ github.ref_name }} \
             -DGIT_SHA=${{ github.sha }}
 
       - name: Build
-        run: cmake --build build --config Release -j"$(nproc)"
+        run: cmake --build build -j"$(nproc)"
 
       - name: Package
         run: |
-          set -eu
           BIN_DIR="$(dirname "$(find bin -maxdepth 3 -type d -name plugins)")"
-          # В имени ветки могут быть слэши ("ci/linux-build"): в имени
-          # архива их быть не должно, иначе tar.gz уедет во вложенный
-          # каталог и upload-artifact его не найдёт. tr, а не ${var//}:
-          # шаг выполняется в sh (dash), башизмы недоступны.
+          # В имени ветки могут быть слэши ("ci/linux-build"), в имени архива
+          # их быть не должно.
           VERSION="$(echo '${{ github.ref_name }}' | tr '/' '-')"
           OUT="GGEasy-${VERSION}-linux-x64"
-          QT_PLUGINS=/usr/lib/x86_64-linux-gnu/qt6/plugins
-
-          mkdir -p "$OUT"
-          cp -r "$BIN_DIR"/* "$OUT"/
-          cp -r LICENSE LICENSES THIRD-PARTY.md "$OUT"/
-
-          # Qt-плагины (platforms/xcb, imageformats, iconengines/svg, styles,
-          # tls -- HTTPS проверки обновлений) складываем в тот же plugins/,
-          # что и плагины приложения, и
-          # переключаем поиск Qt туда через qt.conf. Плагины приложения
-          # грузятся по явному пути, подкаталоги Qt им не мешают.
-          for d in platforms styles imageformats iconengines tls; do
-            [ -d "$QT_PLUGINS/$d" ] && cp -r "$QT_PLUGINS/$d" "$OUT/plugins/"
-          done
-          printf '[Paths]\nPlugins = plugins\nTranslations = translations\n' \
-            > "$OUT/qt.conf"
-
-          # Рантайм: ldd-обход до фиксированной точки. Копируем зависимости из
-          # /usr/lib и /lib, КРОМЕ ядра glibc и его модулей -- подменённый libc
-          # рядом с бинарником игнорируется загрузчиком, а вот чужой libc в
-          # LD_LIBRARY_PATH ломает системные библиотеки пользователя.
-          is_bundleable() {
-            case "$1" in
-              ld-linux*|libc\.so*|libm\.so*|libdl*|libpthread*|librt*|libresolv*|\
-              libnss_*|libnsl*|libanl*|libutil*|libBrokenLocale*|libSegFault*|\
-              libgcc_s*) return 1 ;;
-              *) return 0 ;;
-            esac
-          }
-          mkdir -p "$OUT/lib"
-          while :; do
-            BEFORE="$(find "$OUT" -name '*.so*' | wc -l)"
-            find "$OUT" \( -type f -o -type l \) \( -name 'GGEasy' -o -name '*.so*' \) -print0 \
-              | xargs -0 -r -n1 file \
-              | awk -F: '/ELF/{print $1}' \
-              | while read -r elf; do
-                  ldd "$elf" 2>/dev/null \
-                  | awk '{for (i = 1; i < NF; i++) if ($i == "=>") print $(i + 1)}' \
-                  | while read -r lib; do
-                      [ -f "$lib" ] || continue
-                      case "$lib" in /usr/lib/*|/lib/*) ;; *) continue ;; esac
-                      base="$(basename "$lib")"
-                      is_bundleable "$base" || continue
-                      [ -e "$OUT/lib/$base" ] || cp -L "$lib" "$OUT/lib/"
-                    done
-                done
-            AFTER="$(find "$OUT" -name '*.so*' | wc -l)"
-            if [ "$BEFORE" = "$AFTER" ]; then break; fi
-          done
-
-          # Страховка: Qt и рантайм C++ обязаны попасть в архив.
-          ls "$OUT"/lib/libQt6Core.so.6 >/dev/null
-          ls "$OUT"/lib/libstdc++.so.6 >/dev/null
-          ls "$OUT/plugins/platforms"/libqxcb.so >/dev/null
-
-          # RPATH: главный бинарник и libggcore ищут библиотеки в lib/,
-          # плагины -- на уровень выше и в lib/, всё в lib/ -- в самом lib/.
-          patchelf --set-rpath '$ORIGIN:$ORIGIN/lib' "$OUT/GGEasy" "$OUT/libggcore.so"
-          find "$OUT/plugins" -name '*.so' -exec \
-            patchelf --set-rpath '$ORIGIN/..:$ORIGIN/../lib' {} +
-          find "$OUT/lib" -name '*.so*' -exec \
-            patchelf --set-rpath '$ORIGIN' {} +
-
-          # .desktop для тех, кто кладёт архив в ~/.local/opt.
-          # Ярлык и значки в раскладке XDG; install-desktop.sh ставит их в меню.
-          mkdir -p "$OUT/share/applications"
-          cp packaging/linux/ggeasy.desktop "$OUT/share/applications/"
-          cp -r packaging/linux/icons "$OUT/share/"
-          cp packaging/linux/install-desktop.sh "$OUT/"
-
-          echo "Файлов в архиве: $(find "$OUT" -type f | wc -l), размер: $(du -sh "$OUT" | cut -f1)"
-          tar -czf "${OUT}.tar.gz" "$OUT"
+          MAX_GLIBC=$GLIBC packaging/linux/bundle.sh "$BIN_DIR" "$CONDA_PREFIX" "$OUT"
+          tar -czf "$OUT.tar.gz" "$OUT"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -279,8 +219,66 @@ jobs:
           path: GGEasy-*-linux-x64.tar.gz
           if-no-files-found: error
 
+  # Готовый архив на чистых системах, от самой старой, где он обязан работать,
+  # до самой новой: сборочная машина не показывает, чего не хватит на чужой.
+  # Ставится только то, что есть на любом рабочем столе, и виртуальный экран.
+  check-linux:
+    needs: build-linux
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["ubuntu:22.04", "debian:12", "ubuntu:24.04", "fedora:latest"]
+    container:
+      image: ${{ matrix.image }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install desktop libraries
+        run: |
+          if command -v dnf >/dev/null; then
+            dnf install -y -q tar gzip findutils mesa-libGL mesa-libEGL \
+              mesa-dri-drivers fontconfig freetype glib2 dbus-libs libX11-xcb \
+              libxkbcommon-x11 dejavu-sans-fonts xorg-x11-server-Xvfb ImageMagick
+          else
+            apt-get update -q
+            DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
+              libgl1 libegl1 libgl1-mesa-dri libfontconfig1 libfreetype6 libglib2.0-0 \
+              libdbus-1-3 libx11-xcb1 libxkbcommon-x11-0 fonts-dejavu-core xvfb imagemagick
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Download archive
+        uses: actions/download-artifact@v4
+        with:
+          name: GGEasy-linux-targz
+
+      - name: Check
+        run: |
+          tar -xzf GGEasy-*-linux-x64.tar.gz
+          packaging/linux/check.sh GGEasy-*-linux-x64/ check
+
+      # Имя без "GGEasy-": в релиз уходят только архивы с этим началом.
+      - name: Name of the screenshot
+        if: always()
+        run: echo "IMAGE=$(echo '${{ matrix.image }}' | tr ':' '-')" >> "$GITHUB_ENV"
+
+      - name: Upload screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-${{ env.IMAGE }}
+          path: |
+            check/window.png
+            check/log.txt
+            check/gcode
+          if-no-files-found: ignore
+
   release:
-    needs: [build-windows, build-linux]
+    needs: [build-windows, build-linux, check-linux]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
@@ -295,6 +293,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           path: dist
+          pattern: GGEasy-*
           merge-multiple: true
 
       - name: Build changelog
