@@ -51,10 +51,18 @@ public:
     // правка в форме) -- оповестить представления.
     void itemChanged(ToolItem* item);
 
+    // Правки идут сразу в App::toolHolder(), а в файл -- только по save().
+    // Снимок берётся при открытии: по нему revert() откатывает отменённое.
+    bool isModified() const { return toJson() != snapshot_; }
+    void save();
+    void revert();
+
 private:
     const QString mimeType;
     bool saveAllowed_{true};
-    void saveTools();
+    QJsonObject snapshot_;
+    Tools toolsSnapshot_;
+    QJsonObject toJson() const; // инструменты и дерево -- как в tools.json
     void loadTools();
     bool owns(const ToolItem* item) const;
     auto* getItem(const QModelIndex& index) const {

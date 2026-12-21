@@ -24,10 +24,11 @@ ToolModel::ToolModel(QObject* parent)
     , rootItem(new ToolItem())
     , mimeType(u"application/ToolItem"_s) {
     loadTools();
+    snapshot_ = toJson();
+    toolsSnapshot_ = App::toolHolder().tools();
 }
 
 ToolModel::~ToolModel() {
-    saveTools();
     rootItem->setDeleteEnable(false);
     delete rootItem;
 }
@@ -221,10 +222,24 @@ Qt::DropActions ToolModel::supportedDragActions() const { return Qt::MoveAction 
 
 Qt::DropActions ToolModel::supportedDropActions() const { return Qt::MoveAction | Qt::TargetMoveAction; }
 
-void ToolModel::saveTools() {
+void ToolModel::save() {
+    const QJsonObject jsonObject = toJson();
+    snapshot_ = jsonObject;
+    toolsSnapshot_ = App::toolHolder().tools();
     if(!saveAllowed_)
         return;
 
+    // QSaveFile: при сбое записи старый файл остаётся целым.
+    QSaveFile file{ToolHolder::filePath()};
+    if(!file.open(QIODevice::WriteOnly)
+        || file.write(QJsonDocument{jsonObject}.toJson()) < 0
+        || !file.commit())
+        qWarning().noquote() << tr("Cannot save tool database %1: %2").arg(file.fileName(), file.errorString());
+}
+
+void ToolModel::revert() { App::toolHolder().setTools(toolsSnapshot_); }
+
+QJsonObject ToolModel::toJson() const {
     QJsonObject jsonObject;
     App::toolHolder().writeTools(jsonObject);
 
@@ -268,13 +283,7 @@ void ToolModel::saveTools() {
         }
     }
     jsonObject[u"tree"_s] = QJsonValue{treeArray};
-
-    // QSaveFile: при сбое записи старый файл остаётся целым.
-    QSaveFile file{ToolHolder::filePath()};
-    if(!file.open(QIODevice::WriteOnly)
-        || file.write(QJsonDocument{jsonObject}.toJson()) < 0
-        || !file.commit())
-        qWarning().noquote() << tr("Cannot save tool database %1: %2").arg(file.fileName(), file.errorString());
+    return jsonObject;
 }
 
 void ToolModel::loadTools() {

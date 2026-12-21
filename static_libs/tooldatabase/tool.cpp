@@ -210,7 +210,7 @@ ToolHolder::File ToolHolder::loadFile() {
         qWarning().noquote() << QObject::tr("Tool database %1 is damaged: %2").arg(path, error.errorString());
         if(!isUser)
             continue;
-        // Битый файл не отдаём пустым: ToolModel при закрытии диалога
+        // Битый файл не отдаём пустым: ToolModel по OK в окне базы
         // записала бы пустую базу поверх него. Откладываем в сторону.
         const QString backup = path + u".broken-"_s + QDateTime::currentDateTime().toString(u"yyyyMMdd-hhmmss"_s);
         if(!QFile::rename(path, backup)) {
