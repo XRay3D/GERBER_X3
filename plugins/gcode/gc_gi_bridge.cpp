@@ -17,6 +17,7 @@
 
 #include <QPainter>
 #include <QTimer>
+#include <algorithm>
 #include <cmath>
 
 namespace Gi {
@@ -173,13 +174,28 @@ void Bridge::updatePath() {
 
 bool Bridge::ok() const { return ok_; }
 
+bool Bridge::overlapsOther() const {
+    // Круги длиной моста пересекаются -- места заняты одни и те же. Нулевая
+    // длина -- всё равно не ставить два моста в одну точку.
+    const double minDist = std::max(lenght, 1e-3);
+    for(Bridge* other: App::grView().items<Bridge>())
+        if(other != this && QLineF{pos(), other->pos()}.length() < minDist)
+            return true;
+    return false;
+}
+
 void Bridge::mouseReleaseEvent(QGraphicsSceneMouseEvent* event) {
     QGraphicsItem::mouseReleaseEvent(event);
     if(ok_ && pos() == lastPos) {
+        // Щелчок по месту, где мост уже стоит, мост не ставит: этот так и
+        // едет за курсором.
+        if(overlapsOther()) return;
         moveBrPtr = new Bridge;
         scene()->addItem(moveBrPtr);
         moveBrPtr->setPos(pos());
         moveBrPtr->setVisible(true);
+    } else if(ok_ && overlapsOther()) {
+        setPos(lastPos); // перетащили на другой мост -- вернуть на место
     } else if(!ok_) {
         // Удалять себя внутри собственного обработчика мыши нельзя: сцена ещё
         // дорабатывает событие. Снимаем со сцены сейчас, удаляем после.
