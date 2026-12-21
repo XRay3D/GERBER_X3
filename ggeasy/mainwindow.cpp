@@ -121,6 +121,10 @@ MainWindow::~MainWindow() {
     abandonLoading(); // иначе wait() ждал бы, пока дочитается большой файл
     parserThread.quit();
     parserThread.wait();
+    // Узлы файлов в деструкторе убирают файл из проекта, а проект -- дочерний
+    // объект окна, созданный раньше дерева, и удаляется первым. Без closeEvent
+    // дерево надо закрыть здесь, пока проект жив.
+    if(auto model = App::fileModelPtr()) model->closeProject();
     App::setMainWindow(nullptr);
 }
 
