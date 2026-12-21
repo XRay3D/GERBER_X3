@@ -121,10 +121,20 @@ std::vector<Geo::Polygon>& Creator::groupedPaths(Grouping group, double margin, 
         const Geo::Polygons frame{Geo::Polylines{boundingFrame(closedSrc.boundingRect(), margin)}};
         groupedPss = (frame - closedSrc).all();
 
-        // Первым вырезом идёт «поле» между рамкой и деталью -- сама рамка с
-        // деталью в качестве дырки. Оно не вырез, а артефакт рамки.
-        if(!skipFrame && groupedPss.size() > 1)
-            groupedPss.erase(groupedPss.begin());
+        // Среди вырезов есть «поле» между рамкой и деталью -- сама рамка с
+        // деталью в качестве дырки. Оно не вырез, а артефакт рамки. Узнаётся
+        // по габариту: порядок тел после разности ничем не гарантирован.
+        if(!skipFrame && groupedPss.size() > 1) {
+            const QRectF fr = frame.boundingRect();
+            auto isFrame = [&fr](const Geo::Polygon& p) {
+                const QRectF r = p.boundingRect();
+                constexpr double eps = 1e-6;
+                return std::abs(r.left() - fr.left()) < eps && std::abs(r.top() - fr.top()) < eps
+                    && std::abs(r.right() - fr.right()) < eps && std::abs(r.bottom() - fr.bottom()) < eps;
+            };
+            if(auto it = r::find_if(groupedPss, isFrame); it != groupedPss.end())
+                groupedPss.erase(it);
+        }
     }
 
     return groupedPss;

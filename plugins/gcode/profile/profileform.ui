@@ -135,7 +135,7 @@
       <bool>true</bool>
      </property>
      <property name="text">
-      <string>Trimming??? Corner Trimming</string>
+      <string>Corner Trimming</string>
      </property>
     </widget>
    </item>

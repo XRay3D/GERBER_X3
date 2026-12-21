@@ -16,7 +16,7 @@
     <message>
         <location filename="pocketrasterform.ui" line="45"/>
         <source> mm/c²</source>
-        <translation>мм/с²</translation>
+        <translation> мм/с²</translation>
     </message>
     <message>
         <location filename="pocketrasterform.ui" line="76"/>
