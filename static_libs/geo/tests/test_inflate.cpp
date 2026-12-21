@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <ranges>
 
 using namespace Qt::StringLiterals;
 
@@ -77,6 +78,12 @@ private slots:
     void arcSmallerThanOffsetStaysOneArc();
     void shrunkDiscKeepsTwoVertices();
     void rejectedCapsuleLeavesNoGap();
+    void roundSpotIsPlainInflate();
+    void spotShrinksRectangle_data();
+    void spotShrinksRectangle();
+    void longSpotKeepsThinTrackDark();
+    void spotStaysOffHole();
+    void spotGrowsLineAndBody();
 };
 
 // Дуга РАДИУСОМ МЕНЬШЕ офсета -- случай, на котором внутренняя окружность
@@ -220,6 +227,102 @@ void InflateTest::rejectedCapsuleLeavesNoGap() {
     };
     const QPointF underOuterArc{265.62328675041039, -61.391562880868882}; // на 1 нм внутри
     QVERIFY(Inflate(Polylines{arc}, 2.0 * 0.010450745428949942).contains(underOuterArc));
+}
+
+// Пятно width x height, повёрнутое на angle против часовой: сдвиг его концов.
+static QPointF spotShift(double width, double height, double angle) {
+    const double half = std::abs(width - height) / 2;
+    const double a = (angle + (height > width ? 90.0 : 0.0)) * std::numbers::pi / 180.0;
+    return {half * std::cos(a), half * std::sin(a)};
+}
+
+void InflateTest::roundSpotIsPlainInflate() {
+    const Polygons base{
+        Polylines{rectangle(-10, -10, 10, 10, true), rectangle(-3, -3, 3, 3, false)}
+    };
+    for(double delta: {-2.0, 2.0}) {
+        const Polylines plain = Inflate(base, delta).contours(), spot = InflateSpot(base, delta, {}).contours();
+        QCOMPARE(spot.size(), plain.size());
+        for(auto&& [l, r]: std::views::zip(spot, plain))
+            QVERIFY(std::ranges::equal(l, r, [](const Vertex& a, const Vertex& b) {
+                return a.x() == b.x() && a.y() == b.y() && a.bulge == b.bulge;
+            }));
+    }
+}
+
+void InflateTest::spotShrinksRectangle_data() {
+    QTest::addColumn<double>("width");
+    QTest::addColumn<double>("height");
+    QTest::addColumn<double>("angle");
+    for(double angle: {0.0, 30.0, 45.0, 90.0, 137.0}) {
+        QTest::addRow("6x2 %g", angle) << 6.0 << 2.0 << angle;
+        QTest::addRow("2x6 %g", angle) << 2.0 << 6.0 << angle;
+        QTest::addRow("2.5x2 %g", angle) << 2.5 << 2.0 << angle;
+        QTest::addRow("12x1 %g", angle) << 12.0 << 1.0 << angle;
+    }
+}
+
+// Середина пятна не подходит к стороне ближе половины его размаха поперёк неё,
+// и ровно на столько подойти может.
+void InflateTest::spotShrinksRectangle() {
+    QFETCH(double, width);
+    QFETCH(double, height);
+    QFETCH(double, angle);
+    const Polygons base{Polylines{rectangle(-10, -8, 10, 8, true)}};
+    const QPointF shift = spotShift(width, height, angle);
+    const double r = std::min(width, height) / 2;
+    const double halfX = r + std::abs(shift.x()), halfY = r + std::abs(shift.y());
+
+    const Polygons centers = InflateSpot(base, -2 * r, shift);
+    QVERIFY(std::abs(centers.area() - (20 - 2 * halfX) * (16 - 2 * halfY)) < 1e-6);
+    const QRectF rect = centers.boundingRect();
+    QVERIFY(std::abs(rect.right() - (10 - halfX)) < 1e-6);
+    QVERIFY(std::abs(rect.bottom() - (8 - halfY)) < 1e-6);
+}
+
+// Дорожка втрое уже пятна лежит между его концами: оба конца её не видят, а
+// луч засветил бы. Середина пятна должна обойти её с запасом во всю длину.
+void InflateTest::longSpotKeepsThinTrackDark() {
+    const Polygons base = Polygons{Polylines{rectangle(-15, -10, 15, 10, true)}}
+        - Polygons{Polylines{rectangle(-0.1, -9, 0.1, 9, true)}};
+    const QPointF shift = spotShift(6.0, 1.0, 0.0);
+    const Polygons centers = InflateSpot(base, -1.0, shift);
+    for(double x = -3.09; x <= 3.09; x += 0.103)
+        QVERIFY2(!centers.contains(QPointF{x, 0.0}), qPrintable(QString::number(x)));
+    QVERIFY(centers.contains(QPointF{-3.11, 0.0}));
+    QVERIFY(centers.contains(QPointF{3.11, 0.0}));
+}
+
+// Перебором: из любой разрешённой точки пятно не достаёт ни до круглой
+// площадки посреди области, ни до края. И наоборот -- запрещено не лишнее.
+void InflateTest::spotStaysOffHole() {
+    constexpr double hole = 2.0, r = 0.5;
+    const Polygons base{Polylines{circle(40.0)}};
+    const Polygons region = base - Polygons{Polylines{circle(2 * hole)}};
+    const QPointF shift = spotShift(3.0, 1.0, 30.0);
+    const Polygons centers = InflateSpot(region, -2 * r, shift);
+    for(double x = -6; x <= 6; x += 0.21)
+        for(double y = -6; y <= 6; y += 0.21) {
+            // расстояние от начала координат до отрезка пятна
+            const double len2 = QPointF::dotProduct(shift, shift);
+            const double t = std::clamp(-(x * shift.x() + y * shift.y()) / len2, -1.0, 1.0);
+            const double gap = std::hypot(x + t * shift.x(), y + t * shift.y()) - r - hole;
+            const bool allowed = centers.contains(QPointF{x, y});
+            if(gap < -r / 30) QVERIFY2(!allowed, qPrintable(u"%1 %2"_s.arg(x).arg(y)));
+            if(gap > 1e-6) QVERIFY2(allowed, qPrintable(u"%1 %2"_s.arg(x).arg(y)));
+        }
+}
+
+void InflateTest::spotGrowsLineAndBody() {
+    // Линия поперёк пятна: полоса шириной в его длину, концы -- полукапсулы.
+    const Polygons line = InflateSpot(Polylines{Polyline{Vertex(0, -5), Vertex(0, 5)}}, 2.0, spotShift(6.0, 2.0, 0.0));
+    const QRectF rect = line.boundingRect();
+    QVERIFY(std::abs(rect.width() - 6.0) < 1e-6 && std::abs(rect.height() - 12.0) < 1e-6);
+    QVERIFY(line.contains(QPointF{1.0, 0.0}));
+
+    const Polygons body = InflateSpot(Polygons{Polylines{rectangle(-5, -5, 5, 5, true)}}, 2.0, spotShift(6.0, 2.0, 90.0));
+    const QRectF grown = body.boundingRect();
+    QVERIFY(std::abs(grown.width() - 12.0) < 1e-6 && std::abs(grown.height() - 16.0) < 1e-6);
 }
 
 QTEST_APPLESS_MAIN(InflateTest)
