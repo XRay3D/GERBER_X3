@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 13, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -50,9 +50,9 @@ class Tab : public AbstractFileSettings {
 
 public:
     Tab(QWidget* parent);
-    virtual ~Tab() override;
-    virtual void readSettings(MySettings& settings) override;
-    virtual void writeSettings(MySettings& settings) override;
+    ~Tab() override;
+    void readSettings(MySettings& settings) override;
+    void writeSettings(MySettings& settings) override;
 };
 
 } // namespace GCode

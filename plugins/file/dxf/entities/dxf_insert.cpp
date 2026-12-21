@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -24,37 +22,41 @@ InsertEntity::InsertEntity(Blocks& blocks, SectionParser* sp)
     , blocks(blocks) {
 }
 
-void InsertEntity::draw(const InsertEntity* const i) const {
-    if(!blocks.contains(blockName))
+void InsertEntity::draw(const Placement* outer) const {
+    const auto it = blocks.find(blockName);
+    if(it == blocks.end() || it->second->entities.empty())
         return;
-    if(blocks[blockName]->entities.empty())
+    if(outer && outer->contains(blockName)) {
+        qWarning() << u"DXF: block inserts itself, skipped:"_s << blockName;
         return;
+    }
+    const Block& block = *it->second;
 
-    basePoint = blocks[blockName]->basePoint;
+    // Методы QTransform домножают справа: записанное ПОЗЖЕ применяется к точке
+    // РАНЬШЕ. Базовая точка блока -- в ноль, масштаб, ячейка массива, поворот,
+    // точка вставки; шаг массива поворачивается вместе с блоком, но не
+    // масштабируется.
+    QTransform base = outer ? outer->transform : QTransform{};
+    if(extrusionZ < 0.0) base.scale(-1.0, 1.0);
+    base.translate(insPos.x(), insPos.y());
+    base.rotate(rotationAngle);
 
-    for(auto entity: blocks[blockName]->entities) {
-        if(i) {
-            InsertEntity copy(*this);
-            if(layerName == u"0"_s)
-                copy.layerName = i->layerName;
-            if(insPos.isNull())
-                copy.insPos = i->insPos;
-
-            if(qFuzzyIsNull(rotationAngle))
-                copy.rotationAngle = i->rotationAngle;
-
-            if(entity->type() != INSERT) {
-                if(copy.layerName == u"0"_s)
-                    copy.layerName = entity->layerName;
-            }
-            entity->draw(&copy);
-        } else if(entity->type() != INSERT) {
-            InsertEntity copy(*this);
-            if(copy.layerName == u"0"_s)
-                copy.layerName = entity->layerName;
-            entity->draw(&copy);
-        } else {
-            entity->draw(this);
+    for(int row{}; row < std::max(rowCount, 1); ++row) {
+        for(int col{}; col < std::max(colCount, 1); ++col) {
+            Placement at;
+            at.transform = base;
+            at.transform.translate(col * colSpacing, row * rowSpacing);
+            at.pos = at.transform.map(QPointF{});
+            at.transform.scale(scaleX, scaleY);
+            at.transform.translate(-block.basePoint.x(), -block.basePoint.y());
+            at.layerName = layerName == u"0"_s && outer ? outer->layerName : layerName;
+            at.blockName = blockName;
+            at.outer = outer;
+            at.scaleX = scaleX * (outer ? outer->scaleX : 1.0);
+            at.scaleY = scaleY * (outer ? outer->scaleY : 1.0);
+            at.rotationAngle = rotationAngle + (outer ? outer->rotationAngle : 0.0);
+            for(const Entity* entity: block.entities)
+                if(!entity->hidden) entity->draw(&at);
         }
     }
 }
@@ -77,29 +79,12 @@ void InsertEntity::parse(CodeData& code) {
         case ColSpacing         : colSpacing = code; break;
         case RowSpacing         : rowSpacing = code; break;
         case ExtrusionDirectionX:
-        case ExtrusionDirectionY:
-        case ExtrusionDirectionZ: break;
+        case ExtrusionDirectionY: break;
+        case ExtrusionDirectionZ: extrusionZ = code; break;
         default                 : Entity::parse(code);
         }
         code = sp->nextCode();
     } while(code.code() != 0);
-}
-
-void InsertEntity::transform(DxfGo& item, QPointF tr) const {
-    tr = insPos + tr;
-    item.pos = -basePoint;
-    item.setScale(scaleX, scaleY);
-    item.setRotation(rotationAngle);
-    item.pos = tr;
-
-    QTransform transform;
-    transform.translate(tr.x(), tr.y());
-    transform.scale(scaleX, scaleY);
-    transform.rotate(rotationAngle);
-    transform.translate(-basePoint.x(), -basePoint.y());
-
-    item.path *= transform;
-    item.fill *= transform;
 }
 
 } // namespace Dxf

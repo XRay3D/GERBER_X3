@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -9,7 +9,6 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  ********************************************************************************/
 #pragma once
-// #include "a_pch.h"
 
 #include "app.h"
 #include "recent.h"
@@ -18,6 +17,7 @@
 #include <QAction>
 #include <QActionGroup>
 #include <QDockWidget>
+#include <QLibraryInfo>
 #include <QMainWindow>
 #include <QMessageBox>
 #include <QPushButton>
@@ -30,6 +30,10 @@ class View;
 
 namespace GCode {
 class File;
+}
+
+namespace Help {
+void setLanguage(const QString& language); // help.h: заголовок нужен не всем, кто включает этот
 }
 
 class MainWindow : public QMainWindow {
@@ -54,19 +58,29 @@ public:
         static std::vector<std::unique_ptr<QTranslator>> translators;
         translators.clear();
         QDir dir(qApp->applicationDirPath() + u"/translations"_s);
-        for(auto&& str: dir.entryList(QStringList{u"*"_s + locale + u".qm"_s}, QDir::Files)) {
+        const QStringList files = dir.entryList(QStringList{u"*"_s + locale + u".qm"_s}, QDir::Files);
+        for(auto&& str: files) {
             translators.emplace_back(std::make_unique<QTranslator>());
             if(translators.back()->load(str, dir.path()))
                 qApp->installTranslator(translators.back().get());
         }
+        // Стандартные кнопки и диалоги Qt (Cancel, Yes/No, выбор файла).
+        // Сборка кладёт qtbase_*.qm рядом; нет -- берём из самой Qt.
+        if(const QString qtbase = u"qtbase_"_s + locale; !files.contains(qtbase + u".qm"_s)) {
+            translators.emplace_back(std::make_unique<QTranslator>());
+            if(translators.back()->load(qtbase, QLibraryInfo::path(QLibraryInfo::TranslationsPath)))
+                qApp->installTranslator(translators.back().get());
+        }
+        Help::setLanguage(locale); // страницы справки -- на языке интерфейса, нет -- на русском
     }
-    static void extracted(QtMsgType& type);
     void loggingHandler(QtMsgType type, const QStringList& context, const QString& message);
     void loadFile(const QString& fileName);
     static void updateTheme() {
 
-        static auto palette = qApp->style()->standardPalette();
-        static auto style = qApp->style()->name();
+        // Системные палитра и стиль -- снимок при первом вызове (до любой темы):
+        // к ним возвращаемся, уходя со своей темы.
+        static const QPalette systemPalette = qApp->palette();
+        static const QString style = qApp->style()->name();
 
         if(App::settings().theme()) {
 
@@ -129,7 +143,7 @@ public:
                 "           ",
             };
 
-            static const char* const qtTitlebarContextHelp [[maybe_unused]][]{
+            [[maybe_unused]] static const char* const qtTitlebarContextHelp[]{
                 "10 10 3 1",
                 "  c None",
                 "# c #000000",
@@ -254,15 +268,15 @@ public:
             qApp->setStyle(new Style);
         } else {
             qApp->setStyle(QStyleFactory::create(style));
-            // qApp->setStyle(QStyleFactory::create(u"Fusion"_s));
-            // qApp->setPalette(palette); // QApplication::style()->standardPalette());
+            qApp->setPalette(systemPalette);
         }
 
-        QIcon::setThemeName(
-            App::settings().theme() == DarkTheme
-                    || palette.text().color().red() > 128
-                ? u"ggeasy-light"_s
-                : u"ggeasy-dark"_s);
+        // ggeasy-light -- тёмные значки для светлого фона, ggeasy-dark -- светлые
+        // для тёмного. Фон -- уже установленной палитры: своей светлой, своей
+        // тёмной или системной (у «Системной» он и решает).
+        QIcon::setThemeName(qApp->palette().window().color().lightness() < 128
+                ? u"ggeasy-dark"_s
+                : u"ggeasy-light"_s);
     }
 
     QUndoStack& undoStack() { return undoStack_; }
@@ -270,14 +284,10 @@ public:
     void setDockWidget(QWidget* dwContent) {
         if(dwContent == nullptr || dockWidget_->widget() == dwContent)
             return;
-        if(auto widget = dockWidget_->widget(); widget) {
-            dockWidget_->setWidget(dwContent); // NOTE  заменяет виджет новым и сбрасывается предок
-            widget->setParent(nullptr);        // так как виджет лежит полем класса плагина.
-        } else
-            dockWidget_->setWidget(dwContent);
+        swapDockWidget(dwContent);
         dockWidget_->setWindowTitle(dwContent->windowTitle());
         if(auto pbClose{dwContent->findChild<QPushButton*>(u"pbClose"_s)}; pbClose)
-            connect(pbClose, &QPushButton::clicked, this, &MainWindow::resetToolPathsActions);
+            connect(pbClose, &QPushButton::clicked, this, &MainWindow::resetToolPathsActions, Qt::UniqueConnection);
         dockWidget_->show();
     }
 
@@ -295,6 +305,7 @@ private slots:
 
 private:
     QDockWidget* dockWidget_ = nullptr;
+    QWidget* dockPlaceholder_ = nullptr;
     Recent recentFiles;
     Recent recentProjects;
 
@@ -315,7 +326,7 @@ private:
     QUndoStack undoStack_;
 
     class Project* project_;
-    bool openFlag;
+    QString suggestedName_; // занятое автоимя безымянного проекта -- подсказка для «Сохранить как»
 
     std::map<uint32_t, QAction*> toolpathActions;
     QActionGroup actionGroup;
@@ -325,16 +336,20 @@ private:
     class LoadProgressDialog* loadProgress_ = nullptr;
     // Какой плагин разбирает какой файл -- ему и адресуется отмена.
     QMap<QString, class AbstractFilePlugin*> loadingBy_;
+    // Загрузки, брошенные при закрытии проекта: сколько ещё не отчиталось.
+    // Их результат в следующий проект не попадает.
+    QMap<QString, int> abandoned_;
+    void abandonLoading();
     LoadProgressDialog* loadProgress();
     void cancelLoading(const QString& fileName);
-
-    QMessageBox reloadQuestion;
 
     void open();
     bool save();
     bool saveAs();
 
     void about();
+    // Спросить GitHub о новом выпуске; о найденном -- сообщение, один раз на выпуск.
+    void checkForUpdates();
     bool closeProject();
 
     void initWidgets();
@@ -345,11 +360,22 @@ private:
     void loadSettings();
     void saveSettings();
 
+    // Сменить содержимое дока. Формы принадлежат плагинам: прежнюю только
+    // отцепляем от дока, иначе её удалит док. Пустышку держим скрытой в доке.
+    void swapDockWidget(QWidget* next) {
+        QWidget* prev = dockWidget_->widget();
+        if(prev == next) return;
+        dockWidget_->setWidget(next);
+        if(next == dockPlaceholder_) next->show(); // скрыта при прошлой смене
+        if(prev == dockPlaceholder_) {
+            prev->setParent(dockWidget_);
+            prev->hide();
+        } else if(prev)
+            prev->setParent(nullptr);
+    }
+
     void resetToolPathsActions() {
-        if(auto widget = dockWidget_->widget(); widget) {
-            dockWidget_->setWidget(new QWidget); // NOTE  заменяет виджет новым и сбрасывается предок
-            widget->setParent(nullptr);          // так как виджет лежит полем класса плагина.
-        }
+        swapDockWidget(dockPlaceholder_);
         dockWidget_->setVisible(false);
         if(auto action{actionGroup.checkedAction()}; action)
             action->setChecked(false);
@@ -388,6 +414,8 @@ private:
 private:
     bool saveFile(const QString& fileName);
     void setCurrentFile(const QString& fileName);
+    // Сценарий из командной строки. true -- была хоть одна команда (прогон
+    // без участия человека: проверку обновлений не делаем).
     bool cli(std::span<std::string_view> commands = {});
 
     // QWidget interface

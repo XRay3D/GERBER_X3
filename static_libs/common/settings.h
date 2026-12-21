@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -47,26 +47,26 @@ public:
         else if constexpr(std::is_base_of_v<QDoubleSpinBox, W>)
             return QSettings::setValue(name, widget->value()),
                    widget->value();
-        else if constexpr(std::is_same_v<W, QSpinBox>)
+        else if constexpr(std::is_base_of_v<QSpinBox, W>)
             return QSettings::setValue(name, widget->value()),
                    widget->value();
-        else if constexpr(std::is_same_v<W, QComboBox>)
-            return QSettings::setValue(name, widget->currentIndex()),
-                   widget->currentIndex();
-        else if constexpr(std::is_same_v<W, QFontComboBox>) //
+        else if constexpr(std::is_base_of_v<QFontComboBox, W>) //
             return QSettings::setValue(name, widget->currentFont().family()),
                    widget->currentFont().family();
-        else if constexpr(std::is_same_v<W, QLineEdit>)
+        else if constexpr(std::is_base_of_v<QComboBox, W>)
+            return QSettings::setValue(name, widget->currentIndex()),
+                   widget->currentIndex();
+        else if constexpr(std::is_base_of_v<QLineEdit, W>)
             return QSettings::setValue(name, widget->text()),
                    widget->text();
-        else if constexpr(std::is_same_v<W, QPlainTextEdit>)
+        else if constexpr(std::is_base_of_v<QPlainTextEdit, W>)
             return QSettings::setValue(name, widget->toPlainText()),
                    widget->toPlainText();
-        else if constexpr(std::is_same_v<W, QTabWidget>)
+        else if constexpr(std::is_base_of_v<QTabWidget, W>)
             return QSettings::setValue(name, widget->currentIndex()),
                    widget->currentIndex();
         else
-            throw std::logic_error(typeid(W).name());
+            static_assert(false, "MySettings: виджет этого типа не поддерживается");
     }
 
     template <IsWidget W>
@@ -79,26 +79,26 @@ public:
         else if constexpr(std::is_base_of_v<QDoubleSpinBox, W>)
             return widget->setValue(Cast{QSettings::value(name, defaultValue)}),
                    widget->value();
-        else if constexpr(std::is_same_v<W, QSpinBox>)
+        else if constexpr(std::is_base_of_v<QSpinBox, W>)
             return widget->setValue(Cast{QSettings::value(name, defaultValue)}),
                    widget->value();
-        else if constexpr(std::is_same_v<W, QComboBox>)
-            return widget->setCurrentIndex(Cast{QSettings::value(name, defaultValue)}),
-                   widget->currentIndex();
-        else if constexpr(std::is_same_v<W, QFontComboBox>) //
+        else if constexpr(std::is_base_of_v<QFontComboBox, W>) //
             return widget->setCurrentFont(QFont{QSettings::value(name, defaultValue).toString()}),
                    widget->currentFont().family();
-        else if constexpr(std::is_same_v<W, QLineEdit>)
+        else if constexpr(std::is_base_of_v<QComboBox, W>)
+            return widget->setCurrentIndex(Cast{QSettings::value(name, defaultValue)}),
+                   widget->currentIndex();
+        else if constexpr(std::is_base_of_v<QLineEdit, W>)
             return widget->setText(Cast{QSettings::value(name, defaultValue)}),
                    widget->text();
-        else if constexpr(std::is_same_v<W, QPlainTextEdit>)
+        else if constexpr(std::is_base_of_v<QPlainTextEdit, W>)
             return widget->setPlainText(Cast{QSettings::value(name, defaultValue)}),
                    widget->toPlainText();
-        else if constexpr(std::is_same_v<W, QTabWidget>)
+        else if constexpr(std::is_base_of_v<QTabWidget, W>)
             return widget->setCurrentIndex(Cast{QSettings::value(name, defaultValue)}),
                    widget->currentIndex();
         else
-            throw std::logic_error(typeid(W).name());
+            static_assert(false, "MySettings: виджет этого типа не поддерживается");
     }
 #else
     void setValue(QWidget* w);
@@ -148,11 +148,14 @@ struct GuiColors {
     Q_ENUM(Name)
 };
 
+// Порядок -- как в списке настроек и как видит пользователь (визуальный верх).
+// Сцена смотрит Y вверх: визуальный верх у QRectF -- это bottom(), см. Marker::resetPos.
 enum HomePosition : int {
-    BottomLeft,
-    BottomRight,
     TopLeft,
     TopRight,
+    BottomLeft,
+    BottomRight,
+    Center,
     AlwaysZero
 };
 
@@ -180,31 +183,32 @@ public:
 
     /*GUI*/
     QColor& guiColor(int32_t id);
-    bool animSelection();
-    bool guiSmoothScSh();
-    bool scaleHZMarkers();
-    bool scalePinMarkers();
-    int theme();
-    QColor accentColor();
+    bool animSelection() const;
+    bool newShapesEditable() const;
+    bool guiSmoothScSh() const;
+    bool scaleHZMarkers() const;
+    bool scalePinMarkers() const;
+    int theme() const;
+    QColor accentColor() const;
 
     /*cl::Clipper64*/
-    int clpCircleSegments(double radius);
+    int clpCircleSegments(double radius) const;
 
     /*Markers*/
-    QPointF mkrPinOffset();
-    QPointF mkrHomeOffset();
-    uint mkrHomePos();
-    QPointF mkrZeroOffset();
-    uint mkrZeroPos();
+    QPointF mkrPinOffset() const;
+    QPointF mkrHomeOffset() const;
+    uint mkrHomePos() const;
+    QPointF mkrZeroOffset() const;
+    uint mkrZeroPos() const;
 
     /*Other*/
-    double gridStep(double scale);
-    bool isBanana();
-    double lenUnit();
+    double gridStep(double scale) const;
+    bool isBanana() const;
+    double lenUnit() const;
     void setBanana(bool val);
     QPointF getSnappedPos(QPointF pt, Qt::KeyboardModifiers mod = {});
     void setSnap(bool val);
-    bool snap();
+    bool snap() const;
 
 private:
     // inline static AppSettings* settings_ = nullptr;
@@ -227,7 +231,8 @@ private:
         QColor(Qt::red)                               // G0
     };
     bool animSelection_ = true;
-    bool guiSmoothScSh_;
+    bool newShapesEditable_ = true; // ручки у только что нарисованной фигуры
+    bool guiSmoothScSh_{};
     bool scaleHZMarkers_{};
     bool scalePinMarkers_{};
     int theme_{};
@@ -241,8 +246,8 @@ private:
     QPointF mrkHomeOffset_;
     QPointF mrkPinOffset_;
     QPointF mrkZeroOffset_;
-    uint mrkHomePos_{Qt::BottomLeftCorner};
-    uint mrkZeroPos_{Qt::BottomLeftCorner};
+    uint mrkHomePos_{HomePosition::BottomLeft};
+    uint mrkZeroPos_{HomePosition::BottomLeft};
 
     /*Other*/
     bool banana_{};

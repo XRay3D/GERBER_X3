@@ -1,5 +1,3 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 #include "shapepluginin.h"
 #include "app.h"
 #include "project.h"
@@ -10,23 +8,48 @@ void Plugin::addPoint(const QPointF& point) {
     if(item == nullptr) {
         item = createShape(point);
         App::project().addShape(item);
+        // Таблица редактора показывает выделенные фигуры: рисуемая видна в
+        // ней сразу и одна.
+        selectOnly(item);
     } else if(!item->addPt(point)) {
-        item->setSelected(true);
-        item = nullptr;
+        finishShape();
     }
 }
 
 void Plugin::updPoint(const QPointF& point) {
-    if(item) item->setPt(point);
+    if(!item) return;
+    item->setPt(point);
+    if(auto* e = editor(); e && e->isVisible()) e->geometryChanged(); // числа идут за курсором
+}
+
+void Plugin::selectOnly(AbstractShape* shape) {
+    if(auto* scene = shape->scene()) scene->clearSelection();
+    shape->setSelected(true);
 }
 
 void Plugin::finalizeShape() {
     if(item) {
         item->addPt({std::nan(""), std::nan("")});
-        item->setSelected(true);
-        item = nullptr;
+        finishShape();
     }
     emit actionUncheck();
+}
+
+// Фигура дорисована. Ручки включаются здесь, а не в конструкторе: при
+// рисовании они перехватывали бы щелчки, а загрузка проекта ставит
+// редактируемость из файла сама.
+void Plugin::finishShape() {
+    if(App::settings().newShapesEditable()) item->setEditable(true);
+    item->setSelected(true);
+    item->pushCreated();
+    item = nullptr;
+}
+
+void Plugin::addNewShape(AbstractShape* shape) {
+    App::project().addShape(shape);
+    if(App::settings().newShapesEditable()) shape->setEditable(true);
+    selectOnly(shape);
+    shape->pushCreated();
 }
 
 Shapes::Plugin::Plugin() = default;

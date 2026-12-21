@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -47,10 +47,24 @@ public:
     Qt::DropActions supportedDragActions() const override;
     Qt::DropActions supportedDropActions() const override;
 
+    // Элемент поменяли в обход setData (новый/скопированный инструмент,
+    // правка в форме) -- оповестить представления.
+    void itemChanged(ToolItem* item);
+
+    // Правки идут сразу в App::toolHolder(), а в файл -- только по save().
+    // Снимок берётся при открытии: по нему revert() откатывает отменённое.
+    bool isModified() const { return toJson() != snapshot_; }
+    void save();
+    void revert();
+
 private:
     const QString mimeType;
-    void saveTools();
+    bool saveAllowed_{true};
+    QJsonObject snapshot_;
+    Tools toolsSnapshot_;
+    QJsonObject toJson() const; // инструменты и дерево -- как в tools.json
     void loadTools();
+    bool owns(const ToolItem* item) const;
     auto* getItem(const QModelIndex& index) const {
         if(index.isValid()) {
             if(auto* item = static_cast<ToolItem*>(index.internalPointer()); item)

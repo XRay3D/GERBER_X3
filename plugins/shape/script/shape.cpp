@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2026                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -82,13 +80,17 @@ void Shape::setScript(const QString& name) {
     const bool same = script_ == name;
     script_ = name;
     auto& registry = plug()->registry();
-    if(auto* script = registry.get(name))
+    // У пропавшего или сломанного скрипта список параметров пуст -- слияние с
+    // ним стёрло бы значения. Держим их, пока скрипт не прочитается снова.
+    if(auto* script = registry.get(name); script && script->ok())
         params_ = script->merge(same ? params_ : Params{}, registry.lastParams(name));
+    else if(!same)
+        params_ = registry.lastParams(name);
     curHandle = {};
     redraw();
     // Имя в дереве и подсказка зависят от скрипта.
     setToolTip(this->name() + QString::number(id()));
-    if(row() >= 0 && App::fileModel.ptr())
+    if(row() >= 0 && App::fileModelPtr())
         emit App::fileModel().dataChanged(index(), index());
 }
 
@@ -102,7 +104,7 @@ void Shape::setParam(const QString& name, double value) {
 }
 
 void Shape::postLoad() {
-    if(auto* script = scriptDef())
+    if(auto* script = scriptDef(); script && script->ok())
         params_ = script->merge(params_, {}); // сохранённые в проекте важнее запомненных
     curHandle = {};
     AbstractShape::postLoad();

@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 13, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License:                                                                     *
@@ -41,7 +41,6 @@ signals:
 
 private:
     void updateTree();
-    void updateIcons();
     Model* model_;
 
     void onSelectionChanged(const QItemSelection& selected, const QItemSelection& deselected);

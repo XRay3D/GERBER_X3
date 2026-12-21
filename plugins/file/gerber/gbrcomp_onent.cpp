@@ -1,11 +1,9 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  March 25, 2023                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
- * Copyright :  Damir Bakiev 2016-2023                                          *
+ * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
  * Use, modification & distribution is subject to Boost Software License Ver 1. *
  * http://www.boost.org/LICENSE_1_0.txt                                         *
@@ -17,8 +15,8 @@ namespace Gerber::Comp {
 
 bool Component::setMountType(const QString& key) {
     int val = staticMetaObject.enumerator(0).keyToValue(key.toUtf8().data());
-    mount_ = static_cast<MountType>(val);
-    return val > -1 ? true : false;
+    mount_ = val > -1 ? static_cast<MountType>(val) : Other;
+    return val > -1;
 }
 
 int Component::value1(const QString& key) { return staticMetaObject.enumerator(1).keyToValue(key.toUtf8().mid(0, 1).data()); }
@@ -46,6 +44,9 @@ bool Component::setData(int key, const QStringList& data) {
         return true;
     case Component::PgN:
         package_.name = data.last();
+        return true;
+    case Component::PgD:
+        package_.description = data.last();
         return true;
     case Component::Hgt:
         height_ = data.last().toDouble(&fl);

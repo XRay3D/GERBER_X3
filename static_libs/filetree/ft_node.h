@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License:                                                                     *
@@ -87,13 +87,18 @@ public:
     // иначе View гасит остальные файлы (поведение по умолчанию для всех файлов,
     // кроме УП -- та открывает форму своего плагина).
     virtual bool doubleClicked(View* /*tv*/) { return false; }
+    // Строку удаляют из дерева (не закрытие проекта): узел ещё цел --
+    // фигура успевает записать шаг отмены.
+    virtual void beforeRemove() { }
 
     virtual int32_t id() const { return id__; }
     virtual void setId(int32_t id) { id__ = id; }
 
     QModelIndex index(int column = 0) const;
 
-    const QStringList sideStrList{QObject::tr("Top|Bottom").split(u'|')};
+    // Имя стороны для подсказки. Функция, а не поле: список был в каждом узле,
+    // а статическое поле перевели бы до установки переводчика.
+    static QString sideStr(int side) { return QObject::tr("Top|Bottom").split(u'|').value(side); }
     const Type type_;
 
 protected:

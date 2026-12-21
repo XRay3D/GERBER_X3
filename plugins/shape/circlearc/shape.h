@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -37,7 +37,7 @@ public:
     void setRadius(double radius);
 
     double angle(int i) const;
-    void setAngle(int i, double radius);
+    void setAngle(int i, double degrees);
 
     enum PointEnum {
         Point1,
@@ -75,10 +75,13 @@ public:
     std::string_view typeName() const override { return "CircleArc"; }
     QIcon icon() const override { return QIcon::fromTheme(u"draw-ellipse-arc"_s); }
     Shapes::AbstractShape* createShape(const QPointF& point = {}) override {
+        // Щелчок ставит начало дуги, конец ведёт курсор. Центр рядом, а не в
+        // той же точке: иначе дуга без перемещения мыши выродилась бы.
+        const QPointF center = point - QPointF{1, 0};
         auto shape = new Shape{
             this,
-            point, point + QPointF{1, 0},
-            point + QPointF{0, 1}
+            center, point,
+            center + QPointF{0, 1}
         };
         editor_.add(shape);
         return shape;

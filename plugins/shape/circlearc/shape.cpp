@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -57,9 +55,9 @@ constexpr double distancePointToLine(const QPointF& pt, const QLineF& line) {
 void Shape::rebuild() {
     if(handles.size() < PtCount) return;
     if(curHandle) {
-        Timer_uS t{"redraw"};
         auto updateCenter = [this](bool isCenter = {}) {
             QLineF line{handles[Point1], handles[Point2]};
+            if(line.length() < 1e-9) return; // концы совпали -- центр искать не по чему
             const auto angle{line.angle()};
             const auto center{line.center()};
             const auto hCenter{handles[Center]};
@@ -75,7 +73,11 @@ void Shape::rebuild() {
                 else
                     radius = sqrt(radius_ * radius_ - radius * radius);
             }
-            handles[Center] = radius ? QLineF::fromPolar(radius * tmp, angle - 90).translated(center).p2() : center;
+            // Центр ровно на хорде не говорит, с какой стороны от неё дуга:
+            // решала бы ошибка округления, и полуокружность перекидывалась бы
+            // под курсором. Сдвиг в миллиардную долю хорды сторону сохраняет.
+            radius = std::max(radius, line.length() * 1e-9);
+            handles[Center] = QLineF::fromPolar(radius * tmp, angle - 90).translated(center).p2();
             if(isCenter)
                 radius_ = Geo::distance(handles[Center], handles[Point1]);
         };
@@ -127,12 +129,12 @@ QString Shape::name() const { return QObject::tr("CircleArc"); }
 QIcon Shape::icon() const { return QIcon::fromTheme(u"draw-ellipse-arc"_s); }
 
 bool Shape::addPt(const QPointF& pt) {
-    if(!std::isnan(pt.x()) && ++curHandle < handles.end().base()) {
-        *curHandle = pt;
-        redraw();
-        return true;
-    } else
+    // Следующая ручка по порядку ввода; кончились -- фигура достроена.
+    if(std::isnan(pt.x()) || !curHandle || curHandle + 1 >= handles.data() + handles.size())
         return curHandle = {}, false;
+    *++curHandle = pt;
+    redraw();
+    return true;
 }
 
 void Shape::setPt(const QPointF& pt) {
@@ -160,21 +162,26 @@ void Shape::setRadius(double radius) {
     redraw();
 }
 
+// Углы -- против часовой, 90° сверху. QLineF::angle() здесь не годится: он
+// считает, что Y смотрит вниз, а на сцене -- вверх.
 double Shape::angle(int i) const {
     assert(i < 2);
-    return QLineF{handles[Center], handles[i]}.angle();
+    const QPointF d = handles[i] - handles[Center];
+    const double degrees = qRadiansToDegrees(std::atan2(d.y(), d.x()));
+    return degrees < 0 ? degrees + 360 : degrees;
 }
 
-void Shape::setAngle(int i, double radius) {
+void Shape::setAngle(int i, double degrees) {
     assert(i < 2);
-    QLineF line{handles[Center], handles[i]};
-    line.setAngle(radius);
-    handles[i] = line.p2();
+    const double radius = Geo::distance(handles[Center], handles[i]);
+    const double radians = qDegreesToRadians(degrees);
+    handles[i] = handles[Center] + QPointF{std::cos(radians), std::sin(radians)} * radius;
     curHandle = handles.data() + i;
     redraw();
 }
 
 void Shape::postLoad() {
+    if(handles.size() < PtCount) handles.resize(PtCount); // битый/старый JSON
     radius_ = Geo::distance(handles[Center], handles[Point1]);
     AbstractShape::postLoad();
 }

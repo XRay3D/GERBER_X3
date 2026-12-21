@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2026                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -16,15 +14,60 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <QSaveFile>
 #include <QFileInfo>
 #include <QJSValueIterator>
 #include <QSettings>
 #include <QTimer>
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <mutex>
 #include <numbers>
+#include <stop_token>
+#include <thread>
 
 using namespace Qt::Literals;
 
 namespace ShScript {
+
+namespace {
+
+/// Сторож на время работы скрипта. Скрипт идёт в GUI-потоке, и бесконечный
+/// цикл в нём подвесил бы программу вместе с несохранённым проектом.
+class Watchdog final {
+    static constexpr std::chrono::seconds limit{3};
+
+    QJSEngine& engine_;
+    std::atomic_bool expired_{};
+    std::jthread thread_; // последним: стартует, когда остальное готово
+
+public:
+    explicit Watchdog(QJSEngine& engine)
+        : engine_{engine}
+        , thread_{[this](std::stop_token stop) {
+            std::mutex mutex;
+            std::unique_lock lock{mutex};
+            if(std::condition_variable_any{}.wait_for(lock, stop, limit, [&stop] { return stop.stop_requested(); }))
+                return;
+            expired_ = true;
+            engine_.setInterrupted(true);
+        }} { }
+    ~Watchdog() {
+        thread_.request_stop();
+        thread_.join();
+        engine_.setInterrupted(false); // прерванный движок не выполнит больше ничего
+    }
+
+    bool expired() const { return expired_; }
+    static QString message() { return u"stopped: no result in %1 s"_s.arg(limit.count()); }
+};
+
+QString errorText(const QJSValue& error) {
+    return u"line "_s + QString::number(error.property(u"lineNumber"_s).toInt()) + u": "_s + error.toString();
+}
+
+} // namespace
 
 //////////////////////////////////////////
 /// PathBuilder
@@ -96,8 +139,19 @@ void PathBuilder::end() { /* путь и так уже в результате *
 ShapeApi::ShapeApi(QJSEngine* engine)
     : engine_{engine} { }
 
+bool ShapeApi::add(Geo::Polyline&& path) {
+    // Цикл без выхода за время сторожа набрал бы гигабайты.
+    constexpr size_t limit = 200'000;
+    if(polylines_.size() >= limit) {
+        engine_->throwError(u"more than %1 paths"_s.arg(limit));
+        return false;
+    }
+    polylines_.push_back(std::move(path));
+    return true;
+}
+
 void ShapeApi::line(double x1, double y1, double x2, double y2) {
-    polylines_.push_back(Geo::Polyline{
+    add(Geo::Polyline{
         Geo::Vertex{x1, y1},
         Geo::Vertex{x2, y2}
     });
@@ -105,30 +159,30 @@ void ShapeApi::line(double x1, double y1, double x2, double y2) {
 
 void ShapeApi::circle(double cx, double cy, double diameter) {
     if(diameter <= 0) return;
-    polylines_.push_back(Geo::circle(diameter, {cx, cy}));
+    add(Geo::circle(diameter, {cx, cy}));
 }
 
 void ShapeApi::rectangle(double cx, double cy, double width, double height, double angleDeg) {
     if(width <= 0 || height <= 0) return;
     auto rect = Geo::rectangle(width, height, {cx, cy});
     if(!qFuzzyIsNull(angleDeg)) Geo::rotate(rect, angleDeg, {cx, cy});
-    polylines_.push_back(std::move(rect));
+    add(std::move(rect));
 }
 
 void ShapeApi::arc(double cx, double cy, double radius, double startDeg, double sweepDeg) {
     if(radius <= 0 || qFuzzyIsNull(sweepDeg)) return;
-    polylines_.push_back(Geo::arc({cx, cy}, radius, deg2rad(startDeg), deg2rad(sweepDeg)));
+    add(Geo::arc({cx, cy}, radius, deg2rad(startDeg), deg2rad(sweepDeg)));
 }
 
 void ShapeApi::arcBulge(double x1, double y1, double x2, double y2, double bulge) {
-    polylines_.push_back(Geo::Polyline{
+    add(Geo::Polyline{
         Geo::Vertex{x1, y1, bulge},
         Geo::Vertex{x2, y2}
     });
 }
 
 void ShapeApi::arcC(double x1, double y1, double x2, double y2, double cx, double cy, bool ccw) {
-    polylines_.push_back(Geo::Polyline{
+    add(Geo::Polyline{
         Geo::Vertex{QPointF{x1, y1}, this->bulge(x1, y1, x2, y2, cx, cy, ccw)},
         Geo::Vertex{x2, y2}
     });
@@ -138,8 +192,12 @@ void ShapeApi::polyline(const QJSValue& pts, bool closed) {
     if(!pts.isArray()) return;
     Geo::Polyline poly;
     const int n = pts.property(u"length"_s).toInt();
-    poly.reserve(size_t(n));
+    if(n <= 0) return;
+    // length приходит из скрипта: резерв -- с потолком, остальное дорастёт само.
+    poly.reserve(std::min<size_t>(size_t(n), 1u << 16));
     for(int i{}; i < n; ++i) {
+        // Сторож прерывает только JS, а этот цикл -- нет: спрашиваем сами.
+        if(engine_->isInterrupted()) return;
         const QJSValue v = pts.property(quint32(i));
         double x{}, y{}, b{};
         if(v.isArray()) {
@@ -147,21 +205,21 @@ void ShapeApi::polyline(const QJSValue& pts, bool closed) {
             y = v.property(1).toNumber();
             b = v.property(2).isNumber() ? v.property(2).toNumber() : 0.0;
         } else if(v.isObject()) {
-            x = v.property(u"x"_s).toNumber();
-            y = v.property(u"y"_s).toNumber();
+            x             = v.property(u"x"_s).toNumber();
+            y             = v.property(u"y"_s).toNumber();
             const auto bv = v.property(u"bulge"_s);
-            b = bv.isNumber() ? bv.toNumber() : 0.0;
+            b             = bv.isNumber() ? bv.toNumber() : 0.0;
         } else
             continue;
         poly.emplace_back(QPointF{x, y}, b);
     }
     if(poly.empty()) return;
     poly.closed = closed;
-    polylines_.push_back(std::move(poly));
+    add(std::move(poly));
 }
 
 QJSValue ShapeApi::begin(double x, double y) {
-    polylines_.emplace_back().emplace_back(QPointF{x, y});
+    if(!add({Geo::Vertex{x, y}})) return {};
     return engine_->newQObject(new PathBuilder{this, polylines_.size() - 1});
 }
 
@@ -174,7 +232,7 @@ double ShapeApi::rad2deg(double rad) const { return rad * 180.0 / std::numbers::
 
 QJSValue ShapeApi::polar(double radius, double deg) const {
     const double a = deg2rad(deg);
-    auto obj = engine_->newObject();
+    auto obj       = engine_->newObject();
     obj.setProperty(u"x"_s, radius * std::cos(a));
     obj.setProperty(u"y"_s, radius * std::sin(a));
     return obj;
@@ -241,9 +299,12 @@ void ScriptRegistry::ensureDefaultScripts() {
         const QString destPath = dirPath_ + u'/' + fileName;
         if(QFile::exists(destPath)) continue;
         QFile src{u":/shape/scripts/"_s + fileName};
-        QFile dst{destPath};
-        if(src.open(QIODevice::ReadOnly) && dst.open(QIODevice::WriteOnly | QIODevice::Truncate))
-            dst.write(src.readAll());
+        // QSaveFile: недописанный файл не появится, и при следующем запуске
+        // копия будет сделана заново.
+        QSaveFile dst{destPath};
+        if(!src.open(QIODevice::ReadOnly) || !dst.open(QIODevice::WriteOnly)
+            || dst.write(src.readAll()) < 0 || !dst.commit())
+            qWarning() << "ScriptRegistry: cannot write" << destPath << dst.errorString();
     }
 }
 
@@ -261,18 +322,21 @@ void ScriptRegistry::load(Script& script) {
     script.buildFn = {};
     script.params.clear();
     script.error.clear();
+    script.hung.reset();
 
     QFile f{script.path};
     if(!f.open(QIODevice::ReadOnly | QIODevice::Text)) {
         script.error = u"cannot open "_s + script.path;
         return;
     }
+    // До конца функции: чтение params ниже тоже может выполнять код скрипта.
+    const Watchdog watchdog{*script.engine};
     auto result = script.engine->evaluate(QString::fromUtf8(f.readAll()), script.path);
     if(result.isError()) {
-        script.error = u"line "_s + QString::number(result.property(u"lineNumber"_s).toInt()) + u": "_s + result.toString();
+        script.error = watchdog.expired() ? Watchdog::message() : errorText(result);
         return;
     }
-    auto global = script.engine->globalObject();
+    auto global    = script.engine->globalObject();
     script.buildFn = global.property(u"build"_s);
     if(!script.buildFn.isCallable()) {
         script.error = u"no build(p, sh) function"_s;
@@ -292,10 +356,10 @@ void ScriptRegistry::load(Script& script) {
                     const auto p = v.property(QLatin1StringView{key});
                     return p.isNumber() || p.isBool() ? p.toNumber() : fallback;
                 };
-                def.value = num("value", 0.0);
-                def.min = num("min", def.min);
-                def.max = num("max", def.max);
-                def.step = num("step", def.step);
+                def.value    = num("value", 0.0);
+                def.min      = num("min", def.min);
+                def.max      = num("max", def.max);
+                def.step     = num("step", def.step);
                 def.decimals = int(num("decimals", def.decimals));
                 if(const auto d = v.property(u"description"_s); d.isString()) def.description = d.toString();
             } else
@@ -303,13 +367,14 @@ void ScriptRegistry::load(Script& script) {
             script.params.push_back(std::move(def));
         }
     }
+    if(watchdog.expired()) script.error = Watchdog::message();
 }
 
 Script* ScriptRegistry::get(const QString& name) {
     if(name.isEmpty()) return nullptr;
     auto it = scripts_.find(name);
     if(it == scripts_.end()) {
-        auto script = std::make_unique<Script>();
+        auto script  = std::make_unique<Script>();
         script->name = name;
         script->path = dirPath_ + u'/' + name;
         load(*script);
@@ -357,16 +422,28 @@ Geo::Polylines ScriptRegistry::run(Script& script, const Params& params, QString
         if(error) *error = script.error;
         return {};
     }
+    // Фигура перестраивается на каждое движение мыши: второй раз ждать то, что
+    // уже не завершилось, незачем.
+    if(script.hung == params) {
+        if(error) *error = Watchdog::message();
+        return {};
+    }
     auto& engine = *script.engine;
     ShapeApi api{&engine};
     QJSEngine::setObjectOwnership(&api, QJSEngine::CppOwnership);
     auto apiVal = engine.newQObject(&api);
-    auto p = engine.newObject();
+    auto p      = engine.newObject();
     for(const auto& [name, value]: params) p.setProperty(name, value);
 
+    const Watchdog watchdog{engine};
     auto result = script.buildFn.call({p, apiVal});
+    if(watchdog.expired()) {
+        script.hung = params;
+        if(error) *error = Watchdog::message();
+        return {};
+    }
     if(result.isError()) {
-        if(error) *error = u"line "_s + QString::number(result.property(u"lineNumber"_s).toInt()) + u": "_s + result.toString();
+        if(error) *error = errorText(result);
         return {};
     }
     if(error) error->clear();

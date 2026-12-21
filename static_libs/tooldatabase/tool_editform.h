@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -36,6 +36,8 @@ public:
     void setItem(ToolItem* item);
     void setTool(const Tool& tool);
     void setDialog();
+    // В форме есть правки, ещё не применённые кнопкой Apply.
+    bool isChanged() const;
     enum Feeds {
         mmPerSec,
         mmPerMin,
@@ -48,7 +50,6 @@ public slots:
 
 signals:
     void itemChanged(ToolItem* item);
-    void toolChanged(const Tool& item);
 
 private:
     Ui::ToolEditForm* ui;
@@ -58,13 +59,19 @@ private:
     ToolItem* item_{nullptr};
     Tool tool_;
     double feed{1.0};
-    bool dialog_{true};
 
     void updateName();
     void updateWarn();
+    void updateRates(); // подачи по съёму на зуб, если они с ним связаны
+    // Обороты по скорости резания и диаметру, если Vc задана.
+    void spindleFromVc();
+    bool spindleFromVc_{}; // обороты ставит spindleFromVc, а не пользователь
     void setChanged(bool fl = true);
     void setVisibleToolWidgets(bool visible);
     void setupToolWidgets(int type);
+    // Значения видимых полей -> tool_ (подачи из единиц поля в мм/мин).
+    void syncTool();
+    double unitScale(const QDoubleSpinBox* dsbx) const;
     using Key = decltype(&Tool::angle);
 
     void updateDsbxAngle(double val);
@@ -80,9 +87,7 @@ private:
     void updateDsbxOneTurnCutPercent(double val);
     void updateDsbxStepoverPercent(double val);
 
-    std::flat_map<QDoubleSpinBox*, decltype(&ToolEditForm::updateDsbxAngle)> update;
-    std::array<std::pair<DoubleSpinBox*, decltype(&Tool::angle)>, 12> get;
-    std::array<std::pair<DoubleSpinBox*, decltype(&Tool::setAngle)>, 12> set;
-
-    // std::vector<DoubleSpinBox*> update;
+    std::flat_map<QDoubleSpinBox*, decltype(&ToolEditForm::updateDsbxAngle)> updaters_;
+    std::array<std::pair<DoubleSpinBox*, decltype(&Tool::angle)>, 12> getters_;
+    std::array<std::pair<DoubleSpinBox*, decltype(&Tool::setAngle)>, 12> setters_;
 };

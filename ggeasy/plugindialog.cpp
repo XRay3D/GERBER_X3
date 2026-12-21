@@ -1,10 +1,8 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -24,11 +22,10 @@
 #include <QHeaderView>
 #include <QJsonObject>
 #include <QTreeWidget>
-// #include "a_pch.h"
 
 DialogAboutPlugins::DialogAboutPlugins(QWidget* parent): QDialog{parent} {
     setupUi();
-    retranslateUi();
+    retranslateUi(); // задаёт и число колонок -- нужно до настройки заголовка ниже
 
     treeWidget->header()->setSectionResizeMode(QHeaderView::ResizeToContents);
     treeWidget->header()->setSectionResizeMode(2, QHeaderView::Stretch);
@@ -46,12 +43,12 @@ DialogAboutPlugins::DialogAboutPlugins(QWidget* parent): QDialog{parent} {
             auto featureItem = new QTreeWidgetItem{twItem};
             featureItem->setExpanded(true);
             featureItem->setIcon(0, ptr->icon());
-            featureItem->setText(0, json[u"Name"_s].toString().remove(u'&'));
+            featureItem->setText(0, ptr->name().remove(u'&'));
             featureItem->setText(1, json[u"Version"_s].toString());
             featureItem->setText(2, json[u"VendorAuthor"_s].toString());
-            featureItem->setToolTip(0, json[u"Info"_s].toString());
-            featureItem->setToolTip(1, json[u"Info"_s].toString());
-            featureItem->setToolTip(2, json[u"Info"_s].toString());
+            featureItem->setToolTip(0, ptr->description());
+            featureItem->setToolTip(1, ptr->description());
+            featureItem->setToolTip(2, ptr->description());
         }
     };
 
@@ -98,15 +95,10 @@ void DialogAboutPlugins::setupUi() {
     buttonBox->setObjectName(u"buttonBox"_s);
     buttonBox->setOrientation(Qt::Horizontal);
     buttonBox->setStandardButtons(QDialogButtonBox::NoButton);
-    // pbInfo = buttonBox->addButton(u"Info"_s, QDialogButtonBox::HelpRole);
-    pbClose = buttonBox->addButton(u"Close"_s, QDialogButtonBox::AcceptRole);
+    pbClose = buttonBox->addButton(QDialogButtonBox::Close);
     verticalLayout->addWidget(buttonBox);
 
-    retranslateUi();
-    QObject::connect(buttonBox, SIGNAL(accepted()), this, SLOT(accept()));
-    QObject::connect(buttonBox, SIGNAL(rejected()), this, SLOT(reject()));
-
-    QMetaObject::connectSlotsByName(this);
+    connect(buttonBox, &QDialogButtonBox::rejected, this, &QDialog::reject); // Close -- RejectRole
 }
 
 void DialogAboutPlugins::retranslateUi() {

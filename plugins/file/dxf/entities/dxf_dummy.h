@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License:                                                                     *
@@ -20,7 +20,7 @@ struct Dummy final : Entity {
     Dummy(SectionParser* sp, Type type = NULL_ENT);
 
     // Entity interface
-    void draw(const InsertEntity* const) const override;
+    void draw(const Placement*) const override;
     void parse(CodeData& code) override;
     Type type() const override { return NULL_ENT; }
     DxfGo toGo() const override {

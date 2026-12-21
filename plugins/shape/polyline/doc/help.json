@@ -1,0 +1,7 @@
+{
+    "id": "shpolyline",
+    "title": "Ломаная",
+    "group": "Фигуры",
+    "order": 330,
+    "pages": ["index.md"]
+}

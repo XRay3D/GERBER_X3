@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -37,22 +35,24 @@ QJSValue GcFileProxy::toolObject() const {
     return engine_->toScriptValue(json.toVariantMap());
 }
 
-bool GcFileProxy::laser() const { return file_->toolType == Tool::Laser; }
+bool GcFileProxy::laser() const { return file_->toolType() == Tool::Laser; }
 bool GcFileProxy::spiralRamp() const { return file_->gcp.spiralRamp(); }
+bool GcFileProxy::fullRetract() const { return App::gcSettings().drillRetract_ != Settings::ShortRetract; }
 double GcFileProxy::toolDiameter() const { return file_->gcp.getToolDiameter(); }
 double GcFileProxy::toolLength() const { return file_->gcp.tool().lenght(); }
 double GcFileProxy::toolOneTurnCut() const { return file_->gcp.tool().oneTurnCut(); }
-double GcFileProxy::feedRate() const { return file_->feedRate; }
-double GcFileProxy::plungeRate() const { return file_->plungeRate; }
-int GcFileProxy::spindleSpeed() const { return file_->spindleSpeed; }
-QString GcFileProxy::strFeed() const { return file_->strFeed; }
-QString GcFileProxy::strPlungeFeed() const { return file_->strPlungeFeed; }
-QString GcFileProxy::strSpindle() const { return file_->strSpindle; }
+double GcFileProxy::feedRate() const { return file_->feedRate(); }
+double GcFileProxy::plungeRate() const { return file_->plungeRate(); }
+int GcFileProxy::spindleSpeed() const { return file_->spindleSpeed(); }
+QString GcFileProxy::strFeed() const { return file_->strFeed(); }
+QString GcFileProxy::strPlungeFeed() const { return file_->strPlungeFeed(); }
+QString GcFileProxy::strSpindle() const { return file_->strSpindle(); }
 bool GcFileProxy::inside() const { return !file_->gcp.params.contains(GCode::Params::Side) || file_->gcp.side() != GCode::Outer; }
 bool GcFileProxy::climb() const { return !file_->gcp.params.contains(GCode::Params::Convent) || !file_->gcp.convent(); }
 bool GcFileProxy::leftHand() const { return file_->gcp.leftHand(); }
 double GcFileProxy::threadPitch() const { return file_->gcp.tool().passDepth(); }
 double GcFileProxy::threadHoleDiam() const { return file_->gcp.tool().holeDiam(); }
+bool GcFileProxy::slotMilling() const { return file_->gcp.slotMilling(); }
 bool GcFileProxy::circle() const { return file_->gcp.circle(); }
 bool GcFileProxy::chamfer() const { return file_->gcp.chamfer(); }
 int GcFileProxy::starts() const { return file_->gcp.starts(); }
@@ -94,7 +94,13 @@ QJSValue GcFileProxy::propertiesValue(QJSEngine& engine) {
         qWarning() << "GCode JS: project header:" << simdjson::error_message(err);
         return engine.newObject();
     }
-    QVariantMap map = QJsonDocument::fromJson(QByteArray{view.data(), static_cast<qsizetype>(view.size())}).object().toVariantMap();
+    QJsonParseError parseError;
+    const auto doc = QJsonDocument::fromJson(QByteArray{view.data(), static_cast<qsizetype>(view.size())}, &parseError);
+    if(parseError.error != QJsonParseError::NoError) {
+        qWarning() << "GCode JS: project header:" << parseError.errorString();
+        return engine.newObject();
+    }
+    QVariantMap map = doc.object().toVariantMap();
     for(const QString& key: {u"home"_s, u"zero"_s})
         if(map.contains(key)) map[key] = asPoint(map[key]);
     for(const QString& key: {u"workRect"_s, u"viewRect"_s})
@@ -144,7 +150,7 @@ QJSValue GcFileProxy::getToolPaths(double ox, double oy) {
     return outerArr;
 }
 
-QJSValue GcFileProxy::getDepths() {
+QJSValue GcFileProxy::getDepths() const {
     auto depths = file_->getDepths();
     QJSValue arr = engine_->newArray(static_cast<uint>(depths.size()));
     for(uint i{}; i < depths.size(); ++i)
@@ -164,11 +170,11 @@ void GcFileProxy::addLine(const QString& line) {
     file_->lines_.emplace_back(line);
 }
 
-QString GcFileProxy::comment(const QString& text) { return File::comment(text); }
-QString GcFileProxy::spindleOn() { return App::gcSettings().post().spindleOn(file_->postContext()); }
-QString GcFileProxy::spindleOff() { return App::gcSettings().post().spindleOff(file_->postContext()); }
-QString GcFileProxy::laserOn(bool dynamic) { return App::gcSettings().post().laserOn(file_->postContext(), dynamic); }
-QString GcFileProxy::laserOff() { return App::gcSettings().post().laserOff(file_->postContext()); }
+QString GcFileProxy::comment(const QString& text) const { return File::comment(text); }
+QString GcFileProxy::spindleOn() const { return App::gcSettings().post().spindleOn(file_->postContext()); }
+QString GcFileProxy::spindleOff() const { return App::gcSettings().post().spindleOff(file_->postContext()); }
+QString GcFileProxy::laserOn(bool dynamic) const { return App::gcSettings().post().laserOn(file_->postContext(), dynamic); }
+QString GcFileProxy::laserOff() const { return App::gcSettings().post().laserOff(file_->postContext()); }
 
 QJSValue GcFileProxy::savePathLines(int pi, int ci, bool rev, double perimeter, double depth) {
     if(pi < 0 || pi >= static_cast<int>(cachedPathss_.size())) return {};
@@ -176,11 +182,11 @@ QJSValue GcFileProxy::savePathLines(int pi, int ci, bool rev, double perimeter, 
     if(ci < 0 || ci >= static_cast<int>(paths.size())) return {};
 
     const Geo::Polyline& orig = paths[static_cast<size_t>(ci)];
-    return linesFor(rev ? orig.reversed() : orig, perimeter, depth);
+    return linesFor(rev ? orig.reversed() : orig, perimeter, depth, file_->isIdle(pi, ci));
 }
 
-QJSValue GcFileProxy::linesFor(const Geo::Polyline& curve, double perimeter, double depth) {
-    auto lines = file_->savePath(curve, perimeter, depth);
+QJSValue GcFileProxy::linesFor(const Geo::Polyline& curve, double perimeter, double depth, bool idle) {
+    auto lines = file_->savePath(curve, perimeter, depth, idle);
     QJSValue arr = engine_->newArray(static_cast<uint>(lines.size()));
     for(uint i{}; i < lines.size(); ++i)
         arr.setProperty(i, lines[i]);

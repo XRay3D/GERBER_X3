@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -42,16 +42,18 @@ private:
     void onDsbxAreaMinEditingFinished();
     void onDsbxAreaMaxEditingFinished();
     void onDsbxDepthValueChanged(double arg1);
-    void onNameTextChanged(const QString& arg1);
 
     Ui::ThermalForm* ui;
 
     void updateThermalGi();
+    AbstractFile* sourceFile() const;
 
     std::vector<std::shared_ptr<AbstractThermPrGi>> items_;
     PreviewGiMap thPaths;
 
     Model* model = nullptr;
+    bool updating_{};
+    void setTreeModel(Model* newModel);
     void onSelectionChanged(const QItemSelection& selected, const QItemSelection& deselected);
     void setSelection(const QModelIndex& selected, const QModelIndex& deselected);
 
@@ -63,7 +65,7 @@ private:
     double lastMin;
 
     QCheckBox* chbx;
-    double depth_;
+    double depth_{};
     inline void redraw();
     Tool tool;
 
@@ -73,6 +75,7 @@ protected:
     void updateName() override;
     // QWidget interface
     void showEvent(QShowEvent* event) override {
+        if(event->spontaneous()) return GCode::Form::showEvent(event); // окно развернули: таблица цела
         updateFiles();
         // Базовая, а не event->accept(): в GCode::Form::showEvent сбрасывается
         // режим правки, иначе форма молча перепишет УП из прошлого сеанса.

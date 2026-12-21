@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2026                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  August 15, 2026                                                 *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -34,9 +34,7 @@ public:
     Model(ScriptRegistry& registry, QObject* parent);
     ~Model() override = default;
 
-    enum Row : int {
-        Center
-    };
+    enum Row : int { Center };
 
     /// Перечитать список параметров с выделенных шейпов; вызывать перед reset().
     void sync();

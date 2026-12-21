@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                             *
- * Date      :  XXXXX XX, 2026                                                  *
+ * Version   :  0.9.9                                                          *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -48,6 +46,7 @@ bool probed_{};
 QString markerPath_;
 QString driverInfo_;
 QString reason_;
+QString unknownMode_; // что просили в --opengl / GGEASY_OPENGL, если режима такого нет
 
 QString toString(Mode m) {
     switch(m) {
@@ -83,8 +82,10 @@ Mode degrade(Mode attempted) {
 
 std::optional<Mode> explicitMode(int argc, char** argv) {
     if(qEnvironmentVariableIsSet("GGEASY_OPENGL"))
-        if(auto m = fromString(qEnvironmentVariable("GGEASY_OPENGL")))
+        if(const QString value = qEnvironmentVariable("GGEASY_OPENGL"); auto m = fromString(value))
             return m;
+        else
+            unknownMode_ = value;
 
     QStringList args;
     args.reserve(argc);
@@ -98,9 +99,10 @@ std::optional<Mode> explicitMode(int argc, char** argv) {
     // до имён файлов нам дела нет -- parse() сложит их в unknownOptionNames,
     // разберёт что знает и вернёт управление, ничего не печатая и не выходя.
     parser.parse(args);
-    if(parser.isSet(option))
-        return fromString(parser.value(option));
-    return {};
+    if(!parser.isSet(option)) return {};
+    auto m = fromString(parser.value(option));
+    unknownMode_ = m ? QString{} : parser.value(option);
+    return m;
 }
 
 } // namespace
@@ -157,10 +159,11 @@ void selectMode(int argc, char** argv) {
     // Маркер кладём до первого обращения к драйверу: если он утащит процесс за
     // собой, следующий запуск об этом узнает.
     QDir{}.mkpath(dir);
-    if(QFile marker{markerPath_}; marker.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        marker.write(toString(mode_).toLatin1());
-        marker.close();
-    }
+    QFile marker{markerPath_};
+    if(!marker.open(QIODevice::WriteOnly | QIODevice::Truncate)
+        || marker.write(toString(mode_).toLatin1()) < 0 || !marker.flush())
+        // Без маркера падение драйвера не будет замечено при следующем запуске.
+        qWarning() << "OpenGlCheck: cannot write marker" << markerPath_ << marker.errorString();
 }
 
 static void probeImpl() {
@@ -288,6 +291,8 @@ QString howToEnable() {
 }
 
 void logStatus() {
+    if(!unknownMode_.isEmpty())
+        qWarning().noquote() << u"OpenGL: неизвестный режим «%1», допустимы auto, desktop, software, off"_s.arg(unknownMode_);
     if(const auto hint = howToEnable(); !hint.isEmpty())
         qWarning().noquote() << hint;
     else

@@ -1,10 +1,8 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 #include "cgal.h"
 #include "geo/cancel.h"
+#include "geo/parallel.h"
 #include "geo/util.h"
 #include "offsetcapsules.h"
-#include "phasestats.h"
 
 #include <QDebug>
 #include <QPainterPath>
@@ -19,19 +17,6 @@
 #include <thread>
 #include <variant>
 #include <vector>
-
-#ifdef GEO_USE_MIMALLOC
-namespace Geo {
-// Переключение аллокатора GMP на mimalloc (src/gmpalloc.cpp). Ссылка из
-// статического инициализатора ЗДЕСЬ: cgal.cpp есть в каждом образе, где
-// живут точные числа, и линкер не выбросит объектник из статической
-// библиотеки, пока на него ссылаются.
-bool installGmpMiAlloc();
-namespace {
-const bool gmpMiAllocInstalled = installGmpMiAlloc();
-} // namespace
-} // namespace Geo
-#endif
 
 namespace Geo::Cgal {
 
@@ -144,40 +129,18 @@ constexpr std::size_t chunksPerWorker = 2;
 // таким пучком само, а потоки на нём стоят дороже самой работы.
 constexpr std::size_t minChunkSize = 16;
 
-// Столько же элементов на поток -- нижняя граница, ниже которой parallelFor
-// работает на месте: запуск потока стоит десятки микросекунд, и на горстке
-// коротких контуров он их не отобьёт.
-constexpr std::size_t minParallelBatch = 8;
-
 unsigned workerCount() {
-    // GEO_WORKERS -- диагностический потолок ширины: кривая масштабирования
-    // снимается без пересборки (GEO_WORKERS=1 -- честный однопоточный счёт).
-    static const unsigned override_ = qEnvironmentVariableIntValue("GEO_WORKERS");
-    if(override_) return override_;
     const unsigned hardware = std::thread::hardware_concurrency();
-#ifdef _WIN32
-    // Ширина на Windows -- восемь, а не все ядра. После починки
-    // std::call_once в Lazy_rep (теневая CGAL/Lazy.h, см. cgal_shadow)
-    // параллель точного домена снова в плюсе, но кривая насыщается:
-    // 1 поток 2.29 с, 2 -- 1.64, 4 -- 1.32, 8 -- 1.21, 16 -- 1.28,
-    // 32 -- 1.31 (geo_bench_pocket, 32-поточная машина). Сверх восьми --
-    // лёгкий минус: атомарные счётчики общих ленивых чисел и пропускная
-    // способность памяти. До починки параллель была ОТРИЦАТЕЛЬНА при
-    // любой ширине -- виноват был глобальный мьютекс generic-call_once
-    // libstdc++ без futex, а не планировщик и не аллокатор.
-    return std::min(hardware ? hardware : 1u, 8u);
-#else
     return hardware ? hardware : 1;
-#endif
 }
 
-// Поток, уже работающий внутри parallelFor/joinAll, свой пул не заводит --
-// считает на месте. Пул создаётся на каждый вызов, и без этого флага N
-// воркеров, позвавших, скажем, Inflate мелкого источника (InflatePasses),
-// умножили бы потоки квадратично: у каждого свой boundaryBand со своим
-// parallelFor и своим joinAll. Верхний уровень уже параллелен -- вложенному
-// достаточно последовательного счёта.
-thread_local bool insideParallelWorker = false;
+// Поток уже работает внутри parallelFor или joinAll. Вложенный parallelFor
+// по этому флагу идёт на месте, без собственных потоков: его элементы
+// мелкие (перевод контура, капсула), и второй ярус потоков там ничего не
+// ускоряет -- только оверподписывает планировщик. Дерево слияний joinAll,
+// напротив, флаг не гасит -- см. joinAllImpl. Флаг -- thread_local: новый
+// рабочий поток начинает с false, и взводит его сам в своём теле.
+thread_local bool insideParallel = false;
 
 // Пространственный порядок кусков -- кривая Мортона (Z-порядок) по центру
 // габарита. На результат он не влияет вовсе (объединение коммутативно), а
@@ -235,20 +198,89 @@ void sortSpatially(std::vector<Part>& parts) {
     parts = std::move(sorted);
 }
 
-// Куски Минковского ОДНОЙ кривой точного контура с кругом радиуса d.
-void appendCapsules(Polylines& out, const XCurve& xc, double d) {
-    const CurveGeometry curve = geometryOf(xc);
+// Куски Минковского ОДНОГО контура точной границы с кругом радиуса d.
+//
+// Тела рёбер собираются отдельно от дисков потому, что перед выдачей соседи
+// сводят торцы гладких стыков (Offset::weldJoint): у стыка, где дуга
+// переходит в отрезок по касательной, торцевой отрезок один и тот же, но
+// посчитан он у соседей разными путями и расходится в последних битах, а
+// объединение видит в этом микрогрань.
+void appendContourCapsules(Polylines& out, const GPoly& contour, double d) {
+    std::vector<CurveGeometry> curves;
+    for(auto it = contour.curves_begin(); it != contour.curves_end(); ++it)
+        curves.push_back(geometryOf(*it));
+    if(curves.empty()) return;
 
-    // Диск в начале кривой -- скругление стыка. Конец каждой кривой
-    // замкнутого контура совпадает с началом следующей, так что по одному
-    // диску на кривую покрывает все стыки ровно по разу.
-    out.push_back(Offset::disc(curve.from, d));
+    // Тело дуги радиусом меньше d -- не кольцевой сектор, а СЕКТОР от центра
+    // (см. Offset::capsulesFor), и он покрывает не всю сумму Минковского
+    // своей дуги: то, что вне углового размаха, держится на дисках концов.
+    // Такому соседу диск нужен всегда.
+    auto pie = [d](const CurveGeometry& c) { return !c.linear && c.radius - d < 1e-9; };
 
-    // x-монотонная дуга не длиннее полуокружности, поэтому |bulge| <= 1 --
-    // ровно то, что bulge-вид и умеет выразить.
-    const double bulge = curve.linear ? 0.0 : std::tan(curve.sweep / 4.0);
-    for(Polyline& capsule: Offset::capsulesFor(Vertex(curve.from, bulge), curve.to, d))
-        out.push_back(std::move(capsule));
+    // Касательные концов -- по ходу кривой. У дуги это радиус, повёрнутый на
+    // четверть оборота в сторону обхода.
+    auto tangent = [](const CurveGeometry& c, QPointF at) {
+        if(c.linear) {
+            const double len = std::hypot(c.to.x() - c.from.x(), c.to.y() - c.from.y());
+            return len > 0.0 ? QPointF{(c.to.x() - c.from.x()) / len, (c.to.y() - c.from.y()) / len} : QPointF{};
+        }
+        const double s = c.sweep > 0.0 ? 1.0 : -1.0;
+        return QPointF{-s * (at.y() - c.center.y()) / c.radius, s * (at.x() - c.center.x()) / c.radius};
+    };
+
+    Polylines bodies;
+    std::vector<char> fromArc;
+
+    for(std::size_t i{}; i < curves.size(); ++i) {
+        const CurveGeometry& curve = curves[i];
+        const CurveGeometry& prev = curves[(i + curves.size() - 1) % curves.size()];
+
+        // Диск в начале кривой -- скругление стыка: он заполняет клин, который
+        // тела соседей на изломе оставляют между собой. Конец каждой кривой
+        // замкнутого контура совпадает с началом следующей, так что по одному
+        // диску на кривую покрывает все стыки ровно по разу.
+        //
+        // На ГЛАДКОМ стыке (касательные соседей совпали -- дуга переходит в
+        // отрезок или в свою же дугу, разрезанную свипом по вертикали) клина
+        // нет вовсе, и диск там геометрически лишний: полоса вдоль границы уже
+        // накрыта телами соседей, а диск вписан в неё. Пользы от него ноль, а
+        // вред прямой -- его окружность КАСАЕТСЯ рельсов обоих соседей, а
+        // касание есть худший вход для свипа: вместо честного пересечения он
+        // получает пару почти совпавших точек и плодит на них микрограни.
+        // Свип и режет-то дуги по вертикальным касательным, так что гладких
+        // стыков в точном контуре большинство.
+        const QPointF t0 = tangent(prev, prev.to);
+        const QPointF t1 = tangent(curve, curve.from);
+        const double turn = std::abs(t0.x() * t1.y() - t0.y() * t1.x());
+        const bool smooth = turn < 1e-9 && (t0.x() * t1.x() + t0.y() * t1.y()) > 0.0;
+        if(!smooth || pie(prev) || pie(curve))
+            out.push_back(Offset::disc(curve.from, d));
+
+        // x-монотонная дуга не длиннее полуокружности, поэтому |bulge| <= 1 --
+        // ровно то, что bulge-вид и умеет выразить.
+        const double bulge = curve.linear ? 0.0 : std::tan(curve.sweep / 4.0);
+        for(Polyline& capsule: Offset::capsulesFor(Vertex(curve.from, bulge), curve.to, d)) {
+            bodies.push_back(std::move(capsule));
+            fromArc.push_back(!curve.linear);
+        }
+    }
+
+    // Точку стыка отдаёт та капсула, что построена от ДУГИ: её координата
+    // выведена из центра, радиуса и угла -- из той самой геометрии, которой
+    // стык и задан, -- а у отрезка из сложения с нормалью.
+    for(std::size_t i = 0; i + 1 < bodies.size(); ++i)
+        if(fromArc[i] && !fromArc[i + 1])
+            Offset::weldJoint(bodies[i], bodies[i + 1]);
+        else
+            Offset::weldJoint(bodies[i + 1], bodies[i]);
+    if(bodies.size() > 2) { // замыкающий стык -- последнее ребро с первым
+        if(fromArc.back() && !fromArc.front())
+            Offset::weldJoint(bodies.back(), bodies.front());
+        else
+            Offset::weldJoint(bodies.front(), bodies.back());
+    }
+
+    for(Polyline& capsule: bodies) out.push_back(std::move(capsule));
 }
 
 // Соседние вершины ЗАМКНУТОГО контура, легшие в одну точку (в том числе
@@ -303,33 +335,46 @@ Polyline weldClosedDuplicates(const Polyline& poly) {
 //     заведомо мельче любой настоящей черты платы.
 //
 // Ни в одном случае форма не меняется больше чем на порог, дуги не трогаются.
+// Порог -- на ВСЮ цепочку выброшенных подряд точек, а не на каждую в отдельности:
+// кривая, мелко нарезанная файлом, вся состоит из сторон короче 10 мкм, и без
+// учёта накопленного такой контур съедался целиком.
 Polyline removeCollinearSlivers(const Polyline& poly) {
     if(poly.size() < 3) return poly;
     constexpr double sliverLen = 1e-2; // 10 мкм
 
-    // Вершины -- кольцевым списком индексов: удаление за O(1), тогда как
-    // erase из вектора на длинном контуре (тысячи вершин у объединения
-    // кармана) делало чистку квадратичной.
-    const std::size_t n = poly.size();
-    std::vector<std::size_t> prev(n), next(n);
-    for(std::size_t i = 0; i < n; ++i) {
-        prev[i] = (i + n - 1) % n;
-        next[i] = (i + 1) % n;
-    }
-    std::size_t alive = n, first = 0;
+    Polyline out = poly;
+    out.closed = poly.closed;
+    out.width = poly.width;
+
+    // drift[i] -- на сколько уже выброшенные точки могут отстоять от стороны,
+    // начинающейся в вершине i (оценка сверху: отклонения складываются).
+    std::vector<double> drift(out.size());
+
+    // Контур, который весь меньше порога, чертой платы быть не может -- обрывок
+    // схлопывается без оглядки на накопленное.
+    const QRectF bounds = poly.boundingRect();
+    const double maxDrift = std::hypot(bounds.width(), bounds.height()) < sliverLen
+        ? std::numeric_limits<double>::infinity()
+        : sliverLen;
 
     // Есть ли что убирать -- в вершине i, между соседями a и c. Замыкающая
     // пара незамкнутой полилинии не рассматривается: у её концов соседа с
     // одной стороны нет.
+    double merged{}; // drift стороны, которая останется вместо двух
     auto redundant = [&](std::size_t i) {
-        if(!poly.closed && (i == first || next[i] == first)) return false;
-        const std::size_t p = prev[i], q = next[i];
-        if(poly[i].isArc() || poly[p].isArc()) return false; // трогаем только прямые стороны
+        const std::size_t n = out.size();
+        if(!out.closed && (i == 0 || i + 1 == n)) return false;
+        const std::size_t prev = (i + n - 1) % n;
+        const std::size_t next = (i + 1) % n;
+        if(out[i].isArc() || out[prev].isArc()) return false; // трогаем только прямые стороны
 
-        const QPointF a = poly[p], b = poly[i], c = poly[q];
+        const QPointF a = out[prev], b = out[i], c = out[next];
         const double baseLen = std::hypot(c.x() - a.x(), c.y() - a.y());
         if(baseLen < 1e-12) return false; // a и c сами почти совпали -- отдельный случай, не наш
         const double dist = std::abs((b.x() - a.x()) * (c.y() - a.y()) - (b.y() - a.y()) * (c.x() - a.x())) / baseLen;
+
+        merged = std::max(drift[prev], drift[i]) + dist;
+        if(merged > maxDrift) return false;
 
         if(dist < exitWeldTolerance) { // коллинеарно -- но только если b МЕЖДУ a и c, а не шип назад
             const double dot = (b.x() - a.x()) * (c.x() - a.x()) + (b.y() - a.y()) * (c.y() - a.y());
@@ -339,36 +384,24 @@ Polyline removeCollinearSlivers(const Polyline& poly) {
         const double prevLen = std::hypot(b.x() - a.x(), b.y() - a.y());
         return std::min(sideLen, prevLen) < sliverLen && dist < sliverLen;
     };
-    auto unlink = [&](std::size_t i) {
-        next[prev[i]] = next[i];
-        prev[next[i]] = prev[i];
-        if(i == first) first = next[i];
-        --alive;
+
+    auto drop = [&](std::size_t i) {
+        drift[(i + out.size() - 1) % out.size()] = merged;
+        out.erase(out.begin() + static_cast<std::ptrdiff_t>(i));
+        drift.erase(drift.begin() + static_cast<std::ptrdiff_t>(i));
     };
 
-    // Проход по кольцу от первой вершины до последней; после удаления --
-    // шаг назад: сосед слева мог стать лишним.
-    for(std::size_t i = first; alive >= 3;) {
+    for(std::size_t i{}; i < out.size() && out.size() >= 3;) {
         if(redundant(i)) {
-            const bool wasFirst = i == first;
-            const std::size_t back = prev[i], forward = next[i];
-            unlink(i);
-            i = wasFirst ? forward : back;
-        } else {
-            i = next[i];
-            if(i == first) break;
-        }
+            drop(i);
+            if(i) --i; // сосед слева мог стать лишним
+        } else
+            ++i;
     }
     // Стык через начало: первая вершина проверяется последней, когда её
     // соседи уже окончательны.
-    while(poly.closed && alive >= 3 && redundant(first)) unlink(first);
-
-    Polyline out;
-    out.reserve(alive);
-    out.closed = poly.closed;
-    out.width = poly.width;
-    std::size_t i = first;
-    for(std::size_t k = 0; k < alive; ++k, i = next[i]) out.push_back(poly[i]);
+    while(out.closed && out.size() >= 3 && redundant(0))
+        drop(0);
     return out;
 }
 
@@ -541,6 +574,43 @@ std::optional<GPoly> toGPoly(const Polyline& rawPoly) {
     return std::nullopt;
 }
 
+namespace {
+
+// Многоугольник, целиком накрывающий контур, обойдённый против часовой.
+// Выпуклая дуга заменяется касательными, вогнутая -- хордами: и те и другие
+// лежат с внешней стороны контура, не дальше `excess` от него.
+Polyline circumscribed(const Polyline& contour, double excess) {
+    Polyline out;
+    out.closed = true;
+    for(const auto& [from, to]: segments(contour)) {
+        out.emplace_back(static_cast<const QPointF&>(from));
+        const auto arc = arcOf(from, to, from.bulge);
+        if(!arc) continue;
+        const double step = std::min(pi / 4.0, 2.0 * std::acos(arc->radius / (arc->radius + excess)));
+        const int count = std::max(1, int(std::ceil(std::abs(arc->theta) / step)));
+        if(arc->theta > 0.0) {
+            const double radius = arc->radius / std::cos(arc->theta / count / 2.0);
+            for(int i{}; i < count; ++i) {
+                const double angle = arc->startAngle + arc->theta * (i + 0.5) / count;
+                out.emplace_back(arc->center + QPointF{std::cos(angle), std::sin(angle)} * radius);
+            }
+        } else
+            for(int i = 1; i < count; ++i) out.emplace_back(arc->pointAt(double(i) / count));
+    }
+    return out;
+}
+
+} // namespace
+
+std::optional<GPoly> capsuleToGPoly(const Polyline& capsule) {
+    if(auto exact = toGPoly(capsule)) return exact;
+    if(std::abs(capsule.signedArea()) < weldTolerance * weldTolerance) return std::nullopt; // накрывать нечего
+    auto replacement = toGPoly(circumscribed(capsule, exitWeldTolerance));
+    if(replacement)
+        qWarning("capsuleToGPoly: отброшенный контур -- капсула офсета, вместо неё взят описанный многоугольник");
+    return replacement;
+}
+
 // Куски ОДНОЙ дуги: свип рубит границу по вертикальным касательным, и целая
 // дуга выходит из него двумя-тремя x-монотонными кусками.
 //
@@ -670,10 +740,23 @@ Polyline toPolyline(const GPoly& pgn) {
     return out;
 }
 
-void parallelFor(std::size_t count, const std::function<void(std::size_t)>& body) {
-    const unsigned workers = insideParallelWorker
+// Публичная обёртка (geo/parallel.h): реализация живёт здесь, рядом с
+// рабочими потоками точной геометрии, чтобы вложенность и отмена были
+// общими для внутренних и внешних вызовов.
+} // namespace Geo::Cgal
+
+void Geo::parallelFor(std::size_t count, const std::function<void(std::size_t)>& body,
+    std::size_t minBatch) {
+    Cgal::parallelFor(count, body, minBatch);
+}
+
+namespace Geo::Cgal {
+
+void parallelFor(std::size_t count, const std::function<void(std::size_t)>& body,
+    std::size_t minBatch) {
+    const unsigned workers = insideParallel
         ? 1
-        : std::min<std::size_t>(workerCount(), count / minParallelBatch);
+        : std::min<std::size_t>(workerCount(), count / std::max<std::size_t>(minBatch, 1));
     if(workers < 2) {
         for(std::size_t i = 0; i < count; ++i) body(i);
         return;
@@ -694,7 +777,7 @@ void parallelFor(std::size_t count, const std::function<void(std::size_t)>& body
         for(unsigned w = 0; w < workers; ++w)
             pool.emplace_back([&, w] {
                 CancelScope scope{token};
-                insideParallelWorker = true;
+                insideParallel = true;
                 for(std::size_t i = next++; i < count; i = next++) try {
                         checkCancelled();
                         body(i);
@@ -710,21 +793,27 @@ void parallelFor(std::size_t count, const std::function<void(std::size_t)>& body
 
 // Куски бывают двух видов -- голые контуры и целые тела с дырками, -- а
 // разбор один и тот же: у General_polygon_set_2 join() принимает и то и
-// другое. Отсюда шаблон с двумя тонкими обёртками ниже.
-template <typename Part>
-void joinAllImpl(PolySet& region, std::vector<Part> parts) {
+// другое. Операция тоже параметр: дереву годится любая, которой всё равно,
+// как расставлены скобки и в каком порядке идут куски, -- объединение и XOR.
+// merge(region, begin, end) сливает в region пачку кусков,
+// merge(region, other) -- соседний регион.
+template <typename Part, typename Merge>
+void mergeAllImpl(PolySet& region, std::vector<Part> parts, const Merge& merge) {
     if(parts.empty()) return;
-    PhaseScope stat{Phase::JoinAll};
 
     const std::size_t n = parts.size();
     const unsigned workers = workerCount();
-    const std::size_t chunks = insideParallelWorker
-        ? 1
-        : std::min(chunksPerWorker * workers, n / minChunkSize);
+    const std::size_t chunks = std::min(chunksPerWorker * workers, n / minChunkSize);
     if(chunks < 2) {
-        region.join(parts.begin(), parts.end());
+        merge(region, parts.begin(), parts.end());
         return;
     }
+    // Вложенность (вызов из тела parallelFor) дерево слияний НЕ гасит,
+    // и это взвешенно: задачи внешнего уровня бывают несравнимы -- одно
+    // огромное тело и десятки мелких, -- и погашенное дерево оставляло бы
+    // всю громаду одному потоку, пока остальные простаивают. Лишние потоки
+    // при ровных задачах стоят дешевле (замерено: в пределах шума), чем
+    // одинокая громада при кривых.
 
     sortSpatially(parts);
 
@@ -745,24 +834,21 @@ void joinAllImpl(PolySet& region, std::vector<Part> parts) {
     std::atomic<std::size_t> next{0};
     auto buildChunks = [&] {
         CancelScope scope{token};
-        insideParallelWorker = true;
+        insideParallel = true;
         for(std::size_t i = next++; i < chunks; i = next++) {
             const std::size_t from = n * i / chunks, to = n * (i + 1) / chunks;
             try {
                 checkCancelled();
-                chunk(i).join(parts.begin() + from, parts.begin() + to);
+                merge(chunk(i), parts.begin() + from, parts.begin() + to);
             } catch(...) {
                 failures[i] = std::current_exception();
             }
         }
     };
     {
-        // Потоков -- не больше, чем кусков: на горстке кусков полный пул лишь
-        // платил бы за запуск простаивающих потоков.
-        const std::size_t spawn = std::min<std::size_t>(workers, chunks);
         std::vector<std::jthread> pool;
-        pool.reserve(spawn);
-        for(std::size_t w = 0; w < spawn; ++w) pool.emplace_back(buildChunks);
+        pool.reserve(workers);
+        for(unsigned w = 0; w < workers; ++w) pool.emplace_back(buildChunks);
     }
 
     // Дерево слияний: на каждом уровне пары независимы и идут параллельно,
@@ -774,11 +860,11 @@ void joinAllImpl(PolySet& region, std::vector<Part> parts) {
         for(std::size_t i = 0; i + step < chunks; i += 2 * step)
             level.emplace_back([&, i, step] {
                 CancelScope scope{token};
-                insideParallelWorker = true;
+                insideParallel = true;
                 if(failures[i] || failures[i + step]) return;
                 try {
                     checkCancelled();
-                    chunk(i).join(chunk(i + step));
+                    merge(chunk(i), chunk(i + step));
                 } catch(...) {
                     failures[i] = std::current_exception();
                 }
@@ -789,12 +875,30 @@ void joinAllImpl(PolySet& region, std::vector<Part> parts) {
         if(failure) std::rethrow_exception(failure);
 }
 
+namespace {
+
+struct Join {
+    void operator()(PolySet& region, auto begin, auto end) const { region.join(begin, end); }
+    void operator()(PolySet& region, const PolySet& other) const { region.join(other); }
+};
+
+struct Xor {
+    void operator()(PolySet& region, auto begin, auto end) const { region.symmetric_difference(begin, end); }
+    void operator()(PolySet& region, const PolySet& other) const { region.symmetric_difference(other); }
+};
+
+} // namespace
+
 void joinAll(PolySet& region, std::vector<GPoly> parts) {
-    joinAllImpl(region, std::move(parts));
+    mergeAllImpl(region, std::move(parts), Join{});
 }
 
 void joinAll(PolySet& region, std::vector<GPolyWH> parts) {
-    joinAllImpl(region, std::move(parts));
+    mergeAllImpl(region, std::move(parts), Join{});
+}
+
+void xorAll(PolySet& region, std::vector<GPoly> parts) {
+    mergeAllImpl(region, std::move(parts), Xor{});
 }
 
 namespace {
@@ -982,107 +1086,12 @@ bool contains(const GPolyWH& pwh, QPointF point) {
     return true;
 }
 
-std::vector<GPoly> boundaryCapsules(const PolySet& region, double d, double coarse) {
-    PhaseScope stat{Phase::Capsules};
+std::vector<GPoly> boundaryCapsules(const PolySet& region, double d) {
     std::vector<GPolyWH> parts;
     region.polygons_with_holes(std::back_inserter(parts));
 
-    // Прореживание: диск радиуса d, стоящий НА границе, накрывает трубку
-    // радиуса d вокруг её окрестности с недобором (s/2)^2/(2d) на пролёте s
-    // до соседнего диска -- ближайшая точка границы для точки трубки лежит
-    // перпендикулярно ей, и гипотенуза sqrt(d^2 + (s/2)^2) длиннее d лишь
-    // квадратично. Отсюда шаг дисков L = sqrt(4*d*coarse): половина допуска
-    // на пролёты. Вторая половина -- на УГЛЫ между кривыми: у стыка с
-    // изломом ближайшая точка -- сама вершина, недобор к нему линеен по
-    // повороту, и стык круче turnBudget получает свой диск всегда. Гладкие
-    // стыки (нарезка свипа по касательным, шов капсулы с диском) не стоят
-    // ничего -- ровно их на границе региона и большинство.
-    //
-    // Тела кривых короче L не нужны: их трубки внутри дисковых. Чем дальше
-    // офсет (больше d), тем длиннее пролёты и тем меньше кусков, а мелочь
-    // границы (скругления пятачков, термобарьеры) исчезает из объединения
-    // первой -- при цене, почти линейной по числу кусков, это и есть
-    // главный выигрыш черновых витков кармана.
-    //
-    // Поворот считается не только на стыках: ДУГА поворачивает сама, и
-    // короткая дуга с большим размахом (окружность виа -- две полуокружности
-    // длиной меньше L) без учёта этого теряла тело и получала один диск на
-    // весь контур -- недобор до диаметра контура вместо coarse. Поэтому
-    // дуга с собственным поворотом сверх бюджета тело сохраняет, а поворот
-    // пролёта КОПИТСЯ по стыкам и дугам: набрал бюджет -- диск, как на
-    // изломе. Отсюда недобор пролёта на кривой границе тот же coarse/2, что
-    // и на прямой: прогиб хорды пролёта не больше (L/2)*sin(поворот/2).
-    const double L = coarse > 0.0 ? std::sqrt(4.0 * d * coarse) : 0.0;
-    const double turnBudget = L > 0.0 ? coarse / L : 0.0; // sin(поворот/2)
-    auto overBudget = [turnBudget](double turn) {
-        return turn >= std::numbers::pi || std::sin(turn / 2.0) > turnBudget;
-    };
-
     Polylines capsules;
-    auto addContour = [&](const GPoly& contour) {
-        if(L <= 0.0) {
-            for(auto it = contour.curves_begin(); it != contour.curves_end(); ++it)
-                appendCapsules(capsules, *it, d);
-            return;
-        }
-
-        // Касательная кривой в конце или в начале -- единичная, по ходу.
-        auto tangent = [](const CurveGeometry& curve, bool atEnd) -> QPointF {
-            const QPointF at = atEnd ? curve.to : curve.from;
-            if(curve.linear) {
-                const double len = std::hypot(curve.to.x() - curve.from.x(),
-                    curve.to.y() - curve.from.y());
-                if(len < 1e-12) return {};
-                return (curve.to - curve.from) / len;
-            }
-            const double len = std::hypot(at.x() - curve.center.x(), at.y() - curve.center.y());
-            if(len < 1e-12) return {};
-            const QPointF radial = (at - curve.center) / len;
-            return curve.sweep > 0.0 ? QPointF{-radial.y(), radial.x()}
-                                     : QPointF{radial.y(), -radial.x()};
-        };
-
-        bool needDisc = true;   // старт контура и торец каждого тела без колпачка
-        double sinceDisc = 0.0; // путь вдоль границы от последнего диска
-        double turnSince = 0.0; // поворот границы от последнего диска, рад
-        QPointF prevTangent;    // касательная на конце предыдущей кривой
-        for(auto it = contour.curves_begin(); it != contour.curves_end(); ++it) {
-            const CurveGeometry curve = geometryOf(*it);
-            const double length = curve.linear
-                ? std::hypot(curve.to.x() - curve.from.x(), curve.to.y() - curve.from.y())
-                : curve.radius * std::abs(curve.sweep);
-            const double ownTurn = curve.linear ? 0.0 : std::abs(curve.sweep);
-
-            if(length >= L || overBudget(ownTurn)) {
-                appendCapsules(capsules, *it, d); // диск на стыке плюс тело
-                needDisc = true;
-                sinceDisc = 0.0;
-                turnSince = 0.0;
-                prevTangent = tangent(curve, true);
-                continue;
-            }
-
-            // Излом стыка -- угол между касательными. Вырожденная касательная
-            // (микрокривая) -- стык считается гладким: нарезка точного свипа
-            // изломов не делает.
-            const QPointF in = prevTangent, out = tangent(curve, false);
-            const double jointTurn = in.isNull() || out.isNull()
-                ? 0.0
-                : std::acos(std::clamp(in.x() * out.x() + in.y() * out.y(), -1.0, 1.0));
-
-            if(needDisc || sinceDisc + length > L || overBudget(turnSince + jointTurn + ownTurn)) {
-                // Диск стоит в точке стыка и накрывает его излом; поворот
-                // копится заново -- с собственного поворота этой кривой.
-                capsules.push_back(Offset::disc(curve.from, d));
-                sinceDisc = 0.0;
-                turnSince = ownTurn;
-                needDisc = false;
-            } else
-                turnSince += jointTurn + ownTurn;
-            sinceDisc += length;
-            prevTangent = tangent(curve, true);
-        }
-    };
+    auto addContour = [&](const GPoly& contour) { appendContourCapsules(capsules, contour, d); };
     for(const GPolyWH& part: parts) {
         if(!part.is_unbounded()) addContour(part.outer_boundary());
         for(auto it = part.holes_begin(); it != part.holes_end(); ++it) addContour(*it);
@@ -1092,7 +1101,7 @@ std::vector<GPoly> boundaryCapsules(const PolySet& region, double d, double coar
     // конструкторе региона из контуров: у каждой капсулы свой свип, и друг
     // о друге они ничего не знают.
     std::vector<std::optional<GPoly>> exact(capsules.size());
-    parallelFor(capsules.size(), [&](std::size_t i) { exact[i] = toGPoly(capsules[i]); });
+    parallelFor(capsules.size(), [&](std::size_t i) { exact[i] = capsuleToGPoly(capsules[i]); });
 
     std::vector<GPoly> out;
     out.reserve(capsules.size());

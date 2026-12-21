@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 13, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -30,7 +30,7 @@ public:
     // Paths paths(int alternate = {}) const override;
     void updateColors() override;
 
-    bool isSlot();
+    bool isSlot() const;
     double diameter() const { return diameter_; }
     void setDiameter(double diameter);
     void updatePath(const QPolygonF& path, double diameter);

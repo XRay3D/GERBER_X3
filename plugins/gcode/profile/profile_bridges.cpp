@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2026                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -15,8 +13,11 @@
 #include "geo/boolean.h"
 #include "geo/util.h"
 
-#include <QDebug>
-#include <limits>
+#include <algorithm>
+#include <ranges>
+
+namespace r = std::ranges;
+namespace v = std::views;
 
 namespace Profile {
 
@@ -87,63 +88,24 @@ Hump splitBridge(const Geo::Polyline& piece, double rampLen) {
     return hump;
 }
 
-// Куски пути по кругам мостов, сцепленные в порядке обхода. clipOpen отдаёт
-// куски без порядка, а фрезеровать их надо подряд, поэтому цепь собирается по
-// совпадению концов. Пустой не бывает: путь, не задетый мостами (или не
-// собравшийся в цепь -- с предупреждением), возвращается одним небриджевым
-// куском; путь целиком под мостом -- одним бриджевым.
+// Куски пути по кругам мостов в порядке обхода. Порядок держит сама резка:
+// сцеплять куски по совпадению концов ненадёжно -- путь, проходящий через одну
+// точку дважды, рвал цепь, и мосты пропадали.
 std::vector<Piece> chainPieces(const Geo::Polyline& path, const Geo::Polygons& region) {
-    auto whole = [&path](bool bridge) {
-        std::vector<Piece> chain;
-        chain.push_back({path, bridge});
-        return chain;
-    };
+    auto pieces = Geo::splitByRegion(path, region);
 
-    Geo::Polylines inside = Geo::clipOpen(Geo::ClipType_::Intersection, {path}, region);
-    if(inside.empty()) return whole(false);
-    Geo::Polylines outside = Geo::clipOpen(Geo::ClipType_::Difference, {path}, region);
-    if(outside.empty()) return whole(true); // целиком под мостом
+    // Замкнутый путь можно начать с любого куска: берётся небриджевый
+    // (врезаться на мосту незачем), ближайший к прежнему началу. У
+    // разомкнутого выбора нет -- начало там, где начинается путь.
+    if(path.closed && pieces.size() > 1)
+        r::rotate(pieces, r::min_element(pieces, {}, [&path](const Geo::PathPiece& piece) {
+            return std::pair{piece.inside, Geo::distance(piece.path.front(), path.front())};
+        }));
 
-    std::vector<Piece> pieces;
-    pieces.reserve(inside.size() + outside.size());
-    for(Geo::Polyline& p: outside) pieces.push_back({std::move(p), false});
-    for(Geo::Polyline& p: inside) pieces.push_back({std::move(p), true});
-
-    auto nearest = [&pieces](QPointF to, bool skipBridges) {
-        std::size_t found{};
-        double best = std::numeric_limits<double>::max();
-        for(std::size_t i{}; i < pieces.size(); ++i) {
-            if(skipBridges && pieces[i].bridge) continue;
-            if(const double dist = Geo::distance(pieces[i].path.front(), to); dist < best)
-                best = dist, found = i;
-        }
-        return std::pair{found, best};
-    };
-    auto take = [&pieces](std::size_t i) {
-        Piece piece = std::move(pieces[i]);
-        pieces.erase(pieces.begin() + ptrdiff_t(i));
-        return piece;
-    };
-
-    std::vector<Piece> chain;
-    chain.reserve(pieces.size());
-    // Старт: у замкнутого пути -- небриджевый кусок (врезаться на мосту
-    // незачем), ближайший к прежнему началу; у разомкнутого выбора нет --
-    // кусок, с которого путь начинается.
-    chain.push_back(take(nearest(path.front(), path.closed).first));
-    while(!pieces.empty()) {
-        // clipOpen выбрасывает обрывки короче допуска сварки, так что стык
-        // соседних кусков может отстоять на такой огрызок. Дальше десятка
-        // допусков -- это уже не стык, цепь порвана.
-        auto [next, dist] = nearest(chain.back().path.back(), false);
-        if(dist > Geo::exitWeldTolerance * 10) break;
-        chain.push_back(take(next));
-    }
-    if(!pieces.empty()) { // не собралось -- фрезеруем без мостов, но не молча
-        qWarning() << "bridges: pieces did not chain, path milled without tabs";
-        return whole(false);
-    }
-    return chain;
+    return pieces
+        | v::as_rvalue
+        | v::transform([](Geo::PathPiece&& piece) { return Piece{std::move(piece.path), piece.inside}; })
+        | r::to<std::vector>();
 }
 
 } // namespace Profile

@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2026                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -11,7 +9,8 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  *******************************************************************************/
 #include "editor.h"
-#include "doublespinbox.h"
+#include "celldelegate.h"
+#include "project.h"
 #include "shape.h"
 
 #include <QDesktopServices>
@@ -45,7 +44,7 @@ void Model::sync() {
     beginResetModel();
     defs_.clear();
     for(auto* shape: selected(shapes)) {
-        if(auto* script = shape->scriptDef()) {
+        if(auto* script = shape->scriptDef(); script && script->ok()) {
             // Только те параметры, что реально есть у шейпа (после merge -- все).
             for(const auto& def: script->params)
                 if(shape->params().contains(def.name)) defs_.push_back(def);
@@ -126,24 +125,26 @@ bool Model::setData(const QModelIndex& index, const QVariant& value, int role) {
         for(auto* shape: sh) shape->setParam(def->name, val);
     } else
         return {};
+    // Правка одной строки двигает и производные (радиус <-> диаметр, точки):
+    // перечитать всю таблицу.
+    emit dataChanged(createIndex(0, 0), createIndex(rowCount() - 1, columnCount() - 1));
+    Shapes::commitEdits(sh);
+    App::project().setChanged();
     return true;
 }
 
 //////////////////////////////////////////
 /// Delegate
-class Delegate : public QStyledItemDelegate {
+class Delegate : public Shapes::CellDelegate {
     Model* model_;
-    mutable QDoubleSpinBox* dsbx{};
-    mutable double last{};
 
 public:
     Delegate(Model* model, QObject* parent)
-        : QStyledItemDelegate{parent}
+        : CellDelegate{parent}
         , model_{model} { }
-    ~Delegate() override = default;
 
     QWidget* createEditor(QWidget* parent, const QStyleOptionViewItem& /*option*/, const QModelIndex& index) const override {
-        dsbx = new DoubleSpinBox{parent};
+        auto* dsbx = new DoubleSpinBox{parent};
         if(auto* def = model_->defAt(index.row())) {
             dsbx->setRange(def->min, def->max);
             dsbx->setSingleStep(def->step);
@@ -152,38 +153,19 @@ public:
             dsbx->setRange(-10000, +10000);
             dsbx->setDecimals(3);
         }
-        connect(dsbx, &DoubleSpinBox::valueChanged, this, &Delegate::emitCommitData);
-        return dsbx;
+        return track(dsbx);
     }
-
-    void setEditorData(QWidget* editor, const QModelIndex& index) const override {
-        dsbx = static_cast<QDoubleSpinBox*>(editor);
-        auto set = index.data(Qt::EditRole).value<std::set<double>>();
-        if(set.size()) dsbx->setValue(last = *set.begin());
-        last = dsbx->value();
-    }
-
-    void setModelData(QWidget* editor, QAbstractItemModel* model, const QModelIndex& index) const override {
-        dsbx = static_cast<QDoubleSpinBox*>(editor);
-        if(qFuzzyCompare(last, dsbx->value())) return;
-        last = dsbx->value();
-        model->setData(index, dsbx->value());
-    }
-
-    void emitCommitData() { emit commitData(qobject_cast<QWidget*>(sender())); }
 };
 
 //////////////////////////////////////////
 /// \brief Editor::Editor
 Editor::Editor(Shapes::Plugin* plugin, ScriptRegistry& registry)
-    : registry_{
-          registry
-}
+    : registry_{registry}
     , scriptBox{new QComboBox{this}}
     , errorLabel{new QLabel{this}}
     , view{new QTableView{this}}
-    , model{new Model{registry, view}},
-    plugin{plugin} {
+    , model{new Model{registry, view}}
+    , plugin{plugin} {
     setWindowTitle(plugin->name());
 
     auto vLayout = new QVBoxLayout{this};
@@ -231,10 +213,10 @@ Editor::Editor(Shapes::Plugin* plugin, ScriptRegistry& registry)
     vLayout->addWidget(pushButton);
     connect(pushButton, &QPushButton::clicked, this, [plugin] {
         plugin->finalizeShape();
-        App::project().addShape(plugin->createShape());
+        plugin->addNewShape(plugin->createShape());
     });
 
-    pushButton = new QPushButton{u"Close"_s, this};
+    pushButton = new QPushButton{tr("Close"), this};
     pushButton->setObjectName(u"pbClose"_s);
     pushButton->setIcon(QIcon::fromTheme(u"window-close"_s));
     vLayout->addWidget(pushButton);
@@ -246,7 +228,8 @@ Editor::Editor(Shapes::Plugin* plugin, ScriptRegistry& registry)
 
     connect(scriptBox, &QComboBox::currentTextChanged, this, [this](const QString& name) {
         if(resetFl || name.isEmpty()) return;
-        for(auto* shape: selected(model->shapes)) shape->setScript(name);
+        for(auto* shape: selected(model->shapes)) shape->setScript(name), App::project().setChanged();
+        Shapes::commitEdits(selected(model->shapes));
         refresh();
     });
 

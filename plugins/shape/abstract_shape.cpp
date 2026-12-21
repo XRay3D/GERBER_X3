@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -20,43 +18,11 @@
 #include <QPropertyAnimation>
 #include <QStyleOptionGraphicsItem>
 #include <QTimer>
+#include <map>
 
 namespace Shapes {
 
 static constexpr int HandleSize = 20;
-
-enum Move : bool {
-    SimgleMove,
-    MultipleMove,
-};
-
-struct UndoMove final : QUndoCommand {
-    UndoMove(UndoHandles&& undo, Move all = SimgleMove)
-        : undo_{std::move(undo)} {
-        if(all)
-            for(auto&& [sh, hs]: undo_) // update handle pos after moving
-                for(auto&& h: hs) h += sh->pos();
-        else {
-            std::swap(undo_.front().first->handles, undo_.front().second);
-        }
-    }
-
-    void undo() override {
-        for(auto&& [sh, hs]: undo_)
-            std::swap(sh->handles, hs),
-                sh->curHandle = {},
-                sh->AbstractShape::redraw(); // set pos to zero
-    }
-
-    void redo() override {
-        for(auto&& [sh, hs]: undo_)
-            std::swap(sh->handles, hs),
-                sh->curHandle = {},
-                sh->AbstractShape::redraw(); // set pos to zero
-    }
-
-    UndoHandles undo_;
-};
 
 void drawPos(QPainter* painter, const QPointF& pos, double scale) {
     auto text = std::format(
@@ -107,7 +73,10 @@ AbstractShape::AbstractShape(Plugin* plugin)
 }
 
 AbstractShape::~AbstractShape() {
-    if(App::project.ptr()) App::project().deleteShape(id_);
+    if(App::projectPtr()) App::project().deleteShape(id_);
+    // Удалили посреди рисования (Undo, закрытие проекта) -- плагин не должен
+    // держать её как «рисуемую».
+    if(plugin->item == this) plugin->item = nullptr;
     plugin->editor()->remove(this);
 }
 
@@ -129,10 +98,16 @@ void AbstractShape::paint(QPainter* painter, const QStyleOptionGraphicsItem* /*o
         penColor_.setAlpha(255);
         pen_.setColor(penColor_);
     }
+    const QBrush brush = QGraphicsItem::flags().testFlag(ItemIsSelectable)
+        ? QBrush{brushColor_}
+        : QBrush{Qt::NoBrush};
     painter->setPen(pen_);
-    painter->setBrush(QGraphicsItem::flags().testFlag(ItemIsSelectable)
-            ? QBrush{brushColor_}
-            : QBrush{Qt::NoBrush});
+    if(hasOpen_) {
+        painter->fillPath(fill_, brush);
+        painter->setBrush(Qt::NoBrush);
+    } else {
+        painter->setBrush(brush);
+    }
     painter->drawPath(shape_);
 
     if(!isEditable()) return;
@@ -196,15 +171,24 @@ QRectF AbstractShape::boundingRect() const {
     return shape_.boundingRect();
 }
 
+// Открытый контур ловится полосой вдоль линии в полручки шириной на
+// экране, замкнутый -- как прежде, всей площадью.
+QPainterPath AbstractShape::hitPath() const {
+    if(!hasOpen_) return shape_;
+    QPainterPathStroker stroker;
+    stroker.setWidth(HandleSize * 0.5 * scale());
+    stroker.setCapStyle(Qt::RoundCap);
+    stroker.setJoinStyle(Qt::RoundJoin);
+    QPainterPath path = stroker.createStroke(shape_);
+    path.addPath(fill_);
+    path.setFillRule(Qt::WindingFill);
+    return path;
+}
+
 QPainterPath AbstractShape::shape() const {
-    if(isSelected() && isEditable()) [[unlikely]] {
-        // if(curHandle) return pPathHandle;
-        QPainterPath pPath{pPathHandle | shape_};
-        // pPath.addPath(shape_);
-        // pPath.setFillRule(Qt::WindingFill);
-        return pPath;
-    }
-    return shape_;
+    if(isSelected() && isEditable()) [[unlikely]]
+        return pPathHandle | hitPath();
+    return hitPath();
 }
 
 // Paths AbstractShape::paths(int) const { return paths_; }
@@ -224,6 +208,8 @@ void AbstractShape::updateColors() {
 void AbstractShape::redraw() {
     prepareGeometryChange(); // индекс сцены инвалидируется по СТАРОМУ rect
     rebuild();
+    hasOpen_ = !r::all_of(curves_, &Geo::Polyline::closed);
+    fill_ = hasOpen_ ? Geo::toPath(curves_ | v::filter(&Geo::Polyline::closed) | r::to<Geo::Polylines>()) : QPainterPath{};
     // Групповое перемещение двигает pos() item'а, а UndoMove потом вносит
     // этот сдвиг в ручки -- сам pos() надо обнулить, иначе сдвиг удвоится.
     if(!pos().isNull()) setPos({});
@@ -324,16 +310,7 @@ void AbstractShape::menu(QMenu& menu, FileTree::View* /*tv*/) {
         [this] { App::shapePlugin(type())->requestEditor(); });
 }
 
-double AbstractShape::scale(bool* hasUpdate) const {
-    static double scale_ = 1.0;
-
-    // if(static auto views = scene()->views(); views.empty()) return scale_ = 1.0;
-    /*else*/ if(const auto scale = 1 / App::grView().getScale(); scale != scale_) {
-        scale_ = scale;
-        if(hasUpdate) *hasUpdate = true;
-    }
-    return scale_;
-}
+double AbstractShape::scale() const { return 1 / App::grView().getScale(); }
 
 bool AbstractShape::inHandle(const QPointF& point) {
     curHandle = {};
@@ -345,7 +322,8 @@ bool AbstractShape::inHandle(const QPointF& point) {
 }
 
 void AbstractShape::updateHandleShape() {
-    const auto hs = HandleSize * 0.5 * scale();
+    handleScale_ = scale();
+    const auto hs = HandleSize * 0.5 * handleScale_;
     // QRectF rect{-hs, -hs, hs * 2, hs * 2};
     pPathHandle.clear();
     auto addEllipse
@@ -354,11 +332,15 @@ void AbstractShape::updateHandleShape() {
     r::for_each(handles, addEllipse);
 }
 
+void AbstractShape::notifyEditor() const {
+    if(auto* editor = plugin->editor(); editor && editor->isVisible()) editor->geometryChanged();
+}
+
 // QGraphicsItem interface /////////////////////////////////////////////////////
 
 void AbstractShape::mouseDoubleClickEvent(QGraphicsSceneMouseEvent* event) {
     QGraphicsItem::mouseDoubleClickEvent(event);
-    if(isEditable() && inHandle(event->pos()) && handleDoubleClick(*curHandle)) return;
+    if(isEditable() && inHandle(event->pos()) && handleDoubleClick(*curHandle)) return commitEdit(), App::project().setChanged();
     App::shapePlugin(type())->requestEditor();
 }
 
@@ -366,21 +348,24 @@ void AbstractShape::mousePressEvent(QGraphicsSceneMouseEvent* event) {
     // QPointF pos = snappedPos(event);
     QGraphicsItem::mousePressEvent(event);
     if(!isEditable()) return;
-    if(bool fl{}; scale(&fl) && fl) AbstractShape::redraw();
+    // Ручки строились под прежний зум -- перестроить, иначе попадание мимо.
+    if(scale() != handleScale_) AbstractShape::redraw();
     moveFlag = (!inHandle(event->pos())) ? +1 : -1; // +1 групповое перемещение
 }
 
 void AbstractShape::mouseReleaseEvent(QGraphicsSceneMouseEvent* event) {
     QGraphicsItem::mouseReleaseEvent(event);
     if(moveFlag > +1) {
-        App::undoStack() // redo with redraw
-            .push(new UndoMove{
-                {std::from_range, shapes() | toPairs},
-                MultipleMove
-        });
+        // Группу таскали за pos(): сдвиг -- в ручки, redraw обнуляет pos().
+        const auto moved = shapes();
+        for(AbstractShape* shape: moved) {
+            for(Handle& handle: shape->handles) handle += shape->pos();
+            shape->redraw();
+        }
+        commitEdits(moved);
+        for(AbstractShape* shape: moved) shape->notifyEditor();
     } else if(moveFlag < -1) {
-        App::undoStack() // redo with redraw
-            .push(new UndoMove{{{this, undoHandles}}});
+        commitEdit();
         curHandle = {};
     }
     moveFlag = 0;
@@ -391,22 +376,22 @@ void AbstractShape::mouseMoveEvent(QGraphicsSceneMouseEvent* event) {
         QGraphicsItem::mouseMoveEvent(event);
         ++moveFlag;
     } else if(moveFlag < 0) {
-        if(--moveFlag == -2) undoHandles = handles; // copy for undo
+        --moveFlag;
         if(curHandle && isEditable()) {
             *curHandle = event->pos();
             AbstractShape::redraw();
         }
     }
-    if(auto editor = App::shapePlugin(type())->editor();
-        editor && editor->isVisible()) {
-        auto tw = editor->findChild<QTableView*>();
-        if(tw) tw->reset();
-    }
+    // Пока фигуру таскают целиком, ручки прежние: сдвиг вносит UndoMove.
+    if(moveFlag < 0) notifyEditor();
 }
 
 void AbstractShape::hoverEnterEvent(QGraphicsSceneHoverEvent* event) {
     QGraphicsItem::hoverEnterEvent(event);
+    if(scale() == handleScale_) return;
+    prepareGeometryChange(); // ручки входят в boundingRect()
     updateHandleShape();
+    update();
 }
 
 QVariant AbstractShape::itemChange(GraphicsItemChange change, const QVariant& value) {
@@ -444,6 +429,13 @@ void AbstractShape::contextMenuEvent(QGraphicsSceneContextMenuEvent* event) {
                     (as->handles[idx].*set)(val);
                     as->curHandle = as->handles.data() + idx;
                     as->redraw();
+                    // Средняя ручка полилинии делит сегмент, и правим мы уже
+                    // новый угол: прежний номер -- у новой средней ручки, и
+                    // каждая следующая цифра добавляла бы ещё по углу.
+                    if(as->curHandle) idx = as->curHandle - as->handles.data();
+                    as->commitEdit(MergeHandleCoord); // цифры одного поля -- один шаг
+                    as->notifyEditor();
+                    App::project().setChanged();
                 });
                 return ds;
             };
@@ -462,7 +454,7 @@ void AbstractShape::contextMenuEvent(QGraphicsSceneContextMenuEvent* event) {
         Dialog{this, event->screenPos()}.exec();
     } else {
         QMenu menu;
-        AbstractShape::menu(menu, App::fileTreeView.ptr());
+        AbstractShape::menu(menu, App::fileTreeViewPtr());
         menu.exec(event->screenPos());
     }
 }

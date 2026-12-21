@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -28,7 +26,7 @@
 
 namespace Gi {
 
-QColor Item::bodyColor() { return brushColor_; }
+QColor Item::bodyColor() const { return brushColor_; }
 
 void Item::setBodyColor(const QColor& c) { brushColor_ = c, colorChanged(); }
 
@@ -58,13 +56,13 @@ Item::Item(AbstractFile* file)
 Item::~Item() {
     // Реестр анимации держит сырые указатели -- выписываемся.
     if(colorState & Selected)
-        if(auto* view = App::grView.ptr()) view->removeAnimated(this);
+        if(auto* view = App::grViewPtr()) view->removeAnimated(this);
 }
 
 bool Item::isEditable() const { return QGraphicsItem::flags() & ItemIsMovable; }
 
 void Item::setEditable(bool fl) {
-    setZValue(id_ + (fl * std::numeric_limits<double>::max() * 0.5));
+    setZValue(fl ? Z::Editable + id_ : id_);
     if(fl) setSelected(true);
     setFlag(ItemIsMovable, fl);
 }
@@ -97,7 +95,8 @@ void Item::setPenColorPtr(const QColor* penColor) {
 Geo::Polylines Item::curves(int param) const {
     Geo::Polylines curves{curves_};
     if(param) return curves; // сырые, в системе координат самого элемента
-    return Geo::transform(curves, transform());
+    Geo::transform(curves, transform()); // возвращает ссылку: return её скопировал бы
+    return curves;
 }
 
 Geo::Polygons Item::region() const {
@@ -204,7 +203,11 @@ double Item::scaleFactor() const {
     // Раньше здесь был обход scene() -> views() -> front() -> transform() на
     // КАЖДЫЙ вызов. Вид публикует масштаб сам, при смене трансформации.
     double scale = App::viewScaleFactor();
-    if(file_) scale /= std::min(file_->transform().scale.x(), file_->transform().scale.y());
+    if(file_) {
+        const QPointF fileScale = file_->transform().scale; // со знаком: минус -- зеркало
+        if(const double k = std::min(std::abs(fileScale.x()), std::abs(fileScale.y())); !qFuzzyIsNull(k))
+            scale /= k;
+    }
     return scale;
 }
 
@@ -275,14 +278,14 @@ QVariant Item::itemChange(QGraphicsItem::GraphicsItemChange change,
         changeColor();
         // Регистрация в реестре анимации вида: таймер «бегущих муравьёв»
         // крутится, только пока есть что анимировать.
-        if(auto* view = App::grView.ptr())
+        if(auto* view = App::grViewPtr())
             fl ? view->addAnimated(this) : view->removeAnimated(this);
     } break;
     case ItemSceneChange:
         // Уходим со сцены -- выписываемся, иначе реестр останется с висячим
         // указателем.
         if(!value.value<QGraphicsScene*>())
-            if(auto* view = App::grView.ptr()) view->removeAnimated(this);
+            if(auto* view = App::grViewPtr()) view->removeAnimated(this);
         break;
     default: break;
     }

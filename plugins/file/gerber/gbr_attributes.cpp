@@ -1,11 +1,9 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev *
- * Version   :  na           *
- * Date      :  01 February 2020              *
+ * Version   :  0.9.9        *
+ * Date      :  December 20, 2026             *
  * Website   :  na           *
- * Copyright :  Damir Bakiev 2016-2023        *
+ * Copyright :  Damir Bakiev 2016-2026        *
  * License: *
  * Use, modification & distribution is subject to Boost Software License Ver 1. *
  * http://www.boost.org/LICENSE_1_0.txt       *
@@ -40,7 +38,7 @@ void File::parse(const QStringList& list) {
     switch(toStdAttr(list.first())) {
     case StdAttr::Part: part = list.mid(1); break;
     case StdAttr::FileFunction:
-        switch(const auto function = toFunction(list[1]); function) {
+        switch(const auto function = toFunction(list.value(1)); function) {
         case Function::Legend            : function_ = std::make_shared<struct Legend>(function, list.mid(2)); break;
         case Function::Component         : function_ = std::make_shared<struct Component>(function, list.mid(2)); break;
         case Function::Heatsinkmask      : function_ = std::make_shared<struct Mask>(function, list.mid(2)); break;
@@ -67,8 +65,10 @@ void File::parse(const QStringList& list) {
         case Function::Vcut              : function_ = std::make_shared<struct Vcut>(function, list.mid(2)); break;
         case Function::Vcutmap           : function_ = std::make_shared<struct Vcutmap>(function, list.mid(2)); break;
         case Function::Viafill           : function_ = std::make_shared<struct Viafill>(function, list.mid(2)); break;
-        default                          :;
-            throw u"Unknownwn File: %1"_s.arg(list.first());
+        default                          :
+            // Назначение слоя -- лишь подсказка, рисунок от него не зависит.
+            function_.reset();
+            qWarning() << u"Unknown FileFunction:"_s << list.value(1);
         }
         break;
     case StdAttr::FilePolarity      : filePolarity = toFilePolarityValue(list.last()); break;
@@ -102,7 +102,7 @@ void Aperture::parse(const QStringList& list) {
 
         if(function_)
             function_.reset();
-        switch(const auto function = toFunction(list[1]); function) {
+        switch(const auto function = toFunction(list.value(1)); function) {
         case ViaDrill        : function_ = std::make_shared<struct ViaDrill>(function, list.mid(2)); break;
         case BackDrill       : function_ = std::make_shared<struct BackDrill>(function, list.mid(2)); break;
         case ComponentDrill  : function_ = std::make_shared<struct Drill>(function, list.mid(2)); break;

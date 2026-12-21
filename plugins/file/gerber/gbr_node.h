@@ -1,9 +1,9 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  March 25, 2023                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
- * Copyright :  Damir Bakiev 2016-2023                                          *
+ * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
  * Use, modification & distribution is subject to Boost Software License Ver 1. *
  * http://www.boost.org/LICENSE_1_0.txt                                         *
@@ -23,6 +23,7 @@ class Node : public FileTree::Node {
     static void repaint(FileTree::Node* parent);
     Qt::CheckState current_ = Qt::Unchecked;
     File* file;
+    QObject alive_; // с ним отменяется отложенная раскраска удалённого узла
 
 public:
     explicit Node(File* file);

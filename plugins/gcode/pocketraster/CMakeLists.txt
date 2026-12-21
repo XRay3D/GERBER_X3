@@ -15,7 +15,6 @@ project(gcpocketraster LANGUAGES CXX)
 set(PLUG_NAME "Pocket Raster")
 set(PLUG_INFO "Pocket Raster")
 set(PLUG_AUTHOR "X-Ray aka Bakiev Damir")
-set(PLUG_LOCAL_VERSION "0")
 
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/../../description.json.in
                ${CMAKE_CURRENT_BINARY_DIR}/description.json NEWLINE_STYLE UNIX)
@@ -48,3 +47,6 @@ target_include_directories(${PROJECT_NAME}
 target_link_libraries(${PROJECT_NAME} PRIVATE gc_pocketraster)
 
 target_setup_translations(${PROJECT_NAME} ${HEADERS} ${SOURCES} ${UIS})
+
+# Справка модуля -- doc/ (ресурсы :/help/gcpocketraster/).
+help_add_module(${PROJECT_NAME})

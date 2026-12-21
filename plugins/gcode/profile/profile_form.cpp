@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /*******************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -21,16 +19,8 @@
 #include "settings.h"
 #include <QMessageBox>
 #include <ranges>
-#include <unordered_set>
-
-
-template <>
-struct std::hash<QPointF> {
-    size_t operator()(QPointF const& p) const noexcept {
-        size_t h = (size_t)p.x() ^ (size_t)p.y();
-        return h;
-    }
-};
+#include <cmath>
+#include <set>
 
 namespace Profile {
 
@@ -74,11 +64,10 @@ Form::Form(GCode::Plugin* plugin)
     rb_clicked();
 
     // clang-format off
-    connect(App::grView.ptr(),     &GraphicsView::mouseMove,      this, &Form::updateBridgePos);
+    connect(App::grViewPtr(),     &GraphicsView::mouseMove,      this, &Form::updateBridgePos);
     connect(dsbxDepth,            &DepthForm::valueChanged,      this, &Form::updateBridges);
     connect(dsbxDepth,            &DepthForm::valueChanged,      this, &Form::updateAllowanceLimits);
     connect(ui->toolHolder,       &ToolSelectorForm::updateName, this, &Form::updateAllowanceLimits);
-    connect(leName,               &QLineEdit::textChanged,       this, &Form::onNameTextChanged);
     connect(ui->dsbxBridgeLenght, &QDoubleSpinBox::valueChanged, this, &Form::updateBridges);
     connect(ui->pbAddBridge,      &QPushButton::clicked,         this, &Form::onAddBridgeClicked);
     connect(ui->pbClearBridges,   &QPushButton::clicked,         this, &Form::onAddBridgeClicked);
@@ -116,7 +105,7 @@ Form::~Form() {
     settings.endGroup();
 
     // На выходе из приложения вью уже разрушено вместе с мостиками.
-    if(auto* view = App::grView.ptr())
+    if(auto* view = App::grViewPtr())
         for(QGraphicsItem* giItem: view->items())
             if(giItem->type() == Gi::Type::Bridge)
                 delete giItem;
@@ -169,7 +158,7 @@ void Form::computePaths() {
 }
 
 void Form::updateName() {
-    leName->setText(names[side]);
+    setDefaultName(names[side]);
     updateBridges();
 }
 
@@ -194,17 +183,19 @@ void Form::onAddBridgeClicked() {
 
     const double value = ui->dsbxBridgeValue->value();
     // Место, которое мост занимает на контуре: перемычка плюс след фрезы.
-    const double footprint = Gi::Bridge::lenght() + Gi::Bridge::toolDiam();
+    const double footprint = Gi::Bridge::lenght + Gi::Bridge::toolDiam;
 
-    std::unordered_set<QPointF> used; // не сажать два моста в одну точку
+    // Не сажать два моста в одну точку. Ключ -- точка на сетке 1 мкм: double
+    // напрямую не годится (каст отрицательного в size_t -- UB, а точное
+    // сравнение разводит одну и ту же точку, пришедшую разными путями).
+    std::set<std::pair<long long, long long>> used;
 
     // Мост в точке: добавить, прилипить, оставить -- если прилип.
     auto addAt = [&used](QPointF pos) {
-        if(!used.emplace(pos).second) return;
+        if(!used.emplace(std::llround(pos.x() * 1e3), std::llround(pos.y() * 1e3)).second) return;
         auto* brItem = App::grView().addItem<Gi::Bridge>();
         brItem->setVisible(true);
         brItem->setOpacity(1.0);
-        brItem->setPos(pos); // NOTE сперва встать: snapedPos ищет collidingItems
         brItem->setPos(brItem->snapedPos(pos));
         if(!brItem->ok())
             delete brItem;
@@ -324,7 +315,7 @@ void Form::onAddBridgeClicked() {
         App::grView().addItem(brItem);
         brItem->setVisible(true);
         brItem->setOpacity(1.0);
-        Gi::Bridge::moveBrPtr() = brItem; // ездит за курсором до клика
+        Gi::Bridge::moveBrPtr = brItem; // ездит за курсором до клика
     } break;
     case Horizontally:
     case Vertically:
@@ -349,11 +340,10 @@ void Form::onAddBridgeClicked() {
 }
 
 void Form::updateBridges() {
-    Gi::Bridge::lenght() = ui->dsbxBridgeLenght->value();
-    Gi::Bridge::toolDiam() = ui->toolHolder->tool().getDiameter(dsbxDepth->value());
-    Gi::Bridge::millingSide() = side;
-    for(Gi::Bridge* item: App::grView().items<Gi::Bridge>())
-        item->update();
+    Gi::Bridge::lenght = ui->dsbxBridgeLenght->value();
+    Gi::Bridge::toolDiam = ui->toolHolder->tool().getDiameter(dsbxDepth->value());
+    Gi::Bridge::side = side;
+    r::for_each(App::grView().items<Gi::Bridge>(), &Gi::Bridge::updatePath);
 }
 
 void Form::updatePixmap() {
@@ -407,11 +397,10 @@ void Form::updateAllowanceLimits() {
 }
 
 void Form::updateBridgePos(QPointF pos) {
-    if(Gi::Bridge::moveBrPtr())
-        Gi::Bridge::moveBrPtr()->setPos(pos);
+    if(Gi::Bridge::moveBrPtr)
+        Gi::Bridge::moveBrPtr->setPos(pos);
 }
 
-void Form::onNameTextChanged(const QString& arg1) { fileName_ = arg1; }
 
 void Form::editFile(GCode::File* file) {
     const GCode::Params& gcp = file->params();
@@ -431,6 +420,8 @@ void Form::editFile(GCode::File* file) {
     // не остаться, поэтому ставим как есть, не разыскивая по id.
     if(!gcp.tools.empty()) ui->toolHolder->setTool(gcp.tool());
 
+    rb_clicked(); // setChecked не шлёт clicked: сторону и направление снимаем сами
+
     ui->cbxSpiral->setChecked(gcp.spiralRamp());
 
     auto value = [&gcp](const QString& key) {
@@ -441,11 +432,12 @@ void Form::editFile(GCode::File* file) {
     ui->cbxTrimming->setChecked(gcp.params.contains(Creator::TrimmingOpenPaths)
             ? value(Creator::TrimmingOpenPaths).toBool()
             : value(Creator::TrimmingCorners).toBool());
-    ui->dsbxAllowance->setValue(value(Creator::Allowance).toDouble());
 
-    // База ставит глубину, имя, сторону платы и восстанавливает сцену. Припуск
-    // после неё уже не тронется: updateAllowanceLimits() зовут только виджеты.
+    // База ставит глубину, имя, сторону платы и восстанавливает сцену. Глубина
+    // тянет updateAllowanceLimits(), а тот приводит припуск к десятой радиуса --
+    // поэтому сохранённый припуск ставим ПОСЛЕ базы.
     GCode::Form::editFile(file);
+    ui->dsbxAllowance->setValue(value(Creator::Allowance).toDouble());
 
     // Мостики: восстановить по центрам из УП -- ПОСЛЕ базы, когда сцена
     // (видимость и выделение) уже восстановлена и снапу есть к чему липнуть.
@@ -461,7 +453,6 @@ void Form::editFile(GCode::File* file) {
                 auto* brItem = App::grView().addItem<Gi::Bridge>();
                 brItem->setVisible(true);
                 brItem->setOpacity(1.0);
-                brItem->setPos(center); // NOTE сперва встать: snapedPos ищет collidingItems
                 brItem->setPos(brItem->snapedPos(center));
                 if(!brItem->ok())
                     delete brItem;

@@ -10,12 +10,6 @@
     <height>490</height>
    </rect>
   </property>
-  <property name="minimumSize">
-   <size>
-    <width>250</width>
-    <height>0</height>
-   </size>
-  </property>
   <property name="windowTitle">
    <string>Form</string>
   </property>
@@ -135,7 +129,7 @@
       <bool>true</bool>
      </property>
      <property name="text">
-      <string>Trimming??? Corner Trimming</string>
+      <string>Corner Trimming</string>
      </property>
     </widget>
    </item>

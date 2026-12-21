@@ -1,0 +1,7 @@
+{
+    "id": "tooldatabase",
+    "title": "База инструментов",
+    "group": "GGEasy",
+    "order": 5,
+    "pages": ["index.md", "tool.md", "selector.md"]
+}

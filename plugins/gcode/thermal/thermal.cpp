@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /*******************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -23,12 +21,11 @@ Creator::Creator() { }
 
 void Creator::create() {
     createThermal(
-        App::project().file(gcp.params[FileId].toInt()),
         gcp.tools.front(),
         gcp.params[GCode::Params::Depth].toDouble());
 }
 
-void Creator::createThermal(AbstractFile* file, const Tool& tool, const double depth) {
+void Creator::createThermal(const Tool& tool, const double depth) {
     toolDiameter = tool.getDiameter(depth);
 
     { // create tool path: изоляционное кольцо -- офсет пада на радиус фрезы
@@ -51,15 +48,17 @@ void Creator::createThermal(AbstractFile* file, const Tool& tool, const double d
       // Офсет ОДИН на объединение: сумма Минковского дистрибутивна, прежний
       // пообъектный офсет со сборкой давал то же самое, только за N вызовов.
       //
-      // Медь собирается ОДНИМ конструктором (параллельное дерево слияний в
-      // joinAll), а не цепочкой |=: пообъектное объединение -- квадратичное
-      // число точных свипов, на плотном гербере это зависание.
-        const auto graphicObjects(file->graphicObjects());
-        const bool allCopper = !gcp.params[IgnoreCopper].toInt();
-        std::vector<Geo::Polygon> copper;
-        for(auto go: graphicObjects | v::filter([allCopper](auto* go) { return allCopper || go->positive(); }))
-            copper.append_range(go->fill.all());
-        frame = Geo::Inflate(Geo::Polygons{std::span<const Geo::Polygon>{copper}}, toolDiameter - 0.01);
+      // keepOut() отдаёт медь в координатах файла, а пады пришли уже
+      // сдвинутыми (getDataForGC): переносим рамку туда же, до офсета --
+      // масштаб файла не должен задевать запас на радиус фрезы.
+        //
+        // Слияние -- ОДНИМ конструктором (параллельное дерево в joinAll), а не
+        // цепочкой |=: та квадратична, на плотном гербере это зависание.
+        const auto copper = std::exchange(gcp.keepOut, {});
+        Geo::Polygons solid{std::span<const Geo::Polygon>{copper}};
+        if(!gcp.keepOutTransform.isIdentity())
+            solid = Geo::transformed(solid, gcp.keepOutTransform);
+        frame = Geo::Inflate(solid, toolDiameter - 0.01);
 
         // Спицы уже в своём размере -- их не раздувать; и тоже одним слиянием.
         std::vector<Geo::Polygon> spokes;
@@ -91,12 +90,11 @@ void Creator::createThermal(AbstractFile* file, const Tool& tool, const double d
 File::File()
     : GCode::File() { }
 
+// Текст УП здесь не строится: конструктор зовёт Creator из рабочего потока,
+// а генерация трогает QJSEngine поста и буфер обмена -- это делает
+// GCode::Form::fileHandler уже в GUI-потоке.
 File::File(GCode::Params&& newGcp)
-    : GCode::File{std::move(newGcp)} {
-    if(gcp.tools.front().diameter()) {
-        regenerate();
-    }
-}
+    : GCode::File{std::move(newGcp)} { }
 
 void File::createGi() {
     createGiProfile();

@@ -19,13 +19,33 @@
         <translation>Карман внутри</translation>
     </message>
     <message>
+        <location filename="pocketoffset_form.cpp" line="32"/>
+        <source>Tool 1:</source>
+        <translation>Инструмент 1:</translation>
+    </message>
+    <message>
+        <location filename="pocketoffset_form.cpp" line="33"/>
+        <source>Tool 2:</source>
+        <translation>Инструмент 2:</translation>
+    </message>
+    <message>
+        <location filename="pocketoffset_form.cpp" line="34"/>
+        <source>Tool 3:</source>
+        <translation>Инструмент 3:</translation>
+    </message>
+    <message>
+        <location filename="pocketoffset_form.cpp" line="35"/>
+        <source>Tool 4:</source>
+        <translation>Инструмент 4:</translation>
+    </message>
+    <message>
         <location filename="pocketoffset_form.cpp" line="37"/>
         <source>Pocket Offset Toolpath</source>
         <translation>Карман</translation>
     </message>
     <message>
-        <location filename="pocketoffset_form.cpp" line="66"/>
-        <location filename="pocketoffset_form.cpp" line="129"/>
+        <location filename="pocketoffset_form.cpp" line="65"/>
+        <location filename="pocketoffset_form.cpp" line="128"/>
         <source> - Infinity</source>
         <translation> - До заполнения</translation>
     </message>
@@ -42,7 +62,7 @@
         <source>Qty of
 tools:</source>
         <translation>Кол-во
-интрументов:</translation>
+инструментов:</translation>
     </message>
     <message>
         <location filename="pocketoffsetform.ui" line="74"/>
@@ -78,40 +98,6 @@ tools:</source>
         <location filename="pocketoffsetform.ui" line="217"/>
         <source>Steps:</source>
         <translation>Шаги:</translation>
-    </message>
-    <message>
-        <source>Pocket On</source>
-        <translation type="vanished">Карман сверху</translation>
-    </message>
-    <message>
-        <source>Pocket Outside</source>
-        <translation type="vanished">Карман снаружи</translation>
-    </message>
-    <message>
-        <source>Pocket Inside</source>
-        <translation type="vanished">Карман внутри</translation>
-    </message>
-    <message>
-        <source>Pocket Offset Toolpath</source>
-        <translation type="obsolete">Карман</translation>
-    </message>
-    <message>
-        <source> - Infinity</source>
-        <translation type="vanished"> - До заполнения</translation>
-    </message>
-    <message>
-        <source>Warning</source>
-        <translation type="vanished">Предупреждение</translation>
-    </message>
-    <message>
-        <source>Work items from different files!
-Would you like to continue?</source>
-        <translation type="vanished">Задание из разных файлов!
-Желаете ли вы продолжить?</translation>
-    </message>
-    <message>
-        <source>No selected items for working...</source>
-        <translation type="vanished">Нет выбранных элементов для работы...</translation>
     </message>
 </context>
 </TS>

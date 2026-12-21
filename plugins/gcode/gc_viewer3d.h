@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2026                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 13, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -79,7 +79,7 @@ class Viewer3d : public QOpenGLWidget, protected QOpenGLExtraFunctions {
     Q_OBJECT
     // Точка интереса камеры вынесена в свойство ради QPropertyAnimation:
     // плавный подвод к подсвеченному месту -- это её анимация.
-    Q_PROPERTY(QVector3D cameraCenter READ cameraCenter WRITE setCameraCenter)
+    Q_PROPERTY(QVector3D cameraCenter READ cameraCenter WRITE setCameraCenter FINAL)
 
 public:
     enum ViewPreset {
@@ -139,6 +139,9 @@ protected:
 
 private:
     // Вершина с собственным цветом; раскладка совпадает с атрибутами шейдера.
+    struct Vertex;
+    // Отрезок одного цвета -- две вершины в out.
+    static void appendLine(std::vector<Vertex>& out, QVector3D a, QVector3D b, const QColor& c);
     struct Vertex {
         float x, y, z;
         float r, g, b, a;

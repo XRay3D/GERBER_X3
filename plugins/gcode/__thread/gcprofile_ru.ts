@@ -86,7 +86,7 @@
     <message>
         <location filename="profile_form.cpp" line="26"/>
         <source>Thread Toolpath</source>
-        <translation>Профиль</translation>
+        <translation>Резьба</translation>
     </message>
     <message>
         <location filename="profile_form.cpp" line="111"/>

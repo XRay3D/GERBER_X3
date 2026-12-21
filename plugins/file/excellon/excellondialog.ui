@@ -180,7 +180,7 @@
       <item>
        <widget class="QPushButton" name="pushButton">
         <property name="text">
-         <string>Flatten by selected</string>
+         <string>Align by selected</string>
         </property>
        </widget>
       </item>

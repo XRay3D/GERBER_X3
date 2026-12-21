@@ -1,9 +1,9 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  March 25, 2023                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
- * Copyright :  Damir Bakiev 2016-2023                                          *
+ * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
  * Use, modification & distribution is subject to Boost Software License Ver 1. *
  * http://www.boost.org/LICENSE_1_0.txt                                         *
@@ -191,24 +191,75 @@ struct State {
         path.clear();
         pos = QPointF();
         rawPos.clear();
+        rawPosList.clear();
         toolId = {};
         wm = DrillMode;
     }
     void updatePos();
 
+    // Сдвиги кадра повтора R#X#Y#: сколько раз и на сколько, как в файле.
+    struct Step {
+        QString x;
+        QString y;
+        int count{};
+    };
+
+    // Координаты как в файле. Из них updatePos() пересчитывает положение,
+    // когда пользователь меняет единицы или формат чисел.
     struct Pos {
         QString a;
         QString x;
         QString y;
-        void clear() {
-            a.clear();
-            x.clear();
-            y.clear();
+        QList<Step> steps{};
+        int arc{}; // вершина -- конец дуги G02/G03 радиусом a, иначе 0
+        void clear() { *this = {}; }
+        void setX(const QString& val) {
+            x = val;
+            for(Step& step: steps) step.x.clear();
+        }
+        void setY(const QString& val) {
+            y = val;
+            for(Step& step: steps) step.y.clear();
+        }
+        // Относительное перемещение (G91). Каждый сдвиг отдельным шагом рос бы
+        // вместе с файлом в каждом отверстии, поэтому сдвиги одной записи
+        // сводятся в один: единица младшего разряда и сколько их набралось.
+        // Значение числа при любом формате пропорционально его цифрам, пока
+        // длина записи та же, так что пересчёт под другой формат верен.
+        void shiftBy(const QString& dx, const QString& dy) {
+            addUnits(dx, &Step::x);
+            addUnits(dy, &Step::y);
+        }
+
+        void addUnits(QString val, QString Step::* axis) {
+            const bool negative = val.startsWith(u'-');
+            if(negative || val.startsWith(u'+')) val.remove(0, 1);
+            bool ok{};
+            int units = QString{val}.remove(u'.').toInt(&ok);
+            if(ok && !units) return;
+            if(ok) {
+                for(QChar& digit: val)
+                    if(digit != u'.') digit = u'0';
+                val[val.size() - (val.endsWith(u'.') ? 2 : 1)] = u'1';
+            } else if(!val.isEmpty())
+                units = 1; // цифр больше, чем вмещает счётчик -- как есть
+            if(negative) units = -units;
+
+            auto same = [&](const Step& step) {
+                return step.*axis == val && (step.x.isEmpty() || step.y.isEmpty());
+            };
+            if(auto it = r::find_if(steps, same); it != steps.end()) {
+                it->count += units;
+                return;
+            }
+            Step step{.count = units};
+            step.*axis = val;
+            steps.append(step);
         }
     };
 
     Pos rawPos;
-    QList<Pos> rawPosList;
+    QList<Pos> rawPosList; // опорные точки path: у дуги -- только её конец
     Format* format = nullptr;
     GCode gCode = G05 /*G_NULL*/;
     MCode mCode = M_NULL;

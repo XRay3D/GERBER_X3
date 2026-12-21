@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -74,18 +72,25 @@ constexpr Widgets<
 // AppSettings* AppSettings::ptr() { return settings_; }
 
 /*GUI*/
-QColor& AppSettings::guiColor(int32_t id) { return guiColor_[id]; }
-bool AppSettings::animSelection() { return animSelection_; }
-bool AppSettings::guiSmoothScSh() { return guiSmoothScSh_; }
-bool AppSettings::scaleHZMarkers() { return scaleHZMarkers_; }
-bool AppSettings::scalePinMarkers() { return scalePinMarkers_; }
-int AppSettings::theme() { return theme_; }
-QColor AppSettings::accentColor() { return accentColor_; }
+QColor& AppSettings::guiColor(int32_t id) {
+    Q_ASSERT(id >= 0 && id < GuiColors::Count);
+    return guiColor_[std::clamp<int32_t>(id, 0, GuiColors::Count - 1)];
+}
+bool AppSettings::animSelection() const { return animSelection_; }
+bool AppSettings::newShapesEditable() const { return newShapesEditable_; }
+bool AppSettings::guiSmoothScSh() const { return guiSmoothScSh_; }
+bool AppSettings::scaleHZMarkers() const { return scaleHZMarkers_; }
+bool AppSettings::scalePinMarkers() const { return scalePinMarkers_; }
+int AppSettings::theme() const { return theme_; }
+QColor AppSettings::accentColor() const { return accentColor_; }
 
 /*cl::Clipper64*/
-int AppSettings::clpCircleSegments(double radius) {
+int AppSettings::clpCircleSegments(double radius) const {
     const double length = clpMinCircleSegmentLength_; // mm
-    const int destSteps = static_cast<int>(pi / asin((length * 0.5) / (radius)));
+    // Радиус не больше полусегмента (переходные отверстия < 0.5 мм): asin
+    // от аргумента > 1 -- NaN, а int(NaN) -- UB. Такой круг -- минимум сегментов.
+    if(!(radius > length * 0.5)) return clpMinCircleSegments_;
+    const int destSteps = static_cast<int>(pi / asin((length * 0.5) / radius));
     int intSteps = clpMinCircleSegments_;
     while(intSteps < destSteps)
         intSteps <<= 1;
@@ -93,20 +98,22 @@ int AppSettings::clpCircleSegments(double radius) {
 }
 
 /*Markers*/
-QPointF AppSettings::mkrPinOffset() { return mrkPinOffset_; }
-QPointF AppSettings::mkrHomeOffset() { return mrkHomeOffset_; }
-uint AppSettings::mkrHomePos() { return mrkHomePos_; }
-QPointF AppSettings::mkrZeroOffset() { return mrkZeroOffset_; }
-uint AppSettings::mkrZeroPos() { return mrkZeroPos_; }
+QPointF AppSettings::mkrPinOffset() const { return mrkPinOffset_; }
+QPointF AppSettings::mkrHomeOffset() const { return mrkHomeOffset_; }
+uint AppSettings::mkrHomePos() const { return mrkHomePos_; }
+QPointF AppSettings::mkrZeroOffset() const { return mrkZeroOffset_; }
+uint AppSettings::mkrZeroPos() const { return mrkZeroPos_; }
 
 /*Other*/
-double AppSettings::gridStep(double scale) {
+double AppSettings::gridStep(double scale) const {
     if(banana_) return pow(10.0, ceil(log10(10.0 / 25.4 / scale))) * 25.4;
     else [[likely]] return pow(10.0, ceil(log10(10.0 / scale)));
 }
-bool AppSettings::isBanana() { return banana_; }
-double AppSettings::lenUnit() { return banana_ ? 25.4 : 1.0; }
-void AppSettings::setBanana(bool val) { banana_ = val; }
+bool AppSettings::isBanana() const { return banana_; }
+double AppSettings::lenUnit() const { return banana_ ? 25.4 : 1.0; }
+// Переключают их с панели, а не из окна настроек: пишем сразу, иначе окно при
+// открытии вернуло бы прежнее значение с диска.
+void AppSettings::setBanana(bool val) { QSettings{}.setValue(u"inch"_s, banana_ = val); }
 
 QPointF AppSettings::getSnappedPos(QPointF pt, Qt::KeyboardModifiers mod) {
     if(bool(mod & Qt::ALT) ^ snap_) {
@@ -117,8 +124,8 @@ QPointF AppSettings::getSnappedPos(QPointF pt, Qt::KeyboardModifiers mod) {
     return pt;
 }
 
-void AppSettings::setSnap(bool val) { snap_ = val; }
-bool AppSettings::snap() { return snap_; }
+void AppSettings::setSnap(bool val) { QSettings{}.setValue(u"snap"_s, snap_ = val); }
+bool AppSettings::snap() const { return snap_; }
 
 #if 0
 void MySettings::setValue(QWidget* w) {

@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -33,7 +33,7 @@ class Layer;
 
 struct SectionTABLES final : SectionParser {
     SectionTABLES(File* file, Codes::iterator from, Codes::iterator to);
-    ~SectionTABLES();
+    ~SectionTABLES() override = default;
 
     // Section interface
     void parse() override;

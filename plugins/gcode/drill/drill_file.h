@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  ХХ ХХХ 2026                                                 *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                           *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -46,7 +46,10 @@ public:
 
     QIcon icon() const override { return QIcon::fromTheme(u"drill-path"_s); }
     uint32_t type() const override { return DRILLING; }
-    void createGi() override { createGiDrill(), itemGroup()->setVisible(true); }
+    void createGi() override {
+        gcp.slotMilling() ? createGiProfile() : createGiDrill();
+        itemGroup()->setVisible(true);
+    }
 
 private:
     std::vector<RowRef> rows_;

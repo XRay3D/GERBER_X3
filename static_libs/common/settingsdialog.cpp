@@ -1,10 +1,8 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -27,7 +25,7 @@
 const int gridColor = 100;
 
 const QColor defaultColor[GuiColors::Count]{
-    QColor(),                                     // Background
+    QColor(Qt::black),                            // Background
     QColor(255, 255, 0, 120),                     // Pin
     QColor(Qt::gray),                             // CutArea
     QColor(gridColor, gridColor, gridColor, 50),  // Grid1
@@ -35,43 +33,24 @@ const QColor defaultColor[GuiColors::Count]{
     QColor(gridColor, gridColor, gridColor, 200), // Grid10
     QColor(),                                     // Hole
     QColor(0, 255, 0, 120),                       // Home
-    QColor(Qt::black),                            // ToolPath
+    QColor(Qt::white),                            // ToolPath
     QColor(255, 0, 0, 120),                       // Zero
     QColor(Qt::red)                               // G0
 };
 
-const QString colorName[GuiColors::Count]{
-    QObject::tr("Background"),
-    QObject::tr("Pin"),
-    QObject::tr("CutArea"),
-    QObject::tr("Grid 0.1"),
-    QObject::tr("Grid 0.5"),
-    QObject::tr("Grid 1.0"),
-    QObject::tr("Hole"),
-    QObject::tr("Home"),
-    QObject::tr("ToolPath"),
-    QObject::tr("Zero"),
-    QObject::tr("G0"),
-};
-
-class ModelSettings : public QAbstractListModel {
-    std::vector<QWidget*> data_;
-
-public:
-    ModelSettings(QObject* parent = nullptr)
-        : QAbstractListModel{parent} { }
-
-    virtual ~ModelSettings() { }
-
-    // QAbstractItemModel interface
-    int rowCount(const QModelIndex& /*parent*/) const override { return data_.size(); }
-    int columnCount(const QModelIndex& /*parent*/) const override { return 1; }
-    QVariant data(const QModelIndex& index, int role) const override {
-        if(role == Qt::DisplayRole)
-            return data_[index.row()]->windowTitle();
-        return {};
-    }
-    void addWidget(QWidget* w) { data_.emplace_back(w); }
+// Переводятся на месте вывода: при загрузке библиотеки переводчика ещё нет.
+const char* const colorName[GuiColors::Count]{
+    QT_TRANSLATE_NOOP("QObject", "Background"),
+    QT_TRANSLATE_NOOP("QObject", "Pin"),
+    QT_TRANSLATE_NOOP("QObject", "CutArea"),
+    QT_TRANSLATE_NOOP("QObject", "Grid 0.1"),
+    QT_TRANSLATE_NOOP("QObject", "Grid 0.5"),
+    QT_TRANSLATE_NOOP("QObject", "Grid 1.0"),
+    QT_TRANSLATE_NOOP("QObject", "Hole"),
+    QT_TRANSLATE_NOOP("QObject", "Home"),
+    QT_TRANSLATE_NOOP("QObject", "ToolPath"),
+    QT_TRANSLATE_NOOP("QObject", "Zero"),
+    QT_TRANSLATE_NOOP("QObject", "G0"),
 };
 
 ////////////////////////////////////////////////////////////////////////////
@@ -91,9 +70,12 @@ SettingsDialog::SettingsDialog(QWidget* parent, int tab)
     else
         ui.chbxOpenGl->setToolTip(OpenGlCheck::report());
 
-    for(int i{}; i < GuiColors::Count; ++i) {
-        ui.formLayout->setWidget(i, QFormLayout::FieldRole, new ColorSelector{App::settings().guiColor_[i], defaultColor[i], ui.gbxColor});
-        ui.formLayout->setWidget(i, QFormLayout::LabelRole, new QLabel{colorName[i] + u":"_s, ui.gbxColor});
+    for(int i{}, row{}; i < GuiColors::Count; ++i) {
+        // Цвет отверстий на поле ничем не используется: строка в настройках
+        // только сбивала бы с толку. Сам цвет хранится, как и раньше.
+        if(i == GuiColors::Hole) continue;
+        ui.formLayout->setWidget(row, QFormLayout::FieldRole, new ColorSelector{App::settings().guiColor_[i], defaultColor[i], ui.gbxColor});
+        ui.formLayout->setWidget(row++, QFormLayout::LabelRole, new QLabel{QObject::tr(colorName[i]) + u":"_s, ui.gbxColor});
     }
 
     connect(ui.cbxFontSize, &QComboBox::currentTextChanged, [](const QString& fontSize) {
@@ -106,7 +88,6 @@ SettingsDialog::SettingsDialog(QWidget* parent, int tab)
     // Language
     ui.cbxLanguage->addItem(u"English"_s, u"en"_s);
     ui.cbxLanguage->addItem(u"Русский"_s, u"ru"_s);
-    ui.cbxLanguage->addItem(u"中文"_s, u"zh"_s);
 
     settings.beginGroup(u"MainWindow"_s);
     QString locale(settings.value(u"locale"_s).toString());
@@ -115,10 +96,10 @@ SettingsDialog::SettingsDialog(QWidget* parent, int tab)
     for(int i{}; i < ui.cbxLanguage->count(); ++i) {
         if(ui.cbxLanguage->itemData(i).toString() == locale) {
             ui.cbxLanguage->setCurrentIndex(i);
-            langIndex = i;
             break;
         }
     }
+    langIndex = ui.cbxLanguage->currentIndex(); // язык на входе: к нему откатывает Cancel
 
     connect(ui.cbxLanguage, qOverload<int>(&QComboBox::currentIndexChanged), [this](int index) {
         const QString locale(ui.cbxLanguage->itemData(index).toString());
@@ -132,32 +113,23 @@ SettingsDialog::SettingsDialog(QWidget* parent, int tab)
 
     tabs.reserve(App::filePlugins().size() + 1); // NOTE +1 for GCode
 
-    // auto model = new ModelSettings{listView};
+    // Настройки вкладок читает readSettings() ниже -- одним проходом по tabs.
     {
         auto tab = new GCode::Tab{this};
         tabs.emplace_back(tab);
         ui.tabwMain->addTab(tab, tab->windowTitle());
-        tab->readSettings(settings);
     }
 
     for(auto& [type, ptr]: App::filePlugins()) {
         auto tab = ptr->createSettingsTab(this);
         if(!tab) continue;
-
-        // model->addWidget(tab);
-        // auto gbx = new QGroupBox{tab->windowTitle(), this};
-        // auto lay = new QHBoxLayout{gbx};
-        // lay->addWidget(tab);
-        // verticalLayout_3->addWidget(gbx);
-
         tabs.emplace_back(tab);
         ui.tabwMain->addTab(tab, tab->windowTitle());
-        tab->readSettings(settings);
     }
 
-    // listView->setModel(model);
-
     readSettings();
+    r::copy(App::settings().guiColor_, colors.begin());
+    accentColor = App::settings().accentColor_;
     readSettingsDialog();
     if(tab > -1)
         ui.tabwMain->setCurrentIndex(tab);
@@ -190,6 +162,8 @@ void SettingsDialog::readSettings() {
         = settings.getValue(ui.chbxSmoothScSh, App::settings().guiSmoothScSh_);
     App::settings().animSelection_
         = settings.getValue(ui.chbxAnimSelection, App::settings().animSelection_);
+    App::settings().newShapesEditable_
+        = settings.getValue(ui.chbxNewShapesEditable, App::settings().newShapesEditable_);
     App::settings().theme_
         = settings.getValue(ui.cbxTheme, App::settings().theme_);
     App::settings().accentColor_
@@ -235,8 +209,10 @@ void SettingsDialog::readSettings() {
     ui.dsbxPinY->setValue(App::settings().mrkPinOffset_.y());
     ui.dsbxZeroX->setValue(App::settings().mrkZeroOffset_.x());
     ui.dsbxZeroY->setValue(App::settings().mrkZeroOffset_.y());
-    settings.getValue(ui.cbxHomePos, HomePosition::TopLeft);
-    settings.getValue(ui.cbxZeroPos, HomePosition::TopLeft);
+    // Не только в комбобокс, но и в настройки: при старте диалог не
+    // принимают, а маркеры ставятся по этим значениям.
+    App::settings().mrkHomePos_ = settings.getValue(ui.cbxHomePos, HomePosition::BottomLeft);
+    App::settings().mrkZeroPos_ = settings.getValue(ui.cbxZeroPos, HomePosition::BottomLeft);
     settings.endGroup();
     /*Other*/
     settings.getValue("inch", App::settings().banana_, false);
@@ -262,6 +238,7 @@ void SettingsDialog::saveSettings() {
         settings.setValue(ui.chbxAntialiasing);
     }
     App::settings().animSelection_ = settings.setValue(ui.chbxAnimSelection);
+    App::settings().newShapesEditable_ = settings.setValue(ui.chbxNewShapesEditable);
     App::settings().guiSmoothScSh_ = settings.setValue(ui.chbxSmoothScSh);
     App::settings().scaleHZMarkers_ = settings.setValue(ui.chbxScaleHZMarkers);
     App::settings().scalePinMarkers_ = settings.setValue(ui.chbxScalePinMarkers);
@@ -329,6 +306,14 @@ void SettingsDialog::translator(QApplication* app, const QString& path) {
 }
 
 void SettingsDialog::reject() {
+    // Язык применяется сразу при выборе -- Cancel возвращает прежний
+    // (обработчик currentIndexChanged и переведёт, и запишет его обратно).
+    if(langIndex >= 0 && langIndex != ui.cbxLanguage->currentIndex())
+        ui.cbxLanguage->setCurrentIndex(langIndex);
+    // Выбор цвета пишется сразу в настройки, а чего нет в файле, readSettings()
+    // берёт из них же -- поэтому цвета на входе помним сами.
+    r::copy(colors, App::settings().guiColor_);
+    App::settings().accentColor_ = accentColor;
     readSettings();
 
     if(!isVisible())
@@ -342,6 +327,7 @@ void SettingsDialog::accept() {
         return;
 
     saveSettings();
+    App::grView().applyColors();
 
     if(langIndex != ui.cbxLanguage->currentIndex())
         QMessageBox::information(this, {}, tr("The complete translation of the application will take\n"
@@ -358,12 +344,6 @@ void SettingsDialog::showEvent(QShowEvent* event) {
     button->setMaximumHeight(ui.buttonBox->button(QDialogButtonBox::Ok)->height());
 
     QDialog::showEvent(event);
-}
-
-bool SettingsDialog::eventFilter(QObject* watched, QEvent* event) {
-    if(event->type() == QEvent::KeyPress)
-        return false;
-    return QDialog::eventFilter(watched, event);
 }
 
 void SettingsDialog::Ui::setupUi(QDialog* SettingsDialog) {
@@ -469,6 +449,11 @@ void SettingsDialog::Ui::setupUi(QDialog* SettingsDialog) {
     chbxAnimSelection->setObjectName(u"chbxAnimSelection"_s);
 
     verticalLayout_2->addWidget(chbxAnimSelection);
+
+    chbxNewShapesEditable = new QCheckBox{gbViewer};
+    chbxNewShapesEditable->setObjectName(u"chbxNewShapesEditable"_s);
+
+    verticalLayout_2->addWidget(chbxNewShapesEditable);
 
     gbxColor = new QGroupBox{gbViewer};
     gbxColor->setObjectName(u"gbxColor"_s);
@@ -683,6 +668,7 @@ void SettingsDialog::Ui::retranslateUi(QDialog* SettingsDialog) {
     chbxAntialiasing->setText(QCoreApplication::translate("SettingsDialog", "Anti aliasing", nullptr));
     chbxSmoothScSh->setText(QCoreApplication::translate("SettingsDialog", "Smooth scaling / shearing", nullptr));
     chbxAnimSelection->setText(QCoreApplication::translate("SettingsDialog", "Animated selection for paths", nullptr));
+    chbxNewShapesEditable->setText(QCoreApplication::translate("SettingsDialog", "New shapes are editable", nullptr));
     gbxColor->setTitle(QCoreApplication::translate("SettingsDialog", "Colors", nullptr));
     tabwMain->setTabText(tabwMain->indexOf(tabGui), QCoreApplication::translate("SettingsDialog", "UI", nullptr));
     groupBox_5->setTitle(QCoreApplication::translate("SettingsDialog", "Auto-placement for pins and markers", nullptr));

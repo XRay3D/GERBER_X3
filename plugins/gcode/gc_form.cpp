@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -176,6 +174,7 @@ Form::Form(Plugin* plugin, Creator* tpc)
 
         leName = new QLineEdit{ctrWidget};
         leName->setObjectName(u"leName"_s);
+        connect(leName, &QLineEdit::textChanged, this, [this](const QString& name) { fileName_ = name; });
 
         pbClose = new QPushButton{tr("Close"), ctrWidget};
         pbClose->setIcon(QIcon::fromTheme(u"window-close"_s));
@@ -260,8 +259,8 @@ Form::Form(Plugin* plugin, Creator* tpc)
 
 Form::~Form() {
     // Поток может спать в isContinueCalc, ожидая ответа по найденным ошибкам:
-    // не ответив, его не дождаться.
-    if(errWidget->isVisible()) errBreak();
+    // его ожидание смотрит и на стоп-токен, так что request_stop в
+    // stopWorker будит его без ответа.
     stopWorker();
     delete creator_;
     qDebug(__FUNCTION__);
@@ -278,8 +277,10 @@ void Form::startCompute(Params* newGcp) {
 
     startProgress();
 
-    worker = std::jthread{[this, gcp = std::move(*newGcp)](std::stop_token token) mutable {
-        creator_->createGc(std::move(gcp), std::move(token));
+    fileMade_ = false;
+    const quint64 run = ++runId_;
+    worker = std::jthread{[this, run, gcp = std::move(*newGcp)](std::stop_token token) mutable {
+        creator_->createGc(std::move(gcp), std::move(token), run);
     }};
 }
 
@@ -299,7 +300,13 @@ void Form::setCreator(Creator* newCreator) {
         // рабочего потока, и Qt доставит их сюда очередью -- как раз потому,
         // что живёт эта форма здесь.
         connect(creator_, &Creator::errorOccurred, this, &Form::errorHandler);
-        connect(creator_, &Creator::fileReady, this, &Form::fileHandler);
+        connect(creator_, &Creator::fileReady, this, [this](File* file, quint64 run) {
+            if(run != runId_) { // отменённый или прошлый прогон -- не наш
+                delete file;
+                return;
+            }
+            fileHandler(file);
+        });
     } else if(creator_ && !newCreator) {
         creator_ = nullptr;
     }
@@ -308,18 +315,17 @@ void Form::setCreator(Creator* newCreator) {
 void Form::fileHandler(File* file) {
     qDebug() << __FUNCTION__ << file;
 
-    // Прогон отменён: расчёт узнаёт об этом на ближайшей своей точке отмены и
-    // до тех пор шлёт файлы как ни в чём не бывало. Они уже не наши -- ни в
-    // проект, ни в дерево им не надо, а удалить их, кроме нас, некому.
-    if(canceled_) {
-        delete file;
-        return;
-    }
-
-    if(--fileCount == 0)
-        stopProgress();
+    // Файлы отменённых прогонов сюда не доходят: их отсеивает связка с
+    // Creator::fileReady по номеру прогона (см. setCreator).
+    const bool last = --fileCount == 0;
+    if(last) stopProgress();
 
     if(file == nullptr) {
+        // Последнему инструменту могло не остаться работы, но программу прогон
+        // всё же дал: её прежние УП посчитаны по старому контуру. Если же не
+        // вышло ничего -- прежняя программа остаётся. Уборка -- до сообщения:
+        // под ним крутится цикл событий.
+        if(last && fileMade_) finishRun();
         auto message = tr("The tool doesn`t fit in the Working items!");
         if(App::isDebug())
             qDebug() << __FUNCTION__ << message;
@@ -328,6 +334,7 @@ void Form::fileHandler(File* file) {
         return;
     }
 
+    fileMade_ = true;
     file->setProgramName(fileName_);
     file->setVisibility(visibility_);
     file->setFileName(fileName_ + u"_"_s + file->name());
@@ -336,44 +343,47 @@ void Form::fileHandler(File* file) {
     // перенесёт initFrom со старого файла. Форма сторону только отражает.
     boardSide = file->side();
 
+    // Пока шёл счёт, прежнюю УП могли удалить из дерева -- место пусто.
+    std::erase_if(replacedIds_, [](int32_t id) { return !App::project().file(id); });
     if(!replacedIds_.empty()) {
         App::project().replaceFile(replacedIds_.front(), file);
         replacedIds_.erase(replacedIds_.begin());
     } else
         App::project().addFile(file);
 
-    // Свежий прогон (fileId ещё не назначен): запоминаем id ПЕРВОГО пришедшего
-    // файла, не последнего. files_ в Project -- std::map<int,...>, id раздаются
-    // по возрастанию в порядке добавления (Project::addFile), а подчистка
-    // "лишних" ниже съедает replacedIds_ front-first в том же порядке -- значит
-    // именно САМЫЙ ПЕРВЫЙ id переживёт любое будущее сокращение числа файлов
-    // программы (PocketOffset: было 3 инструмента, стало 2), а не последний.
-    if(fileId < 0 && autoEnterEditMode()) fileId = file->id();
+    // Текст УП строится здесь, в GUI-потоке: Creator создаёт файл в рабочем,
+    // а генерации нужны QJSEngine поста и буфер обмена. И после всего: в текст
+    // идут имя, программа и сторона, а сторону при замене даёт прежний файл.
+    if(file->canGenerate())
+        file->regenerate();
 
-    // Прогон окончен (fileCount обнулился выше). Прежних файлов под этим именем
-    // могло быть больше, чем новых -- скажем, у PocketOffset убрали инструмент.
-    // Лишние убираем вместе с их строками в дереве: файл живёт ровно столько,
-    // сколько его узел.
-    if(fileCount == 0) {
-        for(int32_t id: replacedIds_)
-            if(auto* stale = App::project().file(id); stale)
-                App::fileModel().removeNode(stale->node());
-        replacedIds_.clear();
+    if(last) finishRun();
+}
 
-        // Многофайловая УП уезжает в подпапку своего имени, одиночная остаётся
-        // рядом со всеми. Порядок важен: лишние узлы уже убраны, так что счёт
-        // здесь -- окончательный.
-        std::vector<FileTree::Node*> nodes;
-        for(int32_t id: programIds(fileName_))
-            if(auto* f = App::project().file(id); f) nodes.push_back(f->node());
-        App::fileModel().groupProgram(fileName_, nodes);
-        // Форма остаётся в режиме правки: следующий клик Create в этой же
-        // сессии показа формы под тем же именем тихо перепишет ту же УП (см.
-        // ветку editMode_ && origName == target в resolveFileName), а не
-        // спросит. На явное открытие существующей УП через дерево это не
-        // влияет -- там fileId уже был >-1 до начала прогона.
-        if(fileId > -1) setEditMode(true);
-    }
+void Form::finishRun() {
+    // Прежних файлов под этим именем могло быть больше, чем новых -- скажем, у
+    // PocketOffset убрали инструмент. Лишние убираем вместе с их строками в
+    // дереве: файл живёт ровно столько, сколько его узел.
+    for(int32_t id: std::exchange(replacedIds_, {}))
+        if(auto* stale = App::project().file(id); stale)
+            App::fileModel().removeNode(stale->node());
+
+    // Многофайловая УП уезжает в подпапку своего имени, одиночная остаётся
+    // рядом со всеми. Порядок важен: лишние узлы уже убраны, так что счёт
+    // здесь -- окончательный.
+    const std::vector<int32_t> ids = programIds(fileName_);
+    std::vector<FileTree::Node*> nodes;
+    for(int32_t id: ids)
+        if(auto* f = App::project().file(id); f) nodes.push_back(f->node());
+    App::fileModel().groupProgram(fileName_, nodes);
+
+    // Форма остаётся в режиме правки: повторный расчёт под тем же именем снова
+    // перезапишет ту же УП, не задавая вопросов. Открытая на правку могла
+    // оказаться среди лишних -- дальше правим оставшуюся.
+    if(fileId < 0)
+        setEditMode(false);
+    else if(!App::project().file(fileId) && !ids.empty())
+        fileId = ids.front();
 }
 
 void Form::editFile(File* file) {
@@ -390,12 +400,17 @@ void Form::editFile(File* file) {
     // тот перебил бы его именем по умолчанию для выбранной стороны.
     fileName_ = file->programName();
     leName->setText(fileName_);
+    autoName_.clear();
 
     restoreContext(file);
 }
 
 void Form::showEvent(QShowEvent* event) {
     QWidget::showEvent(event);
+    // Окно программы развернули из панели задач -- форма никуда не девалась.
+    if(event->spontaneous()) return;
+    // Прогон ещё идёт и помнит, какие УП ему заменить.
+    if(computing_) return;
     // Форма -- поле плагина и переживает закрытие дока вместе со всем своим
     // состоянием. Открытая с панели, она должна создавать новую УП, а не молча
     // переписывать ту, что правили в прошлый раз: режим правки включает только
@@ -403,6 +418,11 @@ void Form::showEvent(QShowEvent* event) {
     setEditMode(false);
     fileId = -1;
     replacedIds_.clear();
+    // Новая УП -- и имя по умолчанию, а не то, под которым правили прошлую.
+    if(defaultName_.isEmpty())
+        updateName();
+    else
+        leName->setText(defaultName_);
 }
 
 void Form::setEditMode(bool on) {
@@ -600,6 +620,35 @@ QString Form::uniqueProgramName(QString name) const {
     return candidate;
 }
 
+void Form::setDefaultName(const QString& name) {
+    const QString previous = std::exchange(defaultName_, name);
+    if(!editMode_) return leName->setText(name);
+    if(previous.isEmpty() || !fileName_.startsWith(previous)) return;
+    autoName_ = name + fileName_.sliced(previous.size()); // хвост -- номер «(2)»
+    leName->setText(autoName_);
+}
+
+int32_t Form::placeFile(File* gcode, NameVars vars, int32_t reuseId, bool editTaken) {
+    QString name = fileNameFormat_;
+    name.replace(u"{name}"_s, fileName_);
+    for(const auto& [key, value]: vars)
+        name.replace(u'{' + key + u'}', value);
+    // Пустое поле «Имя» не должно оставлять висящих разделителей.
+    while(name.startsWith(u'_')) name.removeFirst();
+    gcode->setProgramName(fileName_);
+    gcode->setFileName(name);
+    int32_t target = -1;
+    if(reuseId > -1 && App::project().file(reuseId))
+        target = reuseId;
+    else if(editMode_ && !editTaken && dynamic_cast<File*>(App::project().file(fileId)))
+        target = fileId;
+    if(target > -1)
+        App::project().replaceFile(target, gcode);
+    else
+        target = App::project().addFile(gcode);
+    return target;
+}
+
 bool Form::resolveFileName() {
     // Три кнопки по образцу MainWindow::maybeSave(): две осмысленных и отмена.
     auto ask = [this](const QString& text, const QString& first, const QString& second) {
@@ -625,7 +674,10 @@ bool Form::resolveFileName() {
             replacedIds_ = programIds(origName);
             return true;
         }
-        switch(ask(tr("Toolpath \"%1\" is open for editing, but the name has been changed to \"%2\".")
+        // Имя сменилось само, вслед за стороной: спрашивать не о чем.
+        if(orig && target == autoName_)
+            replacedIds_ = programIds(origName);
+        else switch(ask(tr("Toolpath \"%1\" is open for editing, but the name has been changed to \"%2\".")
                        .arg(origName, target),
             tr("Rename"), tr("Save as New"))) {
         case 0: // переименовать: заменяем те же файлы, но под новым именем
@@ -675,12 +727,14 @@ void Form::addUsedGi(Gi::Item* gi) {
 void Form::cancel() {
     if(creator_ == nullptr) return;
 
-    canceled_ = true;
+    ++runId_; // всё, что пришлёт этот прогон, уже не наше
     // Счёт этого прогона больше никого не интересует, и файлов от него не
     // ждут: следующий запуск назначит своё число сам.
     fileCount = 0;
-    worker.request_stop();    // Geo свернёт счёт на ближайшей единице работы
-    creator_->continueCalc(); // если поток спит на ошибках -- разбудить
+    worker.request_stop(); // Geo свернёт счёт; ожидание ответа по ошибкам проснётся само
+    // Флаг проверки держит прогресс от закрытия, пока идёт checkMilling. Для
+    // отмены он не преграда: иначе кнопка так и осталась бы «Cancel».
+    creator_->checkMillingFl = false;
     stopProgress();
 }
 
@@ -688,7 +742,8 @@ void Form::errorHandler(int) {
     if(creator_ == nullptr)
         return;
 
-    if(creator_->items.empty())
+    auto errors = creator_->takeErrors();
+    if(errors.empty())
         return;
 
     creator_->checkMillingFl = false;
@@ -697,9 +752,9 @@ void Form::errorHandler(int) {
     ctrWidget->setVisible(false);
     errWidget->setVisible(true);
 
-    r::for_each(creator_->items, [](auto i) { App::grView().addItem(i); });
+    r::for_each(errors, [](auto i) { App::grView().addItem(i); });
 
-    errTable->setModel(new ErrorModel{std::move(creator_->items), errTable});
+    errTable->setModel(new ErrorModel{std::move(errors), errTable});
     errTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
     errTable->verticalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
 
@@ -741,7 +796,6 @@ void Form::startProgress() {
     if(creator_ == nullptr)
         return;
     qDebug(__FUNCTION__);
-    canceled_ = false;
     if(!fileCount)
         fileCount = 1;
     creator_->setMsg(fileName_);

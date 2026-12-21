@@ -1,17 +1,17 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  March 25, 2023                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
- * Copyright :  Damir Bakiev 2016-2023                                          *
+ * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
  * Use, modification & distribution is subject to Boost Software License Ver 1. *
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  *******************************************************************************/
 #include "gbr_aperture.h"
 #include "gbr_file.h"
+
+#include "geo/cancel.h"
 
 #include <QDebug>
 #include <QLineF>
@@ -75,7 +75,7 @@ double AbstractAperture::size() {
 // вычитает его из апертуры сам (см. Parser::addFlash).
 Geo::Polyline AbstractAperture::drawDrill(const State& state) {
     if(qFuzzyIsNull(drillDiam_)) return {};
-    return Geo::circle(drillDiam_, state.curPos());
+    return Geo::circle(drillDiam_ * state.scaling(), state.curPos());
 }
 
 /////////////////////////////////////////////////////
@@ -240,9 +240,30 @@ void ApMacro::draw() {
         CenterLine = 21,
     };
 
+    // Сколько чисел обязано быть у примитива; угол поворота всюду последний и
+    // необязательный. Примитивы вне списка не поддерживаются.
+    auto isValid = [](const std::vector<double>& mod) {
+        if(!r::all_of(mod, [](double val) { return std::isfinite(val); })) return false;
+        switch(static_cast<int>(mod[0])) {
+        case Circle               : return mod.size() >= 5;
+        case OutlineCustomPolygon : return mod.size() >= 3 && mod[2] >= 3 && mod[2] * 2 + 3 <= mod.size();
+        case OutlineRegularPolygon: return mod.size() >= 6 && mod[2] >= 3 && mod[2] <= 12;
+        case Moire                : return mod.size() >= 9;
+        case Thermal              : return mod.size() >= 6 && mod[4] >= 0.0 && mod[3] > mod[4] && mod[5] < mod[3] / std::numbers::sqrt2;
+        case VectorLine           : return mod.size() >= 7;
+        case CenterLine           : return mod.size() >= 6;
+        default                   : return false;
+        }
+    };
+
     VarMap macroCoefficients{coefficients_};
-    using pair = std::pair<bool, Geo::Polyline>;
-    std::vector<pair> items;
+    // Примитив -- либо один контур, либо готовое тело (муар и термал).
+    struct Item {
+        bool exposure;
+        Geo::Polyline path;
+        Geo::Polygons body;
+    };
+    std::vector<Item> items;
     try {
         // for (int i{}; i < modifiers_.size(); ++i) {
         // QString var{modifiers_[i]};
@@ -251,7 +272,7 @@ void ApMacro::draw() {
         for(auto&& [name, value]: macroCoefficients)
             js.globalObject().setProperty(name, value);
         for(QString& var: modifiers_) {
-            if(var.at(0) == u'0') // Skip Comment
+            if(var.isEmpty() || var.at(0) == u'0') // Skip Comment
                 continue;
 
             std::vector<double> mod;
@@ -276,24 +297,29 @@ void ApMacro::draw() {
                 }
             }
 
-            if(mod.size() < 2)
+            if(mod.empty() || static_cast<int>(mod[0]) == Comment)
                 continue;
+
+            // Негодный примитив пропускается, остальные рисуются: один битый
+            // макрос не должен уносить с собой всю апертуру.
+            if(!isValid(mod)) {
+                qWarning().noquote() << u"Macro %1: bad primitive skipped: %2"_s.arg(macro_, var);
+                continue;
+            }
 
             const bool exposure = !qFuzzyIsNull(mod[1]);
             Geo::Polyline path;
 
             switch(static_cast<int>(mod[0])) {
-            case Comment:
-                continue;
             case Circle               : path = drawCircle(mod); break;
             case OutlineCustomPolygon : path = drawOutlineCustomPolygon(mod); break;
             case OutlineRegularPolygon: path = drawOutlineRegularPolygon(mod); break;
             case Moire:
-                drawMoire(mod);
-                return;
+                items.emplace_back(true, Geo::Polyline{}, drawMoire(mod));
+                continue;
             case Thermal:
-                drawThermal(mod);
-                return;
+                items.emplace_back(true, Geo::Polyline{}, drawThermal(mod));
+                continue;
             case VectorLine: path = drawVectorLine(mod); break;
             case CenterLine: path = drawCenterLine(mod); break;
             }
@@ -304,8 +330,10 @@ void ApMacro::draw() {
             if(path.size() > 2 && !path.isPositive())
                 path.reverse();
 
-            items.emplace_back(exposure, path);
+            items.emplace_back(exposure, path, Geo::Polygons{});
         }
+    } catch(const Geo::Cancelled&) {
+        throw; // загрузку отменили: макрос ни при чём
     } catch(...) {
         qWarning() << u"Macro draw error"_s;
         throw u"Macro draw error"_s;
@@ -316,11 +344,13 @@ void ApMacro::draw() {
     // Примитивы накладываются по порядку: exposure == 1 добавляет материал,
     // exposure == 0 вычитает. Идущие подряд с одинаковым знаком собираются
     // пачкой -- одна булева операция вместо цепочки из стольких же.
-    constexpr auto sameExp = +[](const pair& l, const pair& r) { return l.first == r.first; };
+    constexpr auto sameExp = +[](const Item& l, const Item& r) { return l.exposure == r.exposure; };
     for(auto&& chunk: v::chunk_by(items, sameExp)) {
-        Geo::Polylines contours{std::from_range, v::transform(chunk, &pair::second)};
-        const Geo::Polygons part{contours};
-        if(chunk.front().first)
+        Geo::Polylines contours{std::from_range, v::transform(chunk, &Item::path)};
+        Geo::Polygons part{contours};
+        for(const Item& item: chunk)
+            if(!item.body.empty()) part |= item.body;
+        if(chunk.front().exposure)
             paths_ |= part;
         else
             paths_ -= part;
@@ -330,8 +360,11 @@ void ApMacro::draw() {
         auto rect = paths_.boundingRect();
         const double x = rect.width();
         const double y = rect.height();
-        size_ = std::sqrt(x * x + y * y);
-        minSize_ = std::min(x, y);
+        // Тело макроса -- в единицах файла (см. AbstractAperture::draw), а
+        // размеры наружу отдаются в миллиметрах, как у прочих апертур.
+        const double k = file_->format().unitMode == Inches ? 25.4 : 1.0;
+        size_ = std::sqrt(x * x + y * y) * k;
+        minSize_ = std::min(x, y) * k;
     }
 }
 
@@ -374,7 +407,7 @@ Geo::Polyline ApMacro::drawCircle(const std::vector<double>& mod) {
     return polygon;
 }
 
-void ApMacro::drawMoire(const std::vector<double>& mod) {
+Geo::Polygons ApMacro::drawMoire(const std::vector<double>& mod) {
     enum {
         CenterX = 1,
         CenterY,
@@ -424,7 +457,7 @@ void ApMacro::drawMoire(const std::vector<double>& mod) {
         m.rotate(mod[RotationAngle]);
     m.translate(center.x(), center.y());
 
-    paths_ = m.type() ? Geo::transformed(moire, m) : moire;
+    return m.type() ? Geo::transformed(moire, m) : moire;
 }
 
 Geo::Polyline ApMacro::drawOutlineCustomPolygon(const std::vector<double>& mod) {
@@ -439,7 +472,9 @@ Geo::Polyline ApMacro::drawOutlineCustomPolygon(const std::vector<double>& mod) 
     Geo::Polyline polygon;
     for(size_t j: v::iota(0u, num))
         polygon.emplace_back(mod[X + j * 2], mod[Y + j * 2]);
-    if(mod.size() > (num * 2u + 3u) && mod.back() > 0)
+    // Перед точками три числа, сами точки -- парами; непарное последнее число
+    // и есть угол. Без этой проверки за угол сошла бы координата Y.
+    if(mod.size() % 2 == 0 && mod.back() != 0.0)
         Geo::rotate(polygon, mod.back());
 
     // Контур примитива 4 по спецификации приходит с повтором первой точки в
@@ -460,8 +495,6 @@ Geo::Polyline ApMacro::drawOutlineRegularPolygon(const std::vector<double>& mod)
     };
 
     const int num = static_cast<int>(mod[NumberOfVertices]);
-    if(3 > num || num > 12)
-        throw GbrObj::tr("Bad outline (regular polygon) macro!");
 
     // Именно double: радиус здесь в миллиметрах, и целочисленный тип,
     // оставшийся от uScale, обращал любой реальный многоугольник в точку.
@@ -479,15 +512,16 @@ Geo::Polyline ApMacro::drawOutlineRegularPolygon(const std::vector<double>& mod)
     }
     polygon.close();
 
+    Geo::translate(polygon, center);
+
+    // Поворот -- вокруг начала координат макроса, а не центра многоугольника.
     if(mod.size() > RotationAngle && mod[RotationAngle] != 0.0)
         Geo::rotate(polygon, mod[RotationAngle]);
-
-    Geo::translate(polygon, center);
 
     return polygon;
 }
 
-void ApMacro::drawThermal(const std::vector<double>& mod) {
+Geo::Polygons ApMacro::drawThermal(const std::vector<double>& mod) {
     enum {
         CenterX = 1,
         CenterY,
@@ -496,9 +530,6 @@ void ApMacro::drawThermal(const std::vector<double>& mod) {
         GapThickness,
         RotationAngle
     };
-
-    if(mod[OuterDiameter] <= mod[InnerDiameter] || mod[InnerDiameter] < 0.0 || mod[GapThickness] >= (mod[OuterDiameter] / qPow(2.0, 0.5)))
-        throw GbrObj::tr("Bad thermal macro!");
 
     // Именно double: диаметры здесь в миллиметрах, и целочисленный тип,
     // оставшийся от uScale, обращал термал в 1 мм на любом реальном размере.
@@ -525,7 +556,7 @@ void ApMacro::drawThermal(const std::vector<double>& mod) {
         m.rotate(mod[RotationAngle]);
     m.translate(center.x(), center.y());
 
-    paths_ = m.type() ? Geo::transformed(thermal, m) : thermal;
+    return m.type() ? Geo::transformed(thermal, m) : thermal;
 }
 
 Geo::Polyline ApMacro::drawVectorLine(const std::vector<double>& mod) {

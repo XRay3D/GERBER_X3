@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /*******************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -17,7 +15,6 @@ namespace Dxf {
 
 void Dimension::parse(CodeData& code) {
     do {
-        data.push_back(code);
         switch(code.code()) {
         case BlockName: blockName = code.string(); break;
         default       : Entity::parse(code);
@@ -26,12 +23,20 @@ void Dimension::parse(CodeData& code) {
     } while(code.code() != 0);
 }
 
-void Dimension::draw(const InsertEntity* const i) const {
-    Blocks& blocks = sp->file->blocks();
-    if(!blocks.contains(blockName))
+void Dimension::draw(const Placement* outer) const {
+    const Blocks& blocks = sp->file->blocks();
+    const auto it = blocks.find(blockName);
+    if(it == blocks.end()) return;
+    if(outer && outer->contains(blockName)) {
+        qWarning() << u"DXF: dimension block inserts itself, skipped:"_s << blockName;
         return;
-    for(Entity* entity: blocks[blockName]->entities)
-        entity->draw(i);
+    }
+    // Блок размера начерчен уже на своём месте, сдвигать его не надо.
+    Placement at = outer ? *outer : Placement{};
+    at.blockName = blockName;
+    at.outer = outer;
+    for(const Entity* entity: it->second->entities)
+        if(!entity->hidden) entity->draw(&at);
 }
 
 } // namespace Dxf

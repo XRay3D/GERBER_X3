@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -23,7 +23,9 @@ class ColorSelector;
 class SettingsDialog : public QDialog {
     Q_OBJECT
 
-    int langIndex;
+    int langIndex{-1};
+    std::array<QColor, GuiColors::Count> colors; // на входе: к ним откатывает Cancel
+    QColor accentColor;
     MySettings settings;
     std::vector<AbstractFileSettings*> tabs;
     QPushButton* button;
@@ -37,8 +39,8 @@ public:
     void saveSettingsDialog();
     /////////////////////
     static void translator(QApplication* app, const QString& path);
-    enum {
-        Ui,
+    enum { // индексы вкладок
+        Gui,
         Utils,
         GCode,
         Gerber,
@@ -47,9 +49,6 @@ public:
 public slots:
     void reject() override;
     void accept() override;
-
-    // QObject interface
-    bool eventFilter(QObject* watched, QEvent* event) override;
 
     // QWidget interface
 protected:
@@ -79,6 +78,7 @@ private:
         QCheckBox* chbxAntialiasing;
         QCheckBox* chbxSmoothScSh;
         QCheckBox* chbxAnimSelection;
+        QCheckBox* chbxNewShapesEditable;
         QGroupBox* gbxColor;
         QFormLayout* formLayout;
         QWidget* tabUtils;

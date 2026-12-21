@@ -1,10 +1,8 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 
 /*******************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -12,6 +10,7 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  *******************************************************************************/
 #include "dxf_lwpolyline.h"
+#include "dxf_width.h"
 
 #include "geo/boolean.h"
 #include "gi_dbg.h"
@@ -99,7 +98,6 @@ namespace Dxf {
 void LwPolyline::parse(CodeData& code) {
     Segment pt;
     do {
-        data.push_back(code);
         switch(static_cast<DataEnum>(code.code())) {
         case SubclassMrker      : break;
         case NumberOfVertices   : numberOfVertices = code; break;
@@ -108,14 +106,22 @@ void LwPolyline::parse(CodeData& code) {
         case Elevation          : elevation = code; break;
         case Thickness          : thickness = code; break;
         case VertexCoordinatesX : poly.emplace_back().rx() = code; break;
-        case VertexCoordinatesY : poly.back().ry() = code; break;
+        case VertexCoordinatesY :
+            if(poly.size()) poly.back().ry() = code;
+            break;
         case VertexID           : break;
-        case StartWidth         : startWidth = code; break;
-        case EndWidth           : endWidth = code; break;
-        case Bulge              : poly.back().bulge = code; break; // betven points
+        case StartWidth         :
+            if(poly.size()) poly.back().startWidth = code;
+            break;
+        case EndWidth           :
+            if(poly.size()) poly.back().endWidth = code;
+            break;
+        case Bulge: // betven points
+            if(poly.size()) poly.back().bulge = code;
+            break;
         case ExtrusionDirectionX: break;
         case ExtrusionDirectionY: break;
-        case ExtrusionDirectionZ: break;
+        case ExtrusionDirectionZ: extrusionZ = code; break;
         default                 : Entity::parse(code);
         }
         code = sp->nextCode();
@@ -125,15 +131,19 @@ void LwPolyline::parse(CodeData& code) {
 Entity::Type LwPolyline::type() const { return Type::LWPOLYLINE; }
 
 DxfGo LwPolyline::toGo() const {
-    if(startWidth || endWidth)
-        qWarning("TODO startWidth | endWidth");
+    // У открытой последняя вершина сегмента не начинает -- её ширины не в счёт.
+    const bool closedPoly = polylineFlag & Closed;
+    const double width = polylineWidth(constantWidth,
+        poly | v::take(closedPoly || poly.empty() ? poly.size() : poly.size() - 1)
+            | v::transform([](const Segment& s) { return std::pair{s.startWidth, s.endWidth}; }),
+        id);
 
-    if(polylineFlag == Closed
+    if((polylineFlag & Closed)
         && poly.size() == 2
         && qFuzzyCompare(poly.front().bulge, 1.)
         && qFuzzyCompare(poly.back().bulge, 1.)) {
         QPointF center = (poly.front() + poly.back()) / 2;
-        Geo::Polyline circle = Geo::circle(Geo::distance(poly.front(), poly.back()) + constantWidth, center);
+        Geo::Polyline circle = Geo::circle(Geo::distance(poly.front(), poly.back()) + width, center);
 
         DxfGo go{
             id,
@@ -154,17 +164,13 @@ DxfGo LwPolyline::toGo() const {
         poly | v::transform([](const Segment& v) { return Geo::Vertex{v, v.bulge}; }),
     };
 
-    if(polylineFlag == Closed) curve.close();
+    if(polylineFlag & Closed) curve.close();
+    curve.width = width;
 
     // Замкнутая полилиния -- это ТЕЛО, которое она ограничивает, а не штрих
-    // вдоль неё: у чертежа ширина линии (код 43) чаще всего нулевая, и
-    // раздувание на неё давало пустой регион -- контур не доходил ни до
-    // заливки на экране, ни до g-кода. Even-odd потому, что ориентация обхода
-    // в DXF произвольна: по канону Geo::Polygons контур, обойдённый по
-    // часовой, читался бы как пустота.
-    Geo::Polygons curves = curve.isClosed()
-        ? Geo::evenOdd(Geo::Polylines{curve})
-        : Geo::Inflate(Geo::Polylines{curve}, constantWidth);
+    // вдоль неё (у чертежа ширина чаще всего нулевая); с шириной к телу
+    // прибавляется полоса по контуру. См. polylineFill.
+    Geo::Polygons curves = polylineFill(curve, width);
 
     DxfGo go{id, std::move(curve), std::move(curves)}; // return {id, ~p.value(0), paths};
 

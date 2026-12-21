@@ -1,5 +1,3 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 // Точный домен: полигон с отверстиями, регион и булевы над ним. Отдельное
 // внимание -- инверсии: она единственная из булевых уводит регион в
 // неограниченный, и почти всё остальное ведёт себя на нём иначе.
@@ -56,6 +54,7 @@ class PolygonTest : public QObject {
     Q_OBJECT
 
 private slots:
+    void finelySegmentedContourSurvives();
     void polygonWithHoleMeasuresBodyOnly();
     void boundingRectFollowsArcNotSupportingCircle();
     void invertNegatesMembership();
@@ -71,6 +70,7 @@ private slots:
     void smallHolesSurviveSerialization();
     void spanConstructorKeepsBodyNestedInsideHole();
     void translationPreservesAreaOfComplexArcBoundary();
+    void translationKeepsEveryPart();
 };
 
 void PolygonTest::polygonWithHoleMeasuresBodyOnly() {
@@ -372,6 +372,47 @@ void PolygonTest::translationPreservesAreaOfComplexArcBoundary() {
         const Polygons moved = transformed(thermal, QTransform::fromTranslate(offset.x(), offset.y()));
         QVERIFY(near(moved.area(), before, 1e-9));
         QVERIFY(near(moved.boundingRect().center().x() - thermal.boundingRect().center().x(), offset.x(), 1e-6));
+    }
+}
+
+// Перенос не теряет ни кусков, ни дырок -- в том числе куска без внешней
+// границы, у которого нет и площади.
+void PolygonTest::translationKeepsEveryPart() {
+    Polygons region{
+        Polylines{rectangle(4.0, 4.0), rectangle(4.0, 4.0, {10.0, 0.0})}
+    };
+    region -= Polygons{Polylines{circle(1.0)}};
+    const Polygons moved = translated(region, {3.0, -2.0});
+    QCOMPARE(moved.size(), region.size());
+    QCOMPARE(moved.contours().size(), region.contours().size());
+    QVERIFY(near(moved.area(), region.area(), 1e-9));
+
+    Polygons outside = region;
+    outside.invert();
+    const Polygons movedOutside = translated(outside, {3.0, -2.0});
+    QVERIFY(movedOutside.isUnbounded());
+    QCOMPARE(movedOutside.size(), outside.size());
+    QVERIFY(movedOutside.contains({3.0, -2.0}));   // дырка в первом квадрате
+    QVERIFY(!movedOutside.contains({13.0, -2.0})); // второй квадрат
+    QVERIFY(movedOutside.contains({100.0, 100.0}));
+}
+
+void PolygonTest::finelySegmentedContourSurvives() {
+    // Стороны короче порога чистки швов (10 мкм): контур из одних только таких
+    // сторон раньше съедался целиком.
+    for(auto [radius, count]: {std::pair{1.0, 628}, {1.0, 1000}, {1.0, 4000}, {0.5, 360}, {5.0, 4000}}) {
+        Polyline fine;
+        for(int i{}; i < count; ++i) {
+            const double a = 2.0 * std::numbers::pi * i / count;
+            fine.emplace_back(radius * std::cos(a), radius * std::sin(a));
+        }
+        fine.closed = true;
+        const Polygons region{Polylines{fine}};
+        QCOMPARE(region.size(), 1u);
+        const Polyline outer = region[0].outer();
+        QVERIFY(near(outer.area(), fine.area(), fine.perimeter() * 1e-2)); // не дальше порога
+        for(const Vertex& v: outer)
+            QVERIFY(near(std::hypot(v.x(), v.y()), radius, 1e-6));
     }
 }
 

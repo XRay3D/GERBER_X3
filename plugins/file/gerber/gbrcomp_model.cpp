@@ -1,11 +1,9 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  March 25, 2023                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
- * Copyright :  Damir Bakiev 2016-2023                                          *
+ * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
  * Use, modification & distribution is subject to Boost Software License Ver 1. *
  * http://www.boost.org/LICENSE_1_0.txt                                         *
@@ -134,7 +132,7 @@ QVariant sModel::headerData(int section, Qt::Orientation orientation, int role) 
                               "name");
         case 6: /* <field> Package description. */
             return GbrObj::tr("Package\n"
-                              "name");
+                              "description");
         case 7: /* <decimal> Height, in the unit of the file. */
             return GbrObj::tr("Height");
         default: return {};

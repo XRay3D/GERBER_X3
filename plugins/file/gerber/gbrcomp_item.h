@@ -1,9 +1,9 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  March 25, 2023                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
- * Copyright :  Damir Bakiev 2016-2023                                          *
+ * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
  * Use, modification & distribution is subject to Boost Software License Ver 1. *
  * http://www.boost.org/LICENSE_1_0.txt                                         *
@@ -20,9 +20,8 @@ class Item final : public Gi::Item {
     QVector<QRectF> pins;
     mutable QPainterPath pathRefDes;
     mutable std::vector<QPair<QPainterPath, QPointF>> pathPins;
-    mutable double scale_ = std::numeric_limits<double>::max();
-    mutable QPointF pt;
-    bool selected_{};
+    QRectF bounds_; // всё, что рисует paint() при любом масштабе
+    bool highlighted_{};
 
 public:
     Item(const Component& component, AbstractFile* file);
@@ -34,8 +33,11 @@ public:
     // Gi::Item interface
     Geo::Polylines curves(int alternate = {}) const override;
     void updateColors() override { }
+    QRectF contentRect() const override { return mapRectToScene(shape_.boundingRect()); }
 
-    void setSelected(bool selected) { selected_ = selected; }
+    // Подсветка из окна компонентов. Не setSelected(): то имя занято
+    // выделением сцены (QGraphicsItem), и с ним это не связано.
+    void setHighlighted(bool highlighted);
 };
 
 } // namespace Gerber::Comp

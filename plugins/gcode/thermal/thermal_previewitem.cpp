@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /*******************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -50,15 +48,14 @@ AbstractThermPrGi::AbstractThermPrGi(Tool& tool)
     setAcceptHoverEvents(true);
     setFlag(ItemIsSelectable, true);
     setOpacity(0);
-    setZValue(std::numeric_limits<double>::max() - 10);
+    setZValue(Gi::Z::Preview);
 
-    static std::mutex m;
-    m.lock();
-    thpi.push_back(this);
-    m.unlock();
+    thpi.push_back(this); // только GUI-поток -- мьютекс не нужен
 }
 
-AbstractThermPrGi::~AbstractThermPrGi() { thpi.clear(); }
+// Из списка уходит только сам элемент: прочие ещё живы, и групповое
+// «включить/исключить» в контекстном меню должно их видеть.
+AbstractThermPrGi::~AbstractThermPrGi() { std::erase(thpi, this); }
 
 void AbstractThermPrGi::paint(QPainter* painter, const QStyleOptionGraphicsItem*, QWidget*) {
     if(pathColor_.alpha()) {
@@ -191,10 +188,11 @@ QVariant AbstractThermPrGi::itemChange(QGraphicsItem::GraphicsItemChange change,
     return QGraphicsItem::itemChange(change, value);
 }
 
-PreviewItem::PreviewItem(const Geo::Polygons& fill, const QPointF pos, Tool& tool)
+PreviewItem::PreviewItem(const Geo::Polygons& fill, const QPointF pos, Tool& tool, const double& depth)
     : AbstractThermPrGi{tool}
     , fill_{fill}
-    , pos_{pos} {
+    , pos_{pos}
+    , depth_{depth} {
     sourcePath = fill_.toPath();
 }
 
@@ -203,7 +201,7 @@ QPointF PreviewItem::pos() const { return pos_; }
 const Geo::Polygons& PreviewItem::fill() const { return fill_; }
 
 void PreviewItem::redraw() {
-    if(double d = tool.getDiameter(tool.depth()); cashedPath.empty() || !qFuzzyCompare(diameter, d)) {
+    if(double d = tool.getDiameter(depth_); cashedPath.empty() || !qFuzzyCompare(diameter, d)) {
         diameter = d;
         // Кольцо -- офсет пада на радиус (delta у Inflate -- полная ширина);
         // рамка -- полоса вдоль кольца, прежний Inflate64(Miter, Round).
@@ -241,6 +239,7 @@ void PreviewItem::redraw() {
     }
     // cut: кольцо режется спицами КАК ПУТЬ -- прежний AddOpenSubject.
     previewPaths = Geo::clipOpen(Geo::ClipType_::Difference, cashedPath, bridge_);
+    prepareGeometryChange(); // габарит считается по painterPath
     painterPath = previewPaths.toPath();
     if(isEmpty == -1)
         isEmpty = previewPaths.empty();

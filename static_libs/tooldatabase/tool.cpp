@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -14,6 +12,7 @@
 #include "reflection.h"
 #include "settings.h"
 #include <QApplication>
+#include <QDateTime>
 #include <QDebug>
 #include <QFile>
 #include <QIcon>
@@ -44,7 +43,7 @@ QString Tool::nameEnc() const {
 }
 
 double Tool::getDiameter(double depth) const {
-    if(type() == Engraver && depth > 0.0 && angle() > 0.0 && angle() <= 90.0) {
+    if(type() == Engraver && depth > 0.0 && angle() > 0.0 && angle() < 180.0) {
         double a = qDegreesToRadians(90 - angle() / 2);
         double d = depth * cos(a) / sin(a);
         return d * 2 + diameter();
@@ -54,7 +53,9 @@ double Tool::getDiameter(double depth) const {
 
 double Tool::getDepth() const {
     switch(data.type) {
-    case Tool::Drill   : return data.diameter * 0.5 * tan(qDegreesToRadians((180.0 - data.angle) * 0.5));
+    case Tool::Drill: // без угла (0) или с плоским торцом (180) конуса нет
+        if(data.angle <= 0.0 || data.angle >= 180.0) return 0.0;
+        return data.diameter * 0.5 * tan(qDegreesToRadians((180.0 - data.angle) * 0.5));
     case Tool::EndMill :
     case Tool::Engraver:
     default            : return 0.0;
@@ -62,8 +63,11 @@ double Tool::getDepth() const {
 }
 
 void Tool::read(const QJsonObject& json) {
+    // Ключа нет (база из прежней версии) -- поле остаётся по умолчанию, а не
+    // обнуляется: нулевое число зубьев дало бы нулевую подачу.
     for_each_field(data, [&json]<typename T>(T& field, std::string_view name) {
-        field = json[QLatin1StringView{name}].toVariant().value<T>();
+        if(const QJsonValue value = json[QLatin1StringView{name}]; !value.isUndefined())
+            field = value.toVariant().value<T>();
     });
 }
 
@@ -140,15 +144,17 @@ size_t Tool::hash() const {
     push_back(data.plungeRate);
     push_back(data.spindleSpeed);
     push_back(data.stepover);
+    push_back(data.cuttingSpeed);
+    push_back(data.flutes);
     push_back(data.autoName);
     push_back(data.id);
     return hash_ = qHash(hashData);
 }
 
 size_t Tool::hash2() const {
-    if(!hash_)
-        hash();
-    else
+    // Свой признак готовности: сеттеры сбрасывают оба кеша, и hash()
+    // между сеттером и hash2() не должен выдавать старый hash2_.
+    if(hash2_)
         return hash2_;
 
     QByteArray hashData;
@@ -180,21 +186,43 @@ void Tool::updatePath(double depth) {
 ///////////////////////////////////////////////////////
 /// \brief ToolHolder::tools
 ///
-void ToolHolder::readTools() {
-    QJsonDocument loadDoc;
+QString ToolHolder::filePath() { return App::settingsPath() + u"/tools.json"_s; }
 
-    QFile file(App::settingsPath() + u"/tools.json"_s);
-
-    if(!file.exists())
-        file.setFileName(qApp->applicationDirPath() + u"/tools.json"_s); // fallback path
-    if(file.exists() && file.open(QIODevice::ReadOnly))
-        loadDoc = QJsonDocument::fromJson(file.readAll());
-    else {
-        qDebug() << file.errorString();
-        return;
+ToolHolder::File ToolHolder::loadFile() {
+    const QString userPath = filePath();
+    const std::array paths{userPath, QString{qApp->applicationDirPath() + u"/tools.json"_s}};
+    for(const QString& path: paths) {
+        QFile file{path};
+        if(!file.exists())
+            continue;
+        const bool isUser = path == userPath;
+        if(!file.open(QIODevice::ReadOnly)) {
+            qWarning().noquote() << QObject::tr("Cannot read tool database %1: %2").arg(path, file.errorString());
+            if(isUser)
+                return {.writable = false};
+            continue;
+        }
+        QJsonParseError error;
+        const QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &error);
+        file.close();
+        if(doc.isObject())
+            return {.json = doc.object()};
+        qWarning().noquote() << QObject::tr("Tool database %1 is damaged: %2").arg(path, error.errorString());
+        if(!isUser)
+            continue;
+        // Битый файл не отдаём пустым: ToolModel по OK в окне базы
+        // записала бы пустую базу поверх него. Откладываем в сторону.
+        const QString backup = path + u".broken-"_s + QDateTime::currentDateTime().toString(u"yyyyMMdd-hhmmss"_s);
+        if(!QFile::rename(path, backup)) {
+            qWarning().noquote() << QObject::tr("Cannot move it aside; the tool database will not be saved.");
+            return {.writable = false};
+        }
+        qWarning().noquote() << QObject::tr("Damaged tool database moved to %1").arg(backup);
     }
-    readTools(loadDoc.object());
+    return {};
 }
+
+void ToolHolder::readTools() { readTools(loadFile().json); }
 
 void ToolHolder::readTools(const QJsonObject& json) {
     QJsonArray toolArray = json[u"tools"_s].toArray();
@@ -208,9 +236,9 @@ void ToolHolder::readTools(const QJsonObject& json) {
     }
 }
 
-void ToolHolder::writeTools(QJsonObject& json) {
+void ToolHolder::writeTools(QJsonObject& json) const {
     QJsonArray toolArray;
-    for(auto& [id, tool]: tools_) {
+    for(const auto& [id, tool]: tools_) {
         QJsonObject toolObject;
         tool.write(toolObject);
         toolObject[u"id"_s] = +id;

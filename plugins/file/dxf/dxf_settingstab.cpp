@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License:                                                                     *
@@ -80,7 +78,16 @@ SettingsTab::SettingsTab(QWidget* parent)
     viewsLayout->setLabelAlignment(Qt::AlignRight | Qt::AlignTrailing | Qt::AlignVCenter);
     viewsLayout->setContentsMargins(6, 6, 6, 6);
 
-    static constexpr const char* viewLabel[]{"Top:", "Bottom:", "Front:", "Back:", "Right:", "Left:"};
+    static constexpr const char* viewLabel[]{
+        // Строки уходят в translate() через переменную, и без пометки lupdate
+        // их не видит.
+        QT_TRANSLATE_NOOP("SettingsDialog", "Top:"),
+        QT_TRANSLATE_NOOP("SettingsDialog", "Bottom:"),
+        QT_TRANSLATE_NOOP("SettingsDialog", "Front:"),
+        QT_TRANSLATE_NOOP("SettingsDialog", "Back:"),
+        QT_TRANSLATE_NOOP("SettingsDialog", "Right:"),
+        QT_TRANSLATE_NOOP("SettingsDialog", "Left:"),
+    };
     for(int i{}; i < int(View::Count); ++i) {
         auto label = new QLabel{QApplication::translate("SettingsDialog", viewLabel[i], nullptr), groupBoxViews};
         viewsLayout->setWidget(i, QFormLayout::LabelRole, label);
@@ -90,6 +97,22 @@ SettingsTab::SettingsTab(QWidget* parent)
     }
 
     verticalLayout->addWidget(groupBoxViews);
+
+    auto groupBoxPoints = new QGroupBox{this};
+    groupBoxPoints->setObjectName(u"groupBoxPoints"_s);
+    groupBoxPoints->setTitle(QApplication::translate("SettingsDialog", "Points", nullptr));
+    auto pointsLayout = new QFormLayout{groupBoxPoints};
+    pointsLayout->setContentsMargins(6, 6, 6, 6);
+    cbxPointStyle = new QComboBox{groupBoxPoints};
+    cbxPointStyle->setObjectName(u"cbxPointStyle"_s);
+    cbxPointStyle->addItem(QApplication::translate("SettingsDialog", "Cross", nullptr));
+    cbxPointStyle->addItem(QApplication::translate("SettingsDialog", "Filled circle", nullptr));
+    cbxPointStyle->setToolTip(QApplication::translate("SettingsDialog",
+        "How POINT entities are drawn. The size is $PDSIZE of the drawing, or 1 mm.\n"
+        "A filled circle is a stamp and can be drilled.",
+        nullptr));
+    pointsLayout->addRow(QApplication::translate("SettingsDialog", "Point style:", nullptr), cbxPointStyle);
+    verticalLayout->addWidget(groupBoxPoints);
 
     auto verticalSpacer = new QSpacerItem{20, 40, QSizePolicy::Minimum, QSizePolicy::Expanding};
     verticalLayout->addItem(verticalSpacer);
@@ -110,28 +133,34 @@ SettingsTab::~SettingsTab() { }
 
 void SettingsTab::readSettings(MySettings& settings) {
     settings.beginGroup(u"Dxf"_s);
-    defaultFont_ = settings.getValue(fcbxDxfDefaultFont, u"Arial"_s);
-    boldFont_ = settings.getValue(chbxBoldFont, false);
-    italicFont_ = settings.getValue(chbxItalicFont, false);
-    overrideFonts_ = settings.getValue(chbxOverrideFonts, false);
-    views_ = {};
+    SettingsData data;
+    data.defaultFont = settings.getValue(fcbxDxfDefaultFont, u"Arial"_s);
+    data.boldFont = settings.getValue(chbxBoldFont, false);
+    data.italicFont = settings.getValue(chbxItalicFont, false);
+    data.overrideFonts = settings.getValue(chbxOverrideFonts, false);
+    data.views = {};
     for(int i{}; i < int(View::Count); ++i)
         if(settings.getValue(chbxView[i], bool(AllViews & viewBit(View(i)))))
-            views_ |= viewBit(View(i));
+            data.views |= viewBit(View(i));
+    data.pointStyle = settings.getValue(cbxPointStyle, int(SettingsData::PointCross));
     settings.endGroup();
+    setData(std::move(data));
 }
 
 void SettingsTab::writeSettings(MySettings& settings) {
     settings.beginGroup(u"Dxf"_s);
-    defaultFont_ = settings.setValue(fcbxDxfDefaultFont);
-    boldFont_ = settings.setValue(chbxBoldFont);
-    italicFont_ = settings.setValue(chbxItalicFont);
-    overrideFonts_ = settings.setValue(chbxOverrideFonts);
-    views_ = {};
+    SettingsData data;
+    data.defaultFont = settings.setValue(fcbxDxfDefaultFont);
+    data.boldFont = settings.setValue(chbxBoldFont);
+    data.italicFont = settings.setValue(chbxItalicFont);
+    data.overrideFonts = settings.setValue(chbxOverrideFonts);
+    data.views = {};
     for(int i{}; i < int(View::Count); ++i)
         if(settings.setValue(chbxView[i]))
-            views_ |= viewBit(View(i));
+            data.views |= viewBit(View(i));
+    data.pointStyle = settings.setValue(cbxPointStyle);
     settings.endGroup();
+    setData(std::move(data));
 }
 
 } // namespace Dxf

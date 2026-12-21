@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 13, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -134,7 +134,6 @@ struct Criteria {
     std::vector<GraphicObject::Type> types;
     Range area{};
     Range length{};
-    bool positiveOnly{}; /// NOTE
     bool test(const GraphicObject& go) const {
         bool fl{};
         for(auto type: types)

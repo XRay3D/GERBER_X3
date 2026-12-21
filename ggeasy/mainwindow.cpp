@@ -1,10 +1,8 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 
 /********************************************************************************
  * Author : Damir Bakiev                                                         *
- * Version : na                                                                  *
- * Date : 11 November 2021                                                       *
+ * Version : 0.9.9                                                               *
+ * Date : December 21, 2026                                                      *
  * Website : na                                                                  *
  * Copyright : Damir Bakiev 2016-2026                                            *
  * License:                                                                      *
@@ -16,6 +14,9 @@
 #include "mainwindow.h"
 
 #include "aboutform.h"
+#include "updatecheck.h"
+#include "gi.h"
+#include "help.h"
 #include "abstract_file.h"
 #include "abstract_fileplugin.h"
 #include "gc_plugin.h"
@@ -35,6 +36,8 @@
 // #include <QPdfWriter>
 #include <QPrintPreviewDialog>
 #include <QPrinter>
+#include <QSaveFile>
+#include <QDesktopServices>
 // #include <QtWidgets>
 
 // static auto PointConverter = QMetaType::registerConverter(&Point::toString); NOTE
@@ -54,10 +57,9 @@ MainWindow::MainWindow(QWidget* parent)
     , recentFiles{this, u"recentFiles"_s}
     , recentProjects{this, u"recentProjects"_s}
     , project_{new Project{this}}
-    , actionGroup{this}
-    , reloadQuestion{this} {
-    App::mainWindow.set(this);
-    App::undoStack.set(&undoStack_);
+    , actionGroup{this} {
+    App::setMainWindow(this);
+    App::setUndoStack(&undoStack_);
     setIconSize({24, 24});
 
     ui.setupUi(this);
@@ -69,10 +71,10 @@ MainWindow::MainWindow(QWidget* parent)
     ui.grView->scene()->addItem(new Gi::Marker{Gi::Marker::Home});
     ui.grView->scene()->addItem(new Gi::Marker{Gi::Marker::Zero});
 
-    App::pin0.set(new Gi::Pin);
-    App::pin1.set(new Gi::Pin);
-    App::pin2.set(new Gi::Pin);
-    App::pin3.set(new Gi::Pin);
+    App::setPin0(new Gi::Pin);
+    App::setPin1(new Gi::Pin);
+    App::setPin2(new Gi::Pin);
+    App::setPin3(new Gi::Pin);
 
     ui.grView->scene()->addItem(&App::pin0());
     ui.grView->scene()->addItem(&App::pin1());
@@ -81,19 +83,16 @@ MainWindow::MainWindow(QWidget* parent)
     ui.grView->scene()->addItem(lfp = new LayoutFrames());
 
     connect(ui.grView, &GraphicsView::fileDroped, this, &MainWindow::loadFile);
-    connect(ui.grView, &GraphicsView::mouseMove, this, [this](const QPointF& point) { // status bar
-        ui.statusbar->showMessage(u"X = %1, Y = %2"_s.arg(point.x()).arg(point.y()));
-    });
 
-    connect(project_, &Project::homePosChanged, App::home.ptr(), qOverload<const QPointF&>(&Gi::Marker::setPos));
-    connect(project_, &Project::zeroPosChanged, App::zero.ptr(), qOverload<const QPointF&>(&Gi::Marker::setPos));
+    connect(project_, &Project::homePosChanged, App::homePtr(), qOverload<const QPointF&>(&Gi::Marker::setPos));
+    connect(project_, &Project::zeroPosChanged, App::zeroPtr(), qOverload<const QPointF&>(&Gi::Marker::setPos));
     connect(project_, &Project::pinsPosChanged, qOverload<const QPointF[4]>(&Gi::Pin::setPos));
     connect(project_, &Project::layoutFrameUpdate, lfp, &LayoutFrames::updateRect);
     connect(project_, &Project::changed, this, &MainWindow::documentWasModified);
 
     parserThread.start(QThread::HighestPriority);
 
-    connect(ui.grView, &GraphicsView::mouseMove, [this](const QPointF& point) {
+    connect(ui.grView, &GraphicsView::mouseMove, this, [this](const QPointF& point) { // status bar
         auto gpoint = point - App::project().zeroPos();
         auto str = std::format("Origin: X{:8.3f}, Y{:8.3f} | Zeroed: X{:8.3f},Y{:8.3f}",
             point.x(), point.y(), gpoint.x(), gpoint.y());
@@ -116,11 +115,17 @@ MainWindow::MainWindow(QWidget* parent)
 }
 
 MainWindow::~MainWindow() {
+    // Форма в доке принадлежит плагину: без closeEvent (выход из CLI-сценария)
+    // док удалил бы её вместе с собой, а плагин -- ещё раз.
+    if(dockWidget_) swapDockWidget(dockPlaceholder_);
+    abandonLoading(); // иначе wait() ждал бы, пока дочитается большой файл
     parserThread.quit();
     parserThread.wait();
-    // App::project().close();
-    App::mainWindow.set(nullptr);
-    qDebug(__FUNCTION__);
+    // Узлы файлов в деструкторе убирают файл из проекта, а проект -- дочерний
+    // объект окна, созданный раньше дерева, и удаляется первым. Без closeEvent
+    // дерево надо закрыть здесь, пока проект жив.
+    if(auto model = App::fileModelPtr()) model->closeProject();
+    App::setMainWindow(nullptr);
 }
 
 void MainWindow::init() {
@@ -153,9 +158,6 @@ void MainWindow::init() {
 
     setCurrentFile(QString());
     loadSettings();
-    menuBar()->installEventFilter(this);
-
-    toolpathActions[G_CODE_PROPERTIES]->triggered();
 }
 
 QMenu* MainWindow::createPopupMenu() {
@@ -206,8 +208,32 @@ void MainWindow::loadFile(const QString& fileName) {
     lastPath = QFileInfo(fileName).absolutePath();
     if(fileName.endsWith(u".g2g"_s)) {
         if(closeProject()) {
-            project_->open(fileName);
-            setCurrentFile(fileName);
+            if(!project_->open(fileName)) {
+                // Проект остаётся безымянным: с именем непрочитанного файла
+                // следующее же «Сохранить» молча записало бы пустой проект
+                // поверх оригинала.
+                setCurrentFile({});
+                statusBar()->showMessage(Project::tr("Project loading error"), 5000);
+                if(!App::isDebug()) // headless/отладочный прогон не блокировать модальным окном
+                    QMessageBox::warning(this, Project::tr("Project loading error"),
+                        QDir::toNativeSeparators(fileName) + u"\n\n"_s + project_->lastError());
+                return;
+            }
+            if(const auto& skipped = project_->skipped(); skipped.isEmpty())
+                setCurrentFile(fileName);
+            else {
+                // Прочитано не всё: проект отвязан от файла, иначе «Сохранить»
+                // молча стёрло бы непрочитанное.
+                setCurrentFile({});
+                const QFileInfo fi{fileName};
+                suggestedName_ = fi.path() + u'/' + fi.completeBaseName() + u"_copy.g2g"_s;
+                statusBar()->showMessage(tr("The project was not loaded completely"), 5000);
+                if(!App::isDebug())
+                    QMessageBox::warning(this, tr("The project was not loaded completely"),
+                        tr("%1\n\nThese elements could not be loaded:\n%2\n\n"
+                           "The project is left without a name so that saving does not erase them from the file.")
+                            .arg(QDir::toNativeSeparators(fileName), skipped.join(u'\n')));
+            }
             ui.treeView->selectionModel()->select(ui.treeView->model()->index(0, 0), QItemSelectionModel::Select);
             return;
         }
@@ -226,10 +252,15 @@ void MainWindow::loadFile(const QString& fileName) {
                 // шлёт не всякий плагин.
                 loadingBy_[fileName] = ptr;
                 loadProgress()->addTask(fileName);
+                ptr->beginTask(fileName);
                 emit parseFile(fileName, int(type));
                 return;
             }
         }
+        // Никто не взялся: файл либо не открылся, либо неизвестного вида.
+        QFile file{fileName};
+        fileError(fileName, file.open(QFile::ReadOnly) ? tr("Unknown file format") : file.errorString());
+        return;
     }
     qDebug() << fileName;
 }
@@ -251,6 +282,15 @@ void MainWindow::cancelLoading(const QString& fileName) {
     if(auto* plugin = loadingBy_.value(fileName)) plugin->requestCancel(fileName);
 }
 
+void MainWindow::abandonLoading() {
+    for(const auto& [fileName, plugin]: loadingBy_.asKeyValueRange()) {
+        plugin->requestCancel(fileName);
+        ++abandoned_[fileName];
+        if(loadProgress_) loadProgress_->removeTask(fileName);
+    }
+    loadingBy_.clear();
+}
+
 void MainWindow::logMessage2(QtMsgType type, const QMessageLogContext& context, const QString& message) {
     emit logMessage(type, {
                               QString::fromUtf8(context.category),
@@ -262,6 +302,7 @@ void MainWindow::logMessage2(QtMsgType type, const QMessageLogContext& context, 
 }
 
 void MainWindow::fileError(const QString& fileName, const QString& error) {
+    if(abandoned_.contains(fileName)) return;
     qCritical() << u"fileError "_s << fileName << error;
 
     ui.loggingDockWidget->show();
@@ -279,7 +320,15 @@ void MainWindow::fileProgress(const QString& fileName, int max, int value) {
     // Прежний код обращался к QMap::operator[] и на «конце»/«шаге» без старта
     // вставлял туда nullptr, который тут же разыменовывал. Путь был реальный:
     // пустой gerber шлёт fileProgress(name, 0, 0) сразу после fileError.
-    if(max == 1 && value == 1) {
+    const bool finished = max == 1 && value == 1;
+    if(auto it = abandoned_.find(fileName); it != abandoned_.end()) {
+        if(finished && !--*it) abandoned_.erase(it); // конец приходит последним
+        return;
+    }
+    if(finished) {
+        // Неудачная перезагрузка тоже закончилась: о следующем изменении
+        // файла надо спросить снова.
+        project_->reloadAborted(fileName);
         loadingBy_.remove(fileName);
         if(loadProgress_) loadProgress_->removeTask(fileName);
     } else if(loadProgress_)
@@ -288,6 +337,7 @@ void MainWindow::fileProgress(const QString& fileName, int max, int value) {
 
 void MainWindow::fileCanceled(const QString& fileName) {
     qInfo() << "загрузка отменена:" << fileName;
+    if(abandoned_.contains(fileName)) return;
     loadingBy_.remove(fileName);
     if(loadProgress_) loadProgress_->removeTask(fileName);
     // Отменяли перезагрузку -- снять пометку «этот файл уже перезагружается»,
@@ -296,9 +346,19 @@ void MainWindow::fileCanceled(const QString& fileName) {
 }
 
 void MainWindow::addFileToPro(AbstractFile* file) {
-    if(project_->isUntitled()) {
+    if(abandoned_.contains(file->name())) { // разобран для уже закрытого проекта
+        delete file;
+        return;
+    }
+    if(project_->isUntitled() && suggestedName_.isEmpty()) {
         QString name(QFileInfo(file->name()).path());
-        setCurrentFile(name + u'/' + name.split(u'/').back() + u".g2g"_s);
+        name += u'/' + name.split(u'/').back() + u".g2g"_s;
+        // Занятое имя проекту не присваивается: Save молча затёр бы чужой файл.
+        // Оно остаётся подсказкой для «Сохранить как», о замене спросит диалог.
+        if(QFileInfo::exists(name))
+            suggestedName_ = name;
+        else
+            setCurrentFile(name);
     }
     project_->addFile(file);
     recentFiles.prependToRecentFiles(file->name());
@@ -334,7 +394,8 @@ bool MainWindow::save() {
 
 bool MainWindow::saveAs() {
     QString file(
-        QFileDialog::getSaveFileName(this, tr("Open File"), project_->name(), tr("Project (*.g2g)")));
+        QFileDialog::getSaveFileName(this, tr("Open File"),
+            suggestedName_.isEmpty() ? project_->name() : suggestedName_, tr("Project (*.g2g)")));
     if(file.isEmpty())
         return false;
     return saveFile(file);
@@ -345,12 +406,43 @@ void MainWindow::about() {
     a.exec();
 }
 
+void MainWindow::checkForUpdates() {
+    if(!UpdateCheck::enabled()) return;
+    auto* check = new UpdateCheck{this};
+    connect(check, &UpdateCheck::finished, this, [this, check](const UpdateCheck::Result& res) {
+        check->deleteLater();
+        // Неудачная проверка при запуске молчит: нет сети -- не повод для окна.
+        QSettings settings;
+        settings.beginGroup(u"Updates"_s);
+        if(!res.newer || res.tag == settings.value(u"announced"_s).toString()) return;
+        settings.setValue(u"announced"_s, res.tag);
+        // Не модальное: работа с проектом не прерывается.
+        auto* box = new QMessageBox{QMessageBox::Information, tr("New version"),
+            tr("GGEasy %1 is out (you have %2).<br><br><a href=\"%3\">Release page</a> · "
+               "<a href=\"%4\">All releases</a>")
+                .arg(res.tag.toHtmlEscaped(), qApp->applicationVersion(), res.url, releasesUrl()),
+            QMessageBox::Close, this};
+        box->setTextFormat(Qt::RichText);
+        box->setTextInteractionFlags(Qt::TextBrowserInteraction);
+        box->setInformativeText(tr("The check at startup can be turned off in «Help › About»."));
+        QPushButton* open = box->addButton(tr("Open page"), QMessageBox::AcceptRole);
+        connect(open, &QPushButton::clicked, this, [url = res.url] { QDesktopServices::openUrl(QUrl{url}); });
+        box->setAttribute(Qt::WA_DeleteOnClose);
+        // show(), не open(): open() делает окно модальным к главному.
+        box->setModal(false);
+        box->show();
+    });
+    check->start();
+}
+
 bool MainWindow::closeProject() {
     if(maybeSave()) {
+        abandonLoading();
         dockWidget_->close();
         App::fileModel().closeProject();
         setCurrentFile(QString());
         project_->close();
+        if(App::gcPropertiesFormPtr()) App::gcPropertiesForm().load();
         // ui.grView->scene()->clear();
         return true;
     }
@@ -362,16 +454,26 @@ void MainWindow::initWidgets() {
     setUnifiedTitleAndToolBarOnMac(true);
 }
 
+// Что попадёт на лист: видимое содержимое там, где оно стоит на сцене. Файл
+// или фигура могут быть сдвинуты, и собственный прямоугольник объекта про это
+// не знает. Направляющие -- разметка вида.
+static QRectF pageRect(const QList<QGraphicsItem*>& items) {
+    QRectF rect;
+    for(const QGraphicsItem* item: items)
+        if(item->isVisible() && item->type() != Gi::Type::Guide && !item->boundingRect().isNull()) {
+            auto* gi = dynamic_cast<const Gi::Item*>(item);
+            rect |= gi ? gi->contentRect() : item->sceneBoundingRect();
+        }
+    return rect;
+}
+
 void MainWindow::printDialog() {
     QPrinter printer{QPrinter::HighResolution};
     QPrintPreviewDialog preview{&printer, this};
     connect(&preview, &QPrintPreviewDialog::paintRequested, [](QPrinter* pPrinter) {
         // ScopedTrue sTrue(App::app_->drawPdf_);
         // NOTE App::setDrawPdf(true);
-        QRectF rect;
-        for(QGraphicsItem* item: App::grView().items())
-            if(item->isVisible() && !item->boundingRect().isNull())
-                rect |= item->boundingRect();
+        const QRectF rect = pageRect(App::grView().scene()->items());
         QSizeF size(rect.size());
 
         QMarginsF margins{10, 10, 10, 10};
@@ -398,10 +500,7 @@ void MainWindow::renderPdf() {
 
     App::setDrawPdf(true);
 
-    QRectF rect;
-    for(QGraphicsItem* item: ui.grView->scene()->items())
-        if(item->isVisible() && !item->boundingRect().isNull())
-            rect |= item->boundingRect();
+    const QRectF rect = pageRect(ui.grView->scene()->items());
 
     // QRectF rect(ui.grView->scene()->itemsBoundingRect());
     // QRectF rect {App::layoutFrames().boundingRect()};
@@ -419,6 +518,11 @@ void MainWindow::renderPdf() {
     pdfWriter.setResolution(4800);
 
     QPainter painter{&pdfWriter};
+    if(!painter.isActive()) { // файл не открылся на запись
+        App::setDrawPdf(false);
+        QMessageBox::warning(this, tr("Warning"), tr("Cannot write file %1.").arg(QDir::toNativeSeparators(curFile)));
+        return;
+    }
     painter.setTransform(QTransform().scale(1.0, -1.0));
     painter.translate(0, -(pdfWriter.resolution() / 25.4) * size.height());
     ui.grView->scene()->render(&painter,
@@ -434,6 +538,9 @@ void MainWindow::loadSettings() {
     restoreGeometry(settings.value(u"geometry"_s, QByteArray()).toByteArray());
     restoreState(settings.value(u"state"_s, QByteArray()).toByteArray());
     lastPath = settings.value(u"lastPath"_s).toString();
+    // restoreState() размер иконок не хранит. Границы -- от испорченного конфига.
+    if(const int size = settings.value(u"iconSize"_s, 24).toInt(); 16 <= size && size <= 256)
+        setIconSize({size, size});
 
     for(auto toolBar: findChildren<QToolBar*>()) {
         settings.beginReadArray(toolBar->objectName());
@@ -457,6 +564,7 @@ void MainWindow::saveSettings() {
     settings.setValue(u"geometry"_s, saveGeometry());
     settings.setValue(u"state"_s, saveState());
     settings.setValue(u"lastPath"_s, lastPath);
+    settings.setValue(u"iconSize"_s, iconSize().width());
     settings.setValue(u"project"_s, project_->name());
     // toolBar actions visible
     for(auto toolBar: findChildren<QToolBar*>()) {
@@ -478,7 +586,7 @@ void MainWindow::selectAll() {
             item->setSelected(true);
     } else {
         for(QGraphicsItem* item: App::grView().items())
-            if(item->isVisible() && item->opacity() > 0)
+            if(item->isVisible() && item->opacity() > 0 && item->type() != Gi::Type::Guide)
                 item->setSelected(true);
     }
 }
@@ -496,6 +604,9 @@ void MainWindow::createActions() {
     // dockWidget_->setFeatures(QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable);
     dockWidget_->setObjectName(u"dwCreatePath"_s);
     dockWidget_->installEventFilter(this);
+    // Пустышка на время, пока в доке нет формы: одна на всё время жизни окна.
+    dockPlaceholder_ = new QWidget{dockWidget_};
+    dockWidget_->setWidget(dockPlaceholder_);
     addDockWidget(Qt::RightDockWidgetArea, dockWidget_);
 
     QFont font;
@@ -620,6 +731,7 @@ void MainWindow::createActionsEdit() {
 
 void MainWindow::createActionsService() {
     serviceMenu = menuBar()->addMenu(tr("&Service"));
+    serviceMenu->setObjectName(u"serviceMenu"_s);
 
     toolpathToolBar = addToolBar(tr("Service"));
     toolpathToolBar->setObjectName(u"tbService"_s);
@@ -667,6 +779,7 @@ void MainWindow::createActionsService() {
     // Snap to grid
     serviceMenu->addAction(action = toolpathToolBar->addAction(QIcon::fromTheme(u"snap-to-grid"_s), tr("Snap to grid"), [](bool checked) { App::settings().setSnap(checked); }));
     action->setCheckable(true);
+    action->setChecked(App::settings().snap());
     // Separator
     serviceMenu->addAction(toolpathToolBar->addSeparator());
     serviceMenu->addAction(action = toolpathToolBar->addAction(QIcon::fromTheme(u"ruller-on"_s), tr("Ruller"), ui.grView, &GraphicsView::setRuler));
@@ -683,7 +796,44 @@ void MainWindow::createActionsService() {
 
 void MainWindow::createActionsHelp() {
     helpMenu = menuBar()->addMenu(tr("&Help"));
+    helpMenu->setObjectName(u"helpMenu"_s);
     QAction* action;
+    // Справка: F1 -- по элементу в фокусе, Shift+F1 -- указатель «?».
+    Help::setTitle(tr("GGEasy Help"));
+    Help::setStartTopic(u"help:ggeasy/index.md"_s);
+    Help::installShortcuts(this);
+    // Предмет на сцене -- справка его плагина (файл, УП, фигура).
+    Help::addResolver([](QWidget* widget, QPoint pos) -> QString {
+        auto* view = qobject_cast<QGraphicsView*>(widget ? widget->parentWidget() : nullptr);
+        if(!view || view != &App::grView() || view->viewport() != widget) return {};
+        for(auto* item: view->items(view->viewport()->mapFromGlobal(pos))) {
+            const int type = item->type();
+            if(type >= Gi::Type::ShapeBegin && type < Gi::Type::ShapeEnd)
+                if(auto* plugin = App::shapePlugin(type)) return plugin->helpTopic();
+            if(type < QGraphicsItem::UserType) continue;
+            auto* gi = dynamic_cast<Gi::Item*>(item);
+            if(!gi || !gi->file()) continue;
+            const uint32_t fileType = gi->file()->type();
+            if(auto* plugin = App::filePlugin(fileType)) return plugin->helpTopic();
+            if(auto* plugin = App::gCodePlugin(fileType)) return plugin->helpTopic();
+        }
+        return u"help:ggeasy/view.md"_s;
+    });
+    // Своя панель: «Что это?» на панели масштаба терялось среди значков вида.
+    auto helpToolBar = addToolBar(tr("Help"));
+    helpToolBar->setObjectName(u"helpToolBar"_s);
+    helpToolBar->setToolTip(tr("Help"));
+    helpToolBar->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(helpToolBar, &QToolBar::customContextMenuRequested, this, &MainWindow::customContextMenuForToolBar);
+    action = helpMenu->addAction(QIcon::fromTheme(u"help-contents"_s), tr("GGEasy &Help"), this, [this] { Help::show({}, this); });
+    action->setShortcut(QKeySequence::HelpContents);
+    action->setShortcutContext(Qt::WidgetShortcut); // само F1 -- Help::installShortcuts, по элементу
+    action->setStatusTip(tr("Open the help"));
+    helpToolBar->addAction(action);
+    action = Help::whatsThisAction(this);
+    helpMenu->addAction(action);
+    helpToolBar->addAction(action);
+    helpMenu->addSeparator();
     // About
     action = helpMenu->addAction(tr("&About"), this, &MainWindow::about);
     action->setStatusTip(tr("Show the application's About box"));
@@ -712,8 +862,9 @@ void MainWindow::createActionsZoom() {
     // Fit best
     zoomToolBar->addAction(QIcon::fromTheme(u"zoom-fit-best"_s), tr("Fit best"), ui.grView, &GraphicsView::zoomFit);
     action = vievMenu->addAction(QIcon::fromTheme(u"zoom-fit-best"_s), tr("Fit best"), ui.grView, &GraphicsView::zoomFit);
-    action->setShortcut(QKeySequence::FullScreen);
-    vievMenu->addAction(action);
+    // Не QKeySequence::FullScreen: в GNOME это Ctrl+F11, а справка и
+    // привычка -- просто F11.
+    action->setShortcut(Qt::Key_F11);
 
     // 100%
     zoomToolBar->addAction(QIcon::fromTheme(u"zoom-original"_s), tr("100%"), ui.grView, &GraphicsView::zoom100);
@@ -755,6 +906,7 @@ void MainWindow::createActionsToolPath() {
     GCode::File::ensureDefaultScripts();
 
     QMenu* menu = menuBar()->addMenu(tr("&Paths"));
+    menu->setObjectName(u"pathsMenu"_s);
 
     toolpathToolBar = addToolBar(tr("Toolpath"));
     toolpathToolBar->setObjectName(u"toolpathToolBar"_s);
@@ -765,6 +917,7 @@ void MainWindow::createActionsToolPath() {
     for(auto& [type, gCodePlugin]: App::gCodePlugins()) {
         auto action = gCodePlugin->addAction(menu, toolpathToolBar);
         action->setCheckable(true);
+        Help::setTopic(action, gCodePlugin->helpTopic());
         actionGroup.addAction(action);
         toolpathActions.try_emplace(type, action);
         connect(gCodePlugin, &GCode::Plugin::setDockWidget, this, &MainWindow::setDockWidget);
@@ -793,6 +946,7 @@ void MainWindow::createActionsShape() {
     for(auto& [type, shPlugin]: App::shapePlugins()) {
         auto action = toolBar->addAction(shPlugin->icon(), shPlugin->name());
         action->setCheckable(true);
+        Help::setTopic(action, shPlugin->helpTopic());
         // Заголовок док-панели берётся из windowTitle редактора, а редактор
         // создаётся раньше, чем плагину подложат description.json -- ставим здесь.
         if(auto* editor = shPlugin->editor()) editor->setWindowTitle(shPlugin->name());
@@ -814,13 +968,17 @@ void MainWindow::createActionsShape() {
             action->setChecked(true);
             action->setProperty("ggSkipInsert", QVariant{});
         });
-        connect(action, &QAction::toggled, [shPlugin = shPlugin, this, action](bool checked) {
+        auto startInsert = [shPlugin = shPlugin, this] {
+            connect(ui.grView, &GraphicsView::mouseClickL, shPlugin, &Shapes::Plugin::addPoint, Qt::UniqueConnection);
+            connect(ui.grView, &GraphicsView::mouseClickR, shPlugin, &Shapes::Plugin::finalizeShape, Qt::UniqueConnection);
+            connect(ui.grView, &GraphicsView::mouseMove, shPlugin, &Shapes::Plugin::updPoint, Qt::UniqueConnection);
+        };
+        // Подсвеченную двойным щелчком кнопку нажатие уже не переключает: в
+        // exclusive-группе toggled не придёт, а triggered придёт.
+        connect(action, &QAction::triggered, this, startInsert);
+        connect(action, &QAction::toggled, [shPlugin = shPlugin, this, action, startInsert](bool checked) {
             if(checked) {
-                if(!action->property("ggSkipInsert").toBool()) {
-                    connect(ui.grView, &GraphicsView::mouseClickL, shPlugin, &Shapes::Plugin::addPoint);
-                    connect(ui.grView, &GraphicsView::mouseClickR, shPlugin, &Shapes::Plugin::finalizeShape);
-                    connect(ui.grView, &GraphicsView::mouseMove, shPlugin, &Shapes::Plugin::updPoint);
-                }
+                if(!action->property("ggSkipInsert").toBool()) startInsert();
                 setDockWidget(shPlugin->editor());
             } else {
                 shPlugin->finalizeShape();
@@ -914,20 +1072,41 @@ void MainWindow::saveGCodeFile(int32_t id) {
     if(name.isEmpty())
         return;
 
-    file->save(name);
+    if(!file->save(name))
+        QMessageBox::warning(this, tr("Warning"), tr("Cannot write file %1:\n%2.")
+                .arg(QDir::toNativeSeparators(name), file->saveError()));
 }
 
 void MainWindow::saveGCodeFiles() { }
+
+namespace {
+// Суффикс стороны в имени УП; у файла без стороны (NullSide) -- пусто.
+QString sideSuffix(Side side) {
+    switch(side) {
+    case Top   : return u"_TS"_s;
+    case Bottom: return u"_BS"_s;
+    default    : return {};
+    }
+}
+} // namespace
 
 void MainWindow::saveSelectedGCodeFiles() {
 
     if(project_->pinsPlacedMessage())
         return;
 
-    std::vector<GCode::File*> gcFiles(project_->files<GCode::File>());
-    for(size_t i{}; i < gcFiles.size(); ++i)
-        if(!gcFiles[i]->itemGroup()->isVisible())
-            gcFiles.erase(gcFiles.begin() + i--);
+    // Выделенные в дереве УП, а если их нет -- все видимые на поле.
+    std::vector<GCode::File*> gcFiles;
+    for(const QModelIndex& index: ui.treeView->selectionModel()->selectedRows()) {
+        const auto* node = static_cast<FileTree::Node*>(index.internalPointer());
+        if(node->type_ != FileTree::File) continue; // id фигур нумеруются отдельно
+        if(auto* file = dynamic_cast<GCode::File*>(project_->file(node->id())))
+            gcFiles.push_back(file);
+    }
+    if(gcFiles.empty())
+        gcFiles = project_->files<GCode::File>()
+            | v::filter([](GCode::File* file) { return file->itemGroup()->isVisible(); })
+            | r::to<std::vector>();
 
     using Key = std::pair<size_t, Side>;
     using GcFiles = QList<GCode::File*>;
@@ -941,7 +1120,7 @@ void MainWindow::saveSelectedGCodeFiles() {
             for(GCode::File* file: files) {
                 QString name(GCode::File::getLastDir().append(file->shortName()));
                 if(!name.endsWith(App::gcSettings().fileExtension()))
-                    name += QStringList({u"_TS"_s, u"_BS"_s})[file->side()];
+                    name += sideSuffix(file->side());
 
                 name = QFileDialog::getSaveFileName(nullptr,
                     QObject::tr("Save GCode file"),
@@ -950,13 +1129,17 @@ void MainWindow::saveSelectedGCodeFiles() {
 
                 if(name.isEmpty())
                     return;
-                file->save(name);
-                file->itemGroup()->setVisible(false);
+                if(!file->save(name)) {
+                    QMessageBox::warning(this, tr("Warning"), tr("Cannot write file %1:\n%2.")
+                            .arg(QDir::toNativeSeparators(name), file->saveError()));
+                    return;
+                }
+                file->itemGroup()->setVisible(false); // сохранённое прячем: на экране остаётся несохранённое
             }
         } else {
             QString name(GCode::File::getLastDir().append(files.first()->tool().nameEnc()));
             if(!name.endsWith(App::gcSettings().fileExtension()))
-                name += QStringList({u"_TS"_s, u"_BS"_s})[files.first()->side()];
+                name += sideSuffix(files.first()->side());
 
             name = QFileDialog::getSaveFileName(nullptr,
                 QObject::tr("Save GCode file"),
@@ -966,6 +1149,7 @@ void MainWindow::saveSelectedGCodeFiles() {
             if(name.isEmpty())
                 return;
             std::vector<QString> sl;
+            QString postError;
 
             sl.emplace_back(GCode::File::comment(tr("\tContains files:")));
             for(auto file: files)
@@ -973,20 +1157,35 @@ void MainWindow::saveSelectedGCodeFiles() {
             // Шапка -- только у первого файла, концовка -- только у последнего:
             // один станочный файл, а не склейка нескольких.
             for(auto file: files) {
-                file->itemGroup()->setVisible(false);
                 unsigned sections = GCode::File::Body;
                 if(file == files.front()) sections |= GCode::File::Header;
                 if(file == files.back()) sections |= GCode::File::Footer;
                 file->regenerate(sections);
                 sl.append_range(file->gCodeText());
+                if(postError.isEmpty()) postError = App::gcSettings().post().error();
+                file->regenerate(); // вернуть файлу его полный текст для предпросмотра и одиночного сохранения
             }
-            QFile file{name};
-            if(file.open(QIODevice::WriteOnly | QIODevice::Text)) {
-                QTextStream out{&file};
+            if(!postError.isEmpty()) { // как и File::save: с неисправным постом не пишем
+                QMessageBox::warning(this, tr("Warning"), tr("Cannot write file %1:\n%2.")
+                        .arg(QDir::toNativeSeparators(name), postError));
+                return;
+            }
+            QSaveFile out_file{name};
+            bool ok = out_file.open(QIODevice::WriteOnly | QIODevice::Text);
+            if(ok) {
+                QTextStream out{&out_file};
                 out.setEncoding(QStringConverter::Utf8);
                 out << GCode::File::renderText(sl);
+                out.flush();
+                ok = out.status() == QTextStream::Ok && out_file.commit();
             }
-            file.close();
+            if(!ok) {
+                QMessageBox::warning(this, tr("Warning"), tr("Cannot write file %1:\n%2.")
+                        .arg(QDir::toNativeSeparators(name), out_file.errorString()));
+                return;
+            }
+            for(auto file: files)
+                file->itemGroup()->setVisible(false);
         }
     }
 
@@ -1050,7 +1249,7 @@ bool MainWindow::saveFile(const QString& fileName) {
             tr("Warning"),
             tr("Cannot write file %1:\n%2.")
                 .arg(QDir::toNativeSeparators(fileName))
-                .arg(u"file.errorString()"_s));
+                .arg(project_->lastError()));
     }
     QApplication::restoreOverrideCursor();
 
@@ -1058,9 +1257,11 @@ bool MainWindow::saveFile(const QString& fileName) {
 }
 
 void MainWindow::setCurrentFile(const QString& fileName) {
-    if(fileName.isEmpty())
-        setWindowTitle(tr("Untitled") + u".g2g[*]"_s);
+    suggestedName_.clear();
     project_->setName(fileName);
+    // Явный заголовок Qt предпочитает windowFilePath, поэтому имя проекта
+    // ставим сами -- иначе так и стояло бы «Untitled».
+    setWindowTitle(strippedName(project_->name()) + u"[*]"_s);
     project_->setModified(false);
     setWindowModified(false);
     if(!project_->isUntitled())
@@ -1074,8 +1275,8 @@ void MainWindow::closeEvent(QCloseEvent* event) {
     saveSettings();
 
     if(App::isDebug() || maybeSave()) {
-        resetToolPathsActions();
-        delete dockWidget_;
+        abandonLoading();
+        resetToolPathsActions(); // форму плагина -- из дока; сам док уйдёт вместе с окном
         App::fileModel().closeProject();
         event->accept();
     } else {
@@ -1095,22 +1296,10 @@ void MainWindow::changeEvent(QEvent* event) {
     // В случае получения события изменения языка приложения
     if(event->type() == QEvent::LanguageChange)
         ui.retranslateUi(this); // переведём окно заново
+    QMainWindow::changeEvent(event);
 }
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
-    if(0 && watched == menuBar()) {
-        static QPoint pt;
-        auto mEvent = reinterpret_cast<QMouseEvent*>(event);
-        switch(event->type()) {
-        case QEvent::MouseMove:
-            if(!pt.isNull())
-                setGeometry(geometry().translated(mEvent->pos() - pt));
-            break;
-        case QEvent::MouseButtonPress  : pt = mEvent->pos(); break;
-        case QEvent::MouseButtonRelease: pt = {}; break;
-        default                        :;
-        }
-    }
     if(watched == dockWidget_ && event->type() == QEvent::Close)
         resetToolPathsActions();
     return QMainWindow::eventFilter(watched, event);
@@ -1179,7 +1368,7 @@ void MainWindow::Ui::setupUi(QMainWindow* MainWindow) {
 
 void MainWindow::Ui::retranslateUi(QMainWindow* MainWindow) {
     treeDockWidget->setWindowTitle(QCoreApplication::translate("MainWindow", "Files", nullptr));
-    loggingTextBrowser->setWindowTitle(QCoreApplication::translate("MainWindow", "Logging", nullptr));
+    loggingDockWidget->setWindowTitle(QCoreApplication::translate("MainWindow", "Logging", nullptr));
     (void)MainWindow;
 }
 

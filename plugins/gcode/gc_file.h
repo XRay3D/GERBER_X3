@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -35,16 +35,28 @@ class File : public AbstractFile {
     friend class GcFileProxy;
 
 protected:
-    // Производные от gcp (заполняет конструктор от Params) — не сериализуются,
-    // как и раньше: после загрузки их восстанавливает regenerate().
-    [[= Serial::skip]] double feedRate{};
-    [[= Serial::skip]] double plungeRate{};
-    [[= Serial::skip]] int spindleSpeed{};
-    [[= Serial::skip]] int toolType{};
-    [[= Serial::skip]] QString strFeed;
-    [[= Serial::skip]] QString strPlungeFeed;
-    [[= Serial::skip]] QString strSpindle;
     Params gcp; ////
+
+    // Разворачивать ли обход при зеркалировании нижней стороны, чтобы попутное
+    // фрезерование осталось попутным. Лазеру всё равно, а там, где точки -- не
+    // путь, а метки (резьба), порядок менять нельзя.
+    virtual bool reverseOnMirror() const { return toolType() != Tool::Laser; }
+
+    // Режимы резания читаются из инструмента, сохранённого вместе с gcp. Копий
+    // в полях быть не должно: они не сериализуются, и у загруженной из проекта
+    // УП regenerate() писал бы нулевые подачи и S0.
+    double feedRate() const { return gcp.feedRate(); }
+    double plungeRate() const { return gcp.plungeRate(); }
+    int spindleSpeed() const { return gcp.spindleSpeed(); }
+    int toolType() const { return gcp.toolType(); }
+    QString strFeed() const { return u'F' + formatValue(feedRate()); }
+    QString strPlungeFeed() const { return u'F' + formatValue(plungeRate()); }
+    QString strSpindle() const { return u'S' + formatValue(spindleSpeed()); }
+
+    // Холостой ли ход -- кривая [i][j] из gcp.toolPathss. Такую станок проходит
+    // на рабочей подаче, но с выключенным лучом (разгон, перелёт через дырку,
+    // переход между строками).
+    virtual bool isIdle(size_t /*i*/, size_t /*j*/) const { return false; }
 
     // Имя, которое дал программе пользователь (текст поля Name в форме), без
     // суффикса инструмента. Отдельно от name_, потому что тот работает на две
@@ -59,14 +71,7 @@ protected:
 
 public:
     File(Params&& newGcp)
-        : feedRate{newGcp.feedRate()}
-        , plungeRate{newGcp.plungeRate()}
-        , spindleSpeed{newGcp.spindleSpeed()}
-        , toolType{newGcp.toolType()}
-        , strFeed{u'F' + formatValue(feedRate)}
-        , strPlungeFeed{u'F' + formatValue(plungeRate)}
-        , strSpindle{u'S' + formatValue(spindleSpeed)}
-        , gcp{std::move(newGcp)} {
+        : gcp{std::move(newGcp)} {
         setSide(gcp.params[Params::FileSide]);
     }
 
@@ -76,6 +81,8 @@ public:
     std::vector<QString> gCodeText() const { return lines_; }
     const Tool& tool() const { return gcp.tool(); }
     const Params& params() const { return gcp; }
+    // Есть из чего строить текст УП (инструмент с ненулевым диаметром).
+    bool canGenerate() const { return !gcp.tools.empty() && gcp.tools.front().diameter() > 0.0; }
 
     const QString& programName() const { return programName_; }
     void setProgramName(const QString& name) { programName_ = name; }
@@ -86,7 +93,10 @@ public:
     static QString getLastDir();
     static void setLastDir(QString dirPath);
 
+    // Причина неудачи -- в saveError(). С неисправным постом УП не пишется вовсе:
+    // в ней не было бы ни единиц, ни включения шпинделя.
     bool save(const QString& name);
+    const QString& saveError() const { return saveError_; }
 
     // Пересобрать lines_ (текст G-кода) из текущих параметров: стороны платы,
     // безопасной высоты, зазора, глубины подвода и т.п. Нужно вызывать сразу же,
@@ -128,7 +138,6 @@ protected:
     std::vector<Geo::Polylines> mirrorAndOffsetCurves(const QPointF& offset);
     Geo::Polylines mirrorAndOffsetCurves(const QPointF& offset, Geo::Polylines paths_);
 
-    [[= Serial::skip]] std::vector<QSharedPointer<QColor>> debugColor;
 
     enum {
         AlwaysG,
@@ -177,6 +186,7 @@ protected:
 
     [[= Serial::skip]] bool formatFlags[KindCount][Size]{};
     [[= Serial::skip]] Code gCode_ = GNull;
+    [[= Serial::skip]] QString saveError_;
     [[= Serial::skip]] QString jsError_; // последняя ошибка скрипта, для комментария в УП
     static void parseFormat(const QString& format, bool (&flags)[Size]);
 
@@ -202,7 +212,8 @@ protected:
     [[= Serial::skip]] bool lastWritten[SpaceG]{};
     [[= Serial::skip]] QString lastValues[SpaceG];
 
-    std::vector<QString> savePath(const Geo::Polyline& srcCurve, double perimeter = {}, double depth = {});
+    // idle -- холостой ход: те же строки, но с нулевой мощностью.
+    std::vector<QString> savePath(const Geo::Polyline& srcCurve, double perimeter = {}, double depth = {}, bool idle = {});
 
     QString formated(const std::vector<Word>& data);
     // Готовые слова из JS-скрипта. Координатные разбираются обратно в число
@@ -255,7 +266,7 @@ protected:
     // Контекст для функций поста.
     Post::Context postContext();
     // Одна дуга в текущем диалекте (I/J, R или хордами).
-    void arcLines(std::vector<QString>& lines, const Geo::Vertex& fr, const Geo::Vertex& to, const Geo::Arc& arc);
+    void arcLines(std::vector<QString>& lines, const Geo::Vertex& fr, const Geo::Vertex& to, const Geo::Arc& arc, double zFrom, double zTo, const Word& power);
 
     // AbstractFile interfaces
     // initFrom не переопределяется: базовая реализация переносит ровно то, что

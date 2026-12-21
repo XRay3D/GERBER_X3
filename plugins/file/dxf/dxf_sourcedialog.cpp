@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License:                                                                     *
@@ -32,7 +30,7 @@ SourceDialog::SourceDialog(int fileId, QWidget* parent)
     tableView->setFont(f);
     tableView->setObjectName(u"tableView"_s);
 
-    tableView->setModel(new Model{App::project().file(fileId)->lines()});
+    tableView->setModel(new Model{App::project().file(fileId)->lines(), tableView});
     // horizontal Header
     tableView->horizontalHeader()->setSectionResizeMode(QHeaderView::Fixed);
     tableView->horizontalHeader()->setDefaultSectionSize(QFontMetrics(tableView->font()).size(Qt::TextSingleLine, u"123456789"_s).width());
@@ -74,8 +72,8 @@ SourceDialog::SourceDialog(int fileId, QWidget* parent)
     {
         auto spinBox = new QSpinBox{this};
         spinBox->setObjectName(u"spinBox"_s);
-        spinBox->setRange(0, tableView->model()->rowCount());
-        connect(spinBox, qOverload<int>(&QSpinBox::valueChanged), tableView, &QTableView::selectRow);
+        spinBox->setRange(1, tableView->model()->rowCount()); // как в столбце «Line»
+        connect(spinBox, &QSpinBox::valueChanged, tableView, [tableView](int line) { tableView->selectRow(line - 1); });
         verticalLayout->addWidget(spinBox);
     }
     // leFind

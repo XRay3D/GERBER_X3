@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -12,7 +10,9 @@
  *******************************************************************************/
 #include "dxf_hatch.h"
 
+#include "dxf_ellipse.h"
 #include "dxf_file.h"
+#include "dxf_spline.h"
 #include "geo/boolean.h"
 
 #include <QPolygonF>
@@ -21,147 +21,176 @@ namespace Dxf {
 
 void Hatch::parse(CodeData& code) {
     do {
-        data.push_back(code);
         switch(code.code()) {
-        case SubclassMarker                : break; // 100
-        case ElevationPointX               : break; // 10
-        case ElevationPointY               : break; // 20
-        case ElevationPointZ               : break; // 30
-        case ExtrDirectionX                : break; // 210
-        case ExtrDirectionY                : break; // 220
-        case ExtrDirectionZ                : break; // 230
-        case HatchPatternName              : break; // 2
-        case SolidFillFlag                 : break; // 70
-        case PatternFillColor              : break; // 63
-        case AssociativityFlag             : break; // 71
-        case NumberOfBoundaryPaths         : break; // 91
-        case HatchStyle                    : break; // 75
-        case HatchPatternType              : break; // 76
-        case HatchPatternAngle             : break; // 52
-        case HatchPatternScaleOrSpacing    : break; // 41
-        case BoundaryAnnotationFlag        : break; // 73
-        case HatchPatternDoubleFlag        : break; // 77
-        case NumberOfPatternDefinitionLines: break; // 78
-        case PixelSize                     : break; // 47
-        case NumberOfSeedPoints            : break; // 98
-        case OffsetVector                  : break;                   // 11
+        case NumberOfBoundaryPaths: // 91 -- за ним петли, читаются целиком
+            for(int n = code; n > 0; --n) readBoundaryPath();
+            break;
+        case NumberOfSeedPoints: // 98 -- точки затравки (10/20) не нужны
+            for(int n = int(code) * 2; n > 0; --n) sp->nextCode();
+            break;
+        // Заголовок и узор штриховки: заливке не нужны.
+        case SubclassMarker:
+        case ElevationPointX:
+        case ElevationPointY:
+        case ElevationPointZ:
+        case ExtrDirectionX:
+        case ExtrDirectionY:
+        case ExtrDirectionZ:
+        case HatchPatternName:
+        case SolidFillFlag:
+        case PatternFillColor:
+        case AssociativityFlag:
+        case HatchStyle:
+        case HatchPatternType:
+        case HatchPatternAngle:
+        case HatchPatternScaleOrSpacing:
+        case HatchPatternDoubleFlag:
+        case NumberOfPatternDefinitionLines:
+        case PixelSize:
+        case OffsetVector:
         case NumberOfDegenerateBoundaryPaths:
-            break; // 99
-            // case SeedPointX: break;// 10
-            // case SeedPointY: break;// 20
-        case IndicatesSolidHatchOrGradient      : break; // 450
-        case Zero                               : break; // 451
-        case RecordsColors                      : break; // 452
-        case NumberOfColors                     : break; // 453
-        case RotationAangleInRadiansForGradients: break; // 460
-        case GradientDefinition                 : break; // 461
-        case ColorTintValueUsedByDialogCode     : break; // 462
-        case ReservedForFutureUse               : break;                // 463
+        case IndicatesSolidHatchOrGradient:
+        case Zero:
+        case RecordsColors:
+        case NumberOfColors:
+        case RotationAangleInRadiansForGradients:
+        case GradientDefinition:
+        case ColorTintValueUsedByDialogCode:
+        case ReservedForFutureUse:
         case String:
-            break; // 470
-            // посипроение контура
-        case PathTypeFlag:                         // 92
-            pathTypeFlags.emplace_back(int(code)); // PathTypeFlags
-            edges.resize(pathTypeFlags.size());
+        case 43: case 44: case 45: case 46: case 49: case 53: case 79: // линии узора
             break;
-        case NumberOfEdges: // 93
-            if(!edges.size())
-                edges.resize(1);
-            edges[edges.size() - 1].reserve(int(code));
-            break;
-        case EdgeType: // 72
-            edgeType = code;
-            switch(edgeType) {
-            case Line: { // 1
-                auto line = new LineEdge{edgeType};
-                edges[edges.size() - 1].emplace_back(line);
-                for(int i{}; i < 4; ++i) {
-                    code = sp->nextCode();
-                    switch(code.code()) {
-                    case PrimaryX:
-                        line->p1.setX(code);
-                        continue;
-                    case PrimaryY:
-                        line->p1.setY(code);
-                        continue;
-                    case Other1X:
-                        line->p2.setX(code);
-                        continue;
-                    case Other1Y:
-                        line->p2.setY(code);
-                        continue;
-                    }
-                }
-            } break;
-            case CircularArc: // 2
-                              // break;
-            case EllipticArc: // 3
-                              // break;
-            case Spline:      // 4
-                // break;
-                throw DxfObj::tr("Unimplemented edge type in HATCH: %1").arg(edgeType);
-            default: throw DxfObj::tr("Unknown edge type in HATCH: %1").arg(edgeType);
-            }
-            break;
-        case NumberOfSourceBoundaryObjects   : referencesToSourceBoundaryObject.reserve(int(code)); break;          // 97
-        case ReferenceToSourceBoundaryObjects: referencesToSourceBoundaryObject.emplace_back(code.string()); break; // 330
-        default                              : Entity::parse(code); break;
+        default: Entity::parse(code); break;
         }
-        // Entity::parse(code);
-        // DC 5 S//
-        // DC 8 S//
-        // DC 62 I//
-        // DC 92 I
-        // DC 93 I
-        // DC 72 I
-        // DC 21 D
-        // DC 97 I
-        // DC 330 S//
-        // DC 0 S
-
-        // DC 0  S
-        // DC 10  D
-        // DC 100  S
-        // DC 11  D
-        // DC 2  S
-        // DC 20  D
-        // DC 21  D
-        // DC 210  D
-        // DC 220  D
-        // DC 230  D
-        // DC 330  S
-        // DC 5  S
-        // DC 62  I
-        // DC 70  I
-        // DC 71  I
-        // DC 72  I
-        // DC 75  I
-        // DC 76  I
-        // DC 8  S
-        // DC 91  I
-        // DC 92  I
-        // DC 93  I
-        // DC 97  I
-        // DC 98  I
         code = sp->nextCode();
     } while(code.code() != 0);
+}
+
+std::optional<CodeData> Hatch::take(int code) const {
+    const CodeData& next = sp->nextCode();
+    if(next.code() == code) return std::optional<CodeData>{std::in_place, next};
+    sp->prevCode();
+    return std::nullopt;
+}
+
+double Hatch::takeNum(int code, double def) const {
+    const auto data = take(code);
+    return data ? double(*data) : def;
+}
+
+void Hatch::readBoundaryPath() {
+    const auto flags = take(PathTypeFlag);
+    if(!flags) throw DxfObj::tr("HATCH: boundary path expected, line %1").arg(sp->nextCode().line());
+    Geo::Polyline loop;
+    if(int(*flags) & Polyline) {
+        const bool hasBulge = int(takeNum(72)) != 0;
+        take(73); // замкнута ли -- контур штриховки замкнут всегда
+        for(int n = takeNum(93); n > 0; --n) {
+            const double x = takeNum(10);
+            const double y = takeNum(20);
+            const double bulge = hasBulge ? double(takeNum(42)) : 0.0;
+            loop.emplace_back(QPointF{x, y}, bulge);
+        }
+    } else {
+        for(int n = takeNum(NumberOfEdges); n > 0; --n) {
+            const auto type = take(EdgeType);
+            if(!type) throw DxfObj::tr("HATCH: edge type expected, line %1").arg(sp->nextCode().line());
+            loop.append(readEdge(*type));
+        }
+    }
+    // Ссылки на исходные объекты контура.
+    for(int n = takeNum(NumberOfSourceBoundaryObjects); n > 0; --n)
+        if(auto ref = take(ReferenceToSourceBoundaryObjects)) referencesToSourceBoundaryObject.emplace_back(ref->string());
+    loop.close();
+    loops.push_back(std::move(loop));
+}
+
+Geo::Polyline Hatch::readEdge(int edgeType) {
+    auto point = [this](int codeX) {
+        const double x = takeNum(codeX);
+        const double y = takeNum(codeX + 10);
+        return QPointF{x, y};
+    };
+    switch(edgeType) {
+    case Line: {
+        const QPointF p1 = point(10), p2 = point(11);
+        return Geo::Polyline{Geo::Vertex{p1}, Geo::Vertex{p2}};
+    }
+    case CircularArc: {
+        const QPointF center = point(10);
+        const double radius = takeNum(40);
+        const double a0 = takeNum(50);
+        const double a1 = takeNum(51);
+        const bool ccw = int(takeNum(73, 1)) != 0;
+        // По часовой углы записаны зеркально: дуга идёт от -a0 к -a1.
+        double sweep = std::fmod(a1 - a0, 360.0);
+        if(sweep <= 0) sweep += 360.0;
+        const double from = qDegreesToRadians(ccw ? a0 : -a0);
+        const double theta = qDegreesToRadians(ccw ? sweep : -sweep);
+        auto at = [&](double t) { return center + QPointF{std::cos(t), std::sin(t)} * radius; };
+        if(std::abs(sweep) >= 360.0 - 1e-9) { // окружность -- две половины
+            const double b = std::tan(theta / 8);
+            return Geo::Polyline{Geo::Vertex{at(from), b}, Geo::Vertex{at(from + theta / 2), b}, Geo::Vertex{at(from + theta)}};
+        }
+        return Geo::Polyline{Geo::Vertex{at(from), std::tan(theta / 4)}, Geo::Vertex{at(from + theta)}};
+    }
+    case EllipticArc: {
+        Ellipse ellipse{sp};
+        ellipse.CenterPoint = point(10);
+        ellipse.EndpointOfMajorAxis = point(11);
+        ellipse.ratioOfMinorAxisToMajorAxis = takeNum(40);
+        ellipse.startParameter = qDegreesToRadians(double(takeNum(50)));
+        ellipse.endParameter = qDegreesToRadians(double(takeNum(51)));
+        // По часовой -- зеркальная малая ось: точка параметра t та же, что у
+        // параметра -t, как и записывает DXF.
+        ellipse.fromBelow = int(takeNum(73, 1)) == 0;
+        return ellipse.toGo().path;
+    }
+    case Spline: {
+        Dxf::Spline spline{sp};
+        spline.degreeOfTheSplineCurve = takeNum(94);
+        const bool rational = int(takeNum(73)) != 0;
+        const bool periodic = int(takeNum(74)) != 0;
+        spline.splineFlag = periodic ? Dxf::Spline::Closed | Dxf::Spline::Periodic : 0;
+        const int knots = takeNum(95);
+        const int controls = takeNum(96);
+        for(int i{}; i < knots; ++i) spline.KnotValues << double(takeNum(40));
+        for(int i{}; i < controls; ++i) {
+            spline.ControlPoints << point(10);
+            if(auto w = take(42)) spline.Weights << double(*w);
+        }
+        while(auto w = take(42)) spline.Weights << double(*w); // веса отдельным блоком
+        if(!rational) spline.Weights.clear();
+        // 97 после управляющих точек -- число точек подгонки (R2010+), если за
+        // ним идут сами точки, касательные, следующее ребро или 97 петли;
+        // иначе это уже 97 петли (ссылки на исходные объекты).
+        if(auto fit = take(97)) {
+            const int next = sp->nextCode().code();
+            sp->prevCode();
+            if(next == 11 || next == 12 || next == 97 || next == EdgeType) {
+                for(int i = *fit; i > 0; --i) spline.FitPoints << point(11);
+            } else {
+                sp->prevCode(); // вернуть и сам 97
+            }
+        }
+        if(take(12)) take(22); // касательные -- не нужны
+        if(take(13)) take(23);
+        return spline.toGo().path;
+    }
+    default: throw DxfObj::tr("Unknown edge type in HATCH: %1").arg(edgeType);
+    }
 }
 
 Entity::Type Hatch::type() const { return Type::HATCH; }
 
 DxfGo Hatch::toGo() const {
-    qInfo("Hatch"); // TODO Hatch
-    // Каждая петля контура (boundary path) склеивается из своих рёбер в один
-    // замкнутый контур; вложенность петель задаёт правило EvenOdd, как её и
-    // задаёт сам DXF.
-    Geo::Polylines contours(edges.size());
-    for(size_t i{}; i < edges.size(); ++i)
-        for(auto&& edge: edges[i])
-            contours[i].append_range(Geo::Polyline{edge->toPolygon()});
-    for(Geo::Polyline& contour: contours) contour.close();
-    std::erase_if(contours, [](const Geo::Polyline& c) { return c.size() < 3; });
+    // Вложенность петель задаёт правило EvenOdd, как её и задаёт сам DXF.
+    // Петля из двух вершин с прогибами -- окружность, не вырожденная.
+    Geo::Polylines contours = loops;
+    std::erase_if(contours, [](const Geo::Polyline& c) {
+        return c.size() < 2 || (c.size() == 2 && r::all_of(c, [](const Geo::Vertex& v) { return qFuzzyIsNull(v.bulge); }));
+    });
     if(contours.empty()) return {};
-
     return {id, {}, Geo::BooleanOp(Geo::ClipType_::Union, Geo::FillRule_::EvenOdd, contours)};
 }
 

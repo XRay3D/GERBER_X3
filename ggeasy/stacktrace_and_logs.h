@@ -5,6 +5,7 @@
 #include <QDebug>
 #include <app.h>
 #include <csignal>
+#include <cstdio>
 #include <cxxabi.h>
 #include <fstream>
 #include <stacktrace>
@@ -13,42 +14,90 @@
 #ifdef Q_OS_UNIX
     #include <execinfo.h> // linux
     #include <sys/wait.h> // linux
+    #include <unistd.h>
 #endif
 
 using namespace std::literals;
 
-inline void death_signal(int signum) { // обработка Segfault
-    auto SIG = [signum] {
-        switch(signum) {
-        case SIGABRT: return "SIGABRT";
-        case SIGFPE : return "SIGFPE";
-        case SIGILL : return "SIGILL";
-        case SIGINT : return "SIGINT";
-        case SIGSEGV: return "SIGSEGV";
-        case SIGTERM: return "SIGTERM";
-#ifdef _MSVC_LANG
-        case SIGABRT_COMPAT: return "SIGABRT_COMPAT"; // MSVC ONLY?
-        case SIGBREAK      : return "SIGBREAK";             // MSVC ONLY?
+// Обработчик фатального сигнала. Внутри него безопасно почти ничего: память и
+// мьютексы могут быть в любом состоянии. Поэтому: без qCritical (он шлёт сигнал
+// в окно лога -- мьютексы Qt, зависание вместо падения), без exit() (atexit и
+// деструкторы статиков на испорченной памяти). Стек снимаем по возможности --
+// процесс всё равно умирает, -- а повторный сигнал изнутри (упали, снимая стек)
+// сразу уходит в обработку по умолчанию. В конце сигнал перевзводится штатно:
+// ОС получает настоящий код завершения и core dump.
+inline volatile std::sig_atomic_t deathSignal = 0; // от какого сигнала умираем
+
+#ifdef Q_OS_UNIX
+// Снять стек не вышло за отведённое время: умираем от исходного сигнала, без
+// стека. Он заблокирован, пока его обработчик не вернулся, -- снимаем запрет.
+inline void death_timeout(int) {
+    constexpr std::string_view text{"*** no stacktrace: timeout ***\n"};
+    [[maybe_unused]] auto n = ::write(STDERR_FILENO, text.data(), text.size());
+    const int signum = deathSignal;
+    std::signal(signum, SIG_DFL);
+    sigset_t set;
+    sigemptyset(&set);
+    sigaddset(&set, signum);
+    pthread_sigmask(SIG_UNBLOCK, &set, nullptr);
+    std::raise(signum);
+}
 #endif
-        default: return "";
-        }
+
+inline void death_signal(int signum) {
+    static volatile std::sig_atomic_t inHandler = 0;
+    if(inHandler) {
+        std::signal(signum, SIG_DFL);
+        std::raise(signum);
+        return;
+    }
+    inHandler = 1;
+    deathSignal = signum;
+
+    auto say = [](std::string_view text) {
+    #ifdef Q_OS_UNIX
+        [[maybe_unused]] auto n = ::write(STDERR_FILENO, text.data(), text.size());
+    #else
+        std::fwrite(text.data(), 1, text.size(), stderr);
+    #endif
     };
 
-    std::string str{std::to_string(std::stacktrace::current())};
+    auto SIG = [signum] {
+        switch(signum) {
+        case SIGABRT: return "SIGABRT"sv;
+        case SIGFPE : return "SIGFPE"sv;
+        case SIGILL : return "SIGILL"sv;
+        case SIGSEGV: return "SIGSEGV"sv;
+#ifdef _MSVC_LANG
+        case SIGABRT_COMPAT: return "SIGABRT_COMPAT"sv; // MSVC ONLY?
+#endif
+        default: return "signal"sv;
+        }
+    };
+    say("\n*** "sv), say(SIG()), say(" ***\n"sv);
 
-    // str = std::regex_replace(str, std::regex(uR"(C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\VC\\Tools\\MSVC\\14.40.33807\\include\\)"), "Sys ==> ");
-    // str = std::regex_replace(str, std::regex(uR"(C:\\Users\\bakiev\\Nextcloud\\IKSU_3000_AUTO\\IKSU_3000_HANDLE\\)"), "XR ==> ");
+#ifdef Q_OS_UNIX
+    // Упасть могли и внутри malloc -- портят кучу чаще всего именно так. Её
+    // замок тогда держит этот же поток, и первая аллокация ниже встала бы
+    // навсегда: окно висит вместо падения. На весь стек -- несколько секунд.
+    std::signal(SIGALRM, death_timeout);
+    sigset_t alarmSet;
+    sigemptyset(&alarmSet);
+    sigaddset(&alarmSet, SIGALRM);
+    pthread_sigmask(SIG_UNBLOCK, &alarmSet, nullptr);
+    ::alarm(10);
+#endif
 
-    // MessageBoxA(NULL, str.str().c_str(), "Exception catched: SIGSEGV (segment violation)!", NULL);
-    // QMessageBox::critical(nullptr, "Exception catched: SIGSEGV (segment violation)!", QString::fromStdString(str.str()));
-    qCritical("%s\n%s", SIG(), str.c_str());
+    // Дальше -- по возможности: аллокации и libbacktrace.
+    const std::string str{std::to_string(std::stacktrace::current())};
+    say(str), say("\n"sv);
     {
-        std::ofstream stacktrace{std::format("stacktrace {}.log", std::chrono::high_resolution_clock::now())};
-        stacktrace << str << '\n';
+        std::ofstream stacktrace{std::format("stacktrace {}.log", std::chrono::system_clock::now().time_since_epoch().count())};
+        stacktrace << SIG() << '\n' << str << '\n';
     }
-    exit(-signum);
-    // std::unreachable();
-    // signal(signum, SIG_DFL);
+
+    std::signal(signum, SIG_DFL);
+    std::raise(signum);
 }
 
 inline const auto defaultMessageHandler = qInstallMessageHandler(nullptr);
@@ -67,7 +116,7 @@ inline void myMessageHandler(QtMsgType type, const QMessageLogContext& context, 
                 context_.file = file.data() + last;
     }
 
-    if(App::mainWindow.ptr())
+    if(App::mainWindowPtr())
         App::mainWindow().logMessage2(type, context, message);
     defaultMessageHandler(type, context, message);
 }
@@ -105,11 +154,10 @@ inline void stacktraceAndOutput() {
     signal(SIGABRT, death_signal);
     signal(SIGFPE, death_signal);
     signal(SIGILL, death_signal);
-    signal(SIGINT, death_signal);
     signal(SIGSEGV, death_signal);
-    signal(SIGTERM, death_signal);
+    // SIGINT, SIGTERM и SIGBREAK -- просьба завершиться, а не падение: ни стека,
+    // ни файла с ним не нужно, хватает обработки по умолчанию.
 #ifdef _MSVC_LANG
     signal(SIGABRT_COMPAT, death_signal); // MSVC ONLY?
-    signal(SIGBREAK, death_signal);       // MSVC ONLY?
 #endif
 }

@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2026                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -11,6 +11,7 @@
 #pragma once
 
 #include <QDateTime>
+#include <QElapsedTimer>
 #include <QJSEngine>
 #include <QJSValue>
 #include <QString>
@@ -96,6 +97,12 @@ public:
     QString laserOn(const Context& ctx, bool dynamic);
     QString laserOff(const Context& ctx);
 
+    // Чем пост неисправен: не загрузился (работает встроенный generic) или его
+    // функция упала и её строк в УП нет. Пусто -- всё в порядке. Ошибки функций
+    // копятся с последнего clearCallError(), его зовёт начало каждой генерации.
+    QString error() const { return loadError_.isEmpty() ? callError_ : loadError_; }
+    void clearCallError() { callError_.clear(); }
+
     // Итоговый текст файла: строки + нумерация N по посту.
     QString renderText(const std::vector<QString>& lines) const;
 
@@ -108,7 +115,9 @@ private:
     std::unique_ptr<QJSEngine> engine_;
     QJSValue post_;
     QString id_, path_;
+    QString loadError_, callError_;
     QDateTime mtime_;
+    QElapsedTimer statTimer_; // post() зовут на каждую строку УП: stat() файла не чаще раза в секунду
 
     QString name_, description_, extension_;
     bool parenComments_{};

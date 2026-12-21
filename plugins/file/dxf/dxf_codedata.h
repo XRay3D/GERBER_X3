@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License:                                                                     *
@@ -14,6 +14,7 @@
 #include <QDebug>
 #include <QObject>
 #include <QVariant>
+#include <cmath>
 #include <concepts>
 #include <variant>
 
@@ -58,10 +59,15 @@ public:
                     return QString::number(val);
                 else return val;
             },
-            [](std::floating_point auto val) -> To {
+            [this](std::floating_point auto val) -> To {
                 if constexpr(std::is_same_v<To, QString>)
                     return QString::number(val);
-                else return val;
+                else {
+                    // "inf" и "nan" разбираются как числа, но строить по ним нечего.
+                    if(!std::isfinite(val))
+                        throw u"Not a finite number: code %1, raw %2, line %3!"_s.arg(code_).arg(strVal).arg(lineNum);
+                    return val;
+                }
             },
             [](const QString& val) -> To {
                 if constexpr(!std::is_same_v<To, QString>)
@@ -69,6 +75,10 @@ public:
                 else return val;
             });
     }
+
+    // Метка структуры файла: SECTION, BLOCK, VERTEX... Идёт только с кодом 0,
+    // такое же слово в имени слоя или в тексте меткой не является.
+    bool isMark(QStringView mark) const { return code_ == 0 && strVal == mark; }
 
     friend bool operator==(const CodeData& l, const QString& r) { return l.strVal == r; }
 

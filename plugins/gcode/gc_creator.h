@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -77,7 +77,9 @@ public:
     // стоп-токен: под него ставится Geo::CancelScope, и отмена начинает
     // действовать на все операции Geo этого потока, включая те, что идут
     // внутри одного вызова (см. geo/cancel.h). Без токена считает до конца.
-    void createGc(Params&& gcp, std::stop_token token = {});
+    // run -- номер прогона у формы; уходит обратно с fileReady, чтобы файлы
+    // отменённого или прошлого прогона не приняли за результат нового.
+    void createGc(Params&& gcp, std::stop_token token = {}, quint64 run = 0);
 
     // Ответ на вопрос, заданный isContinueCalc: расчётный поток спит, пока
     // GUI не нажмёт «Continue» или «Break». Зовётся ПРЯМО из GUI-потока и
@@ -90,7 +92,9 @@ public:
     void setMsg(const QString& text);
     QString message() const;
 
-    std::vector<Gi::Error*> items;
+    // Найденные checkMilling места. Владеет ими тот, кто забрал; не забранные
+    // (расчёт отменили раньше, чем форма их показала) удаляет сам Creator.
+    std::vector<Gi::Error*> takeErrors();
 
     // Идёт проверка фрезеруемости. Ставит расчётный поток, читает GUI.
     std::atomic_bool checkMillingFl{};
@@ -103,7 +107,7 @@ private:
     void setGcp(const Params& gcp);
 
 signals:
-    void fileReady(File* file);
+    void fileReady(File* file, quint64 run);
     void errorOccurred(int = 0);
 
 protected:
@@ -138,6 +142,7 @@ protected:
     double dOffset{};
     double stepOver{};
     Params gcp;
+    quint64 run_{};
 
     void isContinueCalc();
 
@@ -146,8 +151,12 @@ private:
     // будит его из continueCalc. Поля именно ЭТОГО Creator'а, а не общие на
     // всех: форм с расчётом может идти несколько разом.
     std::mutex mutex;
-    std::condition_variable cv;
+    std::vector<Gi::Error*> items; // под mutex
+    // _any: ждёт и стоп-токен прогона -- отмена или ~Form будят поток сами,
+    // даже если ответ «Continue/Break» так и не пришёл.
+    std::condition_variable_any cv;
     bool answered_{};
+    std::stop_token stopToken_;
 
     mutable std::mutex msgMutex;
     QString msg_;

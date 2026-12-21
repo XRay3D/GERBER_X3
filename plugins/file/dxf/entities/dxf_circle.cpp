@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -21,7 +19,6 @@ namespace Dxf {
 
 void Circle::parse(CodeData& code) {
     do {
-        data.push_back(code);
         switch(static_cast<DataEnum>(code.code())) {
         case SubclassMarker     : break;
         case Thickness          : thickness = code; break;
@@ -31,7 +28,7 @@ void Circle::parse(CodeData& code) {
         case Radius             : radius = code; break;
         case ExtrusionDirectionX: break;
         case ExtrusionDirectionY: break;
-        case ExtrusionDirectionZ: break;
+        case ExtrusionDirectionZ: extrusionZ = code; break;
         default                 : Entity::parse(code);
         }
         code = sp->nextCode();
@@ -41,8 +38,8 @@ void Circle::parse(CodeData& code) {
 Entity::Type Circle::type() const { return Type::CIRCLE; }
 
 DxfGo Circle::toGo() const {
-    Geo::Polyline path = Geo::circle(radius * 2 + thickness, centerPoint);
-    assert(thickness == 0);
+    // thickness -- высота по Z, на размер круга не влияет
+    Geo::Polyline path = Geo::circle(radius * 2, centerPoint);
     DxfGo go{id, Geo::Polyline{path}, Geo::Polygons{Geo::Polylines{std::move(path)}}};
     go.raw = radius * 2;
     go.name = layerName; // u"T%1|Ø%2"_s.arg(hole.state.toolId).arg(tools_.at(hole.state.toolId)).toUtf8(); // name;

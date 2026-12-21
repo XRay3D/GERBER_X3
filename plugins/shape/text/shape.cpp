@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -53,7 +51,12 @@ void Shape::rebuild() {
     const double capHeight = fm.capHeight();
     // У шрифта без метрики capHeight масштаб уходит в inf, контуры — в
     // NaN, а NaN в точном домене роняет GMP (mpq_set_d абортится).
-    if(capHeight <= 0.0) return;
+    if(capHeight <= 0.0) { // без метрики не рисуем ничего, а не прежний текст
+        cache_.valid = false;
+        shape_ = {};
+        curves_.clear();
+        return;
+    }
     const double scale = txtData.height / capHeight;
 
     if(!cache_.valid || !sameGeometry(cache_.data, txtData)) {
@@ -83,15 +86,18 @@ void Shape::rebuild() {
 
         // Указатель — в начале координат: его позиция добавляется позже
         // простым сдвигом, чтобы кэш не инвалидировался при перемещении.
+        // Точка привязки встаёт туда ДО растяжения и поворота, поэтому при
+        // любом угле и X/Y остаётся на месте. Читать снизу вверх.
         QTransform transform;
-        transform.translate(-bRect.left() * scale, 0);
-        transform.translate(handlePt.x() * scale, handlePt.y() * scale);
         if(!qFuzzyIsNull(txtData.angle)) transform.rotate(txtData.angle);
+        transform.scale(scale * (txtData.xy / 100.), scale);
+        transform.translate(handlePt.x(), handlePt.y());
         if(txtData.side == Bottom) {
-            transform.translate((bRect.right() + bRect.left()) * scale, 0);
-            transform.scale(-scale * (txtData.xy / 100.), -scale);
+            transform.translate(bRect.right(), 0);
+            transform.scale(-1, -1);
         } else {
-            transform.scale(+scale * (txtData.xy / 100.), -scale);
+            transform.translate(-bRect.left(), 0);
+            transform.scale(+1, -1);
         }
 
         // Контуры глифов объединяются в точном домене: перекрытия букв уходят,
@@ -153,12 +159,16 @@ bool Shape::setData(const QModelIndex& index, const QVariant& value, int role) {
             return true;
         case Qt::EditRole:
             setText(value.toString());
+            iDataCopy.text = txtData.text;
+            editedInTree();
             return true;
         }
         break;
     case FileTree::Column::Side:
         if(role == Qt::EditRole) {
             setSide(static_cast<Side>(value.toBool()));
+            iDataCopy.side = txtData.side;
+            editedInTree();
             return true;
         }
         break;
@@ -186,7 +196,7 @@ QVariant Shape::data(const QModelIndex& index, int role) const {
     case FileTree::Column::Side:
         switch(role) {
         case Qt::DisplayRole:
-        case Qt::ToolTipRole: return sideStrList[side()];
+        case Qt::ToolTipRole: return sideStr(side());
         case Qt::EditRole   : return static_cast<bool>(side());
         default             : return AbstractShape::data(index, role);
         }
@@ -212,15 +222,20 @@ Shape::ShapeData Shape::loadData() {
                                                                                          // if constexpr(requires { field.family(); })
                                                                                          // field.fromString(settings.value(name).toString());
                                                                                          // else
-        field = settings.value(name).template value<Ty>();
+        // Ключа ещё нет (первый запуск) -- остаётся значение по умолчанию из
+        // ShapeData, а не пустой текст и нулевая высота.
+        const QString key = QString::fromUtf8(name.data(), qsizetype(name.size()));
+        if(settings.contains(key)) field = settings.value(key).template value<Ty>();
     });
     return txtData;
 }
 
+void Shape::editedInTree() { static_cast<Plugin*>(plugin)->editor()->load(); }
+
 void Shape::save() { iDataCopy = txtData; }
 
 void Shape::restore() {
-    txtData = std::move(iDataCopy);
+    txtData = iDataCopy;
     redraw();
 }
 

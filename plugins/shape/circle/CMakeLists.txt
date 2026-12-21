@@ -15,7 +15,6 @@ project(shcircle LANGUAGES CXX)
 set(PLUG_NAME "Circle")
 set(PLUG_INFO "Circle")
 set(PLUG_AUTHOR "X-Ray aka Bakiev Damir")
-set(PLUG_LOCAL_VERSION "3")
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/../../description.json.in
                ${CMAKE_CURRENT_BINARY_DIR}/description.json NEWLINE_STYLE UNIX)
 
@@ -36,3 +35,6 @@ target_link_libraries(${PROJECT_NAME} PRIVATE Qt6::Widgets)
 target_link_ggcore(${PROJECT_NAME})
 
 target_setup_translations(${PROJECT_NAME} ${HEADERS} ${SOURCES})
+
+# Справка модуля -- doc/ (ресурсы :/help/shcircle/).
+help_add_module(${PROJECT_NAME})

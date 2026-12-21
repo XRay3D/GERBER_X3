@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 13, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -59,9 +57,8 @@ QRect Header::getRect(const QRect& rect) {
 }
 
 void Header::mouseMoveEvent(QMouseEvent* event) {
-    static int index{};
+    int& index = lastMoveIndex_;
     do {
-
         if(index == logicalIndexAt(event->pos()))
             break;
         index = logicalIndexAt(event->pos());
@@ -81,8 +78,9 @@ void Header::mouseMoveEvent(QMouseEvent* event) {
 
 void Header::mousePressEvent(QMouseEvent* event) {
     int index = logicalIndexAt(event->pos());
+    lastMoveIndex_ = index; // протяжка начинается с этой строки, а не с прошлой
     do {
-        if(index < 0)
+        if(index < 0 || index >= int(checkRect_.size()))
             break;
         if(!checkRect_[index].contains(event->pos()) && event->buttons() != Qt::RightButton)
             break;

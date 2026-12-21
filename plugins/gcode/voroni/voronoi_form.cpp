@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /*******************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -44,7 +42,6 @@ Form::Form(GCode::Plugin* plugin)
     settings.endGroup();
 
     connect(dsbxDepth, &DepthForm::valueChanged, this, &Form::setWidth);
-    connect(leName, &QLineEdit::textChanged, this, &Form::onNameTextChanged);
     //
     connect(ui->dsbxWidth, &QDoubleSpinBox::valueChanged, this, &Form::setWidth);
     connect(ui->toolHolder, &ToolSelectorForm::updateName, this, &Form::updateName);
@@ -86,13 +83,10 @@ void Form::computePaths() {
 }
 
 void Form::updateName() {
-    leName->setText(tr("Voronoi"));
+    setDefaultName(tr("Voronoi"));
     setWidth(0.0);
 }
 
-void Form::onNameTextChanged(const QString& arg1) {
-    fileName_ = arg1;
-}
 
 void Form::setWidth(double) {
     const auto tool{ui->toolHolder->tool()};
@@ -103,12 +97,19 @@ void Form::setWidth(double) {
     }
 }
 
-void Form::editFile(GCode::File* /*file*/) {
-}
-
-void Form::on_cbxSolver_currentIndexChanged(int index) {
-    ui->label_4->setVisible(index);
-    ui->dsbxPrecision->setVisible(index);
+void Form::editFile(GCode::File* file) {
+    const GCode::Params& gcp = file->params();
+    // Инструмент -- копия, снятая при расчёте: в базе его могло уже не остаться.
+    if(!gcp.tools.empty()) ui->toolHolder->setTool(gcp.tool());
+    if(auto it = gcp.params.find(VoronoiType); it != gcp.params.end())
+        ui->cbxSolver->setCurrentIndex(static_cast<int>(it->second.toInt()));
+    if(auto it = gcp.params.find(Tolerance); it != gcp.params.end())
+        ui->dsbxPrecision->setValue(it->second.toDouble());
+    if(auto it = gcp.params.find(FrameOffset); it != gcp.params.end())
+        ui->dsbxOffset->setValue(it->second.toDouble());
+    GCode::Form::editFile(file); // глубина -- до ширины: setWidth сверяет её с диаметром
+    if(auto it = gcp.params.find(Width); it != gcp.params.end())
+        ui->dsbxWidth->setValue(it->second.toDouble() - 0.001); // computePaths прибавляет 0.001
 }
 
 } // namespace Voronoi

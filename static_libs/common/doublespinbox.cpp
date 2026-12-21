@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -11,147 +9,69 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  ********************************************************************************/
 #include "doublespinbox.h"
-// #include "mathparser.h"
-#include <QDebug>
-#include <QElapsedTimer>
+
+#include <QCoreApplication>
 #include <QKeyEvent>
 #include <QLineEdit>
+#include <QRegularExpression>
 #include <QTimer>
 #include <QtQml/QJSEngine>
 #include <cmath>
-#include <numbers>
-#include <set>
-#if 0
-struct Validator : QValidator {
-    Validator(DoubleSpinBox* dsbx)
-        : QValidator{dsbx}
-        , dsbx{dsbx}
-        , jsEngine{new QJSEngine{dsbx}} { }
-    DoubleSpinBox* const dsbx;
-    QJSEngine* const jsEngine;
 
-    // QValidator interface
-    State validate(QString& str, int& pos) const override {
-        static const std::set<QChar> set{'.', ',', '/', '*', '-', '+'};
-        // Invalid      0 Строка явно недействительна.
-        // Intermediate 1 Строка является вероятным промежуточным значением.
-        // Acceptable   2 Строка приемлема в качестве конечного результата; то есть это действительно.
-        if(str.size() == 0) return Intermediate;
-        if(str.count('(') != str.count(')')) return Intermediate;
-        if(pos) { // skip duplicates
-            auto ch = str[pos - 1];
-            if(pos > 1 && set.contains(ch) && str[pos - 2] == ch)
-                return Invalid;
-            if(pos < str.size() && set.contains(ch) && str[pos] == ch)
-                return Invalid;
-        }
-        auto val = jsEngine->evaluate(fixMath(str));
-        auto error = val.errorType();
-        error ? dsbx->value_ = std::nullopt : dsbx->value_ = val.toNumber();
-        qWarning() << __FUNCTION__ << error << val.toString();
-        // if(!error) str = val.toString();
-        return error ? Intermediate : Acceptable;
-    }
-};
-#endif
+namespace {
 
-#if 0
-struct Validator : QValidator {
-    using QValidator::QValidator;
-    Validator(QJSEngine* jsEngine, QObject* parent = nullptr)
-        : QValidator{parent}
-        , jsEngine{jsEngine} { }
-    QJSEngine* const jsEngine;
-    static auto fixMath(QString str) {
-        QElapsedTimer timer;
-        timer.start();
-        if constexpr(0) {
-            static const std::pair<QString, QString> array[]{
-                {      u"E"_s,       u"Math.E"_s}, // const
-                {   u"LN10"_s,    u"Math.LN10"_s}, // const
-                {    u"LN2"_s,     u"Math.LN2"_s}, // const
-                { u"LOG10E"_s,  u"Math.LOG10E"_s}, // const
-                {  u"LOG2E"_s,   u"Math.LOG2E"_s}, // const
-                {     u"PI"_s,      u"Math.PI"_s}, // const
-                {u"SQRT1_2"_s, u"Math.SQRT1_2"_s}, // const
-                {  u"SQRT2"_s,   u"Math.SQRT2"_s}, // const
-                {    u"abs"_s,     u"Math.abs"_s}, // func
-                {   u"acos"_s,    u"Math.acos"_s}, // func
-                {  u"acosh"_s,   u"Math.acosh"_s}, // func
-                {   u"asin"_s,    u"Math.asin"_s}, // func
-                {  u"asinh"_s,   u"Math.asinh"_s}, // func
-                {   u"atan"_s,    u"Math.atan"_s}, // func
-                {  u"atan2"_s,   u"Math.atan2"_s}, // func
-                {  u"atanh"_s,   u"Math.atanh"_s}, // func
-                {   u"cbrt"_s,    u"Math.cbrt"_s}, // func
-                {   u"ceil"_s,    u"Math.ceil"_s}, // func
-                {  u"clz32"_s,   u"Math.clz32"_s}, // func
-                {    u"cos"_s,     u"Math.cos"_s}, // func
-                {   u"cosh"_s,    u"Math.cosh"_s}, // func
-                {    u"exp"_s,     u"Math.exp"_s}, // func
-                {  u"expm1"_s,   u"Math.expm1"_s}, // func
-                {  u"floor"_s,   u"Math.floor"_s}, // func
-                { u"fround"_s,  u"Math.fround"_s}, // func
-                {  u"hypot"_s,   u"Math.hypot"_s}, // func
-                {   u"imul"_s,    u"Math.imul"_s}, // func
-                {    u"log"_s,     u"Math.log"_s}, // func
-                {  u"log10"_s,   u"Math.log10"_s}, // func
-                {  u"log1p"_s,   u"Math.log1p"_s}, // func
-                {   u"log2"_s,    u"Math.log2"_s}, // func
-                {    u"max"_s,     u"Math.max"_s}, // func
-                {    u"min"_s,     u"Math.min"_s}, // func
-                {    u"pow"_s,     u"Math.pow"_s}, // func
-                { u"random"_s,  u"Math.random"_s}, // func
-                {  u"round"_s,   u"Math.round"_s}, // func
-                {   u"sign"_s,    u"Math.sign"_s}, // func
-                {    u"sin"_s,     u"Math.sin"_s}, // func
-                {   u"sinh"_s,    u"Math.sinh"_s}, // func
-                {   u"sqrt"_s,    u"Math.sqrt"_s}, // func
-                {    u"tan"_s,     u"Math.tan"_s}, // func
-                {   u"tanh"_s,    u"Math.tanh"_s}, // func
-                {  u"trunc"_s,   u"Math.trunc"_s}, // func
-            };
-            for(auto&& [from, to]: array)
-                str.replace(from, to, Qt::CaseInsensitive);
-        } else {
-            static QRegularExpression re{
-                u"(E|LN10|LN2|LOG10E|LOG2E|PI|SQRT1_2|SQRT2|"_s
-                u"abs|acos|acosh|asin|asinh|atan|atan2|atanh|"_s
-                u"cbrt|ceil|clz32|cos|cosh|exp|expm1|floor|"_s
-                u"fround|hypot|imul|log|log10|log1p|log2|max|"_s
-                u"min|pow|random|round|sign|sin|sinh|sqrt|tan|tanh|trunc)"_s,
-                QRegularExpression::CaseInsensitiveOption};
-            str.replace(re, uR"(Math.\1)"_s);
-        }
-        qWarning() << timer.nsecsElapsed() / 1000 << u"us"_s << str;
-        return str;
+// Один движок на всё приложение: спинбоксы живут только в GUI-потоке, а
+// движок на каждый -- это десятки мегабайт на форму. Родитель -- qApp:
+// уходит вместе с приложением, а не в деструкторе статиков.
+QJSEngine& jsEngine() {
+    static QJSEngine* engine = new QJSEngine{qApp};
+    return *engine;
+}
+
+// Выражение пользователя -> JS. Имена Math (pi, Sqrt, ...) -- в любом
+// регистре, но в JS уходят в каноническом написании: Math.pi там undefined.
+// \b не даёт тронуть экспоненту в 1e3, (?<!\.) -- уже написанное Math.PI.
+QString fixMath(QString str) {
+    static const QStringList names{
+        u"E"_s, u"LN10"_s, u"LN2"_s, u"LOG10E"_s, u"LOG2E"_s, u"PI"_s, u"SQRT1_2"_s, u"SQRT2"_s,
+        u"abs"_s, u"acos"_s, u"acosh"_s, u"asin"_s, u"asinh"_s, u"atan"_s, u"atan2"_s, u"atanh"_s,
+        u"cbrt"_s, u"ceil"_s, u"clz32"_s, u"cos"_s, u"cosh"_s, u"exp"_s, u"expm1"_s, u"floor"_s,
+        u"fround"_s, u"hypot"_s, u"imul"_s, u"log"_s, u"log10"_s, u"log1p"_s, u"log2"_s, u"max"_s,
+        u"min"_s, u"pow"_s, u"random"_s, u"round"_s, u"sign"_s, u"sin"_s, u"sinh"_s, u"sqrt"_s,
+        u"tan"_s, u"tanh"_s, u"trunc"_s};
+    static const QRegularExpression re{
+        u"(?<![.\\w])("_s + names.join(u'|') + u")\\b"_s,
+        QRegularExpression::CaseInsensitiveOption};
+
+    QString out;
+    qsizetype last{};
+    for(auto it = re.globalMatch(str); it.hasNext();) {
+        const auto m = it.next();
+        out += QStringView{str}.mid(last, m.capturedStart() - last);
+        const QString word = m.captured(1);
+        auto canon = std::ranges::find_if(names, [&](const QString& n) { return n.compare(word, Qt::CaseInsensitive) == 0; });
+        out += u"Math."_s + *canon;
+        last = m.capturedEnd();
     }
-    const std::set<QChar> set{'.', '/', '*', '-', '+'};
-    // QValidator interface
-    State validate(QString& str, int& pos) const override {
-        // Invalid      0 Строка явно недействительна.
-        // Intermediate 1 Строка является вероятным промежуточным значением.
-        // Acceptable   2 Строка приемлема в качестве конечного результата; то есть это действительно.
-        if(str.size() == 0) return Intermediate;
-        if(str.count('(') != str.count(')')) return Intermediate;
-        if(pos) { // skip duplicates
-            auto ch = str[pos - 1];
-            if(pos > 1 && set.contains(ch) && str[pos - 2] == ch)
-                return Invalid;
-            if(pos < str.size() && set.contains(ch) && str[pos] == ch)
-                return Invalid;
-        }
-        auto val = jsEngine->evaluate(fixMath(str));
-        if(val.errorType())
-            qDebug() << val.toString();
-        return val.errorType() ? Intermediate : Acceptable;
-    }
-};
-#endif
+    out += QStringView{str}.mid(last);
+    out.replace(u',', u'.');
+    return out;
+}
+
+// В движок пускаем только арифметику: числа, операторы, скобки и Math.*.
+// Иначе ввод в поле -- это исполнение произвольного JS (while(1) повесит GUI).
+bool isArithmetic(const QString& js) {
+    static const QRegularExpression mathName{uR"(Math\.[A-Za-z0-9_]+)"_s};
+    static const QRegularExpression allowed{uR"(^[0-9eE.\s+\-*/%()]*$)"_s};
+    QString rest = js;
+    rest.remove(mathName);
+    return allowed.match(rest).hasMatch();
+}
+
+} // namespace
 
 DoubleSpinBox::DoubleSpinBox(QWidget* parent)
-    : QDoubleSpinBox{parent}
-    , jsEngine{new QJSEngine{this}} {
+    : QDoubleSpinBox{parent} {
     lineEdit()->installEventFilter(this);
     lineEdit()->setValidator(nullptr);
     installEventFilter(this);
@@ -183,11 +103,11 @@ bool DoubleSpinBox::eventFilter(QObject* watched, QEvent* event) {
         lineEdit()->setSelection(0, lineEdit()->text().length() - suffix().length());
     } else if(this == watched && (event->type() == QEvent::KeyRelease || event->type() == QEvent::KeyPress)) {
         auto key = static_cast<QKeyEvent*>(event)->key();
-        if((key == Qt::Key_Delete /*|| key == Qt::Key_Backspace*/)
-            && lineEdit()->cursorPosition() == (lineEdit()->text().length() - suffix().length())) {
-            qWarning() << __FUNCTION__ << watched << static_cast<QKeyEvent*>(event)->key();
+        // Delete в конце числа съел бы суффикс. Выделенному это не грозит:
+        // щелчок выделяет число без суффикса и оставляет курсор в его конце.
+        if(key == Qt::Key_Delete && !lineEdit()->hasSelectedText()
+            && lineEdit()->cursorPosition() == (lineEdit()->text().length() - suffix().length()))
             return true;
-        }
     }
     return QDoubleSpinBox::eventFilter(watched, event);
 }
@@ -200,14 +120,14 @@ void DoubleSpinBox::updateToolTip() {
     setToolTip(QString(QObject::tr("Range from %1 to %2.")).arg(minimum()).arg(maximum()));
 }
 
+// Shift или Ctrl -- точный шаг, пока модификатор зажат. Свой шаг формы
+// (depthform ставит 0.005) запоминаем и возвращаем, а не затираем единицей.
 void DoubleSpinBox::keyPressEvent(QKeyEvent* event) {
     static const auto decimalPoint = QLocale().decimalPoint();
-#if (QT_VERSION >= QT_VERSION_CHECK(6, 0, 0))
-    if(event->modifiers().testFlags(Qt::ShiftModifier | Qt::ControlModifier)) setSingleStep(0.01);
-#else
-    if(event->modifiers().testFlag(Qt::ControlModifier)
-        || event->modifiers().testFlag(Qt::ShiftModifier)) setSingleStep(0.01);
-#endif
+    if(event->modifiers() & (Qt::ShiftModifier | Qt::ControlModifier) && !savedStep_) {
+        savedStep_ = singleStep();
+        setSingleStep(std::min(0.01, *savedStep_));
+    }
     if(event->text() == u'.' || event->text() == u',') {
         QKeyEvent ke{event->type(), decimalPoint == u'.' ? Qt::Key_Period : Qt::Key_Comma, event->modifiers(), decimalPoint};
         QDoubleSpinBox::keyPressEvent(&ke);
@@ -217,114 +137,55 @@ void DoubleSpinBox::keyPressEvent(QKeyEvent* event) {
 }
 
 void DoubleSpinBox::keyReleaseEvent(QKeyEvent* event) {
-#if (QT_VERSION >= QT_VERSION_CHECK(6, 0, 0))
-    if(event->modifiers().testAnyFlags(Qt::NoModifier)) setSingleStep(1.0);
-#else
-    if(!event->modifiers().testFlag(Qt::NoModifier)) setSingleStep(1.0);
-#endif
-    QDoubleSpinBox::keyPressEvent(event);
+    // Отпускание самого модификатора приходит ещё с ним в modifiers().
+    const bool modifierReleased = event->key() == Qt::Key_Shift || event->key() == Qt::Key_Control
+        || !(event->modifiers() & (Qt::ShiftModifier | Qt::ControlModifier));
+    if(modifierReleased) restoreStep();
+    QDoubleSpinBox::keyReleaseEvent(event);
+}
+
+// Отпускание модификатора достанется уже другому полю (Shift+Tab, Ctrl+...).
+void DoubleSpinBox::focusOutEvent(QFocusEvent* event) {
+    restoreStep();
+    QDoubleSpinBox::focusOutEvent(event);
+}
+
+void DoubleSpinBox::restoreStep() {
+    if(!savedStep_) return;
+    setSingleStep(*savedStep_);
+    savedStep_.reset();
 }
 
 double DoubleSpinBox::valueFromText(const QString& /*text*/) const {
-
-    qWarning() << __FUNCTION__ << (bool)value_ << value_.value_or(value()) << value();
     return value_.value_or(value());
 }
 
-// QString DoubleSpinBox::textFromValue(double value) const {
-// return QDoubleSpinBox::textFromValue(value);
-// }
-
 QValidator::State DoubleSpinBox::validate(QString& input, int& pos) const {
-    static const std::set set{u'.', u',', u'/', u'*', u'-', u'+'};
     // Invalid      0 Строка явно недействительна.
     // Intermediate 1 Строка является вероятным промежуточным значением.
     // Acceptable   2 Строка приемлема в качестве конечного результата; то есть это действительно.
-    auto fixMath = [this](QString str) {
-        QElapsedTimer timer;
-        timer.start();
-        const QString sfx = suffix();
-        if(str.endsWith(sfx)) str.chop(sfx.size());
-        if constexpr(0) {
-            static const std::pair<QString, QString> array[]{
-                {u"E"_s,       u"Math.E"_s      }, // const
-                {u"LN10"_s,    u"Math.LN10"_s   }, // const
-                {u"LN2"_s,     u"Math.LN2"_s    }, // const
-                {u"LOG10E"_s,  u"Math.LOG10E"_s }, // const
-                {u"LOG2E"_s,   u"Math.LOG2E"_s  }, // const
-                {u"PI"_s,      u"Math.PI"_s     }, // const
-                {u"SQRT1_2"_s, u"Math.SQRT1_2"_s}, // const
-                {u"SQRT2"_s,   u"Math.SQRT2"_s  }, // const
-                {u"abs"_s,     u"Math.abs"_s    }, // func
-                {u"acos"_s,    u"Math.acos"_s   }, // func
-                {u"acosh"_s,   u"Math.acosh"_s  }, // func
-                {u"asin"_s,    u"Math.asin"_s   }, // func
-                {u"asinh"_s,   u"Math.asinh"_s  }, // func
-                {u"atan"_s,    u"Math.atan"_s   }, // func
-                {u"atan2"_s,   u"Math.atan2"_s  }, // func
-                {u"atanh"_s,   u"Math.atanh"_s  }, // func
-                {u"cbrt"_s,    u"Math.cbrt"_s   }, // func
-                {u"ceil"_s,    u"Math.ceil"_s   }, // func
-                {u"clz32"_s,   u"Math.clz32"_s  }, // func
-                {u"cos"_s,     u"Math.cos"_s    }, // func
-                {u"cosh"_s,    u"Math.cosh"_s   }, // func
-                {u"exp"_s,     u"Math.exp"_s    }, // func
-                {u"expm1"_s,   u"Math.expm1"_s  }, // func
-                {u"floor"_s,   u"Math.floor"_s  }, // func
-                {u"fround"_s,  u"Math.fround"_s }, // func
-                {u"hypot"_s,   u"Math.hypot"_s  }, // func
-                {u"imul"_s,    u"Math.imul"_s   }, // func
-                {u"log"_s,     u"Math.log"_s    }, // func
-                {u"log10"_s,   u"Math.log10"_s  }, // func
-                {u"log1p"_s,   u"Math.log1p"_s  }, // func
-                {u"log2"_s,    u"Math.log2"_s   }, // func
-                {u"max"_s,     u"Math.max"_s    }, // func
-                {u"min"_s,     u"Math.min"_s    }, // func
-                {u"pow"_s,     u"Math.pow"_s    }, // func
-                {u"random"_s,  u"Math.random"_s }, // func
-                {u"round"_s,   u"Math.round"_s  }, // func
-                {u"sign"_s,    u"Math.sign"_s   }, // func
-                {u"sin"_s,     u"Math.sin"_s    }, // func
-                {u"sinh"_s,    u"Math.sinh"_s   }, // func
-                {u"sqrt"_s,    u"Math.sqrt"_s   }, // func
-                {u"tan"_s,     u"Math.tan"_s    }, // func
-                {u"tanh"_s,    u"Math.tanh"_s   }, // func
-                {u"trunc"_s,   u"Math.trunc"_s  }, // func
-            };
-            for(auto&& [from, to]: array)
-                str.replace(from, to, Qt::CaseInsensitive);
-        } else {
-            static QRegularExpression re{
-                u"(E|LN10|LN2|LOG10E|LOG2E|PI|SQRT1_2|SQRT2|"_s
-                u"abs|acos|acosh|asin|asinh|atan|atan2|atanh|"_s
-                u"cbrt|ceil|clz32|cos|cosh|exp|expm1|floor|"_s
-                u"fround|hypot|imul|log|log10|log1p|log2|max|"_s
-                u"min|pow|random|round|sign|sin|sinh|sqrt|tan|tanh|trunc)"_s,
-                QRegularExpression::CaseInsensitiveOption};
-            str.replace(re, uR"(Math.\1)"_s);
-        }
-        str.replace(u',', u'.');
-        qWarning() << __FUNCTION__ << timer.nsecsElapsed() / 1000 << u"us"_s << str;
-        return str;
-    };
     if(input.size() == 0) return QValidator::Intermediate;
     if(input.count(u'(') != input.count(u')')) return QValidator::Intermediate;
-    if(pos) { // skip duplicates
-        static QRegularExpression re{
-            uR"(.*[\.\,\/\*\-\+]{2,}.*)"_s,
-            QRegularExpression::CaseInsensitiveOption};
+    if(pos) { // два оператора подряд
+        static const QRegularExpression re{uR"([.,/*\-+]{2,})"_s};
         if(re.match(input).hasMatch()) return QValidator::Invalid;
-
-        // auto ch = input[pos - 1];
-        // if(pos > 1 && set.contains(ch) && input[pos - 2] == ch)
-        // return QValidator::Invalid;
-        // if(pos < input.size() && set.contains(ch) && input[pos] == ch)
-        // return QValidator::Invalid;
     }
-    auto val = jsEngine->evaluate(fixMath(input));
-    auto error = val.errorType();
-    error ? value_ = std::nullopt : value_ = val.toNumber();
-    qWarning() << __FUNCTION__ << error << val.toString();
-    // if(!error) str = val.toString();
-    return error ? QValidator::Intermediate : QValidator::Acceptable;
+
+    QString expr = input;
+    if(const QString sfx = suffix(); !sfx.isEmpty() && expr.endsWith(sfx)) expr.chop(sfx.size());
+    expr = fixMath(expr);
+    if(!isArithmetic(expr)) {
+        value_ = std::nullopt;
+        return QValidator::Intermediate;
+    }
+
+    const QJSValue val = jsEngine().evaluate(expr);
+    // NaN (0/0, sqrt(-1)) и бесконечность -- не число: дальше они ушли бы в
+    // геометрию (GMP на NaN падает).
+    if(val.isError() || !val.isNumber() || !std::isfinite(val.toNumber())) {
+        value_ = std::nullopt;
+        return QValidator::Intermediate;
+    }
+    value_ = val.toNumber();
+    return QValidator::Acceptable;
 }

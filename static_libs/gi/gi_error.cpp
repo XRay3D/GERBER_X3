@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 13, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -29,12 +27,12 @@ Error::Error(const Geo::Polylines& curves, double area)
     , boundingRect_{shape_.boundingRect()}
     , area_{area} {
     setFlag(ItemIsSelectable);
-    setZValue(std::numeric_limits<double>::max());
+    setZValue(Gi::Z::Top);
 }
 
 Error::~Error() {
     if(isSelected())
-        if(auto* view = App::grView.ptr()) view->removeAnimated(this);
+        if(auto* view = App::grViewPtr()) view->removeAnimated(this);
 }
 
 double Error::area() const { return area_; }
@@ -45,10 +43,10 @@ QRectF Error::boundingRect() const { return boundingRect_; }
 
 QVariant Error::itemChange(GraphicsItemChange change, const QVariant& value) {
     if(change == ItemSelectedChange) {
-        if(auto* view = App::grView.ptr())
+        if(auto* view = App::grViewPtr())
             value.toBool() ? view->addAnimated(this) : view->removeAnimated(this);
     } else if(change == ItemSceneChange && !value.value<QGraphicsScene*>()) {
-        if(auto* view = App::grView.ptr()) view->removeAnimated(this);
+        if(auto* view = App::grViewPtr()) view->removeAnimated(this);
     }
     return QGraphicsItem::itemChange(change, value);
 }

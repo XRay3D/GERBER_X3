@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -23,6 +23,9 @@ struct Editor : QWidget {
     virtual void add(class AbstractShape* shape) = 0;
     virtual void remove(class AbstractShape* shape) = 0;
     virtual void updateData() = 0;
+    // Выделенную фигуру изменили мимо редактора: мышью, отменой, координатами
+    // ручки. Выбор фигур прежний -- новы только числа и, может быть, их набор.
+    virtual void geometryChanged() { updateData(); }
 };
 
 class GGCORE_EXPORT Plugin : public QObject, public PluginData {
@@ -32,6 +35,8 @@ class GGCORE_EXPORT Plugin : public QObject, public PluginData {
     friend class AbstractShape;
     AbstractShape* item{};
     void requestEditor() { emit showEditor(editor()); }
+    void finishShape();
+    static void selectOnly(AbstractShape* shape);
 
 public:
     explicit Plugin();
@@ -40,6 +45,8 @@ public:
     void addPoint(const QPointF& point);
     void updPoint(const QPointF& point);
     void finalizeShape();
+    // Фигура с кнопки «Add New» редактора: готова сразу, без щелчков.
+    void addNewShape(AbstractShape* shape);
 
     virtual QIcon icon() const = 0;
     [[nodiscard]] virtual AbstractShape* createShape(const QPointF& point = {}) = 0;

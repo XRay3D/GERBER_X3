@@ -19,6 +19,30 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${OUTPUT_DIRECTORY})
 
 string(TIMESTAMP DT "%d.%m.%Y - %H:%M:%S")
 
+# CI передаёт GIT_REF_NAME (тег релиза) и GIT_SHA явно; у локальной сборки их
+# не было, и «О программе» показывало пустую строку Git. Берём из репозитория:
+# имя ветки и полный sha. describe не годится -- теги релизов живут на master
+# и из dev не видны.
+if(NOT GIT_REF_NAME OR NOT GIT_SHA)
+    find_package(Git QUIET)
+    if(GIT_FOUND)
+        if(NOT GIT_REF_NAME)
+            execute_process(
+                COMMAND ${GIT_EXECUTABLE} rev-parse --abbrev-ref HEAD
+                WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+                OUTPUT_VARIABLE GIT_REF_NAME
+                OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+        endif()
+        if(NOT GIT_SHA)
+            execute_process(
+                COMMAND ${GIT_EXECUTABLE} rev-parse HEAD
+                WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+                OUTPUT_VARIABLE GIT_SHA
+                OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+        endif()
+    endif()
+endif()
+
 add_compile_definitions(
     BUILD_DATE="${DT}"
     GIT_REF_NAME="${GIT_REF_NAME}"
@@ -42,6 +66,7 @@ find_package(
     COMPONENTS Core
                Gui
                LinguistTools
+               Network
                OpenGL
                OpenGLWidgets
                PrintSupport
@@ -57,9 +82,6 @@ file(GLOB UIS CONFIGURE_DEPENDS *.ui)
 set(TS_FILES
     translations/${PROJECT_NAME}_ru.ts
     translations/${PROJECT_NAME}_en.ts)
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/translations/${PROJECT_NAME}_zh.ts")
-  list(APPEND TS_FILES translations/${PROJECT_NAME}_zh.ts)
-endif()
 
 set(PROJECT_SOURCES ${APP_ICON_RESOURCE_WINDOWS} ${HEADERS} ${QRC_FILES}
                     ${RESOURCES} ${SOURCES} ${UIS})
@@ -71,8 +93,22 @@ qt_add_executable(${PROJECT_NAME} MANUAL_FINALIZATION ${PROJECT_SOURCES})
 
 target_enable_pch(${PROJECT_NAME})
 
+# Справка приложения -- ggeasy/doc (ресурсы :/help/ggeasy/).
+help_add_module(${PROJECT_NAME})
+# Снимки для справки (make-screenshots.sh), только по запросу.
+add_subdirectory(doc/tools)
+
 qt_add_lupdate(${PROJECT_NAME} TS_FILES ${TS_FILES} SOURCES ${HEADERS} ${SOURCES} ${UIS})
 qt_add_lrelease(${PROJECT_NAME} TS_FILES ${TS_FILES} QM_FILES_OUTPUT_VARIABLE QM_FILES)
+
+# Переводы самой Qt (стандартные кнопки и диалоги) -- рядом с нашими, чтобы
+# уехали вместе с программой. MainWindow::translate грузит все *_<язык>.qm.
+foreach(LANG ru en)
+  set(QTBASE_QM "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_TRANSLATIONS}/qtbase_${LANG}.qm")
+  if(EXISTS "${QTBASE_QM}")
+    configure_file("${QTBASE_QM}" "${OUTPUT_DIRECTORY}/translations/qtbase_${LANG}.qm" COPYONLY)
+  endif()
+endforeach()
 
 target_include_directories(${PROJECT_NAME} PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
@@ -80,6 +116,7 @@ target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(
     ${PROJECT_NAME}
     PRIVATE ggcore
+            Qt6::Network
             Qt6::PrintSupport
             Qt6::Widgets
             Qt6::OpenGLWidgets)
@@ -101,6 +138,15 @@ install(
     TARGETS ${PROJECT_NAME}
     BUNDLE DESTINATION .
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})
+
+# Linux: ярлык меню приложений и значки hicolor (для пакетов и make install).
+if(UNIX AND NOT APPLE)
+    include(GNUInstallDirs)
+    install(FILES ${CMAKE_SOURCE_DIR}/packaging/linux/ggeasy.desktop
+            DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+    install(DIRECTORY ${CMAKE_SOURCE_DIR}/packaging/linux/icons/
+            DESTINATION ${CMAKE_INSTALL_DATADIR}/icons)
+endif()
 
 qt_finalize_executable(${PROJECT_NAME})
 
@@ -167,7 +213,8 @@ elseif(UNIX) # LINUX
             -extraDataOut /bin
             -qmake "${QT_QMAKE_EXECUTABLE}"
             -libDir "${OUTPUT_DIRECTORY},${CXX_RUNTIME_DIR},/usr/lib64"
-            -extraPlugin "${QT_PLUGINS_DIR}/platforms"
+            # tls -- HTTPS для проверки обновлений.
+            -extraPlugin "${QT_PLUGINS_DIR}/platforms,${QT_PLUGINS_DIR}/tls"
             # GL-библиотеки -- драйверные, их таскать нельзя: забандленный
             # libOpenGL падал на _glapi_tls_Current, на целевой машине они
             # берутся из системы.

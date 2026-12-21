@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -25,7 +23,6 @@
 #include <QDir>
 #include <QPluginLoader>
 #include <QStandardPaths>
-#include <QSystemSemaphore>
 #include <QTimer>
 
 int main(int argc, char* argv[]) {
@@ -50,6 +47,44 @@ int main(int argc, char* argv[]) {
     OpenGlCheck::selectMode(argc, argv);
 
     QApplication app{argc, argv};
+#ifndef Q_OS_WIN
+    // Значок окон и панели задач. В Windows он берётся из ресурса exe, в Linux
+    // его задают сами; имя .desktop-файла -- для Wayland и панелей, которые
+    // ищут значок по нему (packaging/linux/ggeasy.desktop).
+    QApplication::setWindowIcon(QIcon{u":/256.png"_s});
+    QGuiApplication::setDesktopFileName(u"ggeasy"_s);
+#endif
+
+    // Разбор -- сразу за QApplication: --help и --version печатают своё и
+    // выходят, не показав заставку и не загрузив плагины. Переводы ещё не
+    // поставлены, поэтому текст -- английский, как у ключей самого Qt.
+    QCommandLineParser parser;
+    parser.setApplicationDescription(uR"(Gerber, Excellon and DXF to G-code converter.
+
+Script commands (for automated runs, written after the files, without dashes;
+run one after another about 15 s apart):
+  OpenProject=<path>  open a .g2g project
+  Post=<name>         use this postprocessor for the run (grbl, linuxcnc, ...)
+  SaveGCode=<dir>     write all toolpaths of the project into the directory
+  SaveProject=<path>  save the project
+  Quit                close the program
+
+Example:
+  GGEasy OpenProject=board.g2g Post=grbl SaveGCode=out Quit)"_s);
+    parser.addHelpOption();
+    parser.addVersionOption();
+    parser.addPositionalArgument(u"files"_s, u"Gerber, Excellon or DXF files, or a .g2g project, to open."_s, u"[files...]"_s);
+    parser.addPositionalArgument(u"commands"_s, u"Script commands, see above."_s, u"[commands...]"_s);
+    // Значение читает OpenGlCheck::selectMode ещё до QApplication; здесь ключ
+    // объявлен, чтобы process() не отверг его как неизвестный и чтобы он попал
+    // в --help.
+    parser.addOption(OpenGlCheck::commandLineOption());
+    // process() сам завершает процесс на --help, --version и ошибке ключей.
+    // Графику при этом никто не трогал: маркер незавершённого старта надо
+    // снять, иначе следующий запуск понизит режим OpenGL.
+    if(!parser.parse(app.arguments()) || parser.isSet(u"help"_s) || parser.isSet(u"help-all"_s) || parser.isSet(u"version"_s))
+        OpenGlCheck::markStartupSucceeded();
+    parser.process(app);
 
     // #ifdef Q_OS_WIN
     // QSettings settings{u"HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"_s, QSettings::NativeFormat};
@@ -60,7 +95,7 @@ int main(int argc, char* argv[]) {
 
     [[maybe_unused]] App appSingleton;
     [[maybe_unused]] GCode::Settings gcSingleton;
-    App::gcSettings.set(&gcSingleton);
+    App::setGcSettings(&gcSingleton);
     App::settingsPath() = QStandardPaths::standardLocations(QStandardPaths::AppDataLocation).constFirst();
     App::toolHolder().readTools();
 
@@ -78,46 +113,12 @@ int main(int argc, char* argv[]) {
     // glf.setSamples(16);
     // QGLFormat::setDefaultFormat(glf);
 
-    if constexpr(0) {
-        QSystemSemaphore semaphore{u"GGEasySemaphore"_s, 1}; // создаём семафор
-        semaphore.acquire();                                 // Поднимаем семафор, запрещая другим экземплярам работать с разделяемой памятью
-#ifdef Q_OS_UNIX
-        // в linux/unix разделяемая память не освобождается при аварийном завершении приложения,
-        // поэтому необходимо избавиться от данного мусора
-        QSharedMemory nix_fix_shared_memory{u"GGEasyMemory"_s};
-        if(nix_fix_shared_memory.attach())
-            nix_fix_shared_memory.detach();
-#endif
-        // MainWindow* mainWin = nullptr;
-        QSharedMemory sharedMemory{u"GGEasyMemory"_s}; // Создаём экземпляр разделяемой памяти
-        auto instance = [&sharedMemory]() -> MainWindow*& { return *static_cast<MainWindow**>(sharedMemory.data()); };
-        bool is_running{};          // переменную для проверки ууже запущенного приложения
-        if(sharedMemory.attach()) { // пытаемся присоединить экземпляр разделяемой памяти к уже существующему сегменту
-            is_running = true;      // Если успешно, то определяем, что уже есть запущенный экземпляр
-        } else {
-            sharedMemory.create(sizeof(void*)); // В противном случае выделяем размером с указатель кусок памяти   xxx1 байт памяти
-            is_running = false;                 // И определяем, что других экземпляров не запущено
-        }
-        semaphore.release(); // Опускаем семафор
-        QCommandLineParser parser;
-        parser.addPositionalArgument(u"url"_s, u"Url of file to open"_s);
-        parser.process(app);
-        if(is_running) {
-            system("pause");
-            if(parser.positionalArguments().length())
-                for(const QString& fileName: parser.positionalArguments())
-                    instance()->loadFile(fileName);
-            return 1;
-        } else {
-        }
-    }
-
     { // Splash Screen
         auto splash = new QSplashScreen{QPixmap{u":/256.png"_s}};
         splash->setAttribute(Qt::WA_DeleteOnClose);
         splash->show();
-        splash->connect(splash, &QObject::destroyed, splash, [] { App::splashScreen.set(nullptr); });
-        App::splashScreen.set(splash);
+        splash->connect(splash, &QObject::destroyed, splash, [] { App::setSplashScreen(nullptr); });
+        App::setSplashScreen(splash);
     }
 
     { // Translate
@@ -181,21 +182,28 @@ int main(int argc, char* argv[]) {
                 Qt::AlignBottom | Qt::AlignHCenter, Qt::white);
             loaders.emplace_back(std::make_unique<QPluginLoader>(dir.absolutePath() + u"/"_s + str));
             if(auto* pobj = loaders.back()->instance(); pobj) { // Загрузка плагина
+                // Второй плагин того же типа (две копии .so) не регистрируем:
+                // иначе его метаданные перетрут первые, а работать будет первый.
+                auto registered = [&](auto& map, auto* plugin) -> PluginData* {
+                    auto [it, inserted] = map.try_emplace(plugin->type(), plugin);
+                    if(!inserted) qWarning() << str << "duplicate plugin type" << plugin->type() << "-- skipped";
+                    return inserted ? it->second : nullptr;
+                };
+                // Project::open ищет плагин по хешу имени типа из файла проекта:
+                // разойдись он с type() -- элементы молча не загрузятся.
+                auto checkType = [&str](const AbstractFilePlugin* plugin) {
+                    if(const auto name = plugin->typeName(); !name.empty() && md5::hash32(name) != plugin->type())
+                        qCritical() << str << "type() is not the hash of" << QLatin1StringView{name}
+                                    << "-- its files will not load from projects";
+                };
                 PluginData* pd{};
-                if(auto* gCode = qobject_cast<GCode::Plugin*>(pobj)) {
-                    pd = App::gCodePlugins()
-                             .try_emplace(gCode->type(), gCode)
-                             .first->second;
-                } else if(auto* file = qobject_cast<AbstractFilePlugin*>(pobj)) {
-                    pd = App::filePlugins()
-                             .try_emplace(file->type(), file)
-                             .first->second;
-                } else if(auto* shape = qobject_cast<Shapes::Plugin*>(pobj)) {
-                    pd = App::shapePlugins()
-                             .try_emplace(shape->type(), shape)
-                             .first->second;
-                } else
-                    continue;
+                if(auto* gCode = qobject_cast<GCode::Plugin*>(pobj))
+                    checkType(gCode), pd = registered(App::gCodePlugins(), gCode);
+                else if(auto* file = qobject_cast<AbstractFilePlugin*>(pobj))
+                    checkType(file), pd = registered(App::filePlugins(), file);
+                else if(auto* shape = qobject_cast<Shapes::Plugin*>(pobj))
+                    pd = registered(App::shapePlugins(), shape);
+                if(!pd) continue;
                 pd->setInfo(loaders.back()
                         ->metaData()
                         .value(u"MetaData"_s)
@@ -208,20 +216,15 @@ int main(int argc, char* argv[]) {
     }
 
     SettingsDialog();
+    App::grView().applyColors(); // вид создан раньше, чем прочитаны настройки
     MainWindow::updateTheme();
     mainWin.init(); // connect plugins
 
-    QCommandLineParser parser;
-    parser.addPositionalArgument(u"url"_s, u"Url of file to open"_s);
-    // Значение читает OpenGlCheck::selectMode ещё до QApplication; здесь ключ
-    // объявлен, чтобы process() не отверг его как неизвестный и чтобы он попал
-    // в --help.
-    parser.addOption(OpenGlCheck::commandLineOption());
-    parser.process(app);
+    // argc/argv держит QApplication по ссылке: не трогаем, берём копию без argv[0].
     std::vector<std::string_view> cli{
-        std::from_range, std::span{++argv, static_cast<size_t>(--argc)}
+        std::from_range, std::span{argv + 1, static_cast<size_t>(argc > 0 ? argc - 1 : 0)}
     };
-    mainWin.cli(cli);
+    const bool scripted = mainWin.cli(cli);
 
     for(const QString& fileName: parser.positionalArguments())
         mainWin.loadFile(fileName);
@@ -238,7 +241,17 @@ int main(int argc, char* argv[]) {
     // раньше -- значит не заметить падение и загрузиться так же в следующий раз.
     QTimer::singleShot(5000, &mainWin, [] { OpenGlCheck::markStartupSucceeded(); });
 
+    // О новой версии -- только человеку: не сценарию из командной строки и не
+    // прогону без экрана (offscreen/minimal), чтобы проверки не ходили в сеть.
+    // Явно заданный GGEASY_UPDATE_URL -- просьба проверить и без экрана.
+    const auto platform = QGuiApplication::platformName();
+    const bool headless = platform == u"offscreen"_s || platform == u"minimal"_s;
+    if(!scripted && (!headless || qEnvironmentVariableIsSet("GGEASY_UPDATE_URL")))
+        mainWin.checkForUpdates();
+
     int retCode = app.exec();
+    // Вышли штатно раньше таймера -- драйвер не падал, понижать режим не за что.
+    OpenGlCheck::markStartupSucceeded();
 
     // Плагины на выходе НЕ выгружаются: в сцене и моделях к этому моменту
     // ещё живут объекты с vtable из .so (шейпы, элементы файлов), и dlclose

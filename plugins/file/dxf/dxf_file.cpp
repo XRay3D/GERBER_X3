@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License:                                                                     *
@@ -28,6 +26,8 @@
 #include "gi_datapath.h"
 #include "gi_datasolid.h"
 #include "utils.h"
+#include "ft_model.h"
+#include "project.h"
 
 #include <QDebug>
 #include <QElapsedTimer>
@@ -46,6 +46,8 @@ File::File()
 }
 
 File::~File() {
+    for(const auto& [k, v]: layers_)
+        delete v;
     for(auto [k, v]: sections_)
         delete v;
     for(const auto& [k, v]: blocks_)
@@ -59,6 +61,28 @@ void File::setItemType(int type) {
 }
 
 int File::itemsType() const { return itemsType_; }
+
+void File::setLayerVisible(const QString& name, bool visible) {
+    layers_.at(name)->setVisible(visible);
+    layersVisible_[name] = visible;
+    if(visible) visible_ = true; // слой показали у спрятанного файла
+    layersChanged();
+}
+
+void File::setLayerItemsType(const QString& name, ItemsType type) {
+    layers_.at(name)->setItemsType(type);
+    layersChanged();
+}
+
+void File::layersChanged() {
+    App::project().setChanged();
+    if(!node_) return;
+    auto& model = App::fileModel();
+    const QModelIndex file = node_->index();
+    emit model.dataChanged(file, file);
+    if(const int rows = model.rowCount(file))
+        emit model.dataChanged(model.index(0, 0, file), model.index(rows - 1, model.columnCount(file) - 1, file));
+}
 
 // Разбор вложенности вручную больше не нужен: Geo::Polygons и ЕСТЬ разобранный
 // регион -- его собственные полигоны это тело, а полигоны того, что осталось от
@@ -87,7 +111,19 @@ Geo::Polygons& File::groupedPaths(File::Group group, bool /*fl*/) {
 
 void File::initFrom(AbstractFile* file) {
     AbstractFile::initFrom(file);
-    static_cast<Node*>(node_)->file = this;
+    auto* node = static_cast<Node*>(node_);
+    node->closeWindows(); // прежний файл ещё жив, окна смотрят на него
+    node->file = this;
+    // Слои, которые прятали или показывали в дереве, остаются как были. У
+    // спрятанного целиком файла их видимость лежит в снимке.
+    const auto* old = static_cast<const File*>(file);
+    for(const auto& [name, layer]: layers_) {
+        if(old->visible_) {
+            if(auto it = old->layers_.find(name); it != old->layers_.end()) layer->setVisible(it->second->isVisible());
+        } else if(auto it = old->layersVisible_.find(name); it != old->layersVisible_.end()) {
+            layer->setVisible(it->second);
+        }
+    }
 }
 
 FileTree::Node* File::node() {
@@ -110,6 +146,38 @@ Layer* File::layer(const QString& name) {
 
 uint32_t File::type() const { return DXF; }
 
+double File::unitsToMm() const {
+    const auto var = header_.find(u"$INSUNITS"_s);
+    if(var == header_.end()) return 1.0;
+    const auto code = var->second.find(70);
+    if(code == var->second.end()) return 1.0;
+    switch(code->second.toInt()) {
+    case 1 : return 25.4;   // дюймы
+    case 2 : return 304.8;  // футы
+    case 4 : return 1.0;    // мм
+    case 5 : return 10.0;   // см
+    case 6 : return 1000.0; // м
+    case 9 : return 0.0254; // mil
+    case 13: return 0.001;  // мкм
+    case 14: return 100.0;  // дм
+    default: return 1.0;    // 0 -- без единиц, прочие -- редкость: как мм
+    }
+}
+
+void File::applyUnits() {
+    const double k = unitsToMm();
+    if(k == 1.0) return;
+    qInfo("Dxf: %s -- $INSUNITS, scale %g to mm", qPrintable(shortName()), k);
+    const QTransform t = QTransform::fromScale(k, k);
+    for(auto& [name, layer]: layers_)
+        for(DxfGo& go: layer->graphicObjects_) {
+            go.fill = Geo::transformed(go.fill, t);
+            Geo::transform(go.path, t);
+            if(!std::isnan(go.pos.x())) go.pos *= k;
+            if(auto* diameter = std::any_cast<double>(&go.raw)) *diameter *= k;
+        }
+}
+
 void File::createProjectionLayers() {
     if(mesh_.empty()) return;
 
@@ -117,7 +185,7 @@ void File::createProjectionLayers() {
 
     for(int i{}; i < int(View::Count); ++i) {
         auto view = View(i);
-        if(!(Settings::views() & viewBit(view))) continue;
+        if(!(settings_.views & viewBit(view))) continue;
 
         Geo::Polygons silhouette = mesh_.project(view);
         if(silhouette.empty()) continue;
@@ -180,9 +248,15 @@ void File::createGi() {
             if(layer->groupedCurves_.empty()) {
                 Geo::Polylines contours;
                 std::vector<Geo::Polygon> parts;
+                // Замкнутый контур с шириной: тело -- по вложенности, как у
+                // всех, а полоса вдоль контура -- поверх готовым регионом.
                 for(const auto& go: layer->graphicObjects_)
-                    if(go.path.isClosed()) contours.push_back(go.path);
-                    else parts.append_range(go.fill.all());
+                    if(go.path.isClosed()) {
+                        contours.push_back(go.path);
+                        if(go.path.width > 0)
+                            parts.append_range(Geo::evenOdd(Geo::Polylines{go.path}).boundaryBand(go.path.width / 2).all());
+                    } else
+                        parts.append_range(go.fill.all());
                 layer->groupedCurves_ = Geo::evenOdd(contours);
                 if(!parts.empty())
                     layer->groupedCurves_ |= Geo::Polygons{std::span<const Geo::Polygon>{parts}};
@@ -227,8 +301,8 @@ void File::createGi() {
             // частичный (preSave обновляет его, лишь когда тот пуст, а
             // NodeLayer::setData дописывает по одному слою) и нужен для другого
             // -- вернуть видимость слоёв после того, как файл прятали целиком.
-            layer->setVisible(fresh ? true : layer->visible_);
-            // Применить тип к ТОЛЬКО ЧТО созданным группам. Через setItemsType
+            // У свежего разбора она -- из таблицы слоёв (Layer::parse).
+            // Применить и её, и тип к ТОЛЬКО ЧТО созданным группам. Через setItemsType
             // нельзя: у него отсечка «тип не менялся», и по прочитанному из
             // проекта типу она бы как раз и сработала.
             layer->applyItemsType();
@@ -259,6 +333,17 @@ void File::setVisible(bool visible) {
             }
         }
     }
+}
+
+// Заливка СЛОЯ, а не его объектов: телом или дыркой контур делает соседство с
+// другими контурами слоя. Скрытый слой -- не медь, как и для остальных УП.
+// Полярности у DXF нет, поэтому ignoreCopper снимает запрет целиком.
+std::vector<Geo::Polygon> File::keepOut(bool ignoreCopper) const {
+    if(ignoreCopper) return {};
+    std::vector<Geo::Polygon> copper;
+    for(const auto& [name, layer]: layers_)
+        if(layer->isVisible()) copper.append_range(layer->groupedCurves_.all());
+    return copper;
 }
 
 std::vector<GraphicObject> File::getDataForGC(std::span<Criteria> criterias, GCType gcType, bool test) const {

@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 13, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -23,7 +23,8 @@ class GGCORE_EXPORT ToolSelectorForm : public QWidget {
     Q_OBJECT
 
 public:
-    explicit ToolSelectorForm(QWidget* parent = nullptr);
+    // parent обязателен: по его objectName и числу соседей строится имя файла.
+    explicit ToolSelectorForm(QWidget* parent);
     ~ToolSelectorForm();
 
     void setTool(const Tool& tool);

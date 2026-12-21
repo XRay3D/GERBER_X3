@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  * * Use, modification & distribution is subject to Boost Software License Ver 1. *
@@ -20,7 +20,7 @@ struct Dimension final : Entity {
     using Entity::Entity;
 
     Type type() const override { return Type::DIMENSION; }
-    void draw(const InsertEntity* const i = nullptr) const override;
+    void draw(const Placement* outer = nullptr) const override;
     DxfGo toGo() const override { return {}; }
     void parse(CodeData& code) override;
 

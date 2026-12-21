@@ -1,0 +1,1 @@
+{ "id": "moda", "title": {"ru": "Модуль А", "en": "Module A"}, "group": "Первая", "order": 20, "pages": ["index.md", "second.md"] }

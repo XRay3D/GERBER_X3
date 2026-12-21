@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /*******************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -86,9 +84,8 @@ Geo::Polyline sample_curved_edge(std::vector<segment_type>& segment_data_, const
     const segment_type isegment = edge.cell()->contains_point() ? retrieve_segment(segment_data_, *edge.twin()->cell()) : retrieve_segment(segment_data_, *edge.cell());
     const dpoint point{static_cast<double>(ipoint.x()), static_cast<double>(ipoint.y())};
     const boost::polygon::segment_data<double> segment{
-        dpoint{static_cast<double>(isegment.low().x()),  static_cast<double>(isegment.low().y()) },
-        dpoint{static_cast<double>(isegment.high().x()), static_cast<double>(isegment.high().y())}
-    };
+        dpoint{static_cast<double>(isegment.low().x()), static_cast<double>(isegment.low().y())},
+        dpoint{static_cast<double>(isegment.high().x()), static_cast<double>(isegment.high().y())}};
     boost::polygon::voronoi_visual_utils<double>::discretize(point, segment, maxDistMm * kScale, &sampled_edge);
 
     Geo::Polyline path;
@@ -105,6 +102,8 @@ namespace Voronoi {
 // ровно то, что нужно для изоляционной фрезеровки: разрез посередине между
 // соседними проводниками.
 void VoronoiBoost::boostVoronoi() {
+    // Нет меди -- нет ни диаграммы, ни рамки (габарит пустого набора -- бесконечность).
+    if(groupedPss.empty()) return;
     const double tolerance = gcp.params[Tolerance].toDouble();
 
     double minX = std::numeric_limits<double>::max(),
@@ -241,19 +240,7 @@ void VoronoiBoost::boostVoronoi() {
     frame.closed = true;
     segments = Geo::clipOpen(Geo::ClipType_::Intersection, segments, Geo::Polygons{Geo::Polylines{frame}});
 
-    auto clean = [kAngle = 2.0](Geo::Polyline& path) {
-        for(size_t i = 1; i + 1 < path.size(); ++i) {
-            const double a1 = Geo::angleTo(path[i - 1], path[i + 0]);
-            const double a2 = Geo::angleTo(path[i + 0], path[i + 1]);
-            if(std::abs(a1 - a2) < kAngle) {
-                path.erase(path.begin() + static_cast<std::ptrdiff_t>(i));
-                --i;
-            }
-        }
-    };
-
-    r::for_each(segments, clean);
-    r::for_each(segments, clean);
+    for(Geo::Polyline& path: segments) dropKinks(path);
 
     returnPs = std::move(segments);
     returnPs.push_back(frame);

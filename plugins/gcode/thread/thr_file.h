@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  ХХ ХХХ 2026                                                 *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                           *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -21,7 +21,8 @@
 
 namespace Threading {
 
-constexpr auto THREAD = "THREAD"_hash32;
+// Хеш имени из Serial::name ниже: по нему Project::open ищет плагин.
+constexpr auto THREAD = "Threading"_hash32;
 
 class[[= Serial::name("Threading")]] File final : public GCode::File {
 public:
@@ -51,6 +52,10 @@ public:
         }
         itemGroup()->setVisible(true);
     }
+
+protected:
+    // Кривая -- тройка меток {центр, M/2, d/2}, threading.js читает их по месту.
+    bool reverseOnMirror() const override { return false; }
 };
 
 } // namespace Threading

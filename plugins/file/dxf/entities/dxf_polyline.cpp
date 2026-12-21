@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -11,6 +9,7 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  *******************************************************************************/
 #include "dxf_polyline.h"
+#include "dxf_width.h"
 
 #include "geo/boolean.h"
 #include "gi_dbg.h"
@@ -20,8 +19,7 @@ namespace Dxf {
 
 void PolyLine::parse(CodeData& code) {
     do {
-        data.push_back(code);
-        if(code != u"VERTEX"_s) {
+        if(!code.isMark(u"VERTEX")) {
             code = sp->nextCode();
             switch(code.code()) {
             case StartWidth  : startWidth = code; break;
@@ -29,12 +27,18 @@ void PolyLine::parse(CodeData& code) {
             case PolylineFlag: polylineFlags = code; break;
             case VertexCountM: vertexCountM = code; break;
             case VertexCountN: vertexCountN = code; break;
+            case ExtrusionDirectionZ: extrusionZ = code; break;
             default          : Entity::parse(code);
             }
         } else {
             polyLine.emplace_back(sp).parse(code);
         }
-    } while(code != u"SEQEND"_s);
+        // Любая другая метка -- полилиния без SEQEND, дальше чужой элемент.
+    } while(code.code() != 0 || code.isMark(u"VERTEX"));
+    if(!code.isMark(u"SEQEND")) {
+        qWarning() << u"DXF: POLYLINE without SEQEND, line"_s << code.line();
+        return;
+    }
     do {
         code = sp->nextCode();
         Entity::parse(code);
@@ -54,7 +58,6 @@ DxfGo PolyLine::toGo() const {
     // и превращается в проекционные слои. См. Dxf::Model3D.
     if(isMesh()) return {};
 
-    qInfo("PolyLine");
 #if 1
     // Прогиб POLYLINE и прогиб Geo::Polyline -- одно и то же и лежат на одной и той же
     // (начальной) вершине сегмента, так что переводить нечего.
@@ -64,6 +67,14 @@ DxfGo PolyLine::toGo() const {
     };
 
     if(polylineFlags & ClosedPolyline) path.close();
+    // Ширины POLYLINE (40/41) -- умолчание для вершин без своих.
+    const double width = polylineWidth(0.0,
+        polyLine | v::take(path.isClosed() || polyLine.empty() ? polyLine.size() : polyLine.size() - 1)
+            | v::transform([this](const Vertex& v) {
+            return std::pair{v.startWidth < 0 ? startWidth : v.startWidth, v.endWidth < 0 ? endWidth : v.endWidth};
+        }),
+        id);
+    path.width = width;
 
     // QTransform m;
     // m.scale(u, u);
@@ -80,10 +91,10 @@ DxfGo PolyLine::toGo() const {
     // Even-odd, а не канон Geo::Polygons: ориентация обхода в DXF произвольна,
     // и контур, обойдённый по часовой, читался бы как пустота -- заливка
     // выходила пустой.
-    if(polylineFlags & ClosedPolyline) // FIXME
-        return DxfGo{id, Geo::Polyline{path}, Geo::evenOdd(Geo::Polylines{path})};
-    else
-        return DxfGo{id, std::move(path)};
+    // Как LWPOLYLINE: замкнутая -- тело (с шириной ещё и полоса), открытая
+    // с шириной -- штрих.
+    Geo::Polygons fill = polylineFill(path, width);
+    return DxfGo{id, std::move(path), std::move(fill)};
 #else // TODO direct construct path
 
     if(startWidth || endWidth)

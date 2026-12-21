@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -13,7 +13,10 @@
 #include "drill_file.h"
 #include "gc_form.h"
 #include "gc_plugin.h"
-
+#include <QApplication>
+#include <QComboBox>
+#include <QLabel>
+#include <QVBoxLayout>
 #include <deque>
 
 namespace Ui {
@@ -48,22 +51,22 @@ public:
 private:
     Ui::DrillForm* ui;
     class Model* model = nullptr;
-    class AbstractFile* file = nullptr;
+    int32_t sourceId() const;
+    class AbstractFile* sourceFile() const;
     class Header* header;
     class QCheckBox* checkBox;
     GCType worckType = GCType::Drill;
     GCode::SideOfMilling side = GCode::Inner;
-    // УП, пересчитанные за текущий показ формы: id проекта по toolId, чтобы
-    // повторный Create ЗАМЕНЯЛ их, а не плодил дубли. Четыре карты, а не одна --
-    // ветка пазов (worckType == Drill), ветка простых отверстий ("other", тот
-    // же worckType) и асинхронные ветки Profile/Pocket по отверстиям считают
-    // НЕЗАВИСИМЫЕ pathsMap и могут за один клик дать по файлу на один toolId
-    // из каждой; смешивать их id в одном ключе нельзя.
+    // УП, пересчитанные за текущий показ формы: id проекта по источнику (файл из
+    // cbxFile) и инструменту, чтобы повторный Create ЗАМЕНЯЛ их, а не плодил
+    // дубли. Тем же сверлом по другому файлу -- другая УП. Две карты, а не одна --
+    // ветка пазов (worckType == Drill) и ветка простых отверстий ("other",
+    // тот же worckType) считают НЕЗАВИСИМЫЕ pathsMap и могут за один клик дать
+    // по файлу на один toolId из каждой; смешивать их id в одном ключе нельзя.
     // Сбрасываются в showEvent() -- после закрытия/переоткрытия формы снова add-new.
-    std::map<Tool::ID, int32_t> createdSlotFileIds_;
-    std::map<Tool::ID, int32_t> createdDrillFileIds_;
-    std::map<Tool::ID, int32_t> createdProfileFileIds_;
-    std::map<Tool::ID, int32_t> createdPocketFileIds_;
+    using CreatedFiles = std::map<std::pair<int32_t, Tool::ID>, int32_t>;
+    CreatedFiles createdSlotFileIds_;
+    CreatedFiles createdDrillFileIds_;
 
     void initToolTable();
 
@@ -72,6 +75,9 @@ private:
     void on_selectionChanged(const QItemSelection& selected, const QItemSelection& deselected);
     void on_customContextMenuRequested(const QPoint& pos);
     void customContextMenuRequested(const QPoint& pos);
+    void chooseToolForSelected();
+    // Чем можно обработать строку: пазы -- только фреза, отверстия -- по режиму.
+    std::vector<Tool::Type> suitableTools(bool slot) const;
 
     void pickUpTool();
     void updateState();
@@ -93,37 +99,29 @@ protected:
     // Строки таблицы с данными индексами -- в том виде, в каком их надо будет
     // восстановить при правке.
     std::vector<RowRef> rowRefs(const std::vector<int>& indexes) const;
-    // Снимает галку "Create" только у перечисленных строк -- зовётся ПОСЛЕ
-    // подтверждения, что УП по ним реально получилась, не раньше.
-    void uncheckRows(const std::vector<RowRef>& rows);
-    // Профиль/карман по отверстиям считает чужой Creator и результат приходит
-    // асинхронно; при этом computePaths() может за один клик прогнать НЕСКОЛЬКО
-    // независимых по toolId прогонов подряд -- каждый следующий стартует, только
-    // дождавшись предыдущего worker'а (startCompute -> stopWorker блокирует), но
-    // их fileReady доставляются позже, все разом, уже после выхода из
-    // computePaths(). Раз состояние одно на форму, а прогонов может быть N,
-    // контекст каждого -- в очереди, а не в одиночных полях; FIFO гарантирован
-    // тем же ожиданием предыдущего worker'а.
-    struct PendingRun {
+    // Положить УП сверловки в проект: вместо посчитанной за этот показ формы
+    // для того же инструмента (created), вместо открытой на правку, а если нет
+    // ни той, ни другой -- новой. rows -- номера строк таблицы для имени.
+    void storeFile(File* gcode, CreatedFiles& created, const QString& rows);
+    // Строки текущего прогона: их нечем передать через Creator, поэтому лежат
+    // здесь между emit createToolpath и приходом файла.
+    std::vector<RowRef> pendingRows_;
+    int32_t srcFileId_ = -1; // источник текущего прогона
+    // Очередь прогонов Profile/Pocket: по одному на инструмент.
+    struct Job {
+        GCType type;
+        GCode::Params gcp;
         std::vector<RowRef> rows;
-        GCType worckType{};
-        Tool::ID toolId{};
-        QString programName;
+        int32_t srcFileId;
     };
-    std::deque<PendingRun> pendingRuns_;
-    // Плагины с собственной независимой моделью "что сейчас правится" (свои
-    // карты toolId->fileId на каждую ветку) не пользуются единым fileId/
-    // editMode_ базового класса -- он бы не различил несколько программ,
-    // получившихся за один клик.
-    bool autoEnterEditMode() const override { return false; }
+    std::deque<Job> jobs_;
+    void startNextJob();
     // QWidget interface
     void showEvent(QShowEvent* event) override {
+        if(event->spontaneous()) return GCode::Form::showEvent(event); // окно развернули: таблица цела
         updateFiles();
         createdSlotFileIds_.clear();
         createdDrillFileIds_.clear();
-        createdProfileFileIds_.clear();
-        createdPocketFileIds_.clear();
-        pendingRuns_.clear();
         // Базовая, а не event->accept(): в GCode::Form::showEvent сбрасывается
         // режим правки, иначе форма молча перепишет УП из прошлого сеанса.
         GCode::Form::showEvent(event);
@@ -156,6 +154,38 @@ public:
     uint32_t type() const override { return DRILLING; }
     AbstractFile* loadFile(std::string_view json) const override { return Serial::load<File>(json); }
     std::string_view typeName() const override { return Serial::typeNameOf<File>(); }
+
+    // AbstractFilePlugin interface
+    AbstractFileSettings* createSettingsTab(QWidget* parent) override {
+        class Tab : public AbstractFileSettings {
+            QComboBox* cbxDrillRetract;
+
+        public:
+            Tab(QWidget* parent)
+                : AbstractFileSettings{parent} {
+                setWindowTitle(QApplication::translate("DrillSettings", "Drilling"));
+                cbxDrillRetract = new QComboBox{this};
+                cbxDrillRetract->setObjectName(u"cbxDrillRetract"_s);
+                // Порядок -- как в GCode::Settings::DrillRetract.
+                cbxDrillRetract->addItem(QApplication::translate("DrillSettings", "Full retract above the board (chip removal)"));
+                cbxDrillRetract->addItem(QApplication::translate("DrillSettings", "Short retract in the hole (chip breaking)"));
+
+                auto layout = new QVBoxLayout{this};
+                layout->setContentsMargins(6, 6, 6, 6);
+                layout->addWidget(new QLabel{QApplication::translate("DrillSettings", "Between drilling passes:"), this});
+                layout->addWidget(cbxDrillRetract);
+                layout->addStretch();
+            }
+            ~Tab() override = default;
+            void readSettings(MySettings& settings) override {
+                App::gcSettings().drillRetract_ = settings.getValue(cbxDrillRetract, App::gcSettings().drillRetract_);
+            }
+            void writeSettings(MySettings& settings) override {
+                App::gcSettings().drillRetract_ = settings.setValue(cbxDrillRetract);
+            }
+        };
+        return new Tab{parent};
+    }
 };
 
 } // namespace Drilling

@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -15,7 +13,7 @@
 #include "tool_item.h"
 
 #include <QApplication>
-#include <QFile>
+#include <QSaveFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -26,51 +24,39 @@ ToolModel::ToolModel(QObject* parent)
     , rootItem(new ToolItem())
     , mimeType(u"application/ToolItem"_s) {
     loadTools();
+    snapshot_ = toJson();
+    toolsSnapshot_ = App::toolHolder().tools();
 }
 
 ToolModel::~ToolModel() {
-    saveTools();
     rootItem->setDeleteEnable(false);
     delete rootItem;
 }
 
 bool ToolModel::insertRows(int row, int count, const QModelIndex& parent) {
-
-    // return false;
+    ToolItem* parentItem = getItem(parent);
+    if(count <= 0 || row < 0 || row > parentItem->childCount())
+        return false;
     beginInsertRows(parent, row, row + count - 1);
-    ToolItem* parentItem = static_cast<ToolItem*>(parent.internalPointer());
-    if(!parentItem)
-        parentItem = rootItem;
-
-    if(parentItem->childCount() > row)
-        parentItem->insertChild(row, new ToolItem());
-    else
-        parentItem->addChild(new ToolItem());
-
+    for(int i{}; i < count; ++i)
+        parentItem->insertChild(row + i, new ToolItem());
     endInsertRows();
     return true;
 }
 
 bool ToolModel::removeRows(int row, int count, const QModelIndex& parent) {
-
-    // return false;
+    ToolItem* parentItem = getItem(parent);
+    if(count <= 0 || row < 0 || row + count > parentItem->childCount())
+        return false;
     beginRemoveRows(parent, row, row + count - 1);
-    ToolItem* parentItem = static_cast<ToolItem*>(parent.internalPointer());
-    if(!parentItem)
-        parentItem = rootItem;
-    parentItem->removeChild(row);
+    for(int i{}; i < count; ++i)
+        parentItem->removeChild(row);
     endRemoveRows();
     return true;
 }
 
-bool ToolModel::moveRows(const QModelIndex& sourceParent, int sourceRow, int count, const QModelIndex& destinationParent, int destinationChild) {
-
-    qDebug() << u"sourceParent"_s << sourceParent;
-    qDebug() << u"sourceRow"_s << sourceRow;
-    qDebug() << u"count"_s << count;
-    qDebug() << u"destinationParen"_s << destinationParent;
-    qDebug() << u"destinationChild"_s << destinationChild;
-
+bool ToolModel::moveRows(const QModelIndex& /*sourceParent*/, int /*sourceRow*/, int /*count*/, const QModelIndex& /*destinationParent*/, int /*destinationChild*/) {
+    // Перенос идёт через drag&drop (mimeData/dropMimeData + removeRows).
     return false;
     // beginMoveRows(sourceParent, sourceRow, sourceRow + count - 1, destinationParent, destinationChild);
     // ToolItem* srcItem = static_cast<ToolItem*>(sourceParent.internalPointer());
@@ -132,7 +118,30 @@ Qt::ItemFlags ToolModel::flags(const QModelIndex& index) const {
 }
 
 bool ToolModel::setData(const QModelIndex& index, const QVariant& value, int role) {
-    return getItem(index)->setData(index, value, role);
+    if(!getItem(index)->setData(index, value, role))
+        return false;
+    emit dataChanged(index, index, {role, Qt::DisplayRole});
+    return true;
+}
+
+void ToolModel::itemChanged(ToolItem* item) {
+    if(!item || item == rootItem)
+        return;
+    const int row = static_cast<int>(item->row());
+    emit dataChanged(createIndex(row, 0, item), createIndex(row, columnCount({}) - 1, item));
+}
+
+bool ToolModel::owns(const ToolItem* item) const {
+    std::vector<const ToolItem*> stack{rootItem};
+    while(!stack.empty()) {
+        const ToolItem* cur = stack.back();
+        stack.pop_back();
+        if(cur == item)
+            return true;
+        for(int i{}; i < cur->childCount(); ++i)
+            stack.push_back(cur->child(i));
+    }
+    return false;
 }
 
 QVariant ToolModel::data(const QModelIndex& index, int role) const {
@@ -182,30 +191,29 @@ bool ToolModel::dropMimeData(const QMimeData* data, Qt::DropAction action, int r
     if(column > 0)
         return false;
 
-    int beginRow;
+    ToolItem* parentItem = getItem(parent);
+    // row == -1 при броске на сам элемент -- дописать в конец его детей.
+    int beginRow = row != -1 ? row : rowCount(parent);
 
-    if(row != -1)
-        beginRow = row;
-    else if(parent.isValid())
-        beginRow = parent.row();
-    else
-        beginRow = rowCount(QModelIndex());
-
-    QString encodedData = QString::fromUtf8(data->data(mimeType)); // FIXME
-    QStringList list = encodedData.split(u'|', Qt::SkipEmptyParts);
-    for(QString& item: list) {
-        ToolItem* copyItem = reinterpret_cast<ToolItem*>(item.toLongLong());
-        ToolItem* parentItem = static_cast<ToolItem*>(parent.internalPointer());
-        if(copyItem) {
-            if(!parentItem)
-                parentItem = rootItem;
-            insertRows(beginRow, list.size(), parent);
-            if(parentItem->childCount() > beginRow)
-                parentItem->setChild(beginRow, new ToolItem{*copyItem});
-            else
-                parentItem->setChild(parentItem->childCount() - 1, new ToolItem{*copyItem});
-        }
-        ++beginRow;
+    const QString encodedData = QString::fromUtf8(data->data(mimeType));
+    for(const QString& item: encodedData.split(u'|', Qt::SkipEmptyParts)) {
+        // В MIME лежит адрес элемента. Принимаем только свои живые элементы:
+        // данные с тем же типом могут прийти и из другого процесса.
+        auto* copyItem = reinterpret_cast<const ToolItem*>(item.toULongLong());
+        if(!copyItem || copyItem == rootItem || !owns(copyItem))
+            continue;
+        // Бросок в самого себя или в своего потомка: после removeRows
+        // источника исчезла бы и копия.
+        bool intoSelf = false;
+        for(const ToolItem* p = parentItem; p && !intoSelf; p = p->parent())
+            intoSelf = p == copyItem;
+        if(intoSelf)
+            continue;
+        const int at = std::clamp(beginRow, 0, static_cast<int>(parentItem->childCount()));
+        beginInsertRows(parent, at, at);
+        parentItem->insertChild(at, new ToolItem{*copyItem});
+        endInsertRows();
+        beginRow = at + 1;
     }
     return true;
 }
@@ -214,13 +222,24 @@ Qt::DropActions ToolModel::supportedDragActions() const { return Qt::MoveAction 
 
 Qt::DropActions ToolModel::supportedDropActions() const { return Qt::MoveAction | Qt::TargetMoveAction; }
 
-void ToolModel::saveTools() {
-    QFile file(App::settingsPath() + u"/tools.json"_s);
-    if(!file.open(QIODevice::WriteOnly)) {
-        qDebug() << __FUNCTION__ << file.errorString();
+void ToolModel::save() {
+    const QJsonObject jsonObject = toJson();
+    snapshot_ = jsonObject;
+    toolsSnapshot_ = App::toolHolder().tools();
+    if(!saveAllowed_)
         return;
-    }
 
+    // QSaveFile: при сбое записи старый файл остаётся целым.
+    QSaveFile file{ToolHolder::filePath()};
+    if(!file.open(QIODevice::WriteOnly)
+        || file.write(QJsonDocument{jsonObject}.toJson()) < 0
+        || !file.commit())
+        qWarning().noquote() << tr("Cannot save tool database %1: %2").arg(file.fileName(), file.errorString());
+}
+
+void ToolModel::revert() { App::toolHolder().setTools(toolsSnapshot_); }
+
+QJsonObject ToolModel::toJson() const {
     QJsonObject jsonObject;
     App::toolHolder().writeTools(jsonObject);
 
@@ -264,36 +283,25 @@ void ToolModel::saveTools() {
         }
     }
     jsonObject[u"tree"_s] = QJsonValue{treeArray};
-    QJsonDocument saveDoc{jsonObject};
-    file.write(saveDoc.toJson());
+    return jsonObject;
 }
 
 void ToolModel::loadTools() {
-    QJsonDocument loadDoc;
+    const auto [json, writable] = ToolHolder::loadFile();
+    saveAllowed_ = writable;
 
-    QFile file(App::settingsPath() + u"/tools.json"_s);
-
-    if(!file.exists())
-        file.setFileName(qApp->applicationDirPath() + u"/tools.json"_s);
-    if(file.exists() && file.open(QIODevice::ReadOnly))
-        loadDoc = QJsonDocument::fromJson(file.readAll());
-    else {
-        qDebug() << __FUNCTION__ << file.errorString();
-        return;
-    }
-
-    App::toolHolder().readTools(loadDoc.object());
+    App::toolHolder().readTools(json);
 
     QList<ToolItem*> parentsStack;
     QList<int> nestingStack;
     parentsStack << rootItem;
     nestingStack << 0;
 
-    QJsonArray treeArray = loadDoc.object()[u"tree"_s].toArray();
+    const QJsonArray treeArray = json[u"tree"_s].toArray();
     for(int treelIndex{}; treelIndex < treeArray.size(); ++treelIndex) {
 
         QJsonObject json = treeArray[treelIndex].toObject();
-        int nesting = json[u"tab"_s].toInt();
+        const int nesting = std::max(json[u"tab"_s].toInt(), 0);
 
         if(nesting > nestingStack.last()) {
             // The last child of the current parent is now the new parent unless the current parent has no children.
@@ -302,7 +310,7 @@ void ToolModel::loadTools() {
                 nestingStack.push_back(nesting);
             }
         } else {
-            while(nesting < nestingStack.last() && parentsStack.count() > 0) {
+            while(nesting < nestingStack.last() && parentsStack.count() > 1) {
                 parentsStack.pop_back();
                 nestingStack.pop_back();
             }
@@ -311,9 +319,14 @@ void ToolModel::loadTools() {
         // Append a new item to the current parent's list of children.
         ToolItem* parent = parentsStack.last();
         ToolItem* item;
-        if(json[u"tool"_s].toBool())
-            item = new ToolItem{Tool::ID{json[u"id"_s].toInt()}};
-        else {
+        if(json[u"tool"_s].toBool()) {
+            const Tool::ID id{json[u"id"_s].toInt()};
+            if(!App::toolHolder().find(id)) {
+                qWarning().noquote() << tr("Tool database: tree refers to missing tool id %1, skipped").arg(+id);
+                continue;
+            }
+            item = new ToolItem{id};
+        } else {
             item = new ToolItem{};
             item->setName(json[u"name"_s].toString());
             item->setNote(json[u"note"_s].toString());

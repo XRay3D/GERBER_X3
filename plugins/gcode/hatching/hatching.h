@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  August 16, 2026                                                 *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -17,7 +17,7 @@ namespace CrossHatch {
 
 constexpr auto CROSS_HATCH = "CrossHatch"_hash32;
 
-class[[= Serial::name("CrossHatch")]] File final : public GCode::File {
+class [[= Serial::name("CrossHatch")]] File final : public GCode::File {
 public:
     void serialize(Serial::Writer& sb) const override { Serial::writeInto(sb, *this); }
     explicit File();

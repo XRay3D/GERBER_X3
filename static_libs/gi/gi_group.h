@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 13, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -20,7 +20,7 @@ public:
     void push_back(Item* item);
     void setVisible(bool visible);
     void setSelected(const std::vector<int>& ids);
-    bool isVisible() { return visible_; }
+    bool isVisible() const { return visible_; }
     void addToScene(QGraphicsScene* scene = nullptr);
     QColor brushColor() const { return brushColor_; }
     QPen pen() const { return pen_; }

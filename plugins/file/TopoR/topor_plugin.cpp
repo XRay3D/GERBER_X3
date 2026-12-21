@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  March 25, 2023                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  April 20, 2026                                                  *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -11,35 +9,52 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  *******************************************************************************/
 #include "topor_plugin.h"
-
-#include "app.h"
 #include "topor_file.h"
-#include "topor_node.h"
-#include "topor_parser.h"
+#include "topor_types.h"
 
-#include <QFile>
-#include <QTextStream>
+#include "ctre.hpp"
+#include "drill/drill_form.h"
+#include "file.h"
+#include "topor_settingstab.h"
+#include "utils.h"
+
+#include <QComboBox>
+#include <QJsonObject>
+#include <variant>
 
 namespace TopoR {
 
 Plugin::Plugin(QObject* parent)
-    : AbstractFilePlugin{parent} {
+    : AbstractFilePlugin(parent)
+    , Parser(this) {
 }
 
-AbstractFile* Plugin::parseFile(const QString& fileName, uint32_t type_) {
-    if(type_ != type()) return nullptr;
-    if(!QFile::exists(fileName)) return nullptr;
-
-    Parser parser;
-    File* file = parser.parseFile(fileName);
-    if(!file) {
-        emit fileError(QFileInfo(fileName).fileName(), tr("Failed to parse TopoR PCB file"));
+AbstractFile* Plugin::parseFile(const QString& fileName, int type_) {
+    if(type_ != type())
         return nullptr;
-    }
+    if(!QFile(fileName).exists())
+        return nullptr;
 
-    file->setFileName(fileName);
-    emit fileReady(file);
-    return file;
+    Parser::parseFile(fileName);
+    emit fileReady(Parser::file);
+    return Parser::file;
+}
+
+std::any Plugin::getDataForGC(AbstractFile* file, GCode::Plugin* plugin, std::any param) {
+    if(plugin->type() == ::GCode::Drill) {
+        DrillPlugin::Preview retData;
+        // auto const exFile = static_cast<File*>(file);
+        // QTransform t {exFile->transform()};
+        // for (const Excellon::Hole& hole : *exFile) {
+        // auto name {u"T%1"_s.arg(hole.state.toolId)};
+        // if (bool slot = hole.state.path.size(); slot)
+        // retData[{hole.state.toolId, exFile->tools()[hole.state.toolId], slot, name}].posOrPath.emplace_back(t.map(hole.state.path));
+        // else
+        // retData[{hole.state.toolId, exFile->tools()[hole.state.toolId], slot, name}].posOrPath.emplace_back(t.map(hole.state.pos));
+        // }
+        return retData;
+    }
+    return {};
 }
 
 bool Plugin::thisIsIt(const QString& fileName) {
@@ -52,40 +67,35 @@ bool Plugin::thisIsIt(const QString& fileName) {
 
     QTextStream in{&file};
     QString line;
-    while(in.readLineInto(&line))
-        if(line.contains(u"<TopoR_PCB_File>"_s))
+
+    while(in.readLineInto(&line)) {
+        if(line.contains(u"<TopoR_PCB_File>"_s)) {
+            qDebug(__FUNCTION__);
             return true;
+        }
+    }
 
     return false;
 }
 
-AbstractFile* Plugin::loadFile(std::string_view json) const { return Serial::load<File>(json); }
+int Plugin::type() const { return int(FileType::TopoR); }
 
-std::string_view Plugin::typeName() const { return Serial::typeNameOf<File>(); }
+QString Plugin::folderName() const { return tr("TopoR"); }
+
+AbstractFile* Plugin::loadFile(QDataStream& stream) { return new / File(); }
 
 QIcon Plugin::icon() const { return decoration(Qt::lightGray, u'T'); }
 
-void Plugin::updateFileModel(AbstractFile* file) {
-    const auto fm = App::fileModel.ptr();
-    const QModelIndex fileIndex = file->node()->index();
-    auto* item = fm->getItem(fileIndex);
-    if(int count = item->childCount(); count) {
-        fm->beginRemoveRows(fileIndex, 0, count - 1);
-        do {
-            item->remove(--count);
-        } while(count);
-        fm->endRemoveRows();
-    }
+AbstractFileSettings* Plugin::createSettingsTab(QWidget* parent) {
+    auto tab = new ExSettingsTab(parent);
+    tab->setWindowTitle(u"Excellon"_s);
+    return tab;
+}
 
-    LayerList layers;
-    for(Layer* layer: static_cast<File*>(file)->layers())
-        if(!layer->isEmpty()) layers.push_back(layer);
-    if(layers.empty()) return;
-
-    fm->beginInsertRows(fileIndex, 0, int(layers.size()) - 1);
-    for(Layer* layer: layers)
-        item->addChild(new NodeLayer{layer->name(), layer});
-    fm->endInsertRows();
+void Plugin::addToGcForm(AbstractFile* file, QComboBox* cbx) {
+    cbx->addItem(file->shortName(), QVariant::fromValue(static_cast<void*>(file)));
+    cbx->setItemIcon(cbx->count() - 1, QIcon::fromTheme(u"drill-path"_s));
+    cbx->setItemData(cbx->count() - 1, QSize(0, IconSize), Qt::SizeHintRole);
 }
 
 } // namespace TopoR

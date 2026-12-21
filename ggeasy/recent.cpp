@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -46,7 +44,7 @@ void Recent::createMenu(QMenu* fileMenu, const QString& menuName) {
     setRecentFilesVisible(hasRecentFiles());
 }
 
-QStringList Recent::readRecentFiles(QSettings& settings) {
+QStringList Recent::readRecentFiles(QSettings& settings) const {
     QStringList result;
     const int count = settings.beginReadArray(recentFilesKey);
     for(int i{}; i < count; ++i) {
@@ -59,7 +57,7 @@ QStringList Recent::readRecentFiles(QSettings& settings) {
     return result;
 }
 
-void Recent::writeRecentFiles(const QStringList& files, QSettings& settings) {
+void Recent::writeRecentFiles(const QStringList& files, QSettings& settings) const {
     const int count = files.size();
     settings.beginWriteArray(recentFilesKey);
     for(int i{}; i < count; ++i) {
@@ -76,11 +74,9 @@ void Recent::setRecentFilesVisible(bool visible) {
     recentFileSeparator->setVisible(visible);
 }
 
-bool Recent::hasRecentFiles() {
+bool Recent::hasRecentFiles() const {
     QSettings settings;
-    const int count = settings.beginReadArray(recentFilesKey);
-    settings.endArray();
-    return count > 0;
+    return !readRecentFiles(settings).isEmpty(); // удалённые с диска меню не показывает
 }
 
 void Recent::prependToRecentFiles(const QString& fileName) {
@@ -89,6 +85,8 @@ void Recent::prependToRecentFiles(const QString& fileName) {
     QStringList recentFiles = oldRecentFiles;
     recentFiles.removeAll(fileName);
     recentFiles.prepend(fileName);
+    if(recentFiles.size() > MaxRecentFiles) // в меню больше не влезет -- и хранить незачем
+        recentFiles.resize(MaxRecentFiles);
     if(oldRecentFiles != recentFiles)
         writeRecentFiles(recentFiles, settings);
     setRecentFilesVisible(!recentFiles.isEmpty());
@@ -110,7 +108,9 @@ void Recent::updateRecentFileActions() {
     for(; i < MaxRecentFiles; ++i)
         recentFileActs[i]->setVisible(false);
 
-    recentFileActs[MaxRecentFiles]->setVisible(count);
+    // Файлы могли пропасть уже при запущенной программе: пункт остаётся, чтобы
+    // подменю не открывалось пустым.
+    recentFileActs[MaxRecentFiles]->setVisible(true);
 }
 
 void Recent::openRecentFile() {

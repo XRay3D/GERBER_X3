@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2026                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -110,7 +108,7 @@ AbstractFile* Plugin::parseFile(const QString& fileName, uint32_t type_) {
         return nullptr;
     }
     for(const QString& warning: file->parsed().warnings)
-        emit fileWarning(fileName, warning);
+        qWarning().noquote() << fileName << warning;
 
     // parseFile вызывается через QueuedConnection - возвращаемое значение
     // теряется, файл попадает в проект только через этот сигнал.

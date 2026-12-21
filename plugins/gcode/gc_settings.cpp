@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -19,6 +17,8 @@
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QDesktopServices>
+#include <QDir>
+#include <QFile>
 #include <QFileDialog>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -26,6 +26,29 @@
 #include <QUrl>
 
 namespace GCode {
+
+namespace {
+
+// В настройках путь лежит так, чтобы программу можно было перенести: скрипт по
+// умолчанию -- пустой строкой, свой внутри папки программы -- относительно неё.
+QString toStored(const QString& path, const QString& defaultPath) {
+    if(path.isEmpty() || QDir::cleanPath(path) == QDir::cleanPath(defaultPath)) return {};
+    const QString relative = QDir{QCoreApplication::applicationDirPath()}.relativeFilePath(path);
+    const bool outside = QDir::isAbsolutePath(relative) || relative == u".."_s || relative.startsWith(u"../"_s);
+    return outside ? path : relative;
+}
+
+// Скрипта на записанном месте нет (старые настройки держали полный путь и для
+// скрипта по умолчанию, а программу перенесли) -- берётся скрипт по умолчанию.
+QString fromStored(const QString& stored, const QString& defaultPath) {
+    if(stored.isEmpty()) return defaultPath;
+    const QString path = QDir::cleanPath(QDir{QCoreApplication::applicationDirPath()}.absoluteFilePath(stored));
+    if(QFile::exists(path)) return path;
+    qWarning().noquote() << u"GCode: script not found, the default one is used:"_s << path;
+    return defaultPath;
+}
+
+} // namespace
 
 //------------------------------------------------------------------------------
 // PluginTab
@@ -77,7 +100,7 @@ void PluginTab::readSettings(MySettings& settings) {
     settings.beginGroup(u"ScriptPaths"_s);
     QString path = settings.value(leScript_->objectName(), QString{}).toString();
     settings.endGroup();
-    if(path.isEmpty()) path = defaultScriptPath(gcName_);
+    path = fromStored(path, defaultScriptPath(gcName_));
     leScript_->setText(path);
     App::gcSettings().scriptPaths_[gcName_] = path;
     if(inner_) inner_->readSettings(settings);
@@ -85,7 +108,8 @@ void PluginTab::readSettings(MySettings& settings) {
 
 void PluginTab::writeSettings(MySettings& settings) {
     settings.beginGroup(u"ScriptPaths"_s);
-    QString path = settings.setValue(leScript_);
+    QString path = leScript_->text().trimmed();
+    settings.QSettings::setValue(leScript_->objectName(), toStored(path, defaultScriptPath(gcName_)));
     settings.endGroup();
     if(path.isEmpty()) path = defaultScriptPath(gcName_);
     App::gcSettings().scriptPaths_[gcName_] = path;

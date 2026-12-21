@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -43,8 +43,8 @@ EnumHelper2(Es...) -> EnumHelper2<sizeof...(Es)>;
 class GGCORE_EXPORT GraphicsView : public QGraphicsView {
     Q_OBJECT
 
-    Q_PROPERTY(double scale READ getScale WRITE setScale)
-    Q_PROPERTY(QRectF viewRect READ getViewRect WRITE setViewRect)
+    Q_PROPERTY(double scale READ getScale WRITE setScale FINAL)
+    Q_PROPERTY(QRectF viewRect READ getViewRect WRITE setViewRect FINAL)
 
 public:
     explicit GraphicsView(QWidget* parent = nullptr);
@@ -78,10 +78,14 @@ public:
     void scale(double sx, double sy);
 
     void setOpenGL(bool useOpenGL);
+    // Фон сцены и линеек с курсором -- из App::settings().
+    void applyColors();
 
+    // Показать участок целиком и по центру; вид, снятый getViewRect, встаёт
+    // обратно без сдвига и изменения масштаба.
     void setViewRect(const QRectF& r);
-    QRectF getViewRect();
-    QRectF getSelectedBoundingRect();
+    QRectF getViewRect() const;
+    QRectF getSelectedBoundingRect() const;
 
     // Реестр анимируемых item'ов. Раньше вид безусловно дёргал
     // scene()->update() каждые 20 мс -- полная перерисовка сцены 50 раз в
@@ -114,7 +118,7 @@ public:
     auto addItem(T* item) const { return scene()->addItem(item), item; }
 
     template <typename T, typename... Args>
-    auto addItem(Args... args) const {
+    auto addItem(Args&&... args) const {
         auto item = new T{std::forward<Args>(args)...};
         return addItem(item);
     }
@@ -156,13 +160,15 @@ private:
     // Scene* scene_;
     bool ruler_{};
     int rulerCtr{};
+    int wheelAccum_{}; // angleDelta копится до щелчка колеса (120): тачпады шлют мелкими долями
     void updateRuler();
     // Единая точка на смену трансформации: публикует масштаб в App и
     // подтягивает линейки.
     void onTransformChanged();
     template <class T>
     void animate(QObject* target, const QByteArray& propertyName, T begin, T end);
-    QPointF scenePos, rulPt1, rulPt2, pressPos;
+    QPointF scenePos, rulPt1, rulPt2;
+    QPointF pressViewPos; // место нажатия во viewport: по нему -- направление рамки
 
     // Экранные украшения (перекрестье под курсором и мерная линейка) рисуются
     // поверх вьюпорта в его собственных координатах, а не в слое сцены: плечи
@@ -180,7 +186,6 @@ private:
 
     bool sceneRectUpdatePending_{};
 
-    void GiToShapeEvent(QMouseEvent* event, QGraphicsItem* item);
     // QWidget interface
 protected:
     void dragEnterEvent(QDragEnterEvent* event) override;

@@ -1,21 +1,18 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 // Раздувание и булевы операции поверх обёрток Geo::Polygon/Polygons
 // (geo/polygon.h) -- то есть поверх точного CGAL-домена: центры и радиусы
 // дуг проходят операции неизменными, дискретизации нет вовсе.
 //
 // Здесь нет ни одного вызова CGAL напрямую: всё выражается операциями
-// региона (|, &, -, ^) и разложением офсета в сумму Минковского с кругом
-// (geo/src/offsetcapsules.h).
+// региона (|, &, -, ^), разложением офсета в сумму Минковского с кругом
+// (geo/src/offsetcapsules.h) и деревом слияний из cgal.h.
 
 #include "geo/boolean.h"
-#include "cgal.h" // Cgal::weldTolerance
+#include "cgal.h" // parallelFor
 #include "geo/cancel.h"
 #include "geo/util.h"
 #include "offsetcapsules.h"
-#include "phasestats.h"
-
 #include <algorithm>
+#include <optional>
 #include <ranges>
 
 #include <QtGlobal>
@@ -53,7 +50,7 @@ Polygons grow(Polygons region, const Polylines& boundary, double d) {
         for(Polyline& capsule: capsulesOf(contour, d))
             parts.push_back(std::move(capsule));
     }
-    return region | Polygons{parts};
+    return region | Cgal::unite(parts);
 }
 
 } // namespace
@@ -80,21 +77,37 @@ Polygons Inflate_::operator()(const Polylines& polylines) const {
         if(d <= 0.0) continue;
         for(Polyline& capsule: capsulesOf(poly, d)) parts.push_back(std::move(capsule));
     }
-    return parts.empty() ? region : region | Polygons{parts};
+    return parts.empty() ? region : region | Cgal::unite(parts);
 }
 
-Polygons Inflate_::operator()(const Polygons& region, double delta, double coarse) const {
+Polygons Inflate_::operator()(const Polygons& region, double delta) const {
     const double d = std::abs(delta) * 0.5;
     if(d <= 0.0) return region;
 
     // Одна и та же полоса вдоль границы -- и наружу, и внутрь: снаружи она
     // прирастает к региону, изнутри съедается из него. Во втором случае
     // остаются ровно те точки региона, что дальше d от его границы, --
-    // эрозия без всякого приближения (при coarse == 0; недобор черновой
-    // полосы в обоих случаях сдвигает контур К границе, не от неё).
-    const Polygons band = region.boundaryBand(d, coarse);
-    PhaseScope stat{Phase::RegionOp};
+    // эрозия без всякого приближения.
+    const Polygons band = region.boundaryBand(d);
     return delta > 0.0 ? region | band : region - band;
+}
+
+std::vector<Polygons> InflateSeries_::operator()(const Polygons& region, std::span<const double> deltas) const {
+    // Каждому потоку -- СВОЙ экземпляр области, и копии делаются ДО потоков.
+    // Разделить один нельзя: у General_polygon_set_2 даже разложение на
+    // полигоны (polygons_with_holes, оно внутри boundaryBand) только снаружи
+    // const -- BFS-обходчик CGAL метит грани общего арранжемента флагом
+    // visited, и два одновременных обхода портят друг друга; результат
+    // плывёт от прогона к прогону. Копия глубокая на уровне структуры, но
+    // сами точные числа остаются общими ссылками -- у CGAL они
+    // потокобезопасны (атомарные счётчики, call_once у ленивых вычислений),
+    // поэтому стоит она единицы миллисекунд даже на плотной меди.
+    std::vector<Polygons> out(deltas.size());
+    for(Polygons& mine: out) mine = region;
+    // По одному офсету на поток: элемент здесь -- целая операция над
+    // регионом, ей не нужен нижний порог пачки, как у перевода контуров.
+    Cgal::parallelFor(deltas.size(), [&](std::size_t i) { out[i] = Inflate(out[i], deltas[i]); }, 1);
+    return out;
 }
 
 Polygons BooleanOp_::operator()(
@@ -156,9 +169,35 @@ Polyline& closeRing(Polyline& p) {
     return p.close();
 }
 
+// Петля на конце цепочки: последняя вершина легла на одну из внутренних. Петля
+// отрезается от chain и возвращается замкнутой, пусто -- петли нет. Обрывок
+// мельче допуска петлёй не считается: это тот же узел, а не контур.
+std::optional<Polyline> cutTailLoop(Polyline& chain, double glue) {
+    if(chain.size() < 4) return {};
+    auto inner = std::ranges::subrange(chain.begin() + 1, chain.end() - 2);
+    const auto node = std::ranges::min_element(inner, {}, [&chain](const Vertex& v) { return distance(v, chain.back()); });
+    if(distance(*node, chain.back()) > glue) return {};
+
+    Polyline loop;
+    loop.width = chain.width;
+    loop.assign(node, chain.end());
+    const QRectF bounds = loop.boundingRect();
+    if(!returnsToStart(loop, glue) || std::max(bounds.width(), bounds.height()) <= glue * 2.0) return {};
+
+    node->bulge = 0.0; // дуга из узла ушла вместе с петлёй
+    chain.erase(node + 1, chain.end());
+    closeRing(loop);
+    return loop;
+}
+
 } // namespace
 
-void stitch(Polylines& polylines, double glue) {
+void stitch(Polylines& polylines, double glue, bool loops) {
+    // Кусок, приехавший уже кольцом, -- контур: к нему ничего не клеится.
+    if(loops)
+        for(Polyline& polyline: polylines)
+            if(!polyline.closed && returnsToStart(polyline, glue)) closeRing(polyline);
+
     auto joinable = [glue](QPointF a, QPointF b) { return distance(a, b) <= glue; };
 
     bool merged;
@@ -187,7 +226,19 @@ void stitch(Polylines& polylines, double glue) {
                 // дуга габарита уходила хордой, если кусок приклеивался
                 // перевёрнутым.
                 a.append(b);
+                Polylines found;
+                if(loops) {
+                    if(returnsToStart(a, glue))
+                        closeRing(a);
+                    else {
+                        if(auto loop = cutTailLoop(a, glue)) found.push_back(std::move(*loop));
+                        a.reverse(); // узел мог оказаться и у другого конца
+                        if(auto loop = cutTailLoop(a, glue)) found.push_back(std::move(*loop));
+                        a.reverse();
+                    }
+                }
                 polylines.erase(polylines.begin() + j);
+                polylines.append_range(std::move(found));
                 merged = true;
                 break;
             }
@@ -230,42 +281,49 @@ bool sameContour(const Polyline& a, const Polyline& b, double tolerance) {
 } // namespace
 
 Polygons evenOdd(const Polylines& contours) {
-    // Сперва отбор годных тел, и только потом XOR: дубликаты надо отсеять до
-    // счёта чётности, иначе контур, нарисованный ДВАЖДЫ (обычный мусор
-    // чертежа -- новая линия обведена поверх старой), взаимно уничтожился бы:
-    // два накрытия -- пустота. Для чертежа же это всё одна линия, поэтому из
-    // совпадающих контуров остаётся один; нечётные копии безвредны и так, но
-    // правило одно на всех -- так предсказуемее.
-    Polylines bodies;
-    for(const Polyline& contour: contours) {
+    // Годные тела -- в точный домен, в несколько потоков: контуры друг о
+    // друге ничего не знают.
+    Polylines bodies(contours.size());
+    std::vector<std::optional<Cgal::GPoly>> exact(contours.size());
+    Cgal::parallelFor(contours.size(), [&](std::size_t i) {
+        const Polyline& contour = contours[i];
         // Порога по числу вершин здесь быть не может: в bulge-виде окружность
         // -- это ДВЕ вершины с прогибом 1 (полный оборот прогибом не
         // выражается, см. Geo::circle), и «меньше трёх -- не контур» выкидывало
-        // бы ровно её. Годность решает isExactContour ниже.
-        if(!contour.isClosed() || contour.size() < 2) continue;
+        // бы ровно её. Годность решает toGPoly: вырожденный и самокасающийся
+        // контуры он не берёт.
+        if(!contour.isClosed() || contour.size() < 2) return;
         // Ориентация не значит НИЧЕГО: каждый контур входит телом, а дырки
         // получаются сами -- вложенный контур накрывает точку второй раз.
-        Polyline body = contour;
-        if(body.signedArea() < 0) body.reverse();
-        if(!isExactContour(body)) continue; // вырожденный или самокасающийся
+        bodies[i] = contour;
+        if(bodies[i].signedArea() < 0) bodies[i].reverse();
+        exact[i] = Cgal::toGPoly(bodies[i]);
+    });
 
-        // Допуск дубликата -- сварочный допуск выхода из точного домена: чьи
-        // вершины неотличимы на выходе, те и есть одна линия.
-        auto seenAlready = [&body](const Polyline& seen) {
-            return sameContour(seen, body, exitWeldTolerance);
-        };
-        if(std::ranges::any_of(bodies, seenAlready)) continue;
-
-        bodies.push_back(std::move(body));
-        checkCancelled(); // сверка с уже отобранными квадратична
-    }
-
-    Polygons region;
-    for(Polyline& body: bodies) {
-        region ^= Polygons{Polylines{std::move(body)}};
+    // Дубликаты отсеиваются до счёта чётности, иначе контур, нарисованный
+    // ДВАЖДЫ (обычный мусор чертежа -- новая линия обведена поверх старой),
+    // взаимно уничтожился бы: два накрытия -- пустота. Для чертежа же это всё
+    // одна линия, поэтому из совпадающих контуров остаётся первый; нечётные
+    // копии безвредны и так, но правило одно на всех -- так предсказуемее.
+    //
+    // Допуск дубликата -- сварочный допуск выхода из точного домена: чьи
+    // вершины неотличимы на выходе, те и есть одна линия. У таких контуров и
+    // самая левая вершина общая с тем же допуском, поэтому сверять нужно лишь
+    // соседей по ней, а не всех со всеми.
+    std::vector<Cgal::GPoly> parts;
+    std::multimap<double, std::size_t> seen; // левый край -> индекс тела
+    for(std::size_t i{}; i < bodies.size(); ++i) {
+        if(!exact[i]) continue;
+        const Polyline& body = bodies[i];
+        const double left = std::ranges::min(body | std::views::transform([](const Vertex& v) { return v.x(); }));
+        const std::ranges::subrange near{seen.lower_bound(left - exitWeldTolerance), seen.upper_bound(left + exitWeldTolerance)};
+        auto seenAlready = [&](std::size_t j) { return sameContour(bodies[j], body, exitWeldTolerance); };
+        if(std::ranges::any_of(near | std::views::values, seenAlready)) continue;
+        seen.emplace(left, i);
+        parts.push_back(std::move(*exact[i]));
         checkCancelled();
     }
-    return region;
+    return Cgal::parity(std::move(parts));
 }
 
 Polylines splitSelfTouching(const Polyline& contour) {

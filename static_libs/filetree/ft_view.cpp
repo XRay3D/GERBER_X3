@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -33,6 +31,7 @@
 #include <QPainter>
 #include <QPushButton>
 #include <QTimer>
+#include <QUndoStack>
 
 #include <ranges>
 
@@ -44,47 +43,31 @@ View::View(QWidget* parent)
     setAnimated(true);
     setUniformRowHeights(true);
 
-    App::fileTreeView.set(this);
+    App::setFileTreeView(this);
 }
 
 View::~View() {
-    App::fileTreeView.set(nullptr);
+    App::setFileTreeView(nullptr);
 }
 
 void View::updateTree() {
     expandAll();
 }
 
-void View::updateIcons() {
-    QModelIndex index = model_->index(0, 0, QModelIndex());
-    int rowCount = static_cast<Node*>(index.internalPointer())->childCount();
-    for(int r{}; r < rowCount; ++r)
-        update(model_->index(r, 0, index));
-}
-
 void View::onSelectionChanged(const QItemSelection& selected, const QItemSelection& deselected) {
-    if(!selected.indexes().isEmpty())
-        for(auto& index: selected.indexes())
-            model_->setData(index, true, Role::Select);
-    if(!deselected.indexes().isEmpty())
-        for(auto& index: deselected.indexes())
-            model_->setData(index, false, Role::Select);
+    // indexes() отдаёт каждую колонку строки: выделение ставим один раз на строку.
+    for(auto& index: selected.indexes())
+        if(index.column() == 0) model_->setData(index, true, Role::Select);
+    for(auto& index: deselected.indexes())
+        if(index.column() == 0) model_->setData(index, false, Role::Select);
 }
 
 void View::hideOther() {
-    const int rowCount = static_cast<Node*>(menuIndex_.parent().internalPointer())->childCount();
-    for(int row{}; row < rowCount; ++row) {
-        QModelIndex index2 = menuIndex_.sibling(row, 0);
-        auto* item = static_cast<Node*>(index2.internalPointer());
-        if(row == menuIndex_.row())
-            item->setData(index2, Qt::Checked, Qt::CheckStateRole);
-        else
-            item->setData(index2, Qt::Unchecked, Qt::CheckStateRole);
-    }
-    QTimer::singleShot(100, [this, rowCount] { emit model_->dataChanged(
-                                                   menuIndex_.sibling(0, 0),
-                                                   menuIndex_.sibling(rowCount - 1, 0),
-                                                   {Qt::CheckStateRole}); });
+    const int rowCount = model_->rowCount(menuIndex_.parent());
+    // Через модель: она сама пошлёт dataChanged по каждой строке.
+    for(int row{}; row < rowCount; ++row)
+        model_->setData(menuIndex_.sibling(row, 0),
+            row == menuIndex_.row() ? Qt::Checked : Qt::Unchecked, Qt::CheckStateRole);
 }
 
 void View::closeFile() {
@@ -108,7 +91,7 @@ void View::setModel(QAbstractItemModel* model) {
     connect(model_, &Model::rowsInserted, this, &View::updateTree);
     connect(model_, &Model::rowsRemoved, this, &View::updateTree);
     connect(model_, &Model::updateActions, this, &View::updateTree);
-    connect(model_, &Model::select, [this](const QModelIndex& index) {
+    connect(model_, &Model::select, this, [this](const QModelIndex& index) {
         selectionModel()->select(index, QItemSelectionModel::Rows | QItemSelectionModel::ClearAndSelect);
     });
 
@@ -156,27 +139,42 @@ void View::contextMenuEvent(QContextMenuEvent* event) {
         if(auto selectedRows{selectionModel()->selectedRows().toVector()}; selectedRows.count() > 1) {
             menu.addSeparator();
             // TODO rename Action in future.
-            menu.addAction(QIcon::fromTheme(u"edit-delete"_s), tr("Delete Selected"), [selectedRows, this]() mutable {
-                r::sort(selectedRows, std::greater{}, &QModelIndex::row);
-                for(auto&& index: selectedRows)
-                    model_->removeRow(index.row(), index.parent());
-            });
+            // Индексы -- постоянные: с последней УП уходит и папка программы,
+            // а строки под ней сдвигаются.
+            menu.addAction(QIcon::fromTheme(u"edit-delete"_s), tr("Delete Selected"),
+                [rows = QList<QPersistentModelIndex>{selectedRows.begin(), selectedRows.end()}, this] {
+                    // Удалённые фигуры возвращает один шаг отмены.
+                    const bool shapes = r::any_of(rows, [](const QPersistentModelIndex& index) {
+                        return index.isValid() && static_cast<Node*>(index.internalPointer())->type_ == Type::AbstractShape;
+                    });
+                    if(shapes) App::undoStack().beginMacro(tr("Delete shapes"));
+                    for(auto&& index: rows)
+                        if(index.isValid()) model_->removeRow(index.row(), index.parent());
+                    if(shapes) App::undoStack().endMacro();
+                });
         }
         {
             auto selectedRows{selectionModel()->selectedRows().toVector()};
             if(selectedRows.empty())
                 selectedRows.push_back(menuIndex_);
-            auto file = App::project().file(selectedRows.front().data(FileTree::Id).toInt());
-            if(file) {
+            // id фигур и файлов нумеруются независимо: искать файл можно только
+            // по строке файла, иначе под id фигуры найдётся посторонний.
+            auto fileOf = [](const QModelIndex& index) -> AbstractFile* {
+                const auto type = static_cast<Node*>(index.internalPointer())->type_;
+                return type == Type::File || type == Type::SubFile
+                    ? App::project().file(index.data(FileTree::Id).toInt())
+                    : nullptr;
+            };
+            if(r::any_of(selectedRows, fileOf)) {
                 menu.addSeparator();
-                menu.addAction(QIcon::fromTheme({}), tr("Transform"), [selectedRows, this]() mutable {
+                menu.addAction(QIcon::fromTheme({}), tr("Transform"), [selectedRows, fileOf, this]() mutable {
                     auto files = selectedRows
-                        | v::transform(
-                            [](auto&& index) { return App::project().file(index.data(FileTree::Id).toInt()); })
+                        | v::transform(fileOf)
                         | v::filter(
                             [](auto&& file) { return file != nullptr; });
-                    if(!r::empty(files))
-                        TransformDialog({files.begin(), files.end()}, this).exec();
+                    if(!r::empty(files)
+                        && TransformDialog({files.begin(), files.end()}, this).exec() == QDialog::Accepted)
+                        App::project().setChanged();
                 });
             }
         }
@@ -199,9 +197,11 @@ void View::mouseDoubleClickEvent(QMouseEvent* event) {
     if(menuIndex_.column() != Column::NameColorVisible)
         return edit(menuIndex_), void(); // «Сторона» и «Тип» -- выпадающие списки
 
-    // Файловый узел: его родитель -- папка типа, лежащая строкой в корне.
-    if(menuIndex_.parent().row() > -1) {
-        if(static_cast<Node*>(menuIndex_.internalPointer())->doubleClicked(this)) return;
+    // Файловый узел: его родитель -- папка типа, лежащая строкой в корне, или
+    // папка программы в ней. Сами папки раскрываются, как обычно.
+    auto* node = static_cast<Node*>(menuIndex_.internalPointer());
+    if(menuIndex_.parent().row() > -1 && node->type_ != Type::Folder) {
+        if(node->doubleClicked(this)) return;
         return hideOther();
     }
 

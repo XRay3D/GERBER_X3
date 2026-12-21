@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  ХХ ХХХ 2026                                                 *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                           *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -53,6 +51,7 @@ void Delegate::setEditorData(QWidget* editor, const QModelIndex& index) const {
         auto* dsbx = qobject_cast<QDoubleSpinBox*>(editor);
         if(!dsbx)
             return;
+        const QSignalBlocker blocker{dsbx}; // это не правка: записывать нечего
         dsbx->setValue(index.data(Qt::EditRole).toDouble());
         return;
     }
@@ -66,7 +65,10 @@ void Delegate::setModelData(QWidget* editor, QAbstractItemModel* model, const QM
         auto* dsbx = qobject_cast<QDoubleSpinBox*>(editor);
         if(!dsbx)
             return;
-        model->setData(index, dsbx->value());
+        // Поле показывает три знака, посчитанный диаметр точнее: открытая и
+        // закрытая без правки ячейка значения не меняет.
+        if(std::abs(dsbx->value() - index.data(Qt::EditRole).toDouble()) > 0.00051)
+            model->setData(index, dsbx->value());
         return;
     }
     }

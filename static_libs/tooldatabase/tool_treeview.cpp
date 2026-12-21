@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -36,7 +34,8 @@ ToolTreeView::ToolTreeView(QWidget* parent)
 }
 
 void ToolTreeView::newGroup() {
-    QModelIndex index = selectionModel()->currentIndex();
+    // Дети есть только у столбца 0, а текущей бывает любая ячейка строки.
+    QModelIndex index = selectionModel()->currentIndex().siblingAtColumn(0);
     if(index.data(Qt::UserRole).toInt())
         index = index.parent();
     if(!model_->insertRows(0, 1, index))
@@ -47,7 +46,7 @@ void ToolTreeView::newGroup() {
 }
 
 void ToolTreeView::newTool() {
-    QModelIndex index = selectionModel()->currentIndex();
+    QModelIndex index = selectionModel()->currentIndex().siblingAtColumn(0);
     if(index.data(Qt::UserRole).toInt())
         index = index.parent();
     if(!model_->insertRows(index.data(Qt::UserRole + 1).toInt(), 1, index))
@@ -63,6 +62,7 @@ void ToolTreeView::newTool() {
     if(item) {
         item->setIsTool();
         item->tool().setName(tr("New Tool ") + QString::number(+item->toolId()));
+        model_->itemChanged(item);
         index = model_->createIndex(item->row(), 0, item);
         selectionModel()->setCurrentIndex(index, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
     }
@@ -93,6 +93,7 @@ void ToolTreeView::copyTool() {
     // Присваивание Tool целиком тащит и id источника -- вернуть только что
     // выданный свежий id, иначе копия дублирует id оригинала.
     itemDst->tool().setId(newId);
+    model_->itemChanged(itemDst);
     selectionModel()->setCurrentIndex(index, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
 }
 
@@ -102,9 +103,9 @@ void ToolTreeView::updateActions() {
     buttons_[Delete]->setEnabled(!selectionModel()->selection().isEmpty());
     if(item) {
         buttons_[Copy]->setEnabled(item->isTool());
-        emit itemSelected(item);
     } else
         buttons_[Copy]->setEnabled(false);
+    emit itemSelected(item);
     expandAll();
 }
 
@@ -118,9 +119,9 @@ void ToolTreeView::setButtons(const std::vector<QPushButton*>& buttons) {
 }
 
 void ToolTreeView::updateItem() {
+    for(const QModelIndex& index: selectionModel()->selectedRows())
+        model_->itemChanged(static_cast<ToolItem*>(index.internalPointer()));
     resizeColumnToContents(0);
-    for(QModelIndex index: selectionModel()->selection().indexes())
-        update(index);
 }
 
 #include "moc_tool_treeview.cpp"

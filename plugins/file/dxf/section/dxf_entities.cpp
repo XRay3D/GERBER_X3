@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -13,6 +11,7 @@
 #include "dxf_entities.h"
 #include "dxf_file.h"
 #include "entities/dxf_allentities.h"
+#include "geo/cancel.h"
 
 #include <QGraphicsView>
 #include <QTimer>
@@ -30,11 +29,9 @@ SectionENTITIES::SectionENTITIES(Blocks& blocks, CodeData& code, SectionParser* 
     , sp(sp)
     , blocks(blocks) {
     do {
-        file->entities_.emplace_back(entityParse(code));
-        file->entities_.back()->parse(code);
-        file->entities_.back()->id = file->entities_.size() - 1;
-        entities.push_back(file->entities_.back().get());
-    } while(code != u"ENDBLK"_s);
+        if(Entity* entity = parseEntity(code))
+            entities.push_back(entity);
+    } while(!Block::isEnd(code));
 }
 
 SectionENTITIES::~SectionENTITIES() {
@@ -51,13 +48,14 @@ void SectionENTITIES::parse() {
     // дойдёт очередь при разборе соответствующего INSERT. Иначе геометрия блока
     // рисуется ещё и напрямую, в исходных координатах блока с масштабом 1:1.
     const size_t first = file->entities_.size();
-    do {
-        file->entities_.emplace_back(entityParse(code));
-        file->entities_.back()->parse(code);
-        file->entities_.back()->id = file->entities_.size() - 1;
-    } while(hasNext());
+    while(!code.isMark(u"ENDSEC")) parseEntity(code);
+    int hidden{};
     for(size_t i = first; i < file->entities_.size(); ++i) {
         Entity* entity = file->entities_[i].get();
+        if(entity->hidden) {
+            ++hidden;
+            continue;
+        }
         // 3D-геометрия не рисуется в слой напрямую: она копится в Model3D файла
         // и превращается в проекционные слои-силуэты (File::createProjectionLayers).
         if(auto pl = dynamic_cast<PolyLine*>(entity); pl && pl->isMesh())
@@ -67,6 +65,27 @@ void SectionENTITIES::parse() {
         else
             entity->draw();
     }
+    if(hidden) qInfo() << u"DXF: hidden and paper space entities skipped:"_s << hidden;
+}
+
+Entity* SectionENTITIES::parseEntity(CodeData& code) {
+    const QString name = code;
+    const int line = code.line();
+    auto entity = entityParse(code);
+    try {
+        entity->parse(code);
+    } catch(const Geo::Cancelled&) {
+        throw; // отмена пользователем, ловим ДО std::exception
+    } catch(const QString& error) {
+        // Элемент, который прочитать нельзя, не уносит с собой весь чертёж:
+        // доходим до следующего (код 0) и продолжаем с него.
+        qWarning().noquote() << u"DXF: %1 skipped, line %2: %3"_s.arg(name).arg(line).arg(error);
+        while(code.code() != 0) code = sp->nextCode();
+        return nullptr;
+    }
+    // id -- индекс в общем векторе
+    entity->id = file->entities_.size();
+    return file->entities_.emplace_back(std::move(entity)).get();
 }
 
 std::shared_ptr<Entity> SectionENTITIES::entityParse(CodeData& code) {

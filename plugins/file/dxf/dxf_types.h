@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License:                                                                     *
@@ -20,6 +20,8 @@
 #include <QVariant>
 
 #include <map>
+#include <memory>
+#include <mutex>
 #include <numbers>
 #include <vector>
 
@@ -51,6 +53,8 @@ struct Color : QColor {
 };
 
 extern const Color dxfColors[];
+// Цвет по номеру ACI. Отрицательный -- тот же цвет у выключенного слоя.
+QColor dxfColor(int number);
 
 class Layer;
 struct AbstractTable;
@@ -67,23 +71,42 @@ using HeaderData = std::map<QString, std::map<int, QVariant>>;
 using Layers = std::map<QString, Layer*>;
 using Sections = std::map<int, SectionParser*>;
 using Styles = std::map<QString, Style*>;
-using Tables = std::map<int, QVector<AbstractTable*>>;
+using Tables = std::map<int, std::vector<std::unique_ptr<AbstractTable>>>;
 
-class Settings {
-protected:
-    static inline QString defaultFont_{u"Arial"_s};
-    static inline bool boldFont_{false};
-    static inline bool italicFont_{false};
-    static inline bool overrideFonts_{false};
+struct SettingsData {
+    QString defaultFont{u"Arial"_s};
+    bool boldFont{};
+    bool italicFont{};
+    bool overrideFonts{};
     // Битовая маска видов (Dxf::viewBit), для которых строятся проекционные слои.
-    static inline uint8_t views_{AllViews};
+    uint8_t views{AllViews};
+    // Как рисовать POINT: крестиком (открытый путь) или залитым кружком
+    // (штамп -- годится и для сверловки).
+    enum PointStyle : uint8_t {
+        PointCross,
+        PointDot,
+    };
+    uint8_t pointStyle{PointCross};
+};
+
+// Меняет настройки окно, а читает разбор в своём потоке. Поэтому наружу отдаётся
+// только копия целиком: File берёт её при создании, и чертёж от начала до конца
+// разбирается с одними и теми же настройками.
+class Settings {
+    static inline std::mutex mutex_;
+    static inline SettingsData data_;
+
+protected:
+    static void setData(SettingsData&& data) {
+        std::lock_guard lock{mutex_};
+        data_ = std::move(data);
+    }
 
 public:
-    static QString defaultFont() { return defaultFont_; }
-    static bool boldFont() { return boldFont_; }
-    static bool italicFont() { return italicFont_; }
-    static bool overrideFonts() { return overrideFonts_; }
-    static uint8_t views() { return views_; }
+    static SettingsData data() {
+        std::lock_guard lock{mutex_};
+        return data_;
+    }
 };
 
 } // namespace Dxf

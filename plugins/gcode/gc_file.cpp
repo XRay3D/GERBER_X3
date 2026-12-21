@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -34,6 +32,8 @@
 #include <QJSEngine>
 #include <QJsonObject>
 #include <QRegularExpression>
+#include <QSaveFile>
+#include <QThread>
 #include <algorithm>
 
 #undef emit
@@ -60,7 +60,9 @@ QString File::getLastDir() {
             lastDir = QFileInfo(App::project().name()).absolutePath();
         settings.setValue(u"LastGCodeDir"_s, lastDir);
     }
-    return lastDir += u'/';
+    // Копия со слешем: lastDir хранится без него, иначе слеши копились бы с
+    // каждым вызовом, а сравнение в setLastDir всегда давало бы «изменилось».
+    return lastDir + u'/';
 }
 
 // Текст ошибки: и в журнал, и в саму УП (regenerate пишет его комментарием).
@@ -183,6 +185,7 @@ void File::setSide(Side side) {
 }
 
 void File::regenerate(unsigned sections) {
+    App::gcSettings().post().clearCallError();
     initSave();
     if(sections & Header) writeHeader();
     addInfo();
@@ -205,8 +208,12 @@ void File::regenerate(unsigned sections) {
 
     if(sections & Footer) writeFooter();
 
+    if(const QString error = App::gcSettings().post().error(); !error.isEmpty())
+        lines_.emplace(lines_.begin(), comment(u"ERROR: post-processor "_s + error));
+
     std::erase_if(lines_, std::bind(&QString::isEmpty, _1)); // remove epty lines
-    if(sections == All)
+    // QClipboard -- объект GUI-потока.
+    if(sections == All && QThread::isMainThread())
         qApp->clipboard()->setText(lines_
             | v::filter([post = &App::gcSettings().post()](QString& str) { return !post->isComment(str); })
             | v::join_with(u'\n')
@@ -214,20 +221,40 @@ void File::regenerate(unsigned sections) {
 }
 
 bool File::save(const QString& name) {
+    saveError_.clear();
     if(name.isEmpty()) return false;
 
     regenerate();
+    if(saveError_ = App::gcSettings().post().error(); !saveError_.isEmpty()) {
+        saveError_.prepend(QObject::tr("Error in the post-processor script:") + u'\n');
+        qWarning() << "GCode save refused:" << saveError_;
+        return false;
+    }
 
-    setLastDir(name);
-    name_ = name;
-    QFile file{name_};
-    if(file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+    // QSaveFile: при сбое записи прежний файл на диске цел, а имя и каталог
+    // в проекте меняются только после успешной записи.
+    QSaveFile file{name};
+    if(!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        saveError_ = file.errorString();
+        return false;
+    }
+    {
         QTextStream out{&file};
         out.setEncoding(QStringConverter::Utf8);
         out << renderText(lines_);
-    } else
+        out.flush();
+        if(out.status() != QTextStream::Ok) {
+            saveError_ = file.errorString();
+            file.cancelWriting();
+            return false;
+        }
+    }
+    if(!file.commit()) {
+        saveError_ = file.errorString();
         return false;
-    file.close();
+    }
+    setLastDir(name);
+    name_ = name;
     return true;
 }
 
@@ -238,12 +265,12 @@ QString File::renderText(const std::vector<QString>& lines) { return App::gcSett
 Post::Context File::postContext() {
     Post& post = App::gcSettings().post();
     Post::Context ctx;
-    ctx.laser = toolType == Tool::Laser;
+    ctx.laser = toolType() == Tool::Laser;
     ctx.name = shortName();
     ctx.programName = programName_;
-    ctx.spindleSpeed = spindleSpeed;
-    ctx.feedRate = feedRate;
-    ctx.plungeRate = plungeRate;
+    ctx.spindleSpeed = spindleSpeed();
+    ctx.feedRate = feedRate();
+    ctx.plungeRate = plungeRate();
     QJsonObject json;
     gcp.tool().write(json);
     ctx.tool = post.engine().toScriptValue(json.toVariantMap());
@@ -255,8 +282,9 @@ void File::parseFormat(const QString& format, bool (&flags)[Size]) {
     for(size_t i{}; i < CMD_LIST.size(); ++i) {
         const int index = format.indexOf(CMD_LIST[i], 0, Qt::CaseInsensitive);
         if(index != -1) {
-            flags[i + AlwaysG] = format[index + 1] == u'+';
-            if((index + 2) < format.size())
+            if(index + 1 < format.size())
+                flags[i + AlwaysG] = format[index + 1] == u'+';
+            if(index + 2 < format.size())
                 flags[i + SpaceG] = format[index + 2] == u' ';
         }
     }
@@ -284,7 +312,7 @@ void File::initSave() {
 void File::writeHeader() {
     Post& post = App::gcSettings().post();
     lines_.append_range(post.header(postContext()));
-    if(toolType == Tool::Laser)
+    if(toolType() == Tool::Laser)
         lines_.emplace_back(formated({g0(), z(0)})); // Z0 for visible in Candle
     else
         lines_.emplace_back(formated({g0(), z(App::project().safeZ())})); // HomeZ
@@ -327,7 +355,7 @@ void File::addInfo() {
 void File::writeFooter() {
     Post& post = App::gcSettings().post();
     const Post::Context ctx = postContext();
-    if(toolType == Tool::Laser) {
+    if(toolType() == Tool::Laser) {
         lines_.emplace_back(post.laserOff(ctx));
         QPointF home(App::home().pos() - App::zero().pos());
         lines_.emplace_back(formated({g0(), x(home.x()), y(home.y())})); // HomeXY
@@ -342,19 +370,19 @@ void File::writeFooter() {
 FileTree::Node* File::node() { return node_ ? node_ : node_ = new Node{this}; }
 
 void File::startPath(const QPointF& point) {
-    if(toolType == Tool::Laser) {
+    if(toolType() == Tool::Laser) {
         lines_.emplace_back(formated({g0(), x(point.x()), y(point.y()), speed(0)})); // start xy
-        // gCodeText_.push_back(formated({ g1(), strSpindle }));
+        // gCodeText_.push_back(formated({ g1(), strSpindle() }));
     } else {
-        lines_.emplace_back(formated({g0(), x(point.x()), y(point.y()), strSpindle})); // start xy
+        lines_.emplace_back(formated({g0(), x(point.x()), y(point.y()), strSpindle()})); // start xy
         lines_.emplace_back(formated({g0(), z(App::project().plunge())}));             // start plunge
-        lines_.emplace_back(formated({g1(), z(z_ = 0), strPlungeFeed}));               // start z0 surface
+        lines_.emplace_back(formated({g1(), z(z_ = 0), strPlungeFeed()}));               // start z0 surface
         // lastValues[AlwaysF].clear();
     }
 }
 
 void File::endPath() {
-    if(toolType == Tool::Laser) {
+    if(toolType() == Tool::Laser) {
         //
     } else {
         lines_.emplace_back(formated({g0(), z(App::project().clearence())}));
@@ -376,7 +404,7 @@ Geo::Polylines File::mirrorAndOffsetCurves(const QPointF& offset, Geo::Polylines
 
     if(side_ == Bottom) {
         const double k = Gi::Pin::minX() + Gi::Pin::maxX();
-        if(toolType != Tool::Laser) r::for_each(curves, &Geo::Polyline::reverse);
+        if(reverseOnMirror()) r::for_each(curves, &Geo::Polyline::reverse);
         for(Geo::Vertex& v: v::join(curves)) {
             v.rx() = -v.x() + k;
             v.bulge = -v.bulge; // зеркало разворачивает обход дуги
@@ -391,7 +419,8 @@ Geo::Polylines File::mirrorAndOffsetCurves(const QPointF& offset, Geo::Polylines
 std::vector<double> File::getDepths() {
     auto& tool = gcp.tool();
     const auto gDepth{gcp.getDepth()};
-    if(gDepth < tool.passDepth() || qFuzzyCompare(gDepth, tool.passDepth()))
+    // passDepth <= 0 -- проход один (иначе ceil(gDepth / 0) -> int(inf), UB).
+    if(tool.passDepth() <= 0.0 || gDepth < tool.passDepth() || qFuzzyCompare(gDepth, tool.passDepth()))
         return {-gDepth - tool.getDepth()};
 
     const int count = static_cast<int>(ceil(gDepth / tool.passDepth()));
@@ -399,13 +428,15 @@ std::vector<double> File::getDepths() {
     std::vector<double> depths(count);
     for(int i{}; i < count; ++i)
         depths[i] = (i + 1) * -depth;
-    depths.back() = -gDepth - tool.depth();
+    // Последний проход -- как и единственный: с поправкой на кончик сверла.
+    depths.back() = -gDepth - tool.getDepth();
     return depths;
 }
 
-std::vector<QString> File::savePath(const Geo::Polyline& srcCurve, double perimeter, double depth) {
+std::vector<QString> File::savePath(const Geo::Polyline& srcCurve, double perimeter, double depth, bool idle) {
     std::vector<QString> lines;
     lines.reserve(srcCurve.size());
+    const Word power = idle ? speed(0) : Word{strSpindle()};
 
     // Дуга, разрезанная на куски, -- по-прежнему одна дуга, и станку она
     // говорится одной строкой. Geo сшивает их у себя (Geo::stitchArcs в
@@ -418,11 +449,12 @@ std::vector<QString> File::savePath(const Geo::Polyline& srcCurve, double perime
     // Дуга -- свойство пары вершин: центр (а с ним I/J и выбор G2/G3) считается
     // по прогибу НАЧАЛЬНОЙ вершины сегмента, отдельно взятая вершина о дуге
     // ничего не знает.
-    auto emitSegment = [this, &lines](const Geo::Vertex& fr, const Geo::Vertex& to) {
+    double zLast = z_; // Z последней написанной точки, в паре к last
+    auto emitSegment = [this, &lines, &zLast, &power](const Geo::Vertex& fr, const Geo::Vertex& to) {
         if(auto arc = Geo::arcOf(fr, to, fr.bulge))
-            arcLines(lines, fr, to, *arc);
+            arcLines(lines, fr, to, *arc, zLast, z_, power);
         else
-            lines.emplace_back(formated({g1(), x(to.x()), y(to.y()), z(z_), strFeed, strSpindle}));
+            lines.emplace_back(formated({g1(), x(to.x()), y(to.y()), z(z_), strFeed(), power}));
     };
     // Ход, не выражающийся в выводе, ПРОПУСКАЕТСЯ, а не пишется как есть.
     // Сегмент короче единицы вывода (точный домен, переведённый в прогибы,
@@ -462,7 +494,7 @@ std::vector<QString> File::savePath(const Geo::Polyline& srcCurve, double perime
         const Geo::Vertex& start = curve.front();
         if(auto arc = Geo::arcOf(start, curve.back(), start.bulge)) {
             auto [I, J] = arc->center - static_cast<const QPointF&>(start);
-            lines.emplace_back(formated({g(start), x(start.x()), y(start.y()), z(z_), i(I), j(J), strFeed, strSpindle}));
+            lines.emplace_back(formated({g(start), x(start.x()), y(start.y()), z(z_), i(I), j(J), strFeed(), power}));
             return lines;
         }
     }
@@ -472,18 +504,19 @@ std::vector<QString> File::savePath(const Geo::Polyline& srcCurve, double perime
         if(!representable(to)) continue;
         emitSegment(fr, to);
         last = to;
+        zLast = z_;
     }
     return lines;
 }
 
-// Дуга fr -> to в диалекте поста. Z на входе уже набран для конца сегмента
-// (спираль), так что и хорды получают конечный z_: точнее по каждой хорде
-// набирать нечего -- разница в тысячные на длине одной хорды.
-void File::arcLines(std::vector<QString>& lines, const Geo::Vertex& fr, const Geo::Vertex& to, const Geo::Arc& arc) {
+// Дуга fr -> to в диалекте поста; zFrom -> zTo -- спуск по ней (спираль). Где
+// дуга уходит станку не одной командой, Z делится по кускам: отданный весь
+// первой хорде, он стал бы почти отвесным врезанием на рабочей подаче.
+void File::arcLines(std::vector<QString>& lines, const Geo::Vertex& fr, const Geo::Vertex& to, const Geo::Arc& arc, double zFrom, double zTo, const Word& power) {
     switch(App::gcSettings().post().arcs()) {
     case Post::Arcs::IJ: {
         auto [I, J] = arc.center - static_cast<const QPointF&>(fr);
-        lines.emplace_back(formated({g(fr), x(to.x()), y(to.y()), z(z_), i(I), j(J), strFeed, strSpindle}));
+        lines.emplace_back(formated({g(fr), x(to.x()), y(to.y()), z(zTo), i(I), j(J), strFeed(), power}));
         break;
     }
     case Post::Arcs::R: {
@@ -494,11 +527,12 @@ void File::arcLines(std::vector<QString>& lines, const Geo::Vertex& fr, const Ge
             const Geo::Vertex mid{arc.pointAt(0.5), Geo::bulgeOf(arc.theta * 0.5)};
             Geo::Vertex head{fr};
             head.bulge = mid.bulge;
-            if(auto a = Geo::arcOf(head, mid, head.bulge)) arcLines(lines, head, mid, *a);
-            if(auto a = Geo::arcOf(mid, to, mid.bulge)) arcLines(lines, mid, to, *a);
+            const double zMid = std::midpoint(zFrom, zTo);
+            if(auto a = Geo::arcOf(head, mid, head.bulge)) arcLines(lines, head, mid, *a, zFrom, zMid, power);
+            if(auto a = Geo::arcOf(mid, to, mid.bulge)) arcLines(lines, mid, to, *a, zMid, zTo, power);
             break;
         }
-        lines.emplace_back(formated({g(fr), x(to.x()), y(to.y()), z(z_), rad(arc.radius), strFeed, strSpindle}));
+        lines.emplace_back(formated({g(fr), x(to.x()), y(to.y()), z(zTo), rad(arc.radius), strFeed(), power}));
         break;
     }
     case Post::Arcs::Linear: {
@@ -508,7 +542,7 @@ void File::arcLines(std::vector<QString>& lines, const Geo::Vertex& fr, const Ge
         const int n = std::max(1, static_cast<int>(std::ceil(std::abs(arc.theta) / std::max(step, 1e-6))));
         for(int k = 1; k <= n; ++k) {
             const QPointF pt = k == n ? static_cast<const QPointF&>(to) : arc.pointAt(double(k) / n);
-            lines.emplace_back(formated({g1(), x(pt.x()), y(pt.y()), z(z_), strFeed, strSpindle}));
+            lines.emplace_back(formated({g1(), x(pt.x()), y(pt.y()), z(std::lerp(zFrom, zTo, double(k) / n)), strFeed(), power}));
         }
         break;
     }
@@ -693,29 +727,14 @@ void File::createGiPocket() {
         item->setAcceptHoverEvents(false);
         item->setFlag(QGraphicsItem::ItemIsSelectable, false);
         itemGroup()->push_back(item);
-    } else {
-        // Заливки нет -- рисуем её обводкой самой траектории пером в диаметр
-        // фрезы, ровно как createGiProfile и вторая ветка createGiRaster.
-        // Картинка та же, а точная область (раздувание ВСЕЙ траектории в
-        // домене CGAL) не считается вовсе -- см. PocketOffset::createStdFull.
-        for(const Geo::Polylines& paths: gcp.toolPathss) {
-            item = new Gi::GcPath{paths, this};
-            item->setPen({Qt::black, gcp.getToolDiameter(), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin});
-            item->setPenColorPtr(&App::settings().guiColor(GuiColors::CutArea));
-            itemGroup()->push_back(item);
-        }
     }
 
-    for(size_t i{}; const Geo::Polylines& paths: gcp.toolPathss) {
-        int k = static_cast<int>((gcp.toolPathss.size() > 1) ? (300.0 / (gcp.toolPathss.size() - 1)) * i : 0);
-        debugColor.emplace_back(QSharedPointer<QColor>(new QColor{QColor::fromHsv(k, 255, 255, 255)}));
-
-        // Одним элементом на всю группу, а не по элементу на виток: у кармана
-        // по целой плате витков тысячи, и каждый лишний QGraphicsItem
-        // перестраивает индекс сцены -- окно замирало уже ПОСЛЕ расчёта.
-        item = new Gi::GcPath{paths, this};
-        item->setPenColorPtr(&App::settings().guiColor(GuiColors::ToolPath));
-        itemGroup()->push_back(item);
+    for(const Geo::Polylines& paths: gcp.toolPathss) {
+        for(const Geo::Polyline& path: paths) {
+            item = new Gi::GcPath{{path}, this};
+            item->setPenColorPtr(&App::settings().guiColor(GuiColors::ToolPath));
+            itemGroup()->push_back(item);
+        }
 
         // перебежки между соседними путями -- каждая отдельным отрезком
         Geo::Polylines g1path;
@@ -790,18 +809,18 @@ void File::createGiRaster() {
             itemGroup()->push_back(item);
         }
     }
-    size_t i{};
-
-    // for (int i {}; auto& path : v::join(gcp.toolPathss)) { }
-
+    // Холостые переходы: между путями одного набора и от конца набора к
+    // началу следующего. Пустые наборы/пути пропускаем -- им нечего соединять.
+    const Geo::Polyline* prevPath{};
     for(const Geo::Polylines& paths: gcp.toolPathss) {
         item = new Gi::GcPath{paths, this};
         item->setPenColorPtr(&App::settings().guiColor(GuiColors::ToolPath));
         itemGroup()->push_back(item);
-        for(size_t j{}; j < paths.size() - 1; ++j)
-            g0path_.push_back(travel(paths[j].back(), paths[j + 1].front()));
-        if(i < gcp.toolPathss.size() - 1)
-            g0path_.push_back(travel(gcp.toolPathss[i].back().back(), gcp.toolPathss[++i].front().front()));
+        for(const Geo::Polyline& path: paths) {
+            if(path.empty()) continue;
+            if(prevPath) g0path_.push_back(travel(prevPath->back(), path.front()));
+            prevPath = &path;
+        }
     }
 
     item = new Gi::GcPath{g0path_};

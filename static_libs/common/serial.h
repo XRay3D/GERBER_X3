@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  August 09, 2026                                                 *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License:                                                                     *
@@ -43,6 +43,9 @@
 // Чтение полностью своё (родной simdjson get<T> не знает обрезку ключей,
 // skip и флатт баз): один проход по объекту, незнакомый ключ пропускается,
 // отсутствующий — оставляет дефолт (толерантность, как раньше Block::read).
+// Непрочитанное значение тоже не останавливает чтение: поле остаётся с дефолтом,
+// элемент контейнера пропускается, остальные читаются дальше. О каждой такой
+// потере сообщает reportIssue() — собрать их можно через IssueScope.
 
 #include <simdjson.h>
 
@@ -52,7 +55,9 @@
 #include <QPointF>
 #include <QRectF>
 #include <QString>
+#include <QStringList>
 #include <cmath>
+#include <utility>
 #include <map>
 #include <meta>
 #include <ranges>
@@ -65,6 +70,25 @@ class QGraphicsItem;
 namespace Serial {
 
 using Writer = simdjson::builder::string_builder;
+
+/// Число в JSON: NaN и бесконечности там нелегальны -- пишем null (читается
+/// обратно как NaN). Иначе файл проекта уже не разобрать.
+inline void appendNumber(Writer& sb, double v) {
+    if(std::isfinite(v)) sb.append(v);
+    else sb.append_null();
+}
+
+namespace detail {
+/// Влезает ли прочитанное из JSON целое в U (U может быть и char: std::in_range его не берёт).
+template <typename U, typename I>
+constexpr bool fits(I i) {
+    if constexpr(std::is_signed_v<I>)
+        return i >= static_cast<I>(std::numeric_limits<U>::min())
+            && (sizeof(U) >= sizeof(I) || i <= static_cast<I>(std::numeric_limits<U>::max()));
+    else
+        return sizeof(U) >= sizeof(I) || i <= static_cast<I>(std::numeric_limits<U>::max());
+}
+} // namespace detail
 
 ////////////////////////////////////////////////////////////////
 /// Аннотации
@@ -288,8 +312,7 @@ void write(Writer& sb, const T& v) {
     else if constexpr(std::is_enum_v<T>)
         sb.append(std::to_underlying(v));
     else if constexpr(std::is_floating_point_v<T>) {
-        if(std::isnan(v)) sb.append_null(); // NaN в JSON нелегален
-        else sb.append(v);
+        appendNumber(sb, v);
     } else if constexpr(std::is_arithmetic_v<T>)
         sb.append(v);
     else if constexpr(std::is_convertible_v<T, std::string_view>)
@@ -346,7 +369,55 @@ void write(Writer& sb, const T& v) {
 ////////////////////////////////////////////////////////////////
 /// Чтение
 ///
+
+/// Что не прочиталось, пока область жива, в текущем потоке: «apertures[3]: ...».
+/// Вне области потери видны только в журнале.
+class IssueScope {
+public:
+    IssueScope();
+    ~IssueScope();
+    IssueScope(const IssueScope&) = delete;
+    IssueScope& operator=(const IssueScope&) = delete;
+
+    const QStringList& issues() const { return issues_; }
+
+private:
+    friend void reportIssue(const QString& reason);
+    QStringList issues_;
+    IssueScope* previous_;
+};
+
+/// Шаг вглубь документа — из шагов складывается место потери.
+class PathStep {
+public:
+    explicit PathStep(std::string_view key);
+    explicit PathStep(size_t index);
+    ~PathStep();
+    PathStep(const PathStep&) = delete;
+    PathStep& operator=(const PathStep&) = delete;
+};
+
+/// Значение по текущему месту не прочиталось и потеряно.
+void reportIssue(const QString& reason);
+void reportIssue(simdjson::error_code error);
+
 namespace detail {
+
+/// Прочитать часть целого; false — она потеряна, о чём уже сообщено, а целое
+/// читается дальше. Бросить может postLoad() элемента (битый макрос апертуры).
+template <typename F>
+bool readPart(F&& read) {
+    try {
+        const simdjson::error_code error = read();
+        if(error) reportIssue(error);
+        return !error;
+    } catch(const QString& reason) {
+        reportIssue(reason);
+    } catch(const std::exception& ex) {
+        reportIssue(QString::fromUtf8(ex.what()));
+    }
+    return false;
+}
 
 // Подставить значение в член по ключу; true — ключ наш (включая флатт баз).
 // Ошибка чтения конкретного поля толерантно оставляет дефолт (как Block::read
@@ -358,14 +429,20 @@ bool tryReadMember(simdjson::ondemand::value& v, T& out, std::string_view key) {
         if constexpr(std::meta::is_base(SUB)) {
             using B = [:std::meta::type_of(SUB):];
             if constexpr(ValueBase<B>) {
-                if(key == "base")
-                    return (void)Serial::read(v, static_cast<B&>(out.[:SUB:])), true;
+                if(key == "base") {
+                    const PathStep step{key};
+                    readPart([&] { return Serial::read(v, static_cast<B&>(out.[:SUB:])); });
+                    return true;
+                }
             } else if constexpr(!SkippedBase<B>) {
                 if(tryReadMember<B>(v, out.[:SUB:], key)) return true;
             }
         } else if constexpr(!isSkipped(SUB)) {
-            if(key == keyOf<SUB>())
-                return (void)Serial::read(v, out.[:SUB:]), true;
+            if(key == keyOf<SUB>()) {
+                const PathStep step{key};
+                readPart([&] { return Serial::read(v, out.[:SUB:]); });
+                return true;
+            }
         }
     }
     return false;
@@ -386,6 +463,10 @@ struct Parsed {
         : data{json} {
         error = parser.iterate(data).get(doc);
     }
+    // doc указывает внутрь data и parser: копия или перенос оставили бы его
+    // смотреть в чужую (или освобождённую) память.
+    Parsed(const Parsed&) = delete;
+    Parsed& operator=(const Parsed&) = delete;
 };
 
 /// Поля из объекта (незнакомые ключи, включая "type", мимо), в обрамлении
@@ -419,9 +500,17 @@ simdjson::error_code read(simdjson::ondemand::value& val, T& out) {
     if constexpr(HasAdapter<T>)
         return Adapter<T>::read(val, out);
     else if constexpr(std::is_enum_v<T>) {
-        int64_t i{};
-        if(auto err = val.get_int64().get(i); err) return err;
-        out = static_cast<T>(i);
+        using U = std::underlying_type_t<T>;
+        if constexpr(std::same_as<U, bool>) { // write() пишет его как true/false
+            bool b{};
+            if(auto err = val.get_bool().get(b); err) return err;
+            out = static_cast<T>(b);
+        } else {
+            int64_t i{};
+            if(auto err = val.get_int64().get(i); err) return err;
+            if(!detail::fits<U>(i)) return simdjson::NUMBER_OUT_OF_RANGE;
+            out = static_cast<T>(i);
+        }
         return simdjson::SUCCESS;
     } else if constexpr(std::same_as<T, bool>)
         return val.get_bool().get(out);
@@ -437,10 +526,12 @@ simdjson::error_code read(simdjson::ondemand::value& val, T& out) {
         if constexpr(std::is_signed_v<T>) {
             int64_t i{};
             if(auto err = val.get_int64().get(i); err) return err;
+            if(!detail::fits<T>(i)) return simdjson::NUMBER_OUT_OF_RANGE;
             out = static_cast<T>(i);
         } else {
             uint64_t u{};
             if(auto err = val.get_uint64().get(u); err) return err;
+            if(!detail::fits<T>(u)) return simdjson::NUMBER_OUT_OF_RANGE;
             out = static_cast<T>(u);
         }
         return simdjson::SUCCESS;
@@ -457,7 +548,8 @@ simdjson::error_code read(simdjson::ondemand::value& val, T& out) {
             if(i == std::extent_v<T>) break;
             simdjson::ondemand::value v;
             if(auto err = elem.get(v); err) return err;
-            if(auto err = read(v, out[i]); err) return err;
+            const PathStep step{i};
+            detail::readPart([&] { return read(v, out[i]); });
             ++i;
         }
         return simdjson::SUCCESS;
@@ -472,30 +564,34 @@ simdjson::error_code read(simdjson::ondemand::value& val, T& out) {
                 simdjson::ondemand::value v;
                 if(auto err = field.value().get(v); err) return err;
                 typename T::mapped_type value{};
-                if(auto err = read(v, value); err) return err;
-                out.emplace(QString::fromUtf8(key.data(), qsizetype(key.size())), std::move(value));
+                const PathStep step{key};
+                if(detail::readPart([&] { return read(v, value); }))
+                    out.emplace(QString::fromUtf8(key.data(), qsizetype(key.size())), std::move(value));
             }
         } else {
             simdjson::ondemand::array arr;
             if(auto err = val.get_array().get(arr); err) return err;
-            for(auto elem: arr) {
+            auto readPair = [](simdjson::ondemand::value& val, auto& key, auto& value) -> simdjson::error_code {
                 simdjson::ondemand::array pair;
-                if(auto err = elem.get_array().get(pair); err) return err;
-                typename T::key_type key{};
-                typename T::mapped_type value{};
+                if(auto err = val.get_array().get(pair); err) return err;
                 size_t i{};
                 for(auto item: pair) {
                     if(i == 2) return simdjson::CAPACITY;
                     simdjson::ondemand::value v;
                     if(auto err = item.get(v); err) return err;
-                    if(i == 0) {
-                        if(auto err = read(v, key); err) return err;
-                    } else if(auto err = read(v, value); err)
-                        return err;
+                    if(auto err = i ? read(v, value) : read(v, key); err) return err;
                     ++i;
                 }
-                if(i != 2) return simdjson::INCORRECT_TYPE;
-                out.emplace(std::move(key), std::move(value));
+                return i == 2 ? simdjson::SUCCESS : simdjson::INCORRECT_TYPE;
+            };
+            for(size_t index{}; auto elem: arr) {
+                simdjson::ondemand::value v;
+                if(auto err = elem.get(v); err) return err;
+                typename T::key_type key{};
+                typename T::mapped_type value{};
+                const PathStep step{index++};
+                if(detail::readPart([&] { return readPair(v, key, value); }))
+                    out.emplace(std::move(key), std::move(value));
             }
         }
         return simdjson::SUCCESS;
@@ -505,12 +601,13 @@ simdjson::error_code read(simdjson::ondemand::value& val, T& out) {
         simdjson::ondemand::array arr;
         if(auto err = val.get_array().get(arr); err) return err;
         out.clear();
-        for(auto elem: arr) {
+        for(size_t index{}; auto elem: arr) {
             simdjson::ondemand::value v;
             if(auto err = elem.get(v); err) return err;
             std::ranges::range_value_t<T> item{};
-            if(auto err = read(v, item); err) return err;
-            out.push_back(std::move(item));
+            const PathStep step{index++};
+            if(detail::readPart([&] { return read(v, item); }))
+                out.push_back(std::move(item));
         }
         return simdjson::SUCCESS;
     } else if constexpr(std::is_class_v<T>) {
@@ -591,11 +688,9 @@ template <>
 struct Adapter<QPointF> {
     static void write(Writer& sb, const QPointF& p) {
         sb.start_array();
-        if(std::isnan(p.x())) sb.append_null();
-        else sb.append(p.x());
+        appendNumber(sb, p.x());
         sb.append_comma();
-        if(std::isnan(p.y())) sb.append_null();
-        else sb.append(p.y());
+        appendNumber(sb, p.y());
         sb.end_array();
     }
     static simdjson::error_code read(simdjson::ondemand::value& val, QPointF& p) {
@@ -624,10 +719,10 @@ template <>
 struct Adapter<QRectF> {
     static void write(Writer& sb, const QRectF& r) {
         sb.start_array();
-        sb.append(r.x()), sb.append_comma();
-        sb.append(r.y()), sb.append_comma();
-        sb.append(r.width()), sb.append_comma();
-        sb.append(r.height());
+        appendNumber(sb, r.x()), sb.append_comma();
+        appendNumber(sb, r.y()), sb.append_comma();
+        appendNumber(sb, r.width()), sb.append_comma();
+        appendNumber(sb, r.height());
         sb.end_array();
     }
     static simdjson::error_code read(simdjson::ondemand::value& val, QRectF& r) {
@@ -637,7 +732,12 @@ struct Adapter<QRectF> {
         size_t i{};
         for(auto elem: arr) {
             if(i == 4) return simdjson::CAPACITY;
-            if(auto err = elem.get_double().get(v[i]); err) return err;
+            simdjson::ondemand::value e;
+            if(auto err = elem.get(e); err) return err;
+            bool null{}; // null -- так пишется нечисловое значение (appendNumber)
+            if(auto err = e.is_null().get(null); err) return err;
+            if(null) v[i] = std::numeric_limits<double>::quiet_NaN();
+            else if(auto err = e.get_double().get(v[i]); err) return err;
             ++i;
         }
         if(i != 4) return simdjson::INCORRECT_TYPE;

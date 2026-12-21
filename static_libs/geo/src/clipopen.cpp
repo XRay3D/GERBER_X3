@@ -1,5 +1,3 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 // Клиппинг путей регионом (Geo::clipOpen) -- примитив AddOpenSubject из
 // Clipper2, пересобранный в bulge-домене.
 //
@@ -21,7 +19,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <optional>
+#include <ranges>
 #include <vector>
 
 namespace Geo {
@@ -56,10 +56,7 @@ Seg makeSeg(const Vertex& from, const Vertex& to) {
     if(s.arc) {
         // Дугу грубим до габарита её окружности: префильтру хватает.
         const double r = s.arc->radius;
-        s.box = {
-            s.arc->center - QPointF{r, r},
-            s.arc->center + QPointF{r, r}
-        };
+        s.box = {s.arc->center - QPointF{r, r}, s.arc->center + QPointF{r, r}};
     } else {
         s.box = QRectF{s.a, s.b}.normalized();
     }
@@ -282,17 +279,13 @@ private:
 struct Atom {
     Vertex start; // с прогибом куска
     QPointF end;
-    QPointF mid;
-    bool keep{};
+    double length{};
+    bool inside{};
 };
 
-Polylines clipPath(const Polyline& path, const Side& side,
-    const std::vector<BoundaryContour>& boundary, bool keepInside) {
-    auto keeps = [&side, keepInside](QPointF p) { return side.inside(p) == keepInside; };
-
-    if(path.size() < 2) // одинокой вершине резать нечего: судьба решается ей самой
-        return path.empty() || !keeps(path.front()) ? Polylines{} : Polylines{path};
-
+// Путь, разрезанный по границе, -- в порядке обхода и без пропусков.
+std::vector<Atom> atomsOf(const Polyline& path, const Side& side,
+    const std::vector<BoundaryContour>& boundary) {
     std::vector<Atom> atoms;
     for(const auto& [from, to]: segments(path)) {
         checkCancelled();
@@ -301,19 +294,39 @@ Polylines clipPath(const Polyline& path, const Side& side,
         ts.push_back(1.0);
         double prev{};
         for(const double t: ts) {
-            Atom& a = atoms.emplace_back(
-                Vertex{s.pointAt(prev), s.bulgeAt(prev, t)},
-                s.pointAt(t), s.pointAt((prev + t) * 0.5));
-            a.keep = keeps(a.mid);
+            atoms.push_back({
+                .start = Vertex{s.pointAt(prev), s.bulgeAt(prev, t)},
+                .end = s.pointAt(t),
+                .length = s.length * (t - prev),
+                .inside = side.inside(s.pointAt((prev + t) * 0.5)),
+            });
             prev = t;
         }
     }
+    return atoms;
+}
+
+// Конец предыдущего атома и есть начало этого -- точке хватает прогиба,
+// дублировать её не надо.
+void extend(Polyline& path, const Atom& atom) {
+    if(path.empty()) path.push_back(atom.start);
+    else path.back().bulge = atom.start.bulge;
+    path.emplace_back(atom.end);
+}
+
+Polylines clipPath(const Polyline& path, const Side& side,
+    const std::vector<BoundaryContour>& boundary, bool keepInside) {
+    if(path.size() < 2) // одинокой вершине резать нечего: судьба решается ей самой
+        return path.empty() || side.inside(path.front()) != keepInside ? Polylines{} : Polylines{path};
+
+    const std::vector<Atom> atoms = atomsOf(path, side, boundary);
+    auto keep = [keepInside](const Atom& atom) { return atom.inside == keepInside; };
 
     // Целиком по одну сторону -- вход возвращается КАК ЕСТЬ, с исходными
     // вершинами и замкнутостью: пересборка из атомов только насажала бы
     // лишних точек в местах касаний.
-    if(std::ranges::none_of(atoms, &Atom::keep)) return {};
-    if(std::ranges::all_of(atoms, &Atom::keep)) return {path};
+    if(std::ranges::none_of(atoms, keep)) return {};
+    if(std::ranges::all_of(atoms, keep)) return {path};
 
     Polylines out;
     Polyline cur;
@@ -322,21 +335,14 @@ Polylines clipPath(const Polyline& path, const Side& side,
         cur.clear();
     };
     for(const Atom& a: atoms) {
-        if(!a.keep) {
-            flush();
-            continue;
-        }
-        // Конец предыдущего атома и есть начало этого -- точке хватает
-        // прогиба, дублировать её не надо.
-        if(cur.empty()) cur.push_back(a.start);
-        else cur.back().bulge = a.start.bulge;
-        cur.emplace_back(a.end);
+        if(keep(a)) extend(cur, a);
+        else flush();
     }
     flush();
 
     // У замкнутого входа шов лежит в стартовой вершине: если уцелели оба
     // прилегающих к ней куска, это ОДИН кусок -- сшиваем через шов.
-    if(path.closed && out.size() > 1 && atoms.front().keep && atoms.back().keep) {
+    if(path.closed && out.size() > 1 && keep(atoms.front()) && keep(atoms.back())) {
         Polyline& tail = out.back();
         Polyline& head = out.front();
         tail.append(head);
@@ -348,15 +354,7 @@ Polylines clipPath(const Polyline& path, const Side& side,
     return out;
 }
 
-} // namespace
-
-Polylines clipOpen(ClipType_ clipType, const Polylines& paths, const Polygons& region)
-    pre(clipType == BooleanOp_::Intersection || clipType == BooleanOp_::Difference) {
-    const bool keepInside = clipType == BooleanOp_::Intersection;
-
-    // Пустой регион: снаружи него -- всё, внутри -- ничего.
-    if(region.empty()) return keepInside ? Polylines{} : paths;
-
+std::vector<BoundaryContour> boundaryOf(const Polygons& region) {
     const Polylines contours = region.contours();
     std::vector<BoundaryContour> boundary;
     boundary.reserve(contours.size());
@@ -367,7 +365,19 @@ Polylines clipOpen(ClipType_ clipType, const Polylines& paths, const Polygons& r
         bc.segs.reserve(contour.size());
         for(const auto& [from, to]: segments(contour)) bc.segs.push_back(makeSeg(from, to));
     }
+    return boundary;
+}
 
+} // namespace
+
+Polylines clipOpen(ClipType_ clipType, const Polylines& paths, const Polygons& region)
+    pre(clipType == BooleanOp_::Intersection || clipType == BooleanOp_::Difference) {
+    const bool keepInside = clipType == BooleanOp_::Intersection;
+
+    // Пустой регион: снаружи него -- всё, внутри -- ничего.
+    if(region.empty()) return keepInside ? Polylines{} : paths;
+
+    const std::vector<BoundaryContour> boundary = boundaryOf(region);
     const Side side{region, boundary};
 
     Polylines result;
@@ -375,6 +385,49 @@ Polylines clipOpen(ClipType_ clipType, const Polylines& paths, const Polygons& r
         for(Polyline& piece: clipPath(path, side, boundary, keepInside))
             result.push_back(std::move(piece));
     return result;
+}
+
+std::vector<PathPiece> splitByRegion(const Polyline& path, const Polygons& region) {
+    if(path.empty()) return {};
+    if(region.empty()) return {{path, false}};
+
+    const std::vector<BoundaryContour> boundary = boundaryOf(region);
+    const Side side{region, boundary};
+    if(path.size() < 2) return {{path, side.inside(path.front())}};
+
+    std::vector<Atom> atoms = atomsOf(path, side, boundary);
+
+    // Замкнутый путь начинаем с перемены стороны: тогда кусок, через который
+    // проходит шов, не разорван надвое.
+    auto startAtChange = [&atoms, &path] {
+        if(!path.closed || atoms.front().inside != atoms.back().inside) return;
+        std::ranges::rotate(atoms, std::ranges::find(atoms, !atoms.front().inside, &Atom::inside));
+    };
+    auto sameSide = [](const Atom& a, const Atom& b) { return a.inside == b.inside; };
+
+    // Обрезок короче сварочного допуска -- шум разреза. Выбросить его нельзя,
+    // путь порвался бы: он достаётся соседу.
+    startAtChange();
+    for(auto it = atoms.begin(); it != atoms.end();) {
+        auto end = std::ranges::find(it, atoms.end(), !it->inside, &Atom::inside);
+        double length{};
+        for(const Atom& atom: std::ranges::subrange(it, end)) length += atom.length;
+        if(length < exitWeldTolerance && (it != atoms.begin() || end != atoms.end()))
+            for(Atom& atom: std::ranges::subrange(it, end)) atom.inside = !atom.inside;
+        it = end;
+    }
+    startAtChange();
+
+    // Целиком по одну сторону -- как есть, с исходными вершинами.
+    if(std::ranges::adjacent_find(atoms, std::not_fn(sameSide)) == atoms.end())
+        return {{path, atoms.front().inside}};
+
+    std::vector<PathPiece> pieces;
+    for(const auto& run: atoms | std::views::chunk_by(sameSide)) {
+        PathPiece& piece = pieces.emplace_back(Polyline{}, run.front().inside);
+        for(const Atom& atom: run) extend(piece.path, atom);
+    }
+    return pieces;
 }
 
 } // namespace Geo

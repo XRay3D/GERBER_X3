@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -33,11 +33,18 @@ public:
 public:
     Tool tool() const;
 
+public slots:
+    // OK пишет базу в файл, Cancel (и Esc, и закрытие окна) откатывает
+    // правки, спросив, если они были.
+    void accept() override;
+    void reject() override;
+
 private:
     Ui::ToolDatabase* ui;
     Tool tool_;
-    ToolItem* item_;
-    std::span<const Tool::Type> types_;
+    // Своя копия: вызывающие передают временный std::array, а span на него
+    // повис бы к моменту exec().
+    std::vector<Tool::Type> types_;
 
 protected:
     void keyPressEvent(QKeyEvent* evt) override;

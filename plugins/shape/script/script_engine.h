@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2026                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -19,6 +19,7 @@
 #include <QPointer>
 #include <map>
 #include <memory>
+#include <optional>
 
 namespace ShScript {
 
@@ -57,12 +58,14 @@ class ShapeApi final : public QObject {
     QJSEngine* engine_;
     Geo::Polylines polylines_;
 
+    bool add(Geo::Polyline&& path);
+
     static Geo::Vertex::Dir dirOf(bool ccw) { return ccw ? Geo::Vertex::Ccw : Geo::Vertex::Cw; }
 
 public:
     explicit ShapeApi(QJSEngine* engine);
 
-    Geo::Polylines take() { return std::move(polylines_); }
+    Geo::Polylines take() { return std::exchange(polylines_, {}); }
 
     Q_INVOKABLE void line(double x1, double y1, double x2, double y2);
     Q_INVOKABLE void circle(double cx, double cy, double diameter);
@@ -104,6 +107,7 @@ struct Script {
     QJSValue buildFn;
     std::vector<ParamDef> params;
     QString error; // пусто -- скрипт годен
+    std::optional<Params> hung; // с этими параметрами build() не завершился
 
     bool ok() const { return error.isEmpty() && buildFn.isCallable(); }
     const ParamDef* param(const QString& name) const;

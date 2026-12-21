@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 13, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -83,34 +81,46 @@ void DataPath::mouseReleaseEvent(QGraphicsSceneMouseEvent* event) {
 
     const auto glue = App::project().glue() /** uScale*/;
 
-    // std::map<void*, Path> set;
-    std::set<void*> set;
-    std::function<void(Item*)> selector = [&](Item* item) {
-        const auto& collidingItems = *itemGroup;
-        // auto collidingItems = scene()->collidingItems(item, Qt::/*IntersectsItemBoundingRect*/ IntersectsItemBoundingRect/*IntersectsItemShape*/);
-        auto pathFrom = item->curves().front();
-        for(auto&& item: collidingItems /*| filter | transform*/) {
-            auto pathTo = item->curves().front();
-            // if(/*itemGroup->contains(item) &&*/ !set.contains(item)) {
-            if(set.insert(item.get()).second) {
-                // auto [i, _] = set.emplace(item, Path{pathTo.front(), pathTo.back()});
+    if(!(event->modifiers() & Qt::ShiftModifier) || !itemGroup) return;
 
-                const double min = r::min({
-                    Geo::distance(pathFrom.back(), pathTo.back()),
-                    Geo::distance(pathFrom.back(), pathTo.front()),
-                    Geo::distance(pathFrom.front(), pathTo.back()),
-                    Geo::distance(pathFrom.front(), pathTo.front()),
-                });
-
-                if(min > glue) continue;
-                item->setSelected(true);
-                selector(item.get());
-            }
-        }
+    // Концы каждого пути -- один раз: curves() копирует и трансформирует всю
+    // геометрию, а перебор пар квадратичен.
+    struct Ends {
+        Item* item;
+        QPointF a, b;
     };
+    std::vector<Ends> ends;
+    ends.reserve(itemGroup->size());
+    for(auto&& gi: *itemGroup) {
+        const auto curves = gi->curves();
+        if(curves.empty() || curves.front().empty()) continue;
+        ends.push_back({gi.get(), curves.front().front(), curves.front().back()});
+    }
 
-    if(event->modifiers() & Qt::ShiftModifier && itemGroup)
-        selector(this);
+    // Обход в ширину по склейке концов. Помечаем только присоединённые: путь,
+    // далёкий от одного соседа, может оказаться рядом с другим.
+    std::vector<bool> taken(ends.size());
+    std::vector<size_t> queue;
+    for(size_t i{}; i < ends.size(); ++i)
+        if(ends[i].item == this) taken[i] = true, queue.push_back(i);
+    while(!queue.empty()) {
+        const Ends from = ends[queue.back()];
+        queue.pop_back();
+        for(size_t j{}; j < ends.size(); ++j) {
+            if(taken[j]) continue;
+            const Ends& to = ends[j];
+            const double min = r::min({
+                Geo::distance(from.b, to.b),
+                Geo::distance(from.b, to.a),
+                Geo::distance(from.a, to.b),
+                Geo::distance(from.a, to.a),
+            });
+            if(min > glue) continue;
+            taken[j] = true;
+            to.item->setSelected(true);
+            queue.push_back(j);
+        }
+    }
 }
 
 // Узор «бегущих муравьёв». Файловая константа, а не литерал в paint():

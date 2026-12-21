@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License:                                                                     *
@@ -12,16 +12,20 @@
 
 #include "ft_node.h"
 
+#include <QPointer>
+
 namespace Dxf {
 
 class Layer;
 class File;
 
 class Node : public FileTree::Node {
-    mutable bool header = true;
-    mutable bool layer = true;
     friend class File;
     File* file;
+    // Окна держат файл и его слои по указателю, поэтому закрываются раньше них.
+    QPointer<QWidget> headerWindow_;
+    QPointer<QWidget> layersWindow_;
+    void closeWindows();
 
 public:
     explicit Node(File* file);

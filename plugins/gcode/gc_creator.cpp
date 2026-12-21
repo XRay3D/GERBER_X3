@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -44,11 +42,9 @@ class GCDbgFile final : public GCode::File {
 public:
     explicit GCDbgFile(GCode::Params&& gcp, QColor color)
         : GCode::File{std::move(gcp)}
-        , color{color} {
-        regenerate();
-    }
+        , color{color} { } // создаётся в рабочем потоке; текста у отладочного файла нет
     void serialize(Serial::Writer& /*sb*/) const override { } // отладочный, не сохраняется
-    void initFrom(AbstractFile* file [[maybe_unused]]) override { qWarning(__FUNCTION__); }
+    void initFrom(AbstractFile* /*file*/) override { qWarning(__FUNCTION__); }
     QIcon icon() const override { return QIcon::fromTheme(u"crosshairs"_s); }
     uint32_t type() const override { return GC_DBG_FILE; }
     void createGi() override {
@@ -99,7 +95,15 @@ void Creator::reset() {
     stepOver = 0.0;
 }
 
-Creator::~Creator() { Progress::reset(); }
+Creator::~Creator() {
+    qDeleteAll(takeErrors());
+    Progress::reset();
+}
+
+std::vector<Gi::Error*> Creator::takeErrors() {
+    std::lock_guard lk{mutex};
+    return std::exchange(items, {});
+}
 
 std::vector<Geo::Polygon>& Creator::groupedPaths(Grouping group, double margin, bool skipFrame) {
     Timer t{"grouping"};
@@ -117,10 +121,20 @@ std::vector<Geo::Polygon>& Creator::groupedPaths(Grouping group, double margin, 
         const Geo::Polygons frame{Geo::Polylines{boundingFrame(closedSrc.boundingRect(), margin)}};
         groupedPss = (frame - closedSrc).all();
 
-        // Первым вырезом идёт «поле» между рамкой и деталью -- сама рамка с
-        // деталью в качестве дырки. Оно не вырез, а артефакт рамки.
-        if(!skipFrame && groupedPss.size() > 1)
-            groupedPss.erase(groupedPss.begin());
+        // Среди вырезов есть «поле» между рамкой и деталью -- сама рамка с
+        // деталью в качестве дырки. Оно не вырез, а артефакт рамки. Узнаётся
+        // по габариту: порядок тел после разности ничем не гарантирован.
+        if(!skipFrame && groupedPss.size() > 1) {
+            const QRectF fr = frame.boundingRect();
+            auto isFrame = [&fr](const Geo::Polygon& p) {
+                const QRectF r = p.boundingRect();
+                constexpr double eps = 1e-6;
+                return std::abs(r.left() - fr.left()) < eps && std::abs(r.top() - fr.top()) < eps
+                    && std::abs(r.right() - fr.right()) < eps && std::abs(r.bottom() - fr.bottom()) < eps;
+            };
+            if(auto it = r::find_if(groupedPss, isFrame); it != groupedPss.end())
+                groupedPss.erase(it);
+        }
     }
 
     return groupedPss;
@@ -148,8 +162,10 @@ void Creator::addRawPaths(Geo::Polylines&& rawPaths) {
     if(!region.empty()) closedSrc |= region;
 }
 
-void Creator::createGc(Params&& newGcp, std::stop_token token) {
+void Creator::createGc(Params&& newGcp, std::stop_token token, quint64 run) {
     qDebug(__FUNCTION__);
+    run_ = run;
+    stopToken_ = token;
 
     // Отмена -- на весь расчёт разом: под этой областью её видят и наши
     // проверки (Geo::checkCancelled), и сами операции Geo, включая рабочие
@@ -160,11 +176,13 @@ void Creator::createGc(Params&& newGcp, std::stop_token token) {
 
     gcp = std::move(newGcp);
 
-    closedSrc = gcp.closedCurves;
-    addRawPaths(Geo::Polylines{gcp.openCurves});
-    supportPss.append_range(gcp.supportCurvess);
-
     try {
+        // Под try и подготовка: склейка контуров тоже бросает Cancelled, а из
+        // рабочего потока исключение выпускать нельзя -- это std::terminate.
+        closedSrc = gcp.closedCurves;
+        addRawPaths(Geo::Polylines{gcp.openCurves});
+        supportPss.append_range(gcp.supportCurvess);
+
         // Габарит проверяется ПЕРВЫМ делом: координаты УП пишутся целыми (см.
         // GCode::Units), и то, что в них не влезло, переполнилось бы молча --
         // фреза уехала бы на другой конец стола. Считать такое незачем.
@@ -197,7 +215,7 @@ void Creator::createGc(Params&& newGcp, std::stop_token token) {
     // Файл отдают всегда -- хоть готовый, хоть пустой: форма считает по нему
     // законченные инструменты и без него прогон не закроет. Отменённый прогон
     // она узнаёт сама и присланное выбрасывает.
-    emit fileReady(file_);
+    emit fileReady(file_, run_);
 }
 
 File* Creator::file() const { return file_; }
@@ -263,13 +281,8 @@ void Creator::stacking(Geo::Polylines& paths) {
             // офсета оказываются где придётся.
             const Geo::Polyline& prev = returnPss.back().back();
             double best = std::numeric_limits<double>::max();
-            for(const Geo::Vertex& b: path) {
+            for(const Geo::Vertex& b: path)
                 best = std::min(best, closestPoint(prev, b).distance);
-                // Спрашивают одно: ближе ли диаметра. Как только ответ «да»,
-                // остаток вершин ничего не меняет -- а обход у этой проверки
-                // O(вершин петли * вершин предыдущей).
-                if(best <= toolDiameter) break;
-            }
 
             if(best <= toolDiameter)
                 returnPss.back().emplace_back(std::move(path));
@@ -312,8 +325,10 @@ void Creator::isContinueCalc() {
     }
     emit errorOccurred(); // очередью в GUI-поток: там покажут таблицу ошибок
     std::unique_lock lk{mutex};
-    cv.wait(lk, [this] { return answered_; });
-    items.clear();
+    // Отмена будит и без ответа; дальше поток упрётся в Geo::checkCancelled.
+    cv.wait(lk, stopToken_, [this] { return answered_; });
+    lk.unlock();
+    qDeleteAll(takeErrors());
 }
 
 // Мьютекс тут обязателен: без него «answered_ = true» может лечь между
@@ -340,6 +355,7 @@ bool Creator::checkMilling(SideOfMilling side) {
 
     const QString last{message()};
     setMsg(tr("Check milling for errors"));
+    qDeleteAll(takeErrors()); // остались, если прошлую проверку отменили на полпути
 
     // Морфологическое открытие: сжать на диаметр инструмента и раздуть обратно.
     // Что при этом не восстановилось -- туда фреза не входит. Обе операции
@@ -353,7 +369,9 @@ bool Creator::checkMilling(SideOfMilling side) {
     const double testArea = toolDiameter * toolDiameter * (1.0 - std::numbers::pi / 4.0);
 
     auto report = [this](const Geo::Polygon& polygon) {
-        items.push_back(new Gi::Error{polygon.contours(), polygon.area()});
+        auto* item = new Gi::Error{polygon.contours(), polygon.area()};
+        std::lock_guard lk{mutex};
+        items.push_back(item);
     };
 
     switch(side) {

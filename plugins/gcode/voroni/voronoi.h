@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 13, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -27,7 +27,8 @@ protected:
     uint32_t type() override { return VORONOI; }
 
 private:
-    void createOffset(const Tool& tool, double depth, const double width);
+    // false -- карману негде пройти, файла не будет.
+    bool createOffset(const Tool& tool, double depth, const double width);
 };
 
 } // namespace Voronoi

@@ -1,5 +1,3 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 ///*******************************************************************************
 // * Author    :  Damir Bakiev                                                    *
 // * Version   :  na                                                              *
@@ -20,7 +18,6 @@
 
 // void AppId::parse(CodeData& code) {
 // do {
-// data.push_back(code);
 // code = sp->nextCode();
 // switch (code.code()) {
 // case SubclassMarker:

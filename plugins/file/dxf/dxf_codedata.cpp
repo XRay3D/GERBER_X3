@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License:                                                                     *
@@ -86,7 +84,7 @@ CodeData::CodeData(int code, const QString& value, int lineNum)
     else if(1010 <= code && code <= 1059) type = Double;    // Значение с плавающей запятой двойной точности
     else if(1060 <= code && code <= 1070) type = Integer16; // 16-разрядное целое значение
     else if(1071 == code) type = Integer32;                 // 32-разрядное целое значение
-    else throw u"Unknown type: code %1, raw %2, line %3!"_s.arg(code).arg(value).arg(lineNum);
+    else type = String; // Неописанный код (101 -- вложенный объект новых версий) -- не повод отвергать весь чертёж
 #else
 
     if(0 <= code && code <= 9) type = String;                         // String

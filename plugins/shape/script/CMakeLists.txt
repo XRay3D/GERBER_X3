@@ -15,7 +15,6 @@ project(shscript LANGUAGES CXX)
 set(PLUG_NAME "Script Shape")
 set(PLUG_INFO "Shape built by a JavaScript script")
 set(PLUG_AUTHOR "X-Ray aka Bakiev Damir")
-set(PLUG_LOCAL_VERSION "1")
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/../../description.json.in
                ${CMAKE_CURRENT_BINARY_DIR}/description.json NEWLINE_STYLE UNIX)
 
@@ -24,11 +23,17 @@ file(GLOB SOURCES CONFIGURE_DEPENDS *.cpp)
 file(GLOB JSONS CONFIGURE_DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/*.json)
 file(GLOB JS_SCRIPTS CONFIGURE_DEPENDS scripts/*.js)
 
-qt_add_resources(QRC_SOURCES shscripts.qrc)
-
-set(PROJECT_SOURCES ${HEADERS} ${SOURCES} ${JSONS} ${QRC_SOURCES} ${JS_SCRIPTS})
+set(PROJECT_SOURCES ${HEADERS} ${SOURCES} ${JSONS} ${JS_SCRIPTS})
 
 add_library(${PROJECT_NAME} SHARED ${PROJECT_SOURCES})
+
+# Встроенные скрипты -- все scripts/*.js, без перечня в .qrc: новый файл
+# попадает в ресурсы сам. Пути :/shape/scripts/<имя>.js (BASE снимает scripts/),
+# их при первом запуске копирует ScriptRegistry::ensureDefaultScripts.
+qt_add_resources(${PROJECT_NAME} shscripts
+    PREFIX /shape/scripts
+    BASE scripts
+    FILES ${JS_SCRIPTS})
 
 target_enable_pch(${PROJECT_NAME})
 
@@ -50,3 +55,6 @@ add_custom_target(
 add_dependencies(${PROJECT_NAME} ${PROJECT_NAME}_scripts)
 
 target_setup_translations(${PROJECT_NAME} ${HEADERS} ${SOURCES})
+
+# Справка модуля -- doc/ (ресурсы :/help/shscript/).
+help_add_module(${PROJECT_NAME})

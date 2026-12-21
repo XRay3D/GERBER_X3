@@ -1,9 +1,7 @@
-// This is an open source non-commercial project. Dear PVS-Studio, please check it.
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
 /*******************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -13,17 +11,13 @@
 #include "pocketoffset.h"
 #include "project.h"
 
-#include <geo/inflatepasses.h>
-
+#include <geo/parallel.h>
 #include <gi_dbg.h>
 
-#include <algorithm>
-#include <chrono>
+#include <limits>
 #include <numbers>
 #include <span>
-
-#include <QFile>
-#include <QTextStream>
+#include <thread>
 // #include <QStringBuilder>
 
 namespace PocketOffset {
@@ -32,10 +26,6 @@ namespace PocketOffset {
 
 void Creator::create() {
     assert(gcp.side() != GCode::On);
-
-    // Силуэт кэшируется на прогон, а closedSrc к этому моменту уже новый:
-    // Creator::reset() не виртуален и о нашем кэше не знает.
-    solidCache_.reset();
 
     const double depth = gcp.params[GCode::Params::Depth].toDouble();
 
@@ -51,163 +41,59 @@ void Creator::create() {
 
 namespace {
 
-// По-витковая телеметрия и эталонный дамп для A/B-сверки путей расчёта --
-// только при GX3_POCKET_DUMP=<файл>: в журнал уходит время, число петель и
-// вершин каждого витка, в файл -- по строке на петлю (вершины, периметр,
-// габарит), чтобы сверять геометрию сопоставлением, без привязки к порядку.
-class PassLog {
-public:
-    PassLog() {
-        if(const QByteArray path = qgetenv("GX3_POCKET_DUMP"); !path.isEmpty()) {
-            file_.setFileName(QString::fromUtf8(path));
-            file_.open(QIODevice::Append | QIODevice::Text);
-        }
-    }
-    void operator()(int pass, std::chrono::steady_clock::time_point start, const Geo::Polylines& contours) {
-        using ms = std::chrono::duration<double, std::milli>;
-        const double elapsed = ms{std::chrono::steady_clock::now() - start}.count();
-        std::size_t vertices{};
-        for(const Geo::Polyline& contour: contours) vertices += contour.size();
-        if(!file_.isOpen()) return;
-        qDebug("pocket pass %3d: %8.2f ms, %4zu loops, %7zu pts", pass, elapsed, contours.size(), vertices);
-        QTextStream out{&file_};
-        // Время -- отдельной #-строкой: на Windows журнал GUI-приложения
-        // уходит в OutputDebugString, и файл -- единственный надёжный канал;
-        // сверка же геометрии остаётся байтовой после grep -v '^#'.
-        out << "# pass " << pass << ": " << QString::number(elapsed, 'f', 2) << " ms, "
-            << vertices << " pts\n";
-        out << "pass " << pass << " loops " << contours.size() << '\n';
-        for(const Geo::Polyline& contour: contours) {
-            const QRectF r = contour.boundingRect();
-            out << contour.size() << ' ' << QString::number(contour.perimeter(), 'f', 6) << ' '
-                << QString::number(r.x(), 'f', 6) << ' ' << QString::number(r.y(), 'f', 6) << ' '
-                << QString::number(r.width(), 'f', 6) << ' ' << QString::number(r.height(), 'f', 6) << '\n';
-        }
-    }
-
-private:
-    QFile file_;
-};
-
-// Концентрические петли от region с шагом step: первая -- сам region, каждая
-// следующая смещена на step. delta у Geo::Inflate -- ПОЛНАЯ ширина, а контур
-// уезжает на её половину, отсюда удвоение. Отрицательный шаг идёт внутрь и
-// кончается сам, когда сжимать нечего; положительный не кончится никогда, там
-// limit обязателен.
+// Концентрические петли от region с шагом step: петля i -- офсет region на
+// base + 2*step*i (delta у Geo::Inflate -- ПОЛНАЯ ширина, а контур уезжает
+// на её половину, отсюда удвоение; при base == 0 первая петля -- сам
+// region). Отрицательный шаг идёт внутрь и кончается сам, когда сжимать
+// нечего; положительный не кончится никогда, там limit обязателен.
 //
-// Изнутри детали и в многоинструментальном режиме витки считаются ЭТИМ
-// монолитным офсетом области; снаружи поле идёт пофигурно через
-// Geo::InflatePasses (см. createStdFull/createFixedSteps) -- там это же
-// принятие базы работает по каждой кляксе отдельно и включается с первых
-// витков, а не с дюжины.
+// Каждая петля считается офсетом ИСХОДНОЙ области на суммарную глубину, а НЕ
+// офсетом предыдущей петли. Результат тот же -- офсеты диском складываются,
+// (X ⊖ D(a)) ⊖ D(b) = X ⊖ D(a+b), -- а цена разная, и разная катастрофически:
+// цепочка каждый раз подаёт на вход результат прошлого офсета, у которого дуг
+// уже вдвое больше, и растёт это геометрически. На меди gerber1.gbr фрезой
+// 0.5 мм седьмой виток занимал 8.8 с и 2.6 ГБ (первый -- 0.4 с), а восьмой
+// падал с bad_alloc; от исходной области все 22 витка идут по 80-130 мс при
+// ровных 150 МБ.
 //
-// Витки считаются ПО ОЧЕРЕДИ -- и это не упущение.
-//
-// Формально они независимы: виток i -- офсет исходной области на 2*step*i, и
-// от витка i-1 не зависит ничем. Считать их пачкой по числу ядер, однако,
-// нельзя, и попытка была: Geo::Polygons материализует bulge-вид ЛЕНИВО и
-// кэширует его в себе (Polygons::Impl::view), а точный PolySet достраивает
-// свои структуры поиска при первом же обращении. Одновременное чтение одной
-// и той же области из нескольких потоков -- гонка на этих самых кэшах:
-// прогон переставал быть воспроизводимым (1145 петель, потом 1269, потом
-// 1825 на тех же входных данных).
-//
-// Копия области на поток гонку снимает, но не окупается: замер показал рост
-// загрузки лишь до 317% при 12 ядрах и 710 МБ памяти -- цепочка упирается в
-// аллокатор точных чисел (GMP), а не в счёт. Быстрее от этого не стало вовсе.
-//
-// Каждая петля считается офсетом БАЗЫ на суммарную от неё глубину, а НЕ
-// офсетом предыдущей петли В ТОЧНОМ ДОМЕНЕ. Цепочка точных результатов --
-// катастрофа, и попытка была: у результата офсета дуг уже вдвое больше
-// (нарезка свипа плюс диски стыков), и растёт это геометрически. На меди
-// gerber1.gbr фрезой 0.5 мм седьмой виток занимал 8.8 с и 2.6 ГБ (первый --
-// 0.4 с), а восьмой падал с bad_alloc; от исходной области все 22 витка шли
-// по 80-130 мс при ровных 150 МБ.
-//
-// База при этом НЕ обязана всю дорогу оставаться исходной областью: витки
-// сами стремительно упрощаются (изнутри область тает, снаружи мелочь границы
-// зарастает), и считать сороковой виток от границы во все её 3000 кривых --
-// выброшенная работа. Когда МАТЕРИАЛИЗОВАННАЯ петля (bulge-вид после сварки,
-// чистки коллинеарного и сшивки дуг -- см. Cgal::toPolyline) оказывается
-// проще базы, регион пересобирается из её контуров и становится новой базой
-// -- дальше витки идут уже от неё. Это цепочка, но НЕ та: точный домен
-// покидается через полную чистку, геометрический рост дуг обнуляется, а цена
-// перехода -- одно округление в double, сдвиг границы в пределах сварочного
-// допуска; суммарно и на полсотне переходов это на порядок мельче шага витка.
-//
-// Пересборка обязана СОХРАНИТЬ все контуры: контур, ставший после округления
-// самокасающимся или вырожденным, конструктор региона молча выбросил бы
-// (потерянная дырка -- зарез по островку меди). Несовпадение числа контуров
-// -- переход просто не состоялся, витки продолжаются от прежней базы. Ровно
-// это и происходит на ранних витках: пока область полна обмылков на грани
-// вырождения, цепочка не цепляется, и первые витки честно идут от исходной
-// области -- замер на coldfire-плате: переходы начинаются с 12-го витка из
-// полусотни, и хвост дешевеет с сотен миллисекунд до единиц.
-//
-// ПЕРВЫЙ виток точный, последующие -- черновые. Чистовую поверхность задаёт
-// только виток 0 (он и есть сам region), витки дальше выбирают припуск, и
-// точнее допуска coarse им быть незачем: Inflate с допуском недобора coarse
-// прореживает капсулы границы тем сильнее, чем дальше виток от базы (см.
-// Geo::boundaryBand). Ошибка чернового офсета направлена всегда К детали
-// (недобор, не перебор) и не копится: виток i -- офсет базы, а не витка i-1.
-Geo::Polylines concentricLoops(const Geo::Polygons& region, double step, double coarse, int limit = {}) {
-    Timer t{"concentricLoops"};
+// Тот же факт независимости петель кормит и потоки: серия считается ВОЛНАМИ
+// по Geo::InflateSeries -- по офсету на ядро, -- потому что одиночный
+// Inflate распараллелен лишь частично, и последовательный цикл упирался в
+// его серийный хвост. base для того здесь и есть: он вносит в серию первый
+// отступ на радиус фрезы, который иначе считался бы отдельным офсетом ДО
+// начала волн. Волна может пересчитать пару-тройку петель ЗА концом заливки
+// (пустых), лимит по габариту держит этот перехлёст малым: эрозия глубже
+// полуширины габарита пуста заведомо.
+Geo::Polylines concentricLoops(const Geo::Polygons& region, double step, int limit = {}, double base = {}) {
     Geo::Polylines loops;
+    if(region.empty()) return loops;
 
-    Geo::Polygons adopted;               // владение принятой базой
-    const Geo::Polygons* base = &region; // текущая база витков
-    int basePass{};                      // номер витка, где база принята
-    std::size_t baseVertices{};          // её сложность; 0 -- ещё не мерена
-    auto verticesOf = [](const Geo::Polylines& contours) {
-        std::size_t total{};
-        for(const Geo::Polyline& contour: contours) total += contour.size();
-        return total;
-    };
+    int maxLoops = limit ? limit : std::numeric_limits<int>::max();
+    if(step < 0.0) {
+        const QRectF box = region.boundingRect();
+        const double reach = std::min(box.width(), box.height()) * 0.5;
+        const int cap = 1 + std::max(0, static_cast<int>(std::ceil((reach + base * 0.5) / -step)));
+        maxLoops = std::min(maxLoops, cap);
+    }
 
-    PassLog passLog;
-    for(int i{}; !limit || i < limit; ++i) {
-        // Точка отмены: витков заранее не знает никто, и один Inflate большой
+    const int wave = std::max(2u, std::thread::hardware_concurrency());
+    for(int i{}; i < maxLoops;) {
+        // Точка отмены: волн заранее не знает никто, и одна волна большой
         // области -- уже заметное время. Прогресс здесь не двигают, его шаг --
         // тело целиком.
         Geo::checkCancelled();
-        const auto passStart = std::chrono::steady_clock::now();
-        const Geo::Polygons loop = i
-            ? Geo::Inflate(*base, 2.0 * step * (i - basePass), coarse)
-            : region;
-        if(loop.empty()) break;
-        // contours() отдаёт уже без вырожденного: схлопнувшиеся в точку
-        // куски офсета Geo отсеивает при материализации сама.
-        Geo::Polylines contours = loop.contours();
-        passLog(i, passStart, contours);
-
-        if(i) {
-            if(!baseVertices) baseVertices = verticesOf(base->contours());
-            const std::size_t loopVertices = verticesOf(contours);
-            if(loopVertices < baseVertices) {
-                Geo::Polygons candidate{contours};
-                if(candidate.contours().size() == contours.size()) {
-                    adopted = std::move(candidate);
-                    base = &adopted;
-                    basePass = i;
-                    baseVertices = loopVertices;
-                }
-            }
+        const int n = std::min(wave, maxLoops - i);
+        std::vector<double> deltas(static_cast<std::size_t>(n));
+        for(int k{}; k < n; ++k) deltas[static_cast<std::size_t>(k)] = base + 2.0 * step * (i + k);
+        for(const Geo::Polygons& loop: Geo::InflateSeries(region, deltas)) {
+            if(loop.empty()) return loops;
+            // contours() отдаёт уже без вырожденного: схлопнувшиеся в точку
+            // куски офсета Geo отсеивает при материализации сама.
+            loops.append_range(loop.contours());
         }
-
-        loops.append_range(std::move(contours));
+        i += n;
     }
     return loops;
-}
-
-// Допуск прореживания области для витков после первого. Бюджет ошибки задают
-// два отказа: зарез (виток ушёл к детали ближе своего отступа i*step, минимум
-// на первом -- step) и гребешок (соседние витки разошлись дальше диаметра:
-// step + 2*допуск > toolDiameter). Четверть меньшего из бюджетов оставляет
-// четырёхкратный запас; допуск мельче сварочного порога выхода не имеет
-// смысла -- такой шум материализация снимает и так, прореживание выключается.
-double coarseTolerance(double stepOver, double toolDiameter) {
-    const double tolerance = 0.25 * std::min(stepOver, toolDiameter - stepOver);
-    return tolerance < Geo::exitWeldTolerance * 2.0 ? 0.0 : tolerance;
 }
 
 // Мелочь, которую фреза всё равно не выберет: обрывок, у которого и площадь, и
@@ -220,48 +106,6 @@ void removeSmall(Geo::Polygons& region, double dOffset) {
         if(std::abs(polygon.area()) >= minArea || polygon.perimeter() >= minPerimeter)
             kept.push_back(polygon);
     region = kept.empty() ? Geo::Polygons{} : Geo::Polygons{std::span<const Geo::Polygon>{kept}};
-}
-
-// Контуры региона без мелочи (см. removeSmall) -- БЕЗ пересборки региона:
-// витку нужны только контуры, а пересборка стоила бы объединения, в котором
-// гигантское тело поля проходит полный свип валидации CGAL заново.
-Geo::Polylines contoursWithoutSmall(const Geo::Polygons& region, double dOffset) {
-    const double minArea = dOffset * dOffset * std::numbers::pi;
-    const double minPerimeter = dOffset * 4.0;
-    Geo::Polylines contours;
-    for(const Geo::Polygon& polygon: region.all()) {
-        // Габарит -- дешёвая отсечка: периметр не меньше удвоенного
-        // полупериметра габарита, и у крупного точные мерки не считаются.
-        const QRectF box = polygon.boundingRect();
-        if(2.0 * (box.width() + box.height()) >= minPerimeter
-            || std::abs(polygon.area()) >= minArea || polygon.perimeter() >= minPerimeter)
-            contours.append_range(polygon.contours());
-    }
-    return contours;
-}
-
-// Витки ПОФИГУРНОГО движка (Geo::InflatePasses): виток i -- pass на
-// полуширине start + step*i; первый точный, остальные черновые (см.
-// coarseTolerance), как и у concentricLoops. Отсев мелочи -- по витку:
-// общей области, из которой её можно было бы убрать один раз, здесь нет.
-// Конец -- пустой виток либо limit.
-Geo::Polylines fieldLoops(Geo::InflatePasses& passes, double start, double step, double coarse,
-    int limit = {}, double minFeature = 0.0) {
-    Timer t{"fieldLoops"};
-    Geo::Polylines loops;
-    PassLog passLog;
-    for(int i{}; !limit || i < limit; ++i) {
-        Geo::checkCancelled();
-        const auto passStart = std::chrono::steady_clock::now();
-        const std::vector<Geo::Polygons> parts = passes.passParts(start + step * i, i ? coarse : 0.0);
-        Geo::Polylines contours;
-        for(const Geo::Polygons& part: parts)
-            contours.append_range(minFeature > 0.0 ? contoursWithoutSmall(part, minFeature) : part.contours());
-        if(contours.empty()) break;
-        passLog(i, passStart, contours);
-        loops.append_range(std::move(contours));
-    }
-    return loops;
 }
 
 } // namespace
@@ -293,7 +137,7 @@ const std::vector<Geo::Polygon>& Creator::pocketBodies(const double depth) {
     groupedPss.clear();
     if(closedSrc.empty()) return groupedPss;
 
-    const Geo::Polygons& solid = solidBodies();
+    const Geo::Polygons solid = solidBodies();
 
     Geo::Polylines bound;
     if(solid.all().size() == 1)
@@ -312,19 +156,11 @@ const std::vector<Geo::Polygon>& Creator::pocketBodies(const double depth) {
 // Деталь снаружи -- это её силуэт: дырка границей детали не является, а остров
 // в дырке -- не наружный контур. Объединение сплошных границ разбирает и то, и
 // другое разом: контуры острова и его носителя сливаются в один.
-//
-// Считается ОДИН раз на прогон и запоминается: силуэт нужен и pocketBodies, и
-// outerContourPass, а сборка региона из полутысячи контуров -- полноценное
-// объединение в точном домене, и звалось оно дважды подряд с одним и тем же
-// результатом. Кэш сбрасывает Creator::reset() вместе с closedSrc.
-const Geo::Polygons& Creator::solidBodies() const {
-    if(!solidCache_) {
-        Geo::Polylines outers;
-        for(const Geo::Polygon& body: closedSrc.all())
-            outers.push_back(body.outer());
-        solidCache_.emplace(outers);
-    }
-    return *solidCache_;
+Geo::Polygons Creator::solidBodies() const {
+    Geo::Polylines outers;
+    for(const Geo::Polygon& body: closedSrc.all())
+        outers.push_back(body.outer());
+    return Geo::Polygons{outers};
 }
 
 // Явный проход вокруг детали -- ровно на радиус от её внешнего контура.
@@ -334,10 +170,13 @@ const Geo::Polygons& Creator::solidBodies() const {
 // Фиксированные шаги -- другое дело: там витки и так обходят деталь кругом,
 // туда этот проход не идёт.
 //
-// Возвращает заметённую полосу: её вычитают из поля, чтобы фреза не прошла по
-// одному месту дважды. Изнутри детали проходу этому места нет -- там первая
-// петля заливки и есть обход по контуру.
-Geo::Polygons Creator::outerContourPass() {
+// Возвращает заметённую полосу и то, куда фрезе после неё незачем: эрозия
+// полосы на радиус -- места, где снимать уже нечего, -- и шаг заливки в обе
+// стороны от самой траектории. Одной эрозии мало: от полосы шириной в диаметр
+// она оставляет саму линию, нулевой площади, и первый виток заливки ложился
+// точно на уже пройденный контур. Изнутри детали проходу этому места нет --
+// там первая петля заливки и есть обход по контуру.
+Creator::ContourPass Creator::outerContourPass() {
     if(gcp.side() != GCode::Outer || closedSrc.empty()) return {};
 
     Geo::Polylines loops;
@@ -348,7 +187,9 @@ Geo::Polygons Creator::outerContourPass() {
     // Заметённое -- полоса шириной в диаметр вдоль самой траектории. Раздуть
     // петлю как область здесь нельзя: она ТЕЛО, и внутри неё лежит деталь, к
     // которой фреза не прикасалась.
-    Geo::Polygons band = Geo::Polygons{loops}.boundaryBand(dOffset);
+    const Geo::Polygons track{loops};
+    ContourPass pass{.swept = track.boundaryBand(dOffset), .keepOut = track.boundaryBand(std::min(stepOver, toolDiameter))};
+    pass.keepOut |= Geo::Inflate(pass.swept, -toolDiameter);
 
     // Материал у этой петли ВНУТРИ: это обход детали, а не стенка кармана. Для
     // stacking() сторону материала выражает ориентация контура (см. там же),
@@ -358,18 +199,38 @@ Geo::Polygons Creator::outerContourPass() {
         loop.reverse();
 
     returnPs.append_range(std::move(loops));
-    return band;
+    return pass;
 }
 
-// Заливка одного тела концентрическими петлями с вычетом уже выбранного.
-// forbidden -- куда нельзя вести ЦЕНТР фрезы; minFeature -- порог отсева
-// мелочи (0 -- не отсеивать).
-Geo::Polylines Creator::fillBody(const Geo::Polygon& body, const Geo::Polygons& forbidden, double minFeature) {
-    Geo::Polygons region = Geo::Inflate(Geo::Polygons{body}, -toolDiameter);
-    if(!forbidden.empty()) region -= forbidden;
-    if(minFeature > 0.0) removeSmall(region, minFeature);
-    if(region.empty()) return {};
-    return concentricLoops(region, -stepOver, coarseTolerance(stepOver, toolDiameter));
+// Общая область заливки: тела, врезанные на радиус, минус уже выбранное, с
+// отсевом мелочи. forbidden -- куда нельзя вести ЦЕНТР фрезы; minFeature --
+// порог отсева (0 -- не отсеивать).
+//
+// Врезка -- по телам в несколько потоков: тела независимы, и каждый поток
+// работает ТОЛЬКО со своим -- у потоков нет ни одного общего региона.
+// Общий регион CGAL потокам давать нельзя вовсе: даже его разложение на
+// полигоны лишь снаружи const (BFS-обходчик метит грани флагом visited), а
+// конкурентные overlay поверх одного арранжемента роняют разность.
+//
+// Вычет выбранного -- ОДНОЙ разностью из объединения, а не по телу: тела
+// не пересекаются, поэтому (⋃A) - F = ⋃(A - F), но одна разность против
+// большого F дешевле десятков таких же. Отсев мелочи от переноса на
+// объединение не меняется: он попольгонный.
+Geo::Polygons Creator::fillRegion(const std::vector<Geo::Polygon>& bodies, const Geo::Polygons& forbidden, double minFeature) {
+    std::vector<Geo::Polygons> eroded(bodies.size());
+    Geo::parallelFor(bodies.size(), [&](std::size_t i) {
+        eroded[i] = Geo::Inflate(Geo::Polygons{bodies[i]}, -toolDiameter);
+        eroded[i].all(); // материализация тут же, в своём потоке
+    });
+
+    std::vector<Geo::Polygon> parts;
+    for(const Geo::Polygons& region: eroded)
+        parts.append_range(region.all());
+
+    Geo::Polygons all{std::span<const Geo::Polygon>{parts}};
+    if(!forbidden.empty()) all -= forbidden;
+    if(minFeature > 0.0) removeSmall(all, minFeature);
+    return all;
 }
 
 // Область, которую фреза заметает вдоль траектории. Прежде она собиралась
@@ -392,32 +253,39 @@ void Creator::createFixedSteps(const Tool& tool, const double depth, int steps) 
     dOffset = toolDiameter * 0.5;
     stepOver = tool.stepover();
 
+    Geo::Polygons cutArea;
     if(gcp.side() == GCode::Inner) {
         const std::vector<Geo::Polygon>& bodies = groupedPaths(GCode::Grouping::Copper);
         setMax(bodies.size());
         setCurrent();
         for(const Geo::Polygon& body: bodies) {
+            // Отступ на радиус -- это base серии: офсеты диском складываются,
+            // и первый уходит в общую волну, а не считается до неё.
             returnPs.append_range(concentricLoops(
-                Geo::Inflate(Geo::Polygons{body}, -toolDiameter), -stepOver,
-                coarseTolerance(stepOver, toolDiameter), steps));
+                Geo::Polygons{body}, -stepOver, steps, -toolDiameter));
             incCurrent();
         }
+        cutArea = Geo::Inflate(returnPs, toolDiameter);
     } else {
         setMax(1);
         setCurrent();
         // Снаружи петли идут ОТ детали наружу и сами кончиться не могут:
-        // ограничение по числу шагов здесь единственное. Считаются
-        // пофигурно: каждое тело меди раздувается само по себе, виток --
-        // объединение (см. Geo::InflatePasses).
-        Geo::InflatePasses passes;
-        passes.addSolids(closedSrc);
-        returnPs.append_range(fieldLoops(passes, dOffset, stepOver,
-            coarseTolerance(stepOver, toolDiameter), steps));
+        // ограничение по числу шагов здесь единственное.
+        //
+        // Первая петля обходит саму деталь, и материал, край которого она
+        // оставляет, у неё ВНУТРИ -- как в outerContourPass, отсюда разворот.
+        // У остальных он снаружи: там ещё не снятое поле.
+        returnPs = concentricLoops(closedSrc, +stepOver, 1, +toolDiameter);
+        r::for_each(returnPs, &Geo::Polyline::reverse);
+        if(steps > 1)
+            returnPs.append_range(concentricLoops(
+                closedSrc, +stepOver, steps - 1, +toolDiameter + 2.0 * stepOver));
+        cutArea = Geo::Inflate(closedSrc, 2.0 * (toolDiameter + stepOver * (steps - 1))) - closedSrc;
         incCurrent();
     }
 
     if(returnPs.empty()) return; // пустой файл отправит createGc
-    finishPocket(tool, {});      // заливку рисует createGiPocket -- см. createStdFull
+    finishPocket(tool, std::move(cutArea));
 }
 
 void Creator::createStdFull(const Tool& tool, const double depth) {
@@ -430,10 +298,7 @@ void Creator::createStdFull(const Tool& tool, const double depth) {
 
     // Снаружи первым идёт обход детали по контуру, и заливка начинается уже за
     // заметённой им полосой.
-    Geo::Polygons cutArea = outerContourPass();
-    const Geo::Polygons forbidden = cutArea.empty()
-        ? Geo::Polygons{}
-        : Geo::Inflate(cutArea, -toolDiameter);
+    auto [cutArea, forbidden] = outerContourPass();
 
     // dbgPaths(cutArea.contours(), {});
 
@@ -443,66 +308,40 @@ void Creator::createStdFull(const Tool& tool, const double depth) {
     setMax(bodies.size() + 1);
     setCurrent(1); // контурный проход позади
 
-    // Мелочь отсеивается только там, где поле резал контурный проход: после
-    // него у самой полосы остаются обрывки в волос толщиной.
-    const double minFeature = forbidden.empty() ? 0.0 : dOffset * 0.5;
-
+    // Витки идут телом за телом, а не одной серией по всей области: серия
+    // объединения математически та же (эрозия объединения есть объединение
+    // эрозий), но её мелкие витки таскают за собой ВСЮ область, и волна
+    // ждёт самый дорогой из них. По-тельные серии короче и ровнее.
     Geo::Polylines fill;
-    if(gcp.side() == GCode::Outer) {
-        // Снаружи поле -- одно тело на всю плату с дыркой на каждый медный
-        // кластер, и монолитный офсет такого тела ворочает всю плату на
-        // каждом витке (см. concentricLoops). Витки считаются ПОФИГУРНО
-        // (Geo::InflatePasses): внешний контур каждого тела поля усаживается,
-        // каждая его дырка раздувается сама по себе -- в своём потоке, -- а
-        // виток собирается объединением и разностью; слившиеся кляксы
-        // принимаются базой разом, обмелевшие группы схлопываются в своё
-        // поле и дальше усаживаются как монолит. Замер на coldfire-плате,
-        // фреза 0.5 мм (одна сборка, A/B): слой VDD 11.7 -> 8.6 с, Top
-        // 15.9 -> 13.4 с. Запретная полоса входит в расписание со сдвигом:
-        // на первом витке вычитается как есть, дальше растёт шагом витков
-        // -- ровно как если бы её вычли из области один раз.
-        Geo::InflatePasses passes;
-        std::vector<std::size_t> groups;
-        for(const Geo::Polygon& body: bodies) groups.push_back(passes.addField(body));
-        // Запретная полоса -- в группу того тела поля, в котором лежит: там
-        // она сольётся с кластерами меди, а не будет вычитаться из всей
-        // области на каждом витке. Ни в одном теле (на самом шве) --
-        // глобально.
-        for(const Geo::Polygon& band: forbidden.all()) {
-            std::size_t group = Geo::InflatePasses::global;
-            if(!band.outer().empty()) {
-                const QPointF probe = band.outer().front();
-                for(std::size_t k = 0; k < bodies.size(); ++k)
-                    if(bodies[k].contains(probe)) {
-                        group = groups[k];
-                        break;
-                    }
-            }
-            passes.addSolid(band, group, -dOffset);
-        }
-        fill = fieldLoops(passes, dOffset, stepOver, coarseTolerance(stepOver, toolDiameter), {}, minFeature);
-        setCurrent(bodies.size() + 1);
-    } else
+    if(forbidden.empty()) {
+        // Ни вычета, ни отсева -- серия целиком выражается офсетами самого
+        // тела (первая петля на радиус -- это base), и врезка уходит в
+        // общую волну вместо отдельного счёта до неё.
         for(const Geo::Polygon& body: bodies) {
-            fill.append_range(fillBody(body, forbidden, minFeature));
+            fill.append_range(concentricLoops(Geo::Polygons{body}, -stepOver, {}, -toolDiameter));
             incCurrent();
         }
+    } else {
+        // Мелочь отсеивается потому, что поле резал контурный проход: после
+        // него у самой полосы остаются обрывки в волос толщиной.
+        const Geo::Polygons region = fillRegion(bodies, forbidden, dOffset * 0.5);
+        setMax(region.all().size() + 1);
+        setCurrent(1);
+        for(const Geo::Polygon& part: region.all()) {
+            fill.append_range(concentricLoops(Geo::Polygons{part}, -stepOver));
+            incCurrent();
+        }
+    }
 
-    // Заметённая заливка НЕ считается: раздувание всей траектории в точном
-    // домене -- самая дорогая одиночная операция прогона (диск на вершину и
-    // капсула на ребро по КАЖДОМУ витку, затем объединение всех), а нужна
-    // она была лишь для картинки. Рисует её теперь File::createGiPocket --
-    // обводкой траектории пером в диаметр фрезы, ровно как Profile и Raster
-    // (см. gc_file.cpp).
-    //
-    // cutArea при этом остаётся полосой контурного прохода: она уходит в
-    // returnPs как настоящая траектория, а не как заливка.
-    if(!fill.empty()) returnPs.append_range(std::move(fill));
+    if(!fill.empty()) {
+        cutArea |= Geo::Inflate(fill, toolDiameter);
+        returnPs.append_range(std::move(fill));
+    }
 
     // dbgPaths(returnPs, {});
 
     if(returnPs.empty()) return; // пустой файл отправит createGc
-    finishPocket(tool, {});
+    finishPocket(tool, std::move(cutArea));
 }
 
 void Creator::createMultiTool(const std::vector<Tool>& tools, double depth) {
@@ -511,7 +350,7 @@ void Creator::createMultiTool(const std::vector<Tool>& tools, double depth) {
 
     const auto& bodies = pocketBodies(depth);
 
-    setMax((bodies.size() + 1) * tools.size());
+    setMax(2 * tools.size());
     setCurrent();
 
     // Выбранное предыдущими, более крупными фрезами: инструменты приходят
@@ -533,37 +372,31 @@ void Creator::createMultiTool(const std::vector<Tool>& tools, double depth) {
         // Обход детали по контуру достаётся САМОЙ ШИРОКОЙ фрезе -- она идёт
         // первой, и поле у самой детали её же и ждёт. Прочим там делать
         // нечего: заметённую полосу они обходят, как и всё уже выбранное.
-        Geo::Polygons cutArea = tIdx == 0 ? outerContourPass() : Geo::Polygons{};
+        auto [cutArea, keepOut] = tIdx == 0 ? outerContourPass() : ContourPass{};
         incCurrent();
 
         // Куда нельзя вести ЦЕНТР этой фрезы: вглубь уже выбранного, отступив
         // от его края на радиус. Ближе к краю фреза ещё снимает материал.
-        const Geo::Polygons obstacles = cleared | cutArea;
-        const Geo::Polygons forbidden = obstacles.empty()
-            ? Geo::Polygons{}
-            : Geo::Inflate(obstacles, -toolDiameter);
+        const Geo::Polygons forbidden = cleared.empty()
+            ? std::move(keepOut)
+            : Geo::Inflate(cleared, -toolDiameter);
 
+        // Последней фрезе мелочь оставляем: дочищать после неё уже некому.
         Geo::Polylines fill;
-        for(const Geo::Polygon& body: bodies) {
-            // Последней фрезе мелочь оставляем: дочищать после неё уже некому.
-            fill.append_range(fillBody(body, forbidden, tIdx + 1 == size ? dOffset * 0.5 : dOffset * 2.0));
-            incCurrent();
-        }
+        const Geo::Polygons region = fillRegion(bodies, forbidden, tIdx + 1 == size ? dOffset * 0.5 : dOffset * 2.0);
+        for(const Geo::Polygon& part: region.all())
+            fill.append_range(concentricLoops(Geo::Polygons{part}, -stepOver));
+        incCurrent();
 
-        // Здесь заметённая заливка нужна ПО СУЩЕСТВУ, а не для картинки: из
-        // неё складывается cleared, а из него -- forbidden следующей фрезы.
-        // Кроме последней: после неё дочищать уже некому, и считать её
-        // заливку незачем -- нарисуется обводкой, как в createStdFull.
-        const bool lastTool = tIdx + 1 == size;
         if(!fill.empty()) {
-            if(!lastTool) cutArea |= Geo::Inflate(fill, toolDiameter);
+            cutArea |= Geo::Inflate(fill, toolDiameter);
             returnPs.append_range(std::move(fill));
         }
 
         if(!returnPs.empty()) {
             stacking(returnPs);
             if(!returnPss.empty()) {
-                if(!lastTool) cleared |= cutArea;
+                cleared |= cutArea;
                 // Параметры КОПИРУЮТСЯ, а не переносятся: прежний код делал
                 // File{std::move(gcp)} прямо в цикле, и второму инструменту
                 // доставался уже выпотрошенный gcp -- ни инструментов, ни
@@ -571,8 +404,7 @@ void Creator::createMultiTool(const std::vector<Tool>& tools, double depth) {
                 GCode::Params toolGcp = gcp;
                 toolGcp.params[GCode::Params::MultiToolIndex] = static_cast<ssize_t>(tIdx);
                 toolGcp.toolPathss = std::move(returnPss);
-                // Показывать заливку и здесь незачем: рисуется обводкой.
-                toolGcp.setPocketAreaCurves({});
+                toolGcp.setPocketAreaCurves(std::move(cutArea));
                 file_ = new File{std::move(toolGcp)};
                 file_->setFileName(tool.nameEnc());
             }
@@ -580,19 +412,18 @@ void Creator::createMultiTool(const std::vector<Tool>& tools, double depth) {
 
         // Последний файл -- хоть готовый, хоть пустой -- отправит сам
         // Creator::createGc.
-        if(++tIdx < size) emit fileReady(file_);
+        if(++tIdx < size) emit fileReady(file_, run_);
     }
 }
 
 File::File()
     : GCode::File() { }
 
+// Текст УП здесь не строится: конструктор зовёт Creator из рабочего потока,
+// а генерация трогает QJSEngine поста и буфер обмена -- это делает
+// GCode::Form::fileHandler уже в GUI-потоке.
 File::File(GCode::Params&& newGcp)
-    : GCode::File{std::move(newGcp)} {
-    if(gcp.tools.front().diameter()) {
-        regenerate();
-    }
-}
+    : GCode::File{std::move(newGcp)} { }
 
 void File::createGi() {
     // switch (gcp.gcType) {
