@@ -195,7 +195,9 @@ Editor::Editor(Shapes::Plugin* plugin)
     vLayout->addWidget(pushButton);
     connect(pushButton, &QPushButton::clicked, this, [plugin] {
         plugin->finalizeShape();
-        App::project().addShape(plugin->createShape());
+        auto shape = plugin->createShape();
+        shape->setPt({1, 1}); // курсора нет -- отрезок до (1, 1), иначе он нулевой
+        App::project().addShape(shape);
     });
 
     pushButton = new QPushButton{tr("Close"), this};

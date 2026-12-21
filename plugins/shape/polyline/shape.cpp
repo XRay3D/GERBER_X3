@@ -37,7 +37,15 @@ void Shape::rebuild() {
     // Раскладка: [0] — маркер центра, углы на нечётных индексах, средние
     // ручки сегментов между ними; у замкнутой полилинии в хвосте лежит
     // средняя ручка замыкающего сегмента (последний угол -> первый).
-    if(curHandle && QGraphicsItem::flags() & ItemIsMovable) {
+    // Красная ручка -- центр габарита: её сдвиг везёт всю ломаную. Прежний
+    // центр -- у ещё не перестроенного shape_.
+    if(curHandle == handles.data() && handles.size() >= 4) {
+        const QPointF delta = handles[0] - shape_.boundingRect().center();
+        for(Handle& h: handles | v::drop(1)) h += delta;
+    }
+    // Без проверки редактируемости: правка в таблице у фигуры без ручек
+    // тоже должна подтянуть средние ручки, иначе дуга прыгает.
+    if(curHandle && curHandle != handles.data()) {
         if(curHandle->type() == Handle::Adder) {
             if(static_cast<Editor*>(plugin->editor())->arcAddMode()) {
                 // в режиме дуг средняя ручка не делит сегмент, а гнёт его
@@ -109,16 +117,31 @@ void Shape::setPt(const QPointF& pt) {
     redraw();
 }
 
+// Пока ломаную рисуют, последний угол «плавающий» -- идёт за курсором,
+// поставленный перед ним -- handles[n - 3].
 bool Shape::addPt(const QPointF& pt) {
-    if(std::isnan(pt.x())) return false;
-    if(handles.size() > 4 && pt == handles[1]) {
-        setClosed(true); // клик в первую точку замыкает контур
+    const size_t n = handles.size();
+    const auto dropFloating = [this] { handles.resize(handles.size() - 2); };
+    if(std::isnan(pt.x())) { // конец рисования
+        // Правый щелчок там, где был последний левый, не даёт нулевого сегмента.
+        if(n > 4 && handles.back() == handles[n - 3]) dropFloating(), redraw();
         return false;
     }
-    handles.emplace_back((handles.back() + pt) / 2, Handle::Adder);
+    if(n >= 4 && pt == handles[n - 3]) return true; // двойной щелчок: точка уже стоит
+    if(pt == handles[1]) {
+        // Щелчок в первую точку замыкает контур, если поставлено хотя бы три
+        // угла; плавающий угол сел на первый и не нужен.
+        if(n < 8) return true; // замыкать нечего -- вышла бы складка
+        dropFloating();
+        setClosed(true);
+        return false;
+    }
+    handles.back() = pt; // плавающий угол встаёт в точку щелчка
+    handles[n - 2] = QLineF{handles[n - 3], pt}.center();
+    handles.emplace_back(pt, Handle::Adder); // и следом новый плавающий
     handles.emplace_back(pt);
     redraw();
-    return !isClosed();
+    return true;
 }
 
 bool Shape::isClosed() const { return closed; }
