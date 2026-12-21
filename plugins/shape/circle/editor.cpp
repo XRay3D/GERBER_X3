@@ -160,7 +160,7 @@ Editor::Editor(Shapes::Plugin* plugin)
     vLayout->addWidget(pushButton);
     connect(pushButton, &QPushButton::clicked, this, [plugin] {
         plugin->finalizeShape();
-        App::project().addShape(plugin->createShape());
+        plugin->addNewShape(plugin->createShape());
     });
 
     pushButton = new QPushButton{tr("Close"), this};

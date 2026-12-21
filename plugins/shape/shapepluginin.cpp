@@ -34,6 +34,11 @@ void Plugin::finishShape() {
     item = nullptr;
 }
 
+void Plugin::addNewShape(AbstractShape* shape) {
+    App::project().addShape(shape);
+    if(App::settings().newShapesEditable()) shape->setEditable(true);
+}
+
 Shapes::Plugin::Plugin() = default;
 
 void Plugin::createMainMenu(QMenu& menu, FileTree::View* tv) {

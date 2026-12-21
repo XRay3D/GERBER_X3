@@ -138,7 +138,7 @@ void Editor::setupUi() {
     formLayout->addRow(pushButton);
     connect(pushButton, &QPushButton::clicked, this, [this] {
         plugin->finalizeShape();
-        App::project().addShape(plugin->createShape());
+        plugin->addNewShape(plugin->createShape());
     });
 
     // Close

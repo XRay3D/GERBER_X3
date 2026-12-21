@@ -44,6 +44,8 @@ public:
     void addPoint(const QPointF& point);
     void updPoint(const QPointF& point);
     void finalizeShape();
+    // Фигура с кнопки «Add New» редактора: готова сразу, без щелчков.
+    void addNewShape(AbstractShape* shape);
 
     virtual QIcon icon() const = 0;
     [[nodiscard]] virtual AbstractShape* createShape(const QPointF& point = {}) = 0;
