@@ -29,4 +29,10 @@ Component placement from a Gerber X3 file (component attributes).
 
 Downloads are on the [Releases](https://github.com/XRay3D/GERBER_X3/releases) tab.
 
+## Лицензия / License
+
+GGEasy — свободная программа под [GNU GPL версии 3 или новее](LICENSE). Пользоваться ею можно в любых целях, в том числе в работе и коммерчески; полученный G-код принадлежит вам. Собственные исходные файлы проекта можно использовать и отдельно, под [Boost Software License 1.0](LICENSES/BSL-1.0.txt). Подробности и лицензии библиотек — в [THIRD-PARTY.md](THIRD-PARTY.md).
+
+GGEasy is free software under the [GNU GPL version 3 or later](LICENSE). You may use it for any purpose, including commercial work; the G-code you make with it is yours. The project's own source files may also be reused separately under the [Boost Software License 1.0](LICENSES/BSL-1.0.txt). Details and library licenses are in [THIRD-PARTY.md](THIRD-PARTY.md).
+
 Поддержать автора https://boosty.to/x-ray_3d
