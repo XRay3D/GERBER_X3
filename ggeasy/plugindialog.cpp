@@ -43,12 +43,12 @@ DialogAboutPlugins::DialogAboutPlugins(QWidget* parent): QDialog{parent} {
             auto featureItem = new QTreeWidgetItem{twItem};
             featureItem->setExpanded(true);
             featureItem->setIcon(0, ptr->icon());
-            featureItem->setText(0, json[u"Name"_s].toString().remove(u'&'));
+            featureItem->setText(0, ptr->name().remove(u'&'));
             featureItem->setText(1, json[u"Version"_s].toString());
             featureItem->setText(2, json[u"VendorAuthor"_s].toString());
-            featureItem->setToolTip(0, json[u"Info"_s].toString());
-            featureItem->setToolTip(1, json[u"Info"_s].toString());
-            featureItem->setToolTip(2, json[u"Info"_s].toString());
+            featureItem->setToolTip(0, ptr->description());
+            featureItem->setToolTip(1, ptr->description());
+            featureItem->setToolTip(2, ptr->description());
         }
     };
 

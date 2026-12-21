@@ -38,7 +38,7 @@ Plugin::Plugin(QObject* parent)
 // }
 
 QAction* Plugin::addAction(QMenu* menu, QToolBar* toolbar) {
-    auto action = toolbar->addAction(icon(), info()[u"Name"_s].toString());
+    auto action = toolbar->addAction(icon(), name());
     connect(action, &QAction::toggled, [=, this](bool checked) {
         if(checked && canToShow())
             emit setDockWidget(createForm());

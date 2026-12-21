@@ -129,8 +129,11 @@ void reject() {
 
 QString plain(QString text) { return text.remove(u'&'); }
 QAction* action(const QString& text) {
+    // Действия плагинов названы по их метаданным -- имя можно дать
+    // по-английски, как в CMakeLists.txt плагина.
+    const QString translated = QCoreApplication::translate("PluginData", text.toUtf8().constData());
     for(auto a: mw()->findChildren<QAction*>())
-        if(plain(a->text()) == text) return a;
+        if(const QString t = plain(a->text()); t == text || t == translated) return a;
     log(u"no action "_s + text);
     return nullptr;
 }
