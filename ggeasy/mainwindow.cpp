@@ -1094,10 +1094,18 @@ void MainWindow::saveSelectedGCodeFiles() {
     if(project_->pinsPlacedMessage())
         return;
 
-    std::vector<GCode::File*> gcFiles(project_->files<GCode::File>());
-    for(size_t i{}; i < gcFiles.size(); ++i)
-        if(!gcFiles[i]->itemGroup()->isVisible())
-            gcFiles.erase(gcFiles.begin() + i--);
+    // Выделенные в дереве УП, а если их нет -- все видимые на поле.
+    std::vector<GCode::File*> gcFiles;
+    for(const QModelIndex& index: ui.treeView->selectionModel()->selectedRows()) {
+        const auto* node = static_cast<FileTree::Node*>(index.internalPointer());
+        if(node->type_ != FileTree::File) continue; // id фигур нумеруются отдельно
+        if(auto* file = dynamic_cast<GCode::File*>(project_->file(node->id())))
+            gcFiles.push_back(file);
+    }
+    if(gcFiles.empty())
+        gcFiles = project_->files<GCode::File>()
+            | v::filter([](GCode::File* file) { return file->itemGroup()->isVisible(); })
+            | r::to<std::vector>();
 
     using Key = std::pair<size_t, Side>;
     using GcFiles = QList<GCode::File*>;
