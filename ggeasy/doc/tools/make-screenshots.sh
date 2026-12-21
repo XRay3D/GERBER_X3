@@ -5,9 +5,8 @@
 #   ggeasy/doc/tools/make-screenshots.sh <каталог сборки> <каталог платы>
 #
 # Каталог платы -- Gerber X3 с компонентами и сверловкой (пример LibrePCB
-# can2usb из gerber-job-format-x3-librepcb-sample-1_en; атрибуты X3 в нём --
-# комментариями G04 #@!, плагин их не читает). Отдельными запусками:
-# SHOT_X3 -- каталог платы с атрибутами %TO (компоненты, цепи; пример Ucamco
+# can2usb из gerber-job-format-x3-librepcb-sample-1_en). Отдельными запусками:
+# SHOT_X3 -- каталог платы с цепями и компонентами (пример Ucamco
 # gerber-layer-format-x3-stickhub_en), SHOT_DXF (плоский чертёж со слоями) и
 # SHOT_DXF3D (с 3D-сетью). База инструментов и параметры форм -- из SHOT_TOOLS (по
 # умолчанию рабочие ~/.local/share/XrSoft/GGEasy), настройки -- чистые, во
