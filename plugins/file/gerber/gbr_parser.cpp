@@ -1423,6 +1423,11 @@ bool Parser::parseGCode(const QString& gLine) {
     static constexpr ctll::fixed_string ptrnGCodeComment{R"(^G0?4(.*)$)"};
     if(ctre::match<ptrnGCodeComment>(data)) {
         state_.setGCode(G04);
+        // Атрибуты X2/X3 комментарием (KiCad с выключенным X2, LibrePCB):
+        // «G04 #@! TO.N,GND*» -- то же, что «%TO.N,GND*%».
+        static constexpr ctll::fixed_string ptrnAttrComment{R"(^G0?4\s*#@!\s*(T[FAOD].*?)\*?$)"};
+        if(auto [whole, attr] = ctre::match<ptrnAttrComment>(data); whole)
+            parseAttributes(u'%' + QString{attr} + u"*%"_s);
         return true;
     }
     return false;
