@@ -203,10 +203,12 @@ inline QString AbstractFile::lines2() const {
 
 inline std::vector<const GraphicObject*> AbstractFile::graphicObjects() const { return {}; }
 
+// Медь, которой не должна касаться обработка (Thermal). ignoreCopper убирает
+// из неё заливки -- полигоны (регионы), а дорожки и площадки остаются.
 inline std::vector<Geo::Polygon> AbstractFile::keepOut(bool ignoreCopper) const {
     std::vector<Geo::Polygon> copper;
     for(const GraphicObject* go: graphicObjects())
-        if(!ignoreCopper || go->positive()) copper.append_range(go->fill.all());
+        if(!ignoreCopper || !go->isType(GraphicObject::Polygon)) copper.append_range(go->fill.all());
     return copper;
 }
 
