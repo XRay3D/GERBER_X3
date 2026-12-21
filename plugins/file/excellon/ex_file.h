@@ -18,6 +18,10 @@ namespace Excellon {
 
 class[[= Serial::name("Excellon")]] File : public AbstractFile, public QList<Hole> {
     Tools tools_;
+    // Диаметры из комментариев HOLESIZE -- в миллиметрах, независимо от
+    // формата: единица записана в самой строке (или следует из единиц файла
+    // на момент чтения), и смена единиц в диалоге формата их не искажает.
+    Tools holesizeMm_;
     friend class Parser;
     Format format_;
 
