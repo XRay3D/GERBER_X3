@@ -243,7 +243,7 @@ private:
     double copperThickness_{};
     double clearence_{};
     double plunge_{};
-    double glue_{};
+    double glue_{0.05}; // как в форме свойств G-кода
 
     struct Tailing {
         double spacingX{};
@@ -268,7 +268,7 @@ private:
         double copperThickness{};
         double clearence{};
         double plunge{};
-        double glue{};
+        double glue{0.05}; // в старом проекте ключа нет
         QRectF viewRect;
     };
     void applyHeader(const Header&); // применить всё, кроме viewRect
