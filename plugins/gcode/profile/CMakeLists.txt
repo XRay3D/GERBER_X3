@@ -45,7 +45,8 @@ target_include_directories(${PROJECT_NAME}
 
 target_link_libraries(${PROJECT_NAME} PRIVATE gc_profile)
 
-target_setup_translations(${PROJECT_NAME} ${HEADERS} ${SOURCES} ${UIS})
+# profile_jsapi собран в gc_profile, но его сообщения переводит плагин.
+target_setup_translations(${PROJECT_NAME} ${HEADERS} ${SOURCES} ${UIS} profile_jsapi.cpp profile_jsapi.h)
 
 # Справка модуля -- doc/ (ресурсы :/help/gcprofile/).
 help_add_module(${PROJECT_NAME})

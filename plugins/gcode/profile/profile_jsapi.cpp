@@ -12,7 +12,9 @@
 #include "profile.h"
 #include "profile_bridges.h"
 
+#include "app.h"
 #include "gc_jsproxy.h"
+#include "project.h"
 
 #include <QJSEngine>
 
@@ -46,6 +48,18 @@ QJSValue BridgesApi::chain(int pathssIdx, int pathIdx) {
     if(pathssIdx < 0 || pathssIdx >= static_cast<int>(pathss.size())) return engine.newArray(0);
     const auto& paths = pathss[static_cast<size_t>(pathssIdx)];
     if(pathIdx < 0 || pathIdx >= static_cast<int>(paths.size()) || paths[static_cast<size_t>(pathIdx)].empty()) return engine.newArray(0);
+
+    if(!checked_) { // раз на УП: от тайла не зависит
+        checked_ = true;
+        if(file_->hasStrayBridge()) {
+            engine.throwError(tr("A bridge does not touch any toolpath. Check the bridge positions."));
+            return {};
+        }
+        if(tabTop() >= 0.0 && App::project().clearence() <= 0.0) {
+            engine.throwError(tr("Full-height bridges need a positive clearance height."));
+            return {};
+        }
+    }
 
     std::vector<Piece> pieces = chainPieces(paths[static_cast<size_t>(pathIdx)], region());
     QJSValue arr = engine.newArray(static_cast<uint>(pieces.size()));

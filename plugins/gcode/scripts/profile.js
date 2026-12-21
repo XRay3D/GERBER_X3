@@ -18,7 +18,7 @@ function generate(file) {
 // passes below the tab top the cutter climbs over each bridge to the tab top
 // and comes right back down -- XY feed never stops, no vertical plunges.
 // Geometry (pieces, humps, cut discs) comes from C++ via file.ext (Profile::BridgesApi):
-//   ext.chain(i, j)  -> [{id, bridge, perimeter}]
+//   ext.chain(i, j)  -> [{id, bridge, perimeter}] + startX, startY (entryX, entryY past a leading bridge)
 //   ext.split(id)    -> {up, flat, down}   (flat == -1 when the hump is a triangle)
 //   ext.reverse(id)  -> id
 //   ext.lines(id, perimeter, depth) -> gcode lines (perimeter > 0 && depth != 0: ramp)
@@ -28,8 +28,6 @@ function bridgesTile(file, pathss, depths) {
     var spiral = file.spiralRamp;
     var full = tabTop >= 0;
     var clearance = file.properties.clearence;
-    if (full && !(clearance > 0))
-        throw new Error("Full-height bridges require a positive clearance.");
 
     for (var i = 0; i < pathss.length; i++) {
         var paths = pathss[i];
