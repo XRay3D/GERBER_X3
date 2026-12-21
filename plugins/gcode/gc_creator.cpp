@@ -351,7 +351,8 @@ bool Creator::checkMilling(SideOfMilling side) {
     Timer t(__FUNCTION__);
 
     // Диаметр -- в миллиметрах: uScale ушёл вместе с целочисленным клиппером.
-    const double toolDiameter = gcp.tools.back().getDiameter(gcp.getDepth());
+    const Tool& tool = gcp.tools.back();
+    const double toolDiameter = tool.getDiameter(gcp.getDepth());
 
     const QString last{message()};
     setMsg(tr("Check milling for errors"));
@@ -360,13 +361,15 @@ bool Creator::checkMilling(SideOfMilling side) {
     // Морфологическое открытие: сжать на диаметр инструмента и раздуть обратно.
     // Что при этом не восстановилось -- туда фреза не входит. Обе операции
     // точные и идут, не выходя из CGAL, так что промежуточного огрубления нет.
-    auto opening = [toolDiameter](const Geo::Polygons& region) {
-        return Geo::Inflate(Geo::Inflate(region, -toolDiameter), +toolDiameter);
+    auto opening = [&, this](const Geo::Polygons& region) {
+        return toolOffset(toolOffset(region, -toolDiameter, tool), +toolDiameter, tool);
     };
 
     // За ошибку считается только то, что заметно больше пятна инструмента:
-    // разница площадей описанного квадрата и самого пятна.
-    const double testArea = toolDiameter * toolDiameter * (1.0 - std::numbers::pi / 4.0);
+    // разница площадей описанного прямоугольника и самого пятна.
+    const QPointF shift = spotShift(tool);
+    const double testArea = (toolDiameter + 2.0 * std::abs(shift.x())) * (toolDiameter + 2.0 * std::abs(shift.y()))
+        - toolDiameter * (toolDiameter * std::numbers::pi / 4.0 + 2.0 * std::hypot(shift.x(), shift.y()));
 
     auto report = [this](const Geo::Polygon& polygon) {
         auto* item = new Gi::Error{polygon.contours(), polygon.area()};
@@ -381,7 +384,7 @@ bool Creator::checkMilling(SideOfMilling side) {
 
         // Замыкание: раздуть и сжать обратно. Всё, что при этом ПРИБАВИЛОСЬ к
         // меди, -- материал в щелях уже самой фрезы, выбрать его нечем.
-        const Geo::Polygons closing = Geo::Inflate(Geo::Inflate(closedSrc, +toolDiameter), -toolDiameter);
+        const Geo::Polygons closing = toolOffset(toolOffset(closedSrc, +toolDiameter, tool), -toolDiameter, tool);
         const Geo::Polygons nonCut = closing - closedSrc;
 
         const auto& polygons = nonCut.all();

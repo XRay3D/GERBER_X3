@@ -20,6 +20,8 @@
 #include <QFileInfo>
 #include <QIcon>
 #include <QMenu>
+#include <QMessageBox>
+#include <QTimer>
 
 #include "ft_view.h"
 
@@ -82,6 +84,14 @@ bool Node::setData(const QModelIndex& index, const QVariant& value, int role) {
             // Подпись в дереве несёт сторону суффиксом (_TS/_BS), и её строка
             // тоже устарела.
             App::fileModel().updateNode(this);
+            // Наклонное пятно лазера вместе с программой не зеркалится: отступы
+            // посчитаны под прежнюю сторону. Окно -- вне setData модели.
+            if(const auto& params = gcFile->params(); !params.tools.empty())
+                if(const QPointF shift = params.tool().spotShift(); shift.x() * shift.y() != 0.0)
+                    QTimer::singleShot(0, qApp, [angle = params.tool().angle()] {
+                        QMessageBox::warning(qApp->activeWindow(), QObject::tr("Warning"),
+                            QObject::tr("The laser spot is rotated by %1°, and the toolpath is calculated for the board side selected when it was created. After changing the side, create the toolpath again.").arg(angle));
+                    });
             return true;
         }
         default:;

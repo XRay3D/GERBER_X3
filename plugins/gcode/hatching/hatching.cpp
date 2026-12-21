@@ -44,7 +44,7 @@ void Creator::createRaster(const Tool& tool, const double depth, const double an
 
     for(const Geo::Polygon& group: groupedPss) {
         // Карман -- группа, сжатая на радиус (delta у Inflate -- полная ширина).
-        const Geo::Polygons pocket = Geo::Inflate(Geo::Polygons{group}, -toolDiameter);
+        const Geo::Polygons pocket = toolOffset(Geo::Polygons{group}, -toolDiameter, tool);
         if(pocket.empty()) continue;
 
         if(prPass) profilePaths.append_range(pocket.contours());

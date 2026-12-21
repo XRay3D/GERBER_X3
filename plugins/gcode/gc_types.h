@@ -13,6 +13,7 @@
 #include "geo/geo_json.h"
 #include "geo/polygon.h"
 #include "md5.h"
+#include "plugintypes.h"
 #include "serial.h"
 
 #include "gc_post.h"
@@ -280,6 +281,9 @@ public:
     bool reversedTravel() const { return (side() == Outer) ^ convent(); }
 
     void setSide(SideOfMilling val) { params[Side] = val; }
+
+    // Плата снизу: вывод зеркалит программу по X (File::mirrorAndOffsetCurves).
+    bool mirrored() const { return params.contains(FileSide) && params.at(FileSide).toInt() == Bottom; }
     void setConvent(bool val) { params[Convent] = val; }
     void setLeftHand(bool val) { params[LeftHand] = val; }
     void setCircle(bool val) { params[Circle] = val; }

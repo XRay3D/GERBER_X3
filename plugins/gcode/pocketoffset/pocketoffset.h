@@ -61,6 +61,9 @@ private:
     // детали наружу.
     Geo::Polylines fixedStepLoops(const std::vector<Geo::Polygon>& bodies, int steps);
 
+    // Витки внутрь тела, от его стенки; limit == 0 -- до заполнения.
+    Geo::Polylines innerLoops(const Geo::Polygon& body, int limit = {}) const;
+
     // Полоса, которую при steps витках должна выбрать эта фреза, не будь в ней
     // тесных мест.
     Geo::Polygons stepBand(const Tool& tool, const double depth, int steps) const;

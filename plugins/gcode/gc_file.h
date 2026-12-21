@@ -282,6 +282,9 @@ protected:
 
     void createGiDrill();
     void createGiLaser();
+    // След инструмента для показа круглым пером: у вытянутого пятна лазера --
+    // пути, размноженные вдоль него.
+    Geo::Polylines cutTrace(const Geo::Polylines& paths) const;
     void createGiPocket();
     void createGiProfile();
     void createGiRaster();
