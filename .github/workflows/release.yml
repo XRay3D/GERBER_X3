@@ -299,10 +299,12 @@ jobs:
         id: changelog
         run: |
           set -eu
+          # Только теги версий: скользящий continuous указывает на последнюю
+          # сборку master, и список изменений от него бывает пуст.
           if [[ "${{ github.ref_type }}" == "tag" ]]; then
-            PREV_TAG="$(git tag --sort=-creatordate | grep -v "^${{ github.ref_name }}$" | head -n1 || true)"
+            PREV_TAG="$(git tag --sort=-creatordate | grep -E '^[0-9]+\.[0-9]' | grep -vxF "${{ github.ref_name }}" | head -n1 || true)"
           else
-            PREV_TAG="$(git tag --sort=-creatordate | head -n1 || true)"
+            PREV_TAG="$(git tag --sort=-creatordate | grep -E '^[0-9]+\.[0-9]' | head -n1 || true)"
           fi
 
           {
