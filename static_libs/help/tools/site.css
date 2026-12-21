@@ -1,0 +1,55 @@
+/* Оформление сайта справки (make-site.py): содержание слева, страница справа */
+html { font: 15px/1.55 "Noto Sans", "Segoe UI", "Liberation Sans", "DejaVu Sans", sans-serif; color: #1d1d1f; background: #fff; }
+body { margin: 0; display: flex; min-height: 100vh; }
+a { color: #1a5fb4; text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+#side { flex: 0 0 290px; box-sizing: border-box; height: 100vh; position: sticky; top: 0; overflow-y: auto;
+        padding: 16px 14px 24px; background: #f4f6f9; border-right: 1px solid #d8dee8; font-size: 14px; }
+#side .site { margin: 0 0 12px; font-size: 17px; font-weight: 600; }
+#side .site a { color: #12407d; }
+#side ul { list-style: none; margin: 0; padding: 0; }
+#side .group > span { display: block; margin: 14px 0 4px; font-size: 12px; font-weight: 600; text-transform: uppercase;
+                      letter-spacing: 0.04em; color: #5a6475; }
+#side .module { margin: 2px 0; }
+#side .module > a { font-weight: 600; }
+#side .module ul { padding-left: 12px; border-left: 1px solid #d8dee8; margin: 2px 0 6px 4px; }
+#side a { display: block; padding: 2px 6px; border-radius: 4px; color: #1d3557; }
+#side a.current { background: #1a5fb4; color: #fff; }
+#side .extra { margin-top: 18px; font-size: 13px; color: #5a6475; }
+
+main { flex: 1 1 auto; min-width: 0; max-width: 980px; padding: 8px 40px 60px; }
+h1 { font-size: 30px; margin: 20px 0 16px; padding-bottom: 8px; border-bottom: 2px solid #1a5fb4; color: #12407d; }
+h2 { font-size: 23px; margin: 34px 0 12px; padding-bottom: 4px; border-bottom: 1px solid #d0d7e2; color: #12407d; }
+h3 { font-size: 18px; margin: 26px 0 8px; color: #12407d; }
+h4 { font-size: 16px; margin: 20px 0 6px; color: #1d3557; }
+code { font-family: "Noto Sans Mono", "DejaVu Sans Mono", Consolas, monospace; font-size: 0.9em; background: #f1f3f6;
+       padding: 1px 4px; border-radius: 3px; }
+pre { background: #f1f3f6; padding: 10px 12px; border-radius: 4px; overflow-x: auto; }
+pre code { padding: 0; background: none; }
+img { display: block; max-width: 100%; height: auto; margin: 12px 0; border: 1px solid #c8ced8; }
+table { border-collapse: collapse; margin: 12px 0; font-size: 14px; display: block; overflow-x: auto; }
+th, td { border: 1px solid #cfd6e0; padding: 5px 9px; vertical-align: top; text-align: left; }
+th { background: #eaf0f8; }
+blockquote { margin: 12px 0; padding: 4px 14px; border-left: 4px solid #1a5fb4; background: #f4f7fc; }
+
+@media (max-width: 800px) {
+  body { display: block; }
+  #side { position: static; height: auto; border-right: 0; border-bottom: 1px solid #d8dee8; }
+  main { padding: 8px 16px 40px; }
+}
+@media (prefers-color-scheme: dark) {
+  html { background: #1b1d21; color: #dde1e6; }
+  a { color: #78aeed; }
+  #side { background: #23262b; border-color: #363a41; }
+  #side .site a, h1, h2, h3 { color: #9cc3f2; }
+  #side a { color: #c8cdd4; }
+  #side a.current { background: #3584e4; color: #fff; }
+  #side .group > span, #side .extra { color: #8d96a3; }
+  #side .module ul, h2 { border-color: #363a41; }
+  h4 { color: #c8cdd4; }
+  code, pre { background: #2a2d33; }
+  th { background: #2a3140; }
+  th, td, img { border-color: #3a3f47; }
+  blockquote { background: #232a35; }
+}
