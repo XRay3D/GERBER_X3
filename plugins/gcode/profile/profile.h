@@ -42,8 +42,8 @@ public:
     // высота заданы.
     bool hasBridges() const;
     // Круги реза вокруг центров мостов на смещение тайла, одним объединением.
-    Geo::Polygons bridgeRegion(const QPointF& offset);
-    // Верх таба от поверхности (отрицательный).
+    Geo::Polygons bridgeRegion(const QPointF& offset, bool scene = false);
+    // Верх таба относительно поверхности.
     double bridgeTabTop();
 }; // File
 
