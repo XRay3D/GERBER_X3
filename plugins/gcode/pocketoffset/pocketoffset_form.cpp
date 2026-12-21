@@ -29,10 +29,10 @@ Form::Form(GCode::Plugin* plugin)
     , ui(new ::Ui::PocketOffsetForm)
     , names{tr("Pocket On"), tr("Pocket Outside"), tr("Pocket Inside")} {
     ui->setupUi(content);
-    ui->toolHolder1->label()->setText(u"Tool 1:"_s);
-    ui->toolHolder2->label()->setText(u"Tool 2:"_s);
-    ui->toolHolder3->label()->setText(u"Tool 3:"_s);
-    ui->toolHolder4->label()->setText(u"Tool 4:"_s);
+    ui->toolHolder1->label()->setText(tr("Tool 1:"));
+    ui->toolHolder2->label()->setText(tr("Tool 2:"));
+    ui->toolHolder3->label()->setText(tr("Tool 3:"));
+    ui->toolHolder4->label()->setText(tr("Tool 4:"));
 
     setWindowTitle(tr("Pocket Offset Toolpath"));
 

@@ -52,13 +52,13 @@ public:
         : QObject{parent} { }
     virtual ~AbstractFilePlugin() = default;
 
-    [[nodiscard]] virtual AbstractFileSettings* createSettingsTab([[maybe_unused]] QWidget* parent) { return nullptr; };
+    [[nodiscard]] virtual AbstractFileSettings* createSettingsTab(QWidget* parent [[maybe_unused]]) { return nullptr; };
     [[nodiscard]] virtual QString folderName() const = 0;
     [[nodiscard]] virtual QIcon icon() const = 0;
     // Загрузка из JSON-проекта: json — сырой текст одного элемента "files"
     // ({"type":...,"base":{...},"data":{...}}); плагин парсит свой срез сам,
     // simdjson-типы через границу .so не гуляют.
-    [[nodiscard]] virtual AbstractFile* loadFile([[maybe_unused]] std::string_view json) const { return nullptr; }
+    [[nodiscard]] virtual AbstractFile* loadFile(std::string_view json [[maybe_unused]]) const { return nullptr; }
     // Стабильное имя типа, чей hash32 равен type(): "Gerber", "Drilling"...
     // (НЕ display-имя из description.json). Пишется в "type" JSON-проекта.
     [[nodiscard]] virtual std::string_view typeName() const { return {}; }
@@ -67,15 +67,15 @@ public:
     [[nodiscard]] virtual QString extension() const { return {}; } // = 0;
 
     virtual void createMainMenu(
-        [[maybe_unused]] QMenu& menu,
-        [[maybe_unused]] FileTree::View* tv) {
+        QMenu& menu [[maybe_unused]],
+        FileTree::View* tv [[maybe_unused]]) {
         menu.addAction(QIcon::fromTheme(u"document-close"_s), tr("&Close All Files"), [tv] {
             if(QMessageBox::question(tv, {}, tr("Really?"), QMessageBox::Yes, QMessageBox::No) == QMessageBox::Yes)
                 tv->closeFiles();
         });
     };
 
-    virtual void updateFileModel([[maybe_unused]] AbstractFile* file) { };
+    virtual void updateFileModel(AbstractFile* file [[maybe_unused]]) { };
 
     // Запросить отмену разбора. Зовётся из GUI-потока, разбор идёт в
     // parserThread -- отсюда мьютекс. Файл, ещё не дошедший до parseFileTask,

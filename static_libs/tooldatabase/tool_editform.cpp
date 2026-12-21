@@ -17,7 +17,6 @@
 #include <QFormLayout>
 #include <QSettings>
 
-#define TR QCoreApplication::translate
 
 ToolEditForm::ToolEditForm(QWidget* parent)
     : QWidget{parent}
@@ -118,17 +117,16 @@ ToolEditForm::ToolEditForm(QWidget* parent)
     connect(ui->chbxAutoName, &QCheckBox::toggled, this, [this](bool checked) { tool_.setAutoName(checked); updateName(); setChanged(); });
 
     ui->cbxUnits->setVisible(false);
-    ui->cbxToolType->addItem(QIcon::fromTheme(u"endmill"_s), TR("ToolEditForm", "End Mill", nullptr), Tool::EndMill);
-    ui->cbxToolType->addItem(QIcon::fromTheme(u"drill"_s), TR("ToolEditForm", "Drill", nullptr), Tool::Drill);
-    ui->cbxToolType->addItem(QIcon::fromTheme(u"engraving"_s), TR("ToolEditForm", "Engraver", nullptr), Tool::Engraver);
-    ui->cbxToolType->addItem(QIcon::fromTheme(u"thread_mill"_s), TR("ToolEditForm", "Thread Mill", nullptr), Tool::ThreadMill);
-    ui->cbxToolType->addItem(QIcon::fromTheme(u"laser"_s), TR("ToolEditForm", "Laser", nullptr), Tool::Laser);
+    ui->cbxToolType->addItem(QIcon::fromTheme(u"endmill"_s), tr("End Mill"), Tool::EndMill);
+    ui->cbxToolType->addItem(QIcon::fromTheme(u"drill"_s), tr("Drill"), Tool::Drill);
+    ui->cbxToolType->addItem(QIcon::fromTheme(u"engraving"_s), tr("Engraver"), Tool::Engraver);
+    ui->cbxToolType->addItem(QIcon::fromTheme(u"thread_mill"_s), tr("Thread Mill"), Tool::ThreadMill);
+    ui->cbxToolType->addItem(QIcon::fromTheme(u"laser"_s), tr("Laser"), Tool::Laser);
 
     connect(ui->cbxToolType, &QComboBox::currentIndexChanged, this, &ToolEditForm::setupToolWidgets);
 
     ui->lblWarn->setPixmap(QIcon::fromTheme(u"window-close"_s).pixmap({16, 16}));
-    ui->lblWarn->setToolTip(QApplication::translate("ToolEditForm",
-        "If the offset value is more than 50%, unmilled areas are possible.\nThese errors do not appear in the visualization.",
+    ui->lblWarn->setToolTip(tr("If the offset value is more than 50%, unmilled areas are possible.\nThese errors do not appear in the visualization.",
         "При значении отступа более 50% возможны не отфрезерованные участки. Эти ошибки не отображаются в визуализации."));
     ui->lblWarn->setVisible(false);
 

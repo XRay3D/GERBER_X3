@@ -120,7 +120,7 @@ public:
     virtual void initFrom(AbstractFile* file);
     virtual uint32_t type() const = 0;
     virtual void createGi() = 0;
-    virtual void setItemType([[maybe_unused]] int type);
+    virtual void setItemType(int type [[maybe_unused]]);
     virtual int itemsType() const;
 
     virtual bool isVisible() const;
@@ -131,7 +131,7 @@ public:
     virtual FileTree::Node* node() = 0;
     virtual QIcon icon() const = 0;
 
-    void setTransform([[maybe_unused]] const Transform& transform);
+    void setTransform(const Transform& transform [[maybe_unused]]);
     const Transform& transform() const;
 
     int32_t id() const;
