@@ -1,7 +1,7 @@
 
 /********************************************************************************
  * Author : Damir Bakiev                                                         *
- * Version : 0.9.12                                                              *
+ * Version : 0.9.13                                                              *
  * Date : December 21, 2026                                                      *
  * Website : na                                                                  *
  * Copyright : Damir Bakiev 2016-2026                                            *
