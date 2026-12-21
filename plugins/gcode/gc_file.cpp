@@ -682,6 +682,23 @@ void File::createGiDrill() {
     itemGroup()->push_back(item);
 }
 
+Geo::Polylines File::cutTrace(const Geo::Polylines& paths) const {
+    const QPointF shift = gcp.tool().spotShift(gcp.mirrored());
+    if(shift.isNull()) return paths;
+    // Перо круглое, а пятно вытянуто: след -- те же пути, сдвинутые вдоль
+    // пятна от конца до конца так часто, чтобы края слились.
+    const double length = 2.0 * std::hypot(shift.x(), shift.y());
+    const int steps = std::max(1, static_cast<int>(std::ceil(length / (gcp.getToolDiameter() * 0.5))));
+    Geo::Polylines trace;
+    trace.reserve(paths.size() * (steps + 1));
+    for(int i{}; i <= steps; ++i) {
+        Geo::Polylines copy{paths};
+        Geo::translate(copy, shift * (2.0 * i / steps - 1.0));
+        trace.append_range(copy | v::as_rvalue);
+    }
+    return trace;
+}
+
 void File::createGiLaser() {
     Geo::Polylines paths;
 
@@ -699,7 +716,7 @@ void File::createGiLaser() {
             g0path_.push_back(travel(gcp.toolPathss[1][i].back(), gcp.toolPathss[1][i + 1].front()));
     }
 
-    auto item = new Gi::GcPath{paths, this};
+    auto item = new Gi::GcPath{cutTrace(paths), this};
     item->setPen(QPen(Qt::black, gcp.getToolDiameter(), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     item->setPenColorPtr(&App::settings().guiColor(GuiColors::CutArea));
     itemGroup()->push_back(item);
@@ -773,7 +790,7 @@ void File::createGiProfile() {
 
     Gi::Item* item;
     for(const Geo::Polylines& paths: gcp.toolPathss) {
-        item = new Gi::GcPath{paths, this};
+        item = new Gi::GcPath{cutTrace(paths), this};
         item->setPen(QPen(Qt::black, gcp.getToolDiameter(), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         item->setPenColorPtr(&App::settings().guiColor(GuiColors::CutArea));
         itemGroup()->push_back(item);
@@ -816,7 +833,7 @@ void File::createGiRaster() {
         itemGroup()->push_back(item);
     } else {
         for(const Geo::Polylines& paths: gcp.toolPathss) {
-            item = new Gi::GcPath{paths, this};
+            item = new Gi::GcPath{cutTrace(paths), this};
             item->setPen(QPen(Qt::black, gcp.getToolDiameter(), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
             item->setPenColorPtr(&App::settings().guiColor(GuiColors::CutArea));
             itemGroup()->push_back(item);

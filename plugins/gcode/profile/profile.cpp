@@ -238,13 +238,13 @@ void Creator::createProfile(const Tool& tool, const double depth) {
         // Разбор на тела с отверстиями (groupedPaths) больше не нужен:
         // раздувается сразу весь регион, вложенность у него своя.
         if(!closedSrc.empty())
-            returnPs = Geo::Inflate(closedSrc, delta).contours();
+            returnPs = toolOffset(closedSrc, delta, tool).contours();
 
         // У линии площади нет: снаружи она обрастает штрихом шириной в
         // диаметр, а внутрь сжимать нечего -- см. geo/boolean.h. Припуск к ней
         // не применяется: у разомкнутого пути нет стороны, с которой заходить.
         if(openSrcPaths.size() && gcp.side() == GCode::Outer)
-            returnPs.append_range(Geo::Inflate(openSrcPaths, toolDiameter).contours());
+            returnPs.append_range(toolOffset(openSrcPaths, toolDiameter, tool).contours());
     }
 
     if(returnPs.empty() && openSrcPaths.empty()) return;
@@ -426,7 +426,7 @@ void Creator::makeFinishing() {
     // радиус фрезы. Порядок и направление те же, что у чернового, иначе проходы
     // не будут соответствовать друг другу.
     const double sign = gcp.side() == GCode::Outer ? +1.0 : -1.0;
-    Geo::Polylines target = orderContours(Geo::Inflate(closedSrc, sign * toolDiameter).contours());
+    Geo::Polylines target = orderContours(toolOffset(closedSrc, sign * toolDiameter, gcp.tools.front()).contours());
     if(target.empty()) return;
 
     // Пока чистовой -- обычный проход, ничем не отличающийся от чернового: своя
@@ -553,7 +553,7 @@ void File::createGi() {
         itemGroup()->push_back(item);
     };
     static const QColor amber{255, 172, 32};
-    draw(cuts, App::settings().guiColor(GuiColors::CutArea), diameter);
+    draw(cutTrace(cuts), App::settings().guiColor(GuiColors::CutArea), diameter);
     draw(cuts, App::settings().guiColor(GuiColors::ToolPath));
     // Full tabs leave a gap in the swept area. Mark only the elevated centreline.
     draw(tabs, amber, full ? diameter * 0.16 : diameter);

@@ -506,5 +506,15 @@
             <source>Area mm²</source>
             <translation>面积 mm²</translation>
         </message>
-    </context>
+        <message>
+        <location filename="gc_node.cpp" line="92"/>
+        <source>Warning</source>
+        <translation>警告</translation>
+    </message>
+    <message>
+        <location filename="gc_node.cpp" line="93"/>
+        <source>The laser spot is rotated by %1°, and the toolpath is calculated for the board side selected when it was created. After changing the side, create the toolpath again.</source>
+        <translation>激光光斑旋转了 %1°，而刀具路径是按创建时所选的电路板面计算的。更改板面后请重新创建刀具路径。</translation>
+    </message>
+</context>
 </TS>

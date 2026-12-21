@@ -112,13 +112,14 @@ void removeSmall(Geo::Polygons& region, double minFeature) {
 // Полоса, которую фреза сняла вдоль петель. Замкнутый контур для Inflate --
 // залитая фигура, а при счётных витках середина остаётся нетронутой: петли
 // размыкаются, повторив первую вершину в конце.
-Geo::Polygons sweptAlong(Geo::Polylines loops, double diameter) {
+// shift -- вытянутость пятна лазера, у фрезы ноль.
+Geo::Polygons sweptAlong(Geo::Polylines loops, double diameter, QPointF shift) {
     for(Geo::Polyline& loop: loops)
         if(loop.closed) {
             loop.push_back(Geo::Vertex{loop.front()});
             loop.closed = false;
         }
-    return Geo::Inflate(loops, diameter);
+    return Geo::InflateSpot(loops, diameter, shift);
 }
 
 } // namespace
@@ -156,7 +157,9 @@ const std::vector<Geo::Polygon>& Creator::pocketBodies(const double depth) {
     if(solid.all().size() == 1)
         bound.push_back(solid.all().front().outer());
     else {
-        const double margin = gcp.tools.front().getDiameter(depth) * 1.005;
+        const Tool& widest = gcp.tools.front();
+        const QPointF shift = spotShift(widest); // поле -- во всю длину пятна
+        const double margin = (widest.getDiameter(depth) + 2.0 * std::hypot(shift.x(), shift.y())) * 1.005;
         bound.push_back(GCode::boundingFrame(closedSrc.boundingRect(), margin));
     }
 
@@ -193,7 +196,7 @@ Creator::ContourPass Creator::outerContourPass() {
     if(gcp.side() != GCode::Outer || closedSrc.empty()) return {};
 
     Geo::Polylines loops;
-    for(const Geo::Polygon& body: Geo::Inflate(solidBodies(), +toolDiameter).all())
+    for(const Geo::Polygon& body: Geo::InflateSpot(solidBodies(), +toolDiameter, toolShift).all())
         loops.push_back(body.outer());
     if(loops.empty()) return {};
 
@@ -201,8 +204,10 @@ Creator::ContourPass Creator::outerContourPass() {
     // петлю как область здесь нельзя: она ТЕЛО, и внутри неё лежит деталь, к
     // которой фреза не прикасалась.
     const Geo::Polygons track{loops};
-    ContourPass pass{.swept = track.boundaryBand(dOffset), .keepOut = track.boundaryBand(std::min(stepOver, toolDiameter))};
-    pass.keepOut |= Geo::Inflate(pass.swept, -toolDiameter);
+    ContourPass pass{
+        .swept = toolShift.isNull() ? track.boundaryBand(dOffset) : sweptAlong(loops, toolDiameter, toolShift),
+        .keepOut = track.boundaryBand(std::min(stepOver, toolDiameter))};
+    pass.keepOut |= Geo::InflateSpot(pass.swept, -toolDiameter, toolShift);
 
     // Материал у этой петли ВНУТРИ: это обход детали, а не стенка кармана. Для
     // stacking() сторону материала выражает ориентация контура (см. там же),
@@ -232,7 +237,7 @@ Creator::ContourPass Creator::outerContourPass() {
 Geo::Polygons Creator::fillRegion(const std::vector<Geo::Polygon>& bodies, const Geo::Polygons& forbidden, double minFeature) {
     std::vector<Geo::Polygons> eroded(bodies.size());
     Geo::parallelFor(bodies.size(), [&](std::size_t i) {
-        eroded[i] = Geo::Inflate(Geo::Polygons{bodies[i]}, -toolDiameter);
+        eroded[i] = Geo::InflateSpot(Geo::Polygons{bodies[i]}, -toolDiameter, toolShift);
         eroded[i].all(); // материализация тут же, в своём потоке
     });
 
@@ -258,14 +263,20 @@ void Creator::finishPocket(const Tool& tool, Geo::Polygons&& cutArea) {
     file_->setFileName(tool.nameEnc());
 }
 
+// Витки внутрь тела, от стенки. Отступ на радиус -- это base серии: офсеты
+// диском складываются, и первый уходит в общую волну, а не считается до неё.
+// У вытянутого пятна отступ не диск -- он идёт отдельно.
+Geo::Polylines Creator::innerLoops(const Geo::Polygon& body, int limit) const {
+    if(toolShift.isNull())
+        return concentricLoops(Geo::Polygons{body}, -stepOver, limit, -toolDiameter);
+    return concentricLoops(Geo::InflateSpot(Geo::Polygons{body}, -toolDiameter, toolShift), -stepOver, limit);
+}
+
 Geo::Polylines Creator::fixedStepLoops(const std::vector<Geo::Polygon>& bodies, int steps) {
     Geo::Polylines loops;
     if(gcp.side() == GCode::Inner) {
         for(const Geo::Polygon& body: bodies) {
-            // Отступ на радиус -- это base серии: офсеты диском складываются,
-            // и первый уходит в общую волну, а не считается до неё.
-            loops.append_range(concentricLoops(
-                Geo::Polygons{body}, -stepOver, steps, -toolDiameter));
+            loops.append_range(innerLoops(body, steps));
             incCurrent();
         }
         return loops;
@@ -276,16 +287,27 @@ Geo::Polylines Creator::fixedStepLoops(const std::vector<Geo::Polygon>& bodies, 
     // Первая петля обходит саму деталь, и материал, край которого она
     // оставляет, у неё ВНУТРИ -- как в outerContourPass, отсюда разворот.
     // У остальных он снаружи: там ещё не снятое поле.
-    loops = concentricLoops(closedSrc, +stepOver, 1, +toolDiameter);
+    // Вытянутое пятно отходит от детали на свой размах, а не на радиус: первая
+    // петля считается отдельно, остальные -- от неё.
+    const bool round = toolShift.isNull();
+    const Geo::Polygons first = round ? closedSrc : Geo::InflateSpot(closedSrc, +toolDiameter, toolShift);
+    const double base = round ? toolDiameter : 0.0;
+    loops = concentricLoops(first, +stepOver, 1, base);
     r::for_each(loops, &Geo::Polyline::reverse);
     if(steps > 1)
         loops.append_range(concentricLoops(
-            closedSrc, +stepOver, steps - 1, +toolDiameter + 2.0 * stepOver));
+            first, +stepOver, steps - 1, base + 2.0 * stepOver));
     incCurrent();
     return loops;
 }
 
 Geo::Polygons Creator::stepBand(const Tool& tool, const double depth, int steps) const {
+    if(const QPointF shift = spotShift(tool); !shift.isNull()) { // размах пятна -- дважды: до первого витка и за последним
+        const double sign = gcp.side() == GCode::Outer ? +1.0 : -1.0;
+        const Geo::Polygons band = Geo::InflateSpot(Geo::InflateSpot(closedSrc, sign * tool.getDiameter(depth), shift),
+            sign * (tool.getDiameter(depth) + 2.0 * tool.stepover() * (steps - 1)), shift);
+        return gcp.side() == GCode::Outer ? band - closedSrc : closedSrc - band;
+    }
     const double width = tool.getDiameter(depth) + tool.stepover() * (steps - 1);
     return gcp.side() == GCode::Outer
         ? Geo::Inflate(closedSrc, 2.0 * width) - closedSrc
@@ -297,6 +319,7 @@ void Creator::createFixedSteps(const Tool& tool, const double depth, int steps) 
     if(gcp.side() == GCode::On) return;
 
     toolDiameter = tool.getDiameter(depth);
+    toolShift = spotShift(tool);
     dOffset = toolDiameter * 0.5;
     stepOver = tool.stepover();
 
@@ -316,6 +339,7 @@ void Creator::createStdFull(const Tool& tool, const double depth) {
     if(gcp.side() == GCode::On) return;
 
     toolDiameter = tool.getDiameter(depth);
+    toolShift = spotShift(tool);
     dOffset = toolDiameter * 0.5;
     stepOver = tool.stepover();
 
@@ -341,7 +365,7 @@ void Creator::createStdFull(const Tool& tool, const double depth) {
         // тела (первая петля на радиус -- это base), и врезка уходит в
         // общую волну вместо отдельного счёта до неё.
         for(const Geo::Polygon& body: bodies) {
-            fill.append_range(concentricLoops(Geo::Polygons{body}, -stepOver, {}, -toolDiameter));
+            fill.append_range(innerLoops(body));
             incCurrent();
         }
     } else {
@@ -357,7 +381,7 @@ void Creator::createStdFull(const Tool& tool, const double depth) {
     }
 
     if(!fill.empty()) {
-        cutArea |= Geo::Inflate(fill, toolDiameter);
+        cutArea |= Geo::InflateSpot(fill, toolDiameter, toolShift);
         returnPs.append_range(std::move(fill));
     }
 
@@ -395,6 +419,7 @@ void Creator::createMultiTool(const std::vector<Tool>& tools, double depth, int 
         // как есть.
         file_ = nullptr;
         toolDiameter = tool.getDiameter(depth);
+        toolShift = spotShift(tool);
         dOffset = toolDiameter * 0.5;
         stepOver = tool.stepover();
 
@@ -406,7 +431,7 @@ void Creator::createMultiTool(const std::vector<Tool>& tools, double depth, int 
         const bool counted = steps && tIdx == 0;
         if(counted) {
             returnPs = fixedStepLoops(stepBodies, steps);
-            if(!returnPs.empty()) cutArea = sweptAlong(returnPs, toolDiameter);
+            if(!returnPs.empty()) cutArea = sweptAlong(returnPs, toolDiameter, toolShift);
         }
         incCurrent();
 
@@ -417,7 +442,7 @@ void Creator::createMultiTool(const std::vector<Tool>& tools, double depth, int 
         const double margin = steps ? 4.0 * Geo::exitWeldTolerance : 0.0;
         const Geo::Polygons forbidden = cleared.empty()
             ? std::move(keepOut)
-            : Geo::Inflate(cleared, margin - toolDiameter);
+            : Geo::InflateSpot(cleared, margin - toolDiameter, toolShift);
 
         // Отсев -- тот же, что у одиночной фрезы (createStdFull): только волосяные
         // обрывки от вычета. Область здесь -- для ЦЕНТРА фрезы, и маленькая она
@@ -432,7 +457,7 @@ void Creator::createMultiTool(const std::vector<Tool>& tools, double depth, int 
         incCurrent();
 
         if(!fill.empty()) {
-            cutArea |= Geo::Inflate(fill, toolDiameter);
+            cutArea |= Geo::InflateSpot(fill, toolDiameter, toolShift);
             returnPs.append_range(std::move(fill));
         }
 

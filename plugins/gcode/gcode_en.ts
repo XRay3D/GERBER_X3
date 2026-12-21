@@ -9,7 +9,7 @@
         <translation type="unfinished">createGc</translation>
     </message>
     <message>
-        <location filename="gc_creator.cpp" line="357"/>
+        <location filename="gc_creator.cpp" line="358"/>
         <source>Check milling for errors</source>
         <translation type="unfinished">Check milling for errors</translation>
     </message>
@@ -371,22 +371,32 @@
         <translation>Error in the post-processor script:</translation>
     </message>
     <message>
-        <location filename="gc_node.cpp" line="150"/>
+        <location filename="gc_node.cpp" line="92"/>
+        <source>Warning</source>
+        <translation>Warning</translation>
+    </message>
+    <message>
+        <location filename="gc_node.cpp" line="93"/>
+        <source>The laser spot is rotated by %1°, and the toolpath is calculated for the board side selected when it was created. After changing the side, create the toolpath again.</source>
+        <translation>The laser spot is rotated by %1°, and the toolpath is calculated for the board side selected when it was created. After changing the side, create the toolpath again.</translation>
+    </message>
+    <message>
+        <location filename="gc_node.cpp" line="160"/>
         <source>&amp;Save Toolpath</source>
         <translation>&amp;Save Toolpath</translation>
     </message>
     <message>
-        <location filename="gc_node.cpp" line="154"/>
+        <location filename="gc_node.cpp" line="164"/>
         <source>&amp;Hide other</source>
         <translation>&amp;Hide other</translation>
     </message>
     <message>
-        <location filename="gc_node.cpp" line="158"/>
+        <location filename="gc_node.cpp" line="168"/>
         <source>&amp;Show source</source>
         <translation>&amp;Show source</translation>
     </message>
     <message>
-        <location filename="gc_node.cpp" line="162"/>
+        <location filename="gc_node.cpp" line="172"/>
         <source>&amp;Delete Toolpath</source>
         <translation>&amp;Delete Toolpath</translation>
     </message>

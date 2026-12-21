@@ -30,7 +30,7 @@ void Creator::createThermal(const Tool& tool, const double depth) {
 
     { // create tool path: изоляционное кольцо -- офсет пада на радиус фрезы
       // (delta у Geo::Inflate -- ПОЛНАЯ ширина, контур уезжает на половину).
-        returnPs = Geo::Inflate(closedSrc, toolDiameter).contours();
+        returnPs = toolOffset(closedSrc, toolDiameter, tool).contours();
 
         // fix direction
         if(gcp.side() == GCode::Outer && !gcp.convent())
@@ -58,7 +58,7 @@ void Creator::createThermal(const Tool& tool, const double depth) {
         Geo::Polygons solid{std::span<const Geo::Polygon>{copper}};
         if(!gcp.keepOutTransform.isIdentity())
             solid = Geo::transformed(solid, gcp.keepOutTransform);
-        frame = Geo::Inflate(solid, toolDiameter - 0.01);
+        frame = toolOffset(solid, toolDiameter - 0.01, tool);
 
         // Спицы уже в своём размере -- их не раздувать; и тоже одним слиянием.
         std::vector<Geo::Polygon> spokes;

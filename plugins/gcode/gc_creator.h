@@ -113,6 +113,21 @@ signals:
 protected:
     bool checkMilling(SideOfMilling side);
 
+    // Геометрия программы лежит в координатах файла, а снизу УП зеркалится по
+    // X: там поворот пятна лазера берётся встречный, чтобы на станке оно
+    // осталось таким, как задано в инструменте.
+    QPointF spotShift(const Tool& tool) const { return tool.spotShift(gcp.mirrored()); }
+
+    // Где может идти середина инструмента: Geo::Inflate, но у лазера с
+    // вытянутым пятном -- с учётом его длины и поворота. delta -- полная ширина
+    // (toolDiameter с запасами), знак -- наружу или внутрь.
+    Geo::Polygons toolOffset(const Geo::Polygons& region, double delta, const Tool& tool) const {
+        return Geo::InflateSpot(region, delta, spotShift(tool));
+    }
+    Geo::Polygons toolOffset(const Geo::Polylines& lines, double delta, const Tool& tool) const {
+        return Geo::InflateSpot(lines, delta, spotShift(tool));
+    }
+
     // Раскладывает замкнутые петли по группам «одна врезка -- один проход»:
     // вложенные друг в друга петли, отстоящие не дальше диаметра инструмента,
     // идут одной цепочкой и разворачиваются так, чтобы переезд между ними был
@@ -139,6 +154,7 @@ protected:
     std::vector<Geo::Polygon> groupedPss;
 
     double toolDiameter{};
+    QPointF toolShift; // spotShift текущего инструмента
     double dOffset{};
     double stepOver{};
     Params gcp;
