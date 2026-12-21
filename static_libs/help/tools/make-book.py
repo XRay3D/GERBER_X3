@@ -51,7 +51,7 @@ def find_modules(paths):
             roots.append(path)
             continue
         for dirpath, dirnames, filenames in os.walk(path):
-            dirnames[:] = [d for d in dirnames if d not in (".git", "bin", "third_party", "build")]
+            dirnames[:] = [d for d in dirnames if d not in (".git", "bin", "third_party", "build", "tests")]
             if "help.json" in filenames and os.path.basename(dirpath) == "doc":
                 roots.append(dirpath)
     modules = {}
