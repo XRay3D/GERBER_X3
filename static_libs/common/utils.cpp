@@ -6,6 +6,19 @@
 #include <unicode/ucsdet.h> // ICU Charset Detection
 #include <unicode/unistr.h>
 
+#include <map>
+#include <mutex>
+
+double timerAverage(std::string_view name, std::string_view unit, double value) {
+    // Таймеры живут и в потоке парсера, и в расчёте УП.
+    static std::mutex mutex;
+    static std::map<std::pair<std::string_view, std::string_view>, std::pair<size_t, double>> sums;
+    std::scoped_lock lock{mutex};
+    auto& [count, sum] = sums[{name, unit}];
+    sum += value;
+    return sum / ++count;
+}
+
 QString toQString(std::string_view cp1251Str) {
     UErrorCode error = U_ZERO_ERROR;
     QString utf16Buff{static_cast<qsizetype>(cp1251Str.size() * 2), QChar{}};

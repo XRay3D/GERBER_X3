@@ -50,6 +50,14 @@ void regenerateGCodeFiles() {
         [](File* f) { f->regenerate(); });
 }
 
+// Каталог сохранения УП. Не inline static в классе: заголовок подключают
+// программа и плагины, и каждый модуль заводил бы свою копию -- на Windows
+// отдельную. Пользуется ими только этот файл.
+namespace {
+QString lastDir;
+bool redirected{};
+} // namespace
+
 QString File::getLastDir() {
     if(App::gcSettings().sameFolder() && !redirected)
         lastDir = QFileInfo(App::project().name()).absolutePath();
