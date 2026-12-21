@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2025                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 20, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -28,7 +28,7 @@ AboutForm::AboutForm(QWidget* parent)
         QString(/*BUILD_DATE*/ __DATE__ u" "_s __TIME__).append(u"<br/>MSC_VER: "_s) + QString::number(_MSC_VER);
 #endif
     str.append(u"<br/>Git: " GIT_REF_NAME u":" GIT_SHA);
-    str.push_back(u"<br/>Application Version: " + qApp->applicationVersion());
+    str.push_back(u"<br/>"_s + tr("Version: %1").arg(qApp->applicationVersion()));
     ui->lblAbout->setText(ui->lblAbout->text().arg(/*qApp->applicationVersion()*/ str));
     connect(ui->cmdOk_2, &QPushButton::clicked, this, &AboutForm::accept);
     connect(ui->lblAbout, &QLabel::linkActivated, [](const QString& link) { QDesktopServices::openUrl(QUrl{link}); });
