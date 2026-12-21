@@ -80,6 +80,13 @@ struct SettingsData {
     bool overrideFonts{};
     // Битовая маска видов (Dxf::viewBit), для которых строятся проекционные слои.
     uint8_t views{AllViews};
+    // Как рисовать POINT: крестиком (открытый путь) или залитым кружком
+    // (штамп -- годится и для сверловки).
+    enum PointStyle : uint8_t {
+        PointCross,
+        PointDot,
+    };
+    uint8_t pointStyle{PointCross};
 };
 
 // Меняет настройки окно, а читает разбор в своём потоке. Поэтому наружу отдаётся
