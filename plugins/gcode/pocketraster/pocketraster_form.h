@@ -36,6 +36,12 @@ private:
     int direction{};
     void updatePixmap();
     void rb_clicked();
+    // Поля для вытянутого пятна лазера; offer -- предложить быструю засветку,
+    // если она ещё не включена.
+    void updateSpotScan();
+    void offerSpotScan();
+    QSizeF offeredSpot_; // пятно, про которое уже спрашивали
+    bool editing_{};     // инструмент ставит editFile, а не пользователь
     const QStringList names;
     static inline const QString pixmaps[]{
         u"pock_rast_climb"_s,

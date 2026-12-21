@@ -22,6 +22,19 @@
 
 namespace PocketRaster {
 
+std::optional<Creator::Scan> Creator::spotScan(const Tool& tool, bool mirrored) {
+    const QPointF shift = tool.spotShift(mirrored);
+    if(shift.isNull()) return {};
+    const double narrow = tool.getDiameter(0.0);
+    const double gain = 1.0 + 2.0 * std::hypot(shift.x(), shift.y()) / narrow;
+    // Строка перпендикулярна длинной оси. Угол растра отсчитывается по часовой
+    // (Geo::zigzagFill поворачивает на него область, а не строки), отсюда минус.
+    const double row = qRadiansToDegrees(std::atan2(shift.y(), shift.x())) + 90.0;
+    double angle = std::fmod(-row, 180.0);
+    if(angle < -1e-9) angle += 180.0;
+    return Scan{std::abs(angle), tool.stepover() * gain, gain};
+}
+
 void Creator::create() {
     if(gcp.params[Fast].toBool())
         createRasterAccLaser(gcp.tools.front(),
@@ -52,7 +65,7 @@ void Creator::createRaster(const Tool& tool, const double depth, const double an
 
     for(const Geo::Polygon& group: groupedPss) {
         // Карман -- группа, сжатая на радиус (delta у Inflate -- полная ширина).
-        const Geo::Polygons pocket = Geo::Inflate(Geo::Polygons{group}, -toolDiameter);
+        const Geo::Polygons pocket = toolOffset(Geo::Polygons{group}, -toolDiameter, tool);
         if(pocket.empty()) continue;
 
         if(prPass) profilePaths.append_range(pocket.contours());
@@ -85,10 +98,15 @@ void Creator::createRaster(const Tool& tool, const double depth, const double an
     }
 }
 
-void Creator::createRasterAccLaser(const Tool& tool, const double depth, const double angle, const int prPass) {
+void Creator::createRasterAccLaser(const Tool& tool, const double depth, double angle, const int prPass) {
     toolDiameter = tool.getDiameter(depth);
     dOffset = toolDiameter / 2;
     stepOver = tool.stepover();
+    if(gcp.params.contains(SpotScan) && gcp.params[SpotScan].toBool())
+        if(const auto scan = spotScan(tool, gcp.mirrored())) {
+            angle = scan->angle;
+            stepOver = scan->step;
+        }
 
     switch(gcp.side()) {
     case GCode::Outer: groupedPaths(GCode::Grouping::Cutoff, toolDiameter + 1.0); break;
@@ -96,10 +114,10 @@ void Creator::createRasterAccLaser(const Tool& tool, const double depth, const d
     case GCode::On   : return;
     }
 
-    // Кадры экспозиции: все группы разом, сжатые на радиус луча, чтобы край
+    // Кадры экспозиции: все группы разом, сжатые на пятно луча, чтобы край
     // засветки лёг по контуру (delta у Inflate -- полная ширина).
-    const Geo::Polygons frames = Geo::Inflate(
-        Geo::Polygons{std::span<const Geo::Polygon>{groupedPss}}, -toolDiameter);
+    const Geo::Polygons frames = toolOffset(
+        Geo::Polygons{std::span<const Geo::Polygon>{groupedPss}}, -toolDiameter, tool);
     Geo::Polylines profilePaths = frames.contours();
     if(profilePaths.empty()) return;
 
