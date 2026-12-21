@@ -12,6 +12,7 @@
 #include "project.h"
 
 #include <geo/parallel.h>
+#include <geo/util.h>
 #include <gi_dbg.h>
 
 #include <limits>
@@ -29,12 +30,12 @@ void Creator::create() {
 
     const double depth = gcp.params[GCode::Params::Depth].toDouble();
 
-    // Число шагов офсета берётся только у одной фрезы: с несколькими create()
-    // всегда уходит в createMultiTool. FIXME inside steps
+    const auto it = gcp.params.find(OffsetSteps);
+    const int steps = it == gcp.params.end() ? 0 : std::max(0, static_cast<int>(it->second.toInt()));
     if(gcp.tools.size() > 1)
-        createMultiTool(gcp.tools, depth);
-    else if(gcp.params.contains(OffsetSteps) && gcp.params[OffsetSteps].toInt() > 0)
-        createFixedSteps(gcp.tools.front(), depth, gcp.params[OffsetSteps].toInt());
+        createMultiTool(gcp.tools, depth, steps);
+    else if(steps)
+        createFixedSteps(gcp.tools.front(), depth, steps);
     else
         createStdFull(gcp.tools.front(), depth);
 }
@@ -106,6 +107,18 @@ void removeSmall(Geo::Polygons& region, double dOffset) {
         if(std::abs(polygon.area()) >= minArea || polygon.perimeter() >= minPerimeter)
             kept.push_back(polygon);
     region = kept.empty() ? Geo::Polygons{} : Geo::Polygons{std::span<const Geo::Polygon>{kept}};
+}
+
+// Полоса, которую фреза сняла вдоль петель. Замкнутый контур для Inflate --
+// залитая фигура, а при счётных витках середина остаётся нетронутой: петли
+// размыкаются, повторив первую вершину в конце.
+Geo::Polygons sweptAlong(Geo::Polylines loops, double diameter) {
+    for(Geo::Polyline& loop: loops)
+        if(loop.closed) {
+            loop.push_back(Geo::Vertex{loop.front()});
+            loop.closed = false;
+        }
+    return Geo::Inflate(loops, diameter);
 }
 
 } // namespace
@@ -245,6 +258,40 @@ void Creator::finishPocket(const Tool& tool, Geo::Polygons&& cutArea) {
     file_->setFileName(tool.nameEnc());
 }
 
+Geo::Polylines Creator::fixedStepLoops(const std::vector<Geo::Polygon>& bodies, int steps) {
+    Geo::Polylines loops;
+    if(gcp.side() == GCode::Inner) {
+        for(const Geo::Polygon& body: bodies) {
+            // Отступ на радиус -- это base серии: офсеты диском складываются,
+            // и первый уходит в общую волну, а не считается до неё.
+            loops.append_range(concentricLoops(
+                Geo::Polygons{body}, -stepOver, steps, -toolDiameter));
+            incCurrent();
+        }
+        return loops;
+    }
+    // Снаружи петли идут ОТ детали наружу и сами кончиться не могут:
+    // ограничение по числу шагов здесь единственное.
+    //
+    // Первая петля обходит саму деталь, и материал, край которого она
+    // оставляет, у неё ВНУТРИ -- как в outerContourPass, отсюда разворот.
+    // У остальных он снаружи: там ещё не снятое поле.
+    loops = concentricLoops(closedSrc, +stepOver, 1, +toolDiameter);
+    r::for_each(loops, &Geo::Polyline::reverse);
+    if(steps > 1)
+        loops.append_range(concentricLoops(
+            closedSrc, +stepOver, steps - 1, +toolDiameter + 2.0 * stepOver));
+    incCurrent();
+    return loops;
+}
+
+Geo::Polygons Creator::stepBand(const Tool& tool, const double depth, int steps) const {
+    const double width = tool.getDiameter(depth) + tool.stepover() * (steps - 1);
+    return gcp.side() == GCode::Outer
+        ? Geo::Inflate(closedSrc, 2.0 * width) - closedSrc
+        : closedSrc - Geo::Inflate(closedSrc, -2.0 * width);
+}
+
 void Creator::createFixedSteps(const Tool& tool, const double depth, int steps) {
     Timer t{__FUNCTION__};
     if(gcp.side() == GCode::On) return;
@@ -253,39 +300,15 @@ void Creator::createFixedSteps(const Tool& tool, const double depth, int steps) 
     dOffset = toolDiameter * 0.5;
     stepOver = tool.stepover();
 
-    Geo::Polygons cutArea;
-    if(gcp.side() == GCode::Inner) {
-        const std::vector<Geo::Polygon>& bodies = groupedPaths(GCode::Grouping::Copper);
-        setMax(bodies.size());
-        setCurrent();
-        for(const Geo::Polygon& body: bodies) {
-            // Отступ на радиус -- это base серии: офсеты диском складываются,
-            // и первый уходит в общую волну, а не считается до неё.
-            returnPs.append_range(concentricLoops(
-                Geo::Polygons{body}, -stepOver, steps, -toolDiameter));
-            incCurrent();
-        }
-        cutArea = Geo::Inflate(returnPs, toolDiameter);
-    } else {
-        setMax(1);
-        setCurrent();
-        // Снаружи петли идут ОТ детали наружу и сами кончиться не могут:
-        // ограничение по числу шагов здесь единственное.
-        //
-        // Первая петля обходит саму деталь, и материал, край которого она
-        // оставляет, у неё ВНУТРИ -- как в outerContourPass, отсюда разворот.
-        // У остальных он снаружи: там ещё не снятое поле.
-        returnPs = concentricLoops(closedSrc, +stepOver, 1, +toolDiameter);
-        r::for_each(returnPs, &Geo::Polyline::reverse);
-        if(steps > 1)
-            returnPs.append_range(concentricLoops(
-                closedSrc, +stepOver, steps - 1, +toolDiameter + 2.0 * stepOver));
-        cutArea = Geo::Inflate(closedSrc, 2.0 * (toolDiameter + stepOver * (steps - 1))) - closedSrc;
-        incCurrent();
-    }
+    const bool inner = gcp.side() == GCode::Inner;
+    const std::vector<Geo::Polygon> none;
+    const std::vector<Geo::Polygon>& bodies = inner ? groupedPaths(GCode::Grouping::Copper) : none;
+    setMax(inner ? bodies.size() : 1);
+    setCurrent();
+    returnPs = fixedStepLoops(bodies, steps);
 
     if(returnPs.empty()) return; // пустой файл отправит createGc
-    finishPocket(tool, std::move(cutArea));
+    finishPocket(tool, stepBand(tool, depth, steps));
 }
 
 void Creator::createStdFull(const Tool& tool, const double depth) {
@@ -344,13 +367,19 @@ void Creator::createStdFull(const Tool& tool, const double depth) {
     finishPocket(tool, std::move(cutArea));
 }
 
-void Creator::createMultiTool(const std::vector<Tool>& tools, double depth) {
+void Creator::createMultiTool(const std::vector<Tool>& tools, double depth, int steps) {
     Timer t{__FUNCTION__};
     if(gcp.side() == GCode::On) return;
 
-    const auto& bodies = pocketBodies(depth);
+    // При счётных витках карман -- полоса, которую должна выбрать самая широкая
+    // фреза: сама она идёт по ней этими витками, а остальным достаются тесные
+    // места, куда она не вошла.
+    const std::vector<Geo::Polygon> bodies = steps ? stepBand(tools.front(), depth, steps).all() : pocketBodies(depth);
+    const std::vector<Geo::Polygon> stepBodies = steps && gcp.side() == GCode::Inner
+        ? groupedPaths(GCode::Grouping::Copper)
+        : std::vector<Geo::Polygon>{};
 
-    setMax(2 * tools.size());
+    setMax(2 * tools.size() + (steps ? std::max<size_t>(stepBodies.size(), 1) : 0));
     setCurrent();
 
     // Выбранное предыдущими, более крупными фрезами: инструменты приходят
@@ -372,18 +401,29 @@ void Creator::createMultiTool(const std::vector<Tool>& tools, double depth) {
         // Обход детали по контуру достаётся САМОЙ ШИРОКОЙ фрезе -- она идёт
         // первой, и поле у самой детали её же и ждёт. Прочим там делать
         // нечего: заметённую полосу они обходят, как и всё уже выбранное.
-        auto [cutArea, keepOut] = tIdx == 0 ? outerContourPass() : ContourPass{};
+        // Со счётными витками обход -- первый из них.
+        auto [cutArea, keepOut] = tIdx == 0 && !steps ? outerContourPass() : ContourPass{};
+        const bool counted = steps && tIdx == 0;
+        if(counted) {
+            returnPs = fixedStepLoops(stepBodies, steps);
+            if(!returnPs.empty()) cutArea = sweptAlong(returnPs, toolDiameter);
+        }
         incCurrent();
 
         // Куда нельзя вести ЦЕНТР этой фрезы: вглубь уже выбранного, отступив
         // от его края на радиус. Ближе к краю фреза ещё снимает материал.
+        // Край полосы счётных витков и край снятого -- одна и та же линия,
+        // посчитанная двумя путями: без допуска по ней шли бы пустые петли.
+        const double margin = steps ? 4.0 * Geo::exitWeldTolerance : 0.0;
         const Geo::Polygons forbidden = cleared.empty()
             ? std::move(keepOut)
-            : Geo::Inflate(cleared, -toolDiameter);
+            : Geo::Inflate(cleared, margin - toolDiameter);
 
         // Последней фрезе мелочь оставляем: дочищать после неё уже некому.
         Geo::Polylines fill;
-        const Geo::Polygons region = fillRegion(bodies, forbidden, tIdx + 1 == size ? dOffset * 0.5 : dOffset * 2.0);
+        const Geo::Polygons region = counted
+            ? Geo::Polygons{}
+            : fillRegion(bodies, forbidden, tIdx + 1 == size ? dOffset * 0.5 : dOffset * 2.0);
         for(const Geo::Polygon& part: region.all())
             fill.append_range(concentricLoops(Geo::Polygons{part}, -stepOver));
         incCurrent();
