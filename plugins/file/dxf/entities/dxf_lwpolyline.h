@@ -50,6 +50,8 @@ struct LwPolyline final : Entity {
     Type type() const override;
     struct Segment : QPointF {
         double bulge{};
+        double startWidth{}; // коды 40/41 -- у каждой вершины свои
+        double endWidth{};
     };
 
     DxfGo toGo() const override;
@@ -58,8 +60,6 @@ struct LwPolyline final : Entity {
     int16_t counter{};
     int16_t polylineFlag{};
     int32_t numberOfVertices{};
-    double startWidth{};
-    double endWidth{};
     double constantWidth{};
     int16_t elevation{};
     double thickness{};

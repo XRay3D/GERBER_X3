@@ -248,9 +248,15 @@ void File::createGi() {
             if(layer->groupedCurves_.empty()) {
                 Geo::Polylines contours;
                 std::vector<Geo::Polygon> parts;
+                // Замкнутый контур с шириной: тело -- по вложенности, как у
+                // всех, а полоса вдоль контура -- поверх готовым регионом.
                 for(const auto& go: layer->graphicObjects_)
-                    if(go.path.isClosed()) contours.push_back(go.path);
-                    else parts.append_range(go.fill.all());
+                    if(go.path.isClosed()) {
+                        contours.push_back(go.path);
+                        if(go.path.width > 0)
+                            parts.append_range(Geo::evenOdd(Geo::Polylines{go.path}).boundaryBand(go.path.width / 2).all());
+                    } else
+                        parts.append_range(go.fill.all());
                 layer->groupedCurves_ = Geo::evenOdd(contours);
                 if(!parts.empty())
                     layer->groupedCurves_ |= Geo::Polygons{std::span<const Geo::Polygon>{parts}};
