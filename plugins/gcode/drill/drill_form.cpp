@@ -573,23 +573,12 @@ void Form::computePaths() {
                     // continue;
                     switch(worckType) {
                     case GCType::Profile:
+                        // Профиль при любом расположении идёт от контура: у
+                        // паза paths() отдаёт осевую, и «Поверху» вело фрезу по
+                        // ней, а не по краю паза.
                         if(App::toolHolder().tool(row.toolId).type() != Tool::Drill) {
-                            switch(side) {
-                            case GCode::On:
-                                pathsMap[row.toolId].paths.append_range(item->paths());
-                                created = true;
-                                break;
-                            case GCode::Outer:
-                                pathsMap[row.toolId].paths.append_range(item->offset());
-                                created = true;
-                                break;
-                            case GCode::Inner:
-                                // if (item->fit(dsbxDepth->value())) {
-                                pathsMap[row.toolId].paths.append_range(item->offset());
-                                created = true;
-                                // }
-                                break;
-                            }
+                            pathsMap[row.toolId].paths.append_range(item->offset());
+                            created = true;
                         }
                         break;
                     case GCType::Pocket:
