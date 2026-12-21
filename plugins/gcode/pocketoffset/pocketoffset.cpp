@@ -97,11 +97,11 @@ Geo::Polylines concentricLoops(const Geo::Polygons& region, double step, int lim
     return loops;
 }
 
-// Мелочь, которую фреза всё равно не выберет: обрывок, у которого и площадь, и
-// периметр меньше самой фрезы, -- это не карман, а шум офсета.
-void removeSmall(Geo::Polygons& region, double dOffset) {
-    const double minArea = dOffset * dOffset * std::numbers::pi;
-    const double minPerimeter = dOffset * 4.0;
+// Мелочь, ради которой фрезу не опускают: обрывок, у которого и площадь меньше
+// круга радиусом minFeature, и периметр короче четырёх minFeature, -- шум офсета.
+void removeSmall(Geo::Polygons& region, double minFeature) {
+    const double minArea = minFeature * minFeature * std::numbers::pi;
+    const double minPerimeter = minFeature * 4.0;
     std::vector<Geo::Polygon> kept;
     for(const Geo::Polygon& polygon: region.all())
         if(std::abs(polygon.area()) >= minArea || polygon.perimeter() >= minPerimeter)
@@ -419,11 +419,14 @@ void Creator::createMultiTool(const std::vector<Tool>& tools, double depth, int 
             ? std::move(keepOut)
             : Geo::Inflate(cleared, margin - toolDiameter);
 
-        // Последней фрезе мелочь оставляем: дочищать после неё уже некому.
+        // Отсев -- тот же, что у одиночной фрезы (createStdFull): только волосяные
+        // обрывки от вычета. Область здесь -- для ЦЕНТРА фрезы, и маленькая она
+        // ещё не значит, что фреза не войдёт: порог крупнее отдавал такие места
+        // следующей, тонкой, и та выбирала их в несколько раз дольше.
         Geo::Polylines fill;
         const Geo::Polygons region = counted
             ? Geo::Polygons{}
-            : fillRegion(bodies, forbidden, tIdx + 1 == size ? dOffset * 0.5 : dOffset * 2.0);
+            : fillRegion(bodies, forbidden, forbidden.empty() ? 0.0 : dOffset * 0.5);
         for(const Geo::Polygon& part: region.all())
             fill.append_range(concentricLoops(Geo::Polygons{part}, -stepOver));
         incCurrent();
