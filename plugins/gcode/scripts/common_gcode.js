@@ -112,18 +112,17 @@ function millingProfileTile(file, pathss, depths) {
             }
             file.endPath();
         } else {
-            // Multiple segments: step-down across all segments at each depth level
-            file.startPath(paths[0][0].x, paths[0][0].y);
+            // Multiple segments: step-down across all segments at each depth level.
+            // They may be far apart (thermal pads, hatch strokes), so every move
+            // between them goes above the board: at Z0 the tool would drag over copper.
             for (var d = 0; d < depths.length; d++) {
                 for (var j = 0; j < paths.length; j++) {
-                    var pt = paths[j][0];
-                    file.addLine(file.formatted([file.g0(), file.fmtX(pt.x), file.fmtY(pt.y)]));
+                    file.startPath(paths[j][0].x, paths[j][0].y);
                     plungeTo(file, depths[d]);
                     appendLines(file, file.savePathLines(i, j, false, 0, 0));
-                    file.addLine(file.formatted([file.g0(), file.fmtZ(0)]));
+                    file.endPath();
                 }
             }
-            file.endPath();
         }
     }
 }
