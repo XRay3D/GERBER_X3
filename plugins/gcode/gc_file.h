@@ -179,8 +179,6 @@ protected:
     [[= Serial::skip]] Geo::Polylines g0path_;
     [[= Serial::skip]] double z_{};
 
-    static inline QString lastDir;
-    static inline bool redirected;
     static inline constexpr auto CMD_LIST = u"GXYZIJRSF"_sv;
     // Из них координатные -- те, что живут на сетке вывода (GCode::Units).
     static inline constexpr auto COORD_LIST = u"XYZIJR"_sv;

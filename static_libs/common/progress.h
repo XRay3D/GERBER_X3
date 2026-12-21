@@ -13,22 +13,18 @@
 // Счётчики ГЛОБАЛЬНЫЕ и атомарные: пишет их расчётный поток, читает GUI, а
 // добраться до них надо и оттуда, где никакого объекта под рукой нет (jcv_*
 // внутри вороного).
-
-#include <atomic>
+//
+// Живут они в progress.cpp, а не inline static в классе: на Windows у каждой
+// DLL была бы своя копия, и шаги, пройденные в плагине (Вороной), полоса
+// прогресса ядра не видела бы. Функции из ggcore -- одна копия на процесс.
 
 class Progress {
-    static inline std::atomic<int> max_;
-    static inline std::atomic<int> current_;
-
 public:
-    static void reset() {
-        current_ = 0;
-        max_ = 0;
-    }
+    static void reset();
 
-    static int max() { return max_; }
-    static void setMax(int max) { max_ = max; }
-    static int current() { return current_; }
-    static void setCurrent(int current = 0) { current_ = current; }
-    static void incCurrent() { ++current_; }
+    static int max();
+    static void setMax(int max);
+    static int current();
+    static void setCurrent(int current = 0);
+    static void incCurrent();
 };

@@ -52,11 +52,16 @@ template <typename T, typename... Ts> concept Contains = contains_v<T, Ts...>;
 
 namespace chr = std::chrono;
 
+// Накопить замер таймера name (в единицах unit) и вернуть среднее по всем его
+// замерам. Счёт ведётся в utils.cpp, а не inline static в шаблоне: на Windows
+// у каждой DLL была бы своя копия, и среднее одного и того же места делилось
+// бы на ядро и плагины.
+double timerAverage(std::string_view name, std::string_view unit, double value);
+
 template <Contains<nS, uS, mS, Sec, Min, Hour> T = Sec>
 struct Timer {
     decltype(chr::high_resolution_clock::now()) t1;
     const std::string_view stringView;
-    static inline std::unordered_map<std::string_view, std::pair<size_t, double>> avgMap;
 
     constexpr Timer(std::string_view name)
         : t1{chr::high_resolution_clock::now()}
@@ -66,16 +71,8 @@ struct Timer {
     constexpr Timer(std::source_location sl = std::source_location::current())
         : Timer{sl.function_name()} { }
 
-    static inline std::mutex avgMutex; // таймеры живут и в потоке парсера, и в расчёте УП
-
     void now() {
         chr::duration<double, T> timeout{chr::high_resolution_clock::now() - t1};
-        std::unique_lock lock{avgMutex};
-        auto& [ctr, avg] = avgMap[stringView];
-        avg += timeout.count();
-        ++ctr;
-        const double average = avg / ctr;
-        lock.unlock();
         static constexpr Overload suffix{
             [](nS) { return "nS"; },
             [](uS) { return "uS"; },
@@ -84,6 +81,7 @@ struct Timer {
             [](Min) { return "Min"; },
             [](Hour) { return "Hour"; },
         };
+        const double average = timerAverage(stringView, suffix(T{}), timeout.count());
         qInfo(">>> %1.3f (avg %1.3f) %s\t -> %s\n",
             timeout.count(),
             average,
