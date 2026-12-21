@@ -117,6 +117,7 @@ bool Model::setData(const QModelIndex& index, const QVariant& value, int role) {
         else
             emit dataChanged(createIndex(0, 0), createIndex(rowCount() - 1, columnCount() - 1));
 
+        Shapes::commitEdits(sh);
         App::project().setChanged();
         return true;
     }
@@ -159,6 +160,7 @@ Editor::Editor(Shapes::Plugin* plugin)
             if(resetFl) return;
             for(auto* shape: model->shapes)
                 if(shape->isSelected()) shape->setClosed(checked), App::project().setChanged();
+            Shapes::commitEdits(model->shapes | v::filter(&Shape::isSelected));
         });
         auto toolButton = new QToolButton{this};
         toolButton->setIconSize({24, 24});

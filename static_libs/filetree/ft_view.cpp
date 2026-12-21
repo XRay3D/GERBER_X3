@@ -31,6 +31,7 @@
 #include <QPainter>
 #include <QPushButton>
 #include <QTimer>
+#include <QUndoStack>
 
 #include <ranges>
 
@@ -142,8 +143,14 @@ void View::contextMenuEvent(QContextMenuEvent* event) {
             // а строки под ней сдвигаются.
             menu.addAction(QIcon::fromTheme(u"edit-delete"_s), tr("Delete Selected"),
                 [rows = QList<QPersistentModelIndex>{selectedRows.begin(), selectedRows.end()}, this] {
+                    // Удалённые фигуры возвращает один шаг отмены.
+                    const bool shapes = r::any_of(rows, [](const QPersistentModelIndex& index) {
+                        return index.isValid() && static_cast<Node*>(index.internalPointer())->type_ == Type::AbstractShape;
+                    });
+                    if(shapes) App::undoStack().beginMacro(tr("Delete shapes"));
                     for(auto&& index: rows)
                         if(index.isValid()) model_->removeRow(index.row(), index.parent());
+                    if(shapes) App::undoStack().endMacro();
                 });
         }
         {

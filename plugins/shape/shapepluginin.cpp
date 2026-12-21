@@ -8,13 +8,23 @@ void Plugin::addPoint(const QPointF& point) {
     if(item == nullptr) {
         item = createShape(point);
         App::project().addShape(item);
+        // Таблица редактора показывает выделенные фигуры: рисуемая видна в
+        // ней сразу и одна.
+        selectOnly(item);
     } else if(!item->addPt(point)) {
         finishShape();
     }
 }
 
 void Plugin::updPoint(const QPointF& point) {
-    if(item) item->setPt(point);
+    if(!item) return;
+    item->setPt(point);
+    if(auto* e = editor(); e && e->isVisible()) e->geometryChanged(); // числа идут за курсором
+}
+
+void Plugin::selectOnly(AbstractShape* shape) {
+    if(auto* scene = shape->scene()) scene->clearSelection();
+    shape->setSelected(true);
 }
 
 void Plugin::finalizeShape() {
@@ -31,12 +41,15 @@ void Plugin::finalizeShape() {
 void Plugin::finishShape() {
     if(App::settings().newShapesEditable()) item->setEditable(true);
     item->setSelected(true);
+    item->pushCreated();
     item = nullptr;
 }
 
 void Plugin::addNewShape(AbstractShape* shape) {
     App::project().addShape(shape);
     if(App::settings().newShapesEditable()) shape->setEditable(true);
+    selectOnly(shape);
+    shape->pushCreated();
 }
 
 Shapes::Plugin::Plugin() = default;

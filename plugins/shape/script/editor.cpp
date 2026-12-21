@@ -128,6 +128,7 @@ bool Model::setData(const QModelIndex& index, const QVariant& value, int role) {
     // Правка одной строки двигает и производные (радиус <-> диаметр, точки):
     // перечитать всю таблицу.
     emit dataChanged(createIndex(0, 0), createIndex(rowCount() - 1, columnCount() - 1));
+    Shapes::commitEdits(sh);
     App::project().setChanged();
     return true;
 }
@@ -228,6 +229,7 @@ Editor::Editor(Shapes::Plugin* plugin, ScriptRegistry& registry)
     connect(scriptBox, &QComboBox::currentTextChanged, this, [this](const QString& name) {
         if(resetFl || name.isEmpty()) return;
         for(auto* shape: selected(model->shapes)) shape->setScript(name), App::project().setChanged();
+        Shapes::commitEdits(selected(model->shapes));
         refresh();
     });
 
