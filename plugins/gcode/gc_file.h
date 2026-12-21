@@ -94,7 +94,8 @@ public:
     static void setLastDir(QString dirPath);
 
     // Причина неудачи -- в saveError(). С неисправным постом УП не пишется вовсе:
-    // в ней не было бы ни единиц, ни включения шпинделя.
+    // в ней не было бы ни единиц, ни включения шпинделя. С ошибкой скрипта --
+    // тоже: траектория оборвалась бы на полпути.
     bool save(const QString& name);
     const QString& saveError() const { return saveError_; }
 
@@ -111,6 +112,8 @@ public:
         All = Header | Body | Footer,
     };
     void regenerate(unsigned sections = All);
+    // Почему последний regenerate() не дал годной УП; пусто -- всё в порядке.
+    QString generationError() const;
 
     static void ensureDefaultScripts();
 
@@ -187,7 +190,7 @@ protected:
     [[= Serial::skip]] bool formatFlags[KindCount][Size]{};
     [[= Serial::skip]] Code gCode_ = GNull;
     [[= Serial::skip]] QString saveError_;
-    [[= Serial::skip]] QString jsError_; // последняя ошибка скрипта, для комментария в УП
+    [[= Serial::skip]] QString jsError_; // ошибка скрипта последнего regenerate()
     static void parseFormat(const QString& format, bool (&flags)[Size]);
 
     // Слово УП: буква и то, что за ней. Координатные несут с собой своё ЧИСЛО
