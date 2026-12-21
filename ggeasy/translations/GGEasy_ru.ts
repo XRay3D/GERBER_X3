@@ -15,8 +15,8 @@
     </message>
     <message>
         <location filename="../aboutform.ui" line="42"/>
-        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Build: %1&lt;br/&gt;Visit: &lt;a href=&quot;https://github.com/XRay3D/GERBER_X3/&quot;&gt;&lt;span style=&quot; text-decoration: underline; color:#0000ff;&quot;&gt;https://github.com/XRay3D/GERBER_X3/&lt;/span&gt;&lt;/a&gt;&lt;a href=&quot;https://github.com/Denvi/Candle/&quot;&gt;&lt;span style=&quot; text-decoration: underline; color:#0000ff;&quot;&gt;&lt;br/&gt;&lt;/span&gt;&lt;/a&gt;© 2017-2024 Damir Bakiev&lt;br/&gt;License: GNU GENERAL PUBLIC LICENSE&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Сборка: %1&lt;br/&gt;Сайт: &lt;a href=&quot;https://github.com/XRay3D/GERBER_X3/&quot;&gt;&lt;span style=&quot; text-decoration: underline; color:#0000ff;&quot;&gt;https://github.com/XRay3D/GERBER_X3/&lt;/span&gt;&lt;/a&gt;&lt;a href=&quot;https://github.com/Denvi/Candle/&quot;&gt;&lt;span style=&quot; text-decoration: underline; color:#0000ff;&quot;&gt;&lt;br/&gt;&lt;/span&gt;&lt;/a&gt;© 2017-2024 Damir Bakiev&lt;br/&gt;Лицензия: GNU GENERAL PUBLIC LICENSE&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Build: %1&lt;br/&gt;Visit: &lt;a href=&quot;https://github.com/XRay3D/GERBER_X3/&quot;&gt;&lt;span style=&quot; text-decoration: underline; color:#0000ff;&quot;&gt;https://github.com/XRay3D/GERBER_X3/&lt;/span&gt;&lt;/a&gt;&lt;a href=&quot;https://github.com/Denvi/Candle/&quot;&gt;&lt;span style=&quot; text-decoration: underline; color:#0000ff;&quot;&gt;&lt;br/&gt;&lt;/span&gt;&lt;/a&gt;© 2017-2026 Damir Bakiev&lt;br/&gt;License: GNU GENERAL PUBLIC LICENSE&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Сборка: %1&lt;br/&gt;Сайт: &lt;a href=&quot;https://github.com/XRay3D/GERBER_X3/&quot;&gt;&lt;span style=&quot; text-decoration: underline; color:#0000ff;&quot;&gt;https://github.com/XRay3D/GERBER_X3/&lt;/span&gt;&lt;/a&gt;&lt;a href=&quot;https://github.com/Denvi/Candle/&quot;&gt;&lt;span style=&quot; text-decoration: underline; color:#0000ff;&quot;&gt;&lt;br/&gt;&lt;/span&gt;&lt;/a&gt;© 2017-2026 Damir Bakiev&lt;br/&gt;Лицензия: GNU GENERAL PUBLIC LICENSE&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <location filename="../aboutform.ui" line="89"/>
@@ -713,6 +713,11 @@ Public License instead of this License.  But first, please read
         <translation>Проверять обновления при запуске</translation>
     </message>
     <message>
+        <location filename="../aboutform.cpp" line="31"/>
+        <source>Version: %1</source>
+        <translation>Версия: %1</translation>
+    </message>
+    <message>
         <location filename="../aboutform.cpp" line="43"/>
         <source>Updates: could not check (%1). &lt;a href=&quot;%2&quot;&gt;Releases&lt;/a&gt;</source>
         <translation>Обновления: проверить не удалось (%1). &lt;a href=&quot;%2&quot;&gt;Выпуски&lt;/a&gt;</translation>
@@ -1024,7 +1029,7 @@ The project is left without a name so that saving does not erase them from the f
     <message>
         <location filename="../mainwindow.cpp" line="838"/>
         <source>&amp;About</source>
-        <translation>&amp;О G2G</translation>
+        <translation>&amp;О программе</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="839"/>
@@ -1285,7 +1290,7 @@ Do you want to save your changes?</source>
     <message>
         <location filename="../mainwindow.cpp" line="427"/>
         <source>The check at startup can be turned off in «Help › About».</source>
-        <translation>Проверку при запуске можно выключить в «Помощь › О G2G».</translation>
+        <translation>Проверку при запуске можно выключить в «Помощь › О программе».</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="428"/>
