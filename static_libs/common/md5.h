@@ -224,7 +224,7 @@ constexpr uint32_t hash32(std::string_view s) noexcept {
 }
 } // namespace md5
 
-constexpr auto operator""_hash32(const char* str, size_t size [[maybe_unused]]) {
+constexpr auto operator""_hash32(const char* str, size_t /*size*/) {
     return md5::details::to_uint32(md5::compute(str).data());
 }
 
