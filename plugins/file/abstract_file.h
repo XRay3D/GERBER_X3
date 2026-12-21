@@ -280,8 +280,12 @@ public:
 
         dsbx[Ang]->setRange(-360, +360);
         dsbx[Ang]->setSuffix(tr(" °"));
-        dsbx[ScX]->setRange(-10, +10);
-        dsbx[ScY]->setRange(-10, +10);
+        // Масштаб -- в том числе перевод единиц (дюймы 25.4, мил 0.0254):
+        // нужны и большие множители, и мелкие доли.
+        for(auto* sc: {dsbx[ScX], dsbx[ScY]}) {
+            sc->setRange(-1000, +1000);
+            sc->setDecimals(5);
+        }
         dsbx[TrX]->setRange(-1000, +1000);
         dsbx[TrX]->setSuffix(tr(" mm"));
         dsbx[TrY]->setRange(-1000, +1000);

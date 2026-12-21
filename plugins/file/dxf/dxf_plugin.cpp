@@ -164,6 +164,7 @@ AbstractFile* Plugin::parseFile(const QString& fileName, uint32_t type_) {
             // считаются долго -- отмена внутрь них уходит сама, областью
             // Geo::CancelScope, заведённой в AbstractFilePlugin::parseFileTask.
             file_->createProjectionLayers();
+            file_->applyUnits();
             emit fileReady(file_);
         }
     } catch(const Geo::Cancelled&) {
