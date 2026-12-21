@@ -47,6 +47,13 @@ int main(int argc, char* argv[]) {
     OpenGlCheck::selectMode(argc, argv);
 
     QApplication app{argc, argv};
+#ifndef Q_OS_WIN
+    // Значок окон и панели задач. В Windows он берётся из ресурса exe, в Linux
+    // его задают сами; имя .desktop-файла -- для Wayland и панелей, которые
+    // ищут значок по нему (packaging/linux/ggeasy.desktop).
+    QApplication::setWindowIcon(QIcon{u":/256.png"_s});
+    QGuiApplication::setDesktopFileName(u"ggeasy"_s);
+#endif
 
     // Разбор -- сразу за QApplication: --help и --version печатают своё и
     // выходят, не показав заставку и не загрузив плагины. Переводы ещё не
