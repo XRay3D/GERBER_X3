@@ -38,6 +38,7 @@ Form::Form(GCode::Plugin* plugin)
     settings.getValue(ui->rbInside);
     settings.getValue(ui->rbNormal);
     settings.getValue(ui->rbOutside);
+    settings.getValue(ui->chbxOneWay);
     settings.getValue(ui->chbxSpotScan);
     settings.endGroup();
 
@@ -71,6 +72,7 @@ Form::~Form() {
     settings.setValue(ui->rbInside);
     settings.setValue(ui->rbNormal);
     settings.setValue(ui->rbOutside);
+    settings.setValue(ui->chbxOneWay);
     settings.setValue(ui->chbxSpotScan);
     settings.endGroup();
     delete ui;
@@ -95,6 +97,7 @@ void Form::computePaths() {
     gcp.params[Creator::Pass] = ui->cbxPass->currentIndex();
     if(ui->rbFast->isChecked()) {
         gcp.params[Creator::Fast] = true;
+        gcp.params[Creator::OneWay] = ui->chbxOneWay->isChecked();
         if(ui->chbxSpotScan->isChecked())
             if(const auto scan = Creator::spotScan(tool, gcp.mirrored())) {
                 gcp.params[Creator::SpotScan] = true;
@@ -121,6 +124,7 @@ void Form::updateSpotScan() {
     const auto scan = Creator::spotScan(ui->toolHolder1->tool(), false);
     const bool available = scan && ui->rbFast->isChecked();
     ui->chbxSpotScan->setVisible(available);
+    ui->chbxOneWay->setVisible(ui->rbFast->isChecked());
     // Угол программа берёт сама: у платы снизу он другой, а сторона известна
     // только при расчёте.
     ui->dsbxAngle->setEnabled(!available || !ui->chbxSpotScan->isChecked());
@@ -200,6 +204,7 @@ void Form::editFile(GCode::File* file) {
     if(gcp.params.contains(Creator::Pass)) ui->cbxPass->setCurrentIndex(static_cast<int>(value(Creator::Pass).toInt()));
     if(value(Creator::Fast).toBool()) {
         ui->rbFast->setChecked(true);
+        ui->chbxOneWay->setChecked(value(Creator::OneWay).toBool());
         ui->chbxSpotScan->setChecked(value(Creator::SpotScan).toBool());
         // AccDistance = v^2 / (2a) -- обратно к ускорению a = v^2 / (2 AccDistance).
         if(const double dist = value(Creator::AccDistance).toDouble(); dist > 0.0 && !gcp.tools.empty()) {
