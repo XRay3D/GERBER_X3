@@ -12,6 +12,7 @@
 #include "geo/util.h"
 #include "offsetcapsules.h"
 #include <algorithm>
+#include <cmath>
 #include <optional>
 #include <ranges>
 
@@ -90,6 +91,44 @@ Polygons Inflate_::operator()(const Polygons& region, double delta) const {
     // эрозия без всякого приближения.
     const Polygons band = region.boundaryBand(d);
     return delta > 0.0 ? region | band : region - band;
+}
+
+namespace {
+
+// Свести копии region, разведённые по отрезку от -shift до +shift. Удвоением:
+// сдвинутая копия уже сведённого закрывает сразу весь пройденный отрезок, и
+// операций выходит логарифм от числа копий. Соседние отстоят не дальше gap.
+template <typename Combine>
+Polygons sweepSpot(const Polygons& region, QPointF shift, double gap, Combine combine) {
+    const double length = 2.0 * std::hypot(shift.x(), shift.y());
+    const QPointF dir = shift * (2.0 / length); // единичный: shift -- половина длины
+    Polygons swept = translated(region, -shift);
+    for(double covered{}; covered < length && !swept.empty();) {
+        checkCancelled();
+        const double step = std::min(covered + gap, length - covered);
+        swept = combine(swept, translated(swept, dir * step));
+        // Остаток короче шума округления -- уже не сдвиг.
+        covered = length - covered - step < exitWeldTolerance ? length : covered + step;
+    }
+    return swept;
+}
+
+} // namespace
+
+Polygons InflateSpot_::operator()(const Polygons& region, double delta, QPointF shift) const {
+    Polygons offset = Inflate(region, delta);
+    if(shift.isNull() || offset.empty()) return offset;
+    const double gap = std::max(std::abs(delta) * 0.25, exitWeldTolerance);
+    return delta > 0.0
+        ? sweepSpot(offset, shift, gap, [](const Polygons& l, const Polygons& r) { return l | r; })
+        : sweepSpot(offset, shift, gap, [](const Polygons& l, const Polygons& r) { return l & r; });
+}
+
+Polygons InflateSpot_::operator()(const Polylines& polylines, double delta, QPointF shift) const {
+    Polygons offset = Inflate(polylines, delta);
+    if(shift.isNull() || offset.empty() || delta <= 0.0) return offset;
+    return sweepSpot(offset, shift, std::max(delta * 0.25, exitWeldTolerance),
+        [](const Polygons& l, const Polygons& r) { return l | r; });
 }
 
 std::vector<Polygons> InflateSeries_::operator()(const Polygons& region, std::span<const double> deltas) const {

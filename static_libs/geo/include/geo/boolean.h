@@ -61,6 +61,24 @@ struct InflateSeries_ {
     std::vector<Polygons> operator()(const Polygons& region, std::span<const double> deltas) const;
 } inline InflateSeries;
 
+// Офсет на ВЫТЯНУТОЕ пятно -- полосу шириной |delta| со скруглёнными концами,
+// чьи центры отстоят от середины на ±shift: лазерный луч, который не круг.
+// Внутрь -- где может стоять середина пятна, не выходя за область; наружу --
+// всё, чего пятно коснётся, стоя серединой в любой точке области.
+//
+// Считается так: офсет диском на delta, а дальше копии, разведённые вдоль
+// пятна, -- пересечение внутрь, объединение наружу. Двух крайних мало, когда
+// пятно длинное: узкая дорожка пролезла бы между ними. Поэтому соседние копии
+// отстоят не дальше четверти ширины пятна; край между ними волнист не более
+// чем на 1/60 этой ширины.
+//
+// Нулевой shift -- обычный Inflate, тот же результат.
+struct InflateSpot_ {
+    Polygons operator()(const Polygons& region, double delta, QPointF shift) const;
+    // Линии: только наружу, как и у Inflate.
+    Polygons operator()(const Polylines& polylines, double delta, QPointF shift) const;
+} inline InflateSpot;
+
 struct BooleanOp_ {
     enum FillRule {
         EvenOdd,
