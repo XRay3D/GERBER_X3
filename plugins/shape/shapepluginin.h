@@ -35,6 +35,7 @@ class GGCORE_EXPORT Plugin : public QObject, public PluginData {
     friend class AbstractShape;
     AbstractShape* item{};
     void requestEditor() { emit showEditor(editor()); }
+    void finishShape();
 
 public:
     explicit Plugin();

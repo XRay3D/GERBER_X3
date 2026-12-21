@@ -77,6 +77,7 @@ QColor& AppSettings::guiColor(int32_t id) {
     return guiColor_[std::clamp<int32_t>(id, 0, GuiColors::Count - 1)];
 }
 bool AppSettings::animSelection() const { return animSelection_; }
+bool AppSettings::newShapesEditable() const { return newShapesEditable_; }
 bool AppSettings::guiSmoothScSh() const { return guiSmoothScSh_; }
 bool AppSettings::scaleHZMarkers() const { return scaleHZMarkers_; }
 bool AppSettings::scalePinMarkers() const { return scalePinMarkers_; }

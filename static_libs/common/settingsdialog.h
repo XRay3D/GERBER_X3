@@ -78,6 +78,7 @@ private:
         QCheckBox* chbxAntialiasing;
         QCheckBox* chbxSmoothScSh;
         QCheckBox* chbxAnimSelection;
+        QCheckBox* chbxNewShapesEditable;
         QGroupBox* gbxColor;
         QFormLayout* formLayout;
         QWidget* tabUtils;
