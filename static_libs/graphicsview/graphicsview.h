@@ -167,7 +167,8 @@ private:
     void onTransformChanged();
     template <class T>
     void animate(QObject* target, const QByteArray& propertyName, T begin, T end);
-    QPointF scenePos, rulPt1, rulPt2, pressPos;
+    QPointF scenePos, rulPt1, rulPt2;
+    QPointF pressViewPos; // место нажатия во viewport: по нему -- направление рамки
 
     // Экранные украшения (перекрестье под курсором и мерная линейка) рисуются
     // поверх вьюпорта в его собственных координатах, а не в слое сцены: плечи
