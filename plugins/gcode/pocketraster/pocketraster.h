@@ -26,6 +26,17 @@ public:
     static inline const QString Fast = u"Fast"_s;
     static inline const QString Pass = u"Pass"_s;
     static inline const QString UseAngle = u"UseAngle"_s;
+    static inline const QString SpotScan = u"SpotScan"_s; // угол и шаг -- по пятну лазера
+
+    // Самая быстрая засветка вытянутым пятном: строки поперёк его длинной
+    // стороны, и полоса за проход -- вся эта сторона. Шаг вырастает во столько
+    // же раз, так что перекрытие строк остаётся заданным. angle -- для UseAngle.
+    struct Scan {
+        double angle;
+        double step;
+        double gain; // во сколько раз меньше строк
+    };
+    static std::optional<Scan> spotScan(const Tool& tool, bool mirrored);
 
     enum {
         NoProfilePass,
@@ -40,7 +51,7 @@ protected:
 
 private:
     void createRaster(const Tool& tool, const double depth, const double angle, const int prPass);
-    void createRasterAccLaser(const Tool& tool, const double depth, const double angle, const int prPass);
+    void createRasterAccLaser(const Tool& tool, const double depth, double angle, const int prPass);
     void addAcc(Geo::Polylines& src, const double accDistance);
 };
 

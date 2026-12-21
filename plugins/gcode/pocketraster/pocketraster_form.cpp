@@ -38,6 +38,7 @@ Form::Form(GCode::Plugin* plugin)
     settings.getValue(ui->rbInside);
     settings.getValue(ui->rbNormal);
     settings.getValue(ui->rbOutside);
+    settings.getValue(ui->chbxSpotScan);
     settings.endGroup();
 
     rb_clicked();
@@ -48,7 +49,11 @@ Form::Form(GCode::Plugin* plugin)
     connect(ui->rbOutside, &QRadioButton::clicked, this, &Form::rb_clicked);
 
     connect(ui->toolHolder1, &ToolSelectorForm::updateName, this, &Form::updateName);
-
+    connect(ui->toolHolder1, &ToolSelectorForm::updateName, this, &Form::offerSpotScan);
+    connect(ui->rbFast, &QRadioButton::toggled, this, &Form::updateSpotScan);
+    connect(ui->rbFast, &QRadioButton::clicked, this, &Form::offerSpotScan);
+    connect(ui->chbxSpotScan, &QCheckBox::toggled, this, &Form::updateSpotScan);
+    updateSpotScan();
 
     //
 }
@@ -66,6 +71,7 @@ Form::~Form() {
     settings.setValue(ui->rbInside);
     settings.setValue(ui->rbNormal);
     settings.setValue(ui->rbOutside);
+    settings.setValue(ui->chbxSpotScan);
     settings.endGroup();
     delete ui;
 }
@@ -89,6 +95,11 @@ void Form::computePaths() {
     gcp.params[Creator::Pass] = ui->cbxPass->currentIndex();
     if(ui->rbFast->isChecked()) {
         gcp.params[Creator::Fast] = true;
+        if(ui->chbxSpotScan->isChecked())
+            if(const auto scan = Creator::spotScan(tool, gcp.mirrored())) {
+                gcp.params[Creator::SpotScan] = true;
+                gcp.params[Creator::UseAngle] = scan->angle;
+            }
         gcp.params[Creator::AccDistance] = (tool.feedRate_mmPerSec() * tool.feedRate_mmPerSec()) / (2 * ui->dsbxAcc->value());
     }
 
@@ -101,8 +112,36 @@ void Form::updateName() {
     if(tool.type() != Tool::Laser)
         ui->rbNormal->setChecked(true);
     ui->rbFast->setEnabled(tool.type() == Tool::Laser);
+    updateSpotScan();
 
     setDefaultName(names[side]);
+}
+
+void Form::updateSpotScan() {
+    const auto scan = Creator::spotScan(ui->toolHolder1->tool(), false);
+    const bool available = scan && ui->rbFast->isChecked();
+    ui->chbxSpotScan->setVisible(available);
+    // Угол программа берёт сама: у платы снизу он другой, а сторона известна
+    // только при расчёте.
+    ui->dsbxAngle->setEnabled(!available || !ui->chbxSpotScan->isChecked());
+}
+
+void Form::offerSpotScan() {
+    const Tool& tool = ui->toolHolder1->tool();
+    const auto scan = Creator::spotScan(tool, false);
+    const QSizeF spot = scan ? QSizeF{tool.diameter(), tool.spotHeight()} : QSizeF{};
+    if(editing_ || !scan || !isVisible() || !ui->rbFast->isChecked()
+        || ui->chbxSpotScan->isChecked() || spot == offeredSpot_)
+        return;
+    offeredSpot_ = spot;
+    const bool yes = QMessageBox::question(this, tr("Fast exposure"),
+        tr("The laser spot is elongated: %1×%2 mm. Rows running across its long side expose the board %3 times faster: the row spacing becomes %4 mm, and the raster angle follows the spot.\n\n"
+           "The exposure dose decreases by the same factor: check the feed rate and the power. The edge is exposed by the profile pass: it will be turned on if it is off.\n\nSet the angle and the stepover for the spot?")
+            .arg(tool.diameter()).arg(tool.spotHeight()).arg(scan->gain, 0, 'g', 2).arg(scan->step, 0, 'g', 3)) == QMessageBox::Yes;
+    ui->chbxSpotScan->setChecked(yes);
+    // Чем шире шаг, тем заметнее ступеньки по краю: без профиля их не закрыть.
+    if(yes && ui->cbxPass->currentIndex() == Creator::NoProfilePass)
+        ui->cbxPass->setCurrentIndex(Creator::Last);
 }
 
 void Form::updatePixmap() {
@@ -140,6 +179,7 @@ void Form::showEvent(QShowEvent* event) {
 
 
 void Form::editFile(GCode::File* file) {
+    const QScopedValueRollback editing{editing_, true};
     const GCode::Params& gcp = file->params();
     auto value = [&gcp](const QString& key) {
         auto it = gcp.params.find(key);
@@ -160,6 +200,7 @@ void Form::editFile(GCode::File* file) {
     if(gcp.params.contains(Creator::Pass)) ui->cbxPass->setCurrentIndex(static_cast<int>(value(Creator::Pass).toInt()));
     if(value(Creator::Fast).toBool()) {
         ui->rbFast->setChecked(true);
+        ui->chbxSpotScan->setChecked(value(Creator::SpotScan).toBool());
         // AccDistance = v^2 / (2a) -- обратно к ускорению a = v^2 / (2 AccDistance).
         if(const double dist = value(Creator::AccDistance).toDouble(); dist > 0.0 && !gcp.tools.empty()) {
             const double v = gcp.tool().feedRate_mmPerSec();

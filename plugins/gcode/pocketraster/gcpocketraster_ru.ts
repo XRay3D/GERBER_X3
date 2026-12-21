@@ -23,6 +23,24 @@
         <source>Pocket Raster Toolpath</source>
         <translation>Карман растровый</translation>
     </message>
+    <message>
+        <location filename="pocketraster_form.cpp" line="137"/>
+        <source>Fast exposure</source>
+        <translation>Быстрая засветка</translation>
+    </message>
+    <message>
+        <location filename="pocketraster_form.cpp" line="138"/>
+        <source>The laser spot is elongated: %1×%2 mm. Rows running across its long side expose the board %3 times faster: the row spacing becomes %4 mm, and the raster angle follows the spot.
+
+The exposure dose decreases by the same factor: check the feed rate and the power. The edge is exposed by the profile pass: it will be turned on if it is off.
+
+Set the angle and the stepover for the spot?</source>
+        <translation>Пятно лазера вытянуто: %1×%2 мм. Если вести строки поперёк его длинной стороны, строк будет меньше в %3 раза: шаг между ними станет %4 мм, а угол растра программа возьмёт по повороту пятна.
+
+Доза засветки уменьшится во столько же раз — проверьте подачу и мощность. Край засвечивает проход профиля: если он выключен, программа его включит.
+
+Настроить угол и шаг под пятно?</translation>
+    </message>
 </context>
 <context>
     <name>PocketRasterForm</name>
@@ -87,34 +105,44 @@
         <translation>Встречное</translation>
     </message>
     <message>
-        <location filename="pocketrasterform.ui" line="230"/>
+        <location filename="pocketrasterform.ui" line="224"/>
         <source>No Profile Pass</source>
         <translation>Без профиля</translation>
     </message>
     <message>
-        <location filename="pocketrasterform.ui" line="235"/>
+        <location filename="pocketrasterform.ui" line="229"/>
         <source>First</source>
         <translation>С начала</translation>
     </message>
     <message>
-        <location filename="pocketrasterform.ui" line="240"/>
+        <location filename="pocketrasterform.ui" line="234"/>
         <source>Last</source>
         <translation>С конца</translation>
     </message>
     <message>
-        <location filename="pocketrasterform.ui" line="258"/>
+        <location filename="pocketrasterform.ui" line="252"/>
         <source>Acceleration:</source>
         <translation>Ускорение:</translation>
     </message>
     <message>
-        <location filename="pocketrasterform.ui" line="271"/>
+        <location filename="pocketrasterform.ui" line="265"/>
         <source>Raster Angle:</source>
         <translation>Угол растра:</translation>
     </message>
     <message>
-        <location filename="pocketrasterform.ui" line="284"/>
+        <location filename="pocketrasterform.ui" line="278"/>
         <source> °</source>
         <translation> °</translation>
+    </message>
+    <message>
+        <location filename="pocketrasterform.ui" line="288"/>
+        <source>Rows run across the long side of the laser spot, and the row spacing grows with it: the fewest rows, the fastest exposure</source>
+        <translation>Строки идут поперёк длинной стороны пятна лазера, и шаг между ними растёт вместе с ней: строк меньше всего, засветка быстрее всего</translation>
+    </message>
+    <message>
+        <location filename="pocketrasterform.ui" line="291"/>
+        <source>Angle and stepover for the laser spot</source>
+        <translation>Угол и шаг под пятно лазера</translation>
     </message>
 </context>
 </TS>

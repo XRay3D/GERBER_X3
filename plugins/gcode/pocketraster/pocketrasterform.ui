@@ -282,6 +282,16 @@
      </property>
     </widget>
    </item>
+   <item row="8" column="0" colspan="3">
+    <widget class="QCheckBox" name="chbxSpotScan">
+     <property name="toolTip">
+      <string>Rows run across the long side of the laser spot, and the row spacing grows with it: the fewest rows, the fastest exposure</string>
+     </property>
+     <property name="text">
+      <string>Angle and stepover for the laser spot</string>
+     </property>
+    </widget>
+   </item>
   </layout>
  </widget>
  <customwidgets>
