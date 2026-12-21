@@ -52,6 +52,10 @@ private:
         double spindleSpeed{12000.};
         double stepover{0.5};
         double lenght{1.}; //
+        // Скорость резания Vc, м/мин. 0 -- обороты задаются руками, иначе
+        // они считаются по ней и диаметру: n = 1000·Vc/(π·D).
+        double cuttingSpeed{0.};
+        int flutes{1}; // число зубьев z: подача = съём на зуб · z · n
         ID id{ID::Null};
         Type type{EndMill};
         bool autoName{true};
@@ -105,6 +109,12 @@ public:
     // Thread Hole Diam
     double holeDiam() const { return data.angle; }
     void setHoleDiam(double val) { hash_ = hash2_ = {}, data.angle = val; }
+    // cuttingSpeed (Vc)
+    double cuttingSpeed() const { return data.cuttingSpeed; }
+    void setCuttingSpeed(double vc) { hash_ = hash2_ = {}, data.cuttingSpeed = vc; }
+    // flutes (z)
+    int flutes() const { return data.flutes; }
+    void setFlutes(int flutes) { hash_ = hash2_ = {}, data.flutes = flutes; }
     // ID
     ID id() const { return data.id; }
     void setId(ID id) { hash_ = hash2_ = {}, data.id = id; }
