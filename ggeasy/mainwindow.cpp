@@ -815,13 +815,20 @@ void MainWindow::createActionsHelp() {
         }
         return u"help:ggeasy/view.md"_s;
     });
+    // Своя панель: «Что это?» на панели масштаба терялось среди значков вида.
+    auto helpToolBar = addToolBar(tr("Help"));
+    helpToolBar->setObjectName(u"helpToolBar"_s);
+    helpToolBar->setToolTip(tr("Help"));
+    helpToolBar->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(helpToolBar, &QToolBar::customContextMenuRequested, this, &MainWindow::customContextMenuForToolBar);
     action = helpMenu->addAction(QIcon::fromTheme(u"help-contents"_s), tr("GGEasy &Help"), this, [this] { Help::show({}, this); });
     action->setShortcut(QKeySequence::HelpContents);
     action->setShortcutContext(Qt::WidgetShortcut); // само F1 -- Help::installShortcuts, по элементу
     action->setStatusTip(tr("Open the help"));
+    helpToolBar->addAction(action);
     action = Help::whatsThisAction(this);
     helpMenu->addAction(action);
-    zoomToolBar->addAction(action);
+    helpToolBar->addAction(action);
     helpMenu->addSeparator();
     // About
     action = helpMenu->addAction(tr("&About"), this, &MainWindow::about);

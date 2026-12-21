@@ -188,7 +188,7 @@ void enterPointerMode() { PointerMode::instance().enter(); }
 bool inPointerMode() { return PointerMode::instance().active(); }
 
 QAction* whatsThisAction(QObject* parent) {
-    auto* action = new QAction{QIcon::fromTheme(u"help-contextual"_s), QCoreApplication::translate("Help", "What's This?"), parent};
+    auto* action = new QAction{QIcon::fromTheme(u"help-whatsthis"_s, QIcon::fromTheme(u"help-contextual"_s)), QCoreApplication::translate("Help", "What's This?"), parent};
     action->setShortcut(QKeySequence::WhatsThis);
     action->setShortcutContext(Qt::WidgetShortcut); // само сочетание -- у installShortcuts
     action->setToolTip(QCoreApplication::translate("Help", "Click an element to open its help"));

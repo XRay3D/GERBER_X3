@@ -429,10 +429,10 @@
         <file>icons/ggeasy-light/actions/22/edit-find.svg</file>
         <file>icons/ggeasy-dark/actions/16/edit-find.svg</file>
         <file>icons/ggeasy-dark/actions/22/edit-find.svg</file>
-        <file>icons/ggeasy-light/actions/16/help-contextual.svg</file>
-        <file>icons/ggeasy-light/actions/22/help-contextual.svg</file>
-        <file>icons/ggeasy-dark/actions/16/help-contextual.svg</file>
-        <file>icons/ggeasy-dark/actions/22/help-contextual.svg</file>
+        <file>icons/ggeasy-light/actions/16/help-whatsthis.svg</file>
+        <file>icons/ggeasy-light/actions/22/help-whatsthis.svg</file>
+        <file>icons/ggeasy-dark/actions/16/help-whatsthis.svg</file>
+        <file>icons/ggeasy-dark/actions/22/help-whatsthis.svg</file>
         <file>icons/ggeasy-light/actions/16/help-contents.svg</file>
         <file>icons/ggeasy-light/actions/22/help-contents.svg</file>
         <file>icons/ggeasy-dark/actions/16/help-contents.svg</file>
