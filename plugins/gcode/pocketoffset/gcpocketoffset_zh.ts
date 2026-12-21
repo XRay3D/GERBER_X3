@@ -78,5 +78,22 @@ tools:</source>
             <source>Steps:</source>
             <translation>步数：</translation>
         </message>
+        <message>
+            <location filename="pocketoffsetform.ui" line="229" />
+            <source>Skip corners
+shorter than:</source>
+            <translation>跳过短于此值
+的拐角：</translation>
+        </message>
+        <message>
+            <location filename="pocketoffsetform.ui" line="239" />
+            <source>Corners and dead ends where the pass of a finer tool is shorter than this are left as they are. Gaps between conductors are always milled</source>
+            <translation>较细刀具行程短于此值的拐角和死角将保持原样。导体之间的间隙始终会被铣削</translation>
+        </message>
+        <message>
+            <location filename="pocketoffsetform.ui" line="242" />
+            <source>do not skip</source>
+            <translation>不跳过</translation>
+        </message>
     </context>
 </TS>

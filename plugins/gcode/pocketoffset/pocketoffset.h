@@ -32,6 +32,7 @@ public:
     using GCode::Creator::Creator;
 
     static inline const QString OffsetSteps = u"OffsetSteps"_s;
+    static inline const QString SkipShort = u"SkipShort"_s; // мм, 0 -- дорабатывать всё
 
 private:
     // Общий хвост всех режимов: разложить петли по группам «одна врезка -- один

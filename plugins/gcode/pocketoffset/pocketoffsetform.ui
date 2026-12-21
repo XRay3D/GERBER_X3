@@ -218,9 +218,47 @@ tools:</string>
    <item row="3" column="0" colspan="2">
     <widget class="ToolSelectorForm" name="toolHolder3" native="true"/>
    </item>
+   <item row="8" column="0">
+    <widget class="QLabel" name="labelSkipShort">
+     <property name="text">
+      <string>Skip corners
+shorter than:</string>
+     </property>
+     <property name="alignment">
+      <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+     </property>
+    </widget>
+   </item>
+   <item row="8" column="1">
+    <widget class="DoubleSpinBox" name="dsbxSkipShort">
+     <property name="toolTip">
+      <string>Corners and dead ends where the pass of a finer tool is shorter than this are left as they are. Gaps between conductors are always milled</string>
+     </property>
+     <property name="specialValueText">
+      <string>do not skip</string>
+     </property>
+     <property name="suffix">
+      <string> mm</string>
+     </property>
+     <property name="decimals">
+      <number>2</number>
+     </property>
+     <property name="maximum">
+      <double>20.000000000000000</double>
+     </property>
+     <property name="singleStep">
+      <double>0.100000000000000</double>
+     </property>
+    </widget>
+   </item>
   </layout>
  </widget>
  <customwidgets>
+  <customwidget>
+   <class>DoubleSpinBox</class>
+   <extends>QDoubleSpinBox</extends>
+   <header location="global">doublespinbox.h</header>
+  </customwidget>
   <customwidget>
    <class>ToolSelectorForm</class>
    <extends>QWidget</extends>
