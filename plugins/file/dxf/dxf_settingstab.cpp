@@ -98,6 +98,22 @@ SettingsTab::SettingsTab(QWidget* parent)
 
     verticalLayout->addWidget(groupBoxViews);
 
+    auto groupBoxPoints = new QGroupBox{this};
+    groupBoxPoints->setObjectName(u"groupBoxPoints"_s);
+    groupBoxPoints->setTitle(QApplication::translate("SettingsDialog", "Points", nullptr));
+    auto pointsLayout = new QFormLayout{groupBoxPoints};
+    pointsLayout->setContentsMargins(6, 6, 6, 6);
+    cbxPointStyle = new QComboBox{groupBoxPoints};
+    cbxPointStyle->setObjectName(u"cbxPointStyle"_s);
+    cbxPointStyle->addItem(QApplication::translate("SettingsDialog", "Cross", nullptr));
+    cbxPointStyle->addItem(QApplication::translate("SettingsDialog", "Filled circle", nullptr));
+    cbxPointStyle->setToolTip(QApplication::translate("SettingsDialog",
+        "How POINT entities are drawn. The size is $PDSIZE of the drawing, or 1 mm.\n"
+        "A filled circle is a stamp and can be drilled.",
+        nullptr));
+    pointsLayout->addRow(QApplication::translate("SettingsDialog", "Point style:", nullptr), cbxPointStyle);
+    verticalLayout->addWidget(groupBoxPoints);
+
     auto verticalSpacer = new QSpacerItem{20, 40, QSizePolicy::Minimum, QSizePolicy::Expanding};
     verticalLayout->addItem(verticalSpacer);
 
@@ -126,6 +142,7 @@ void SettingsTab::readSettings(MySettings& settings) {
     for(int i{}; i < int(View::Count); ++i)
         if(settings.getValue(chbxView[i], bool(AllViews & viewBit(View(i)))))
             data.views |= viewBit(View(i));
+    data.pointStyle = settings.getValue(cbxPointStyle, int(SettingsData::PointCross));
     settings.endGroup();
     setData(std::move(data));
 }
@@ -141,6 +158,7 @@ void SettingsTab::writeSettings(MySettings& settings) {
     for(int i{}; i < int(View::Count); ++i)
         if(settings.setValue(chbxView[i]))
             data.views |= viewBit(View(i));
+    data.pointStyle = settings.setValue(cbxPointStyle);
     settings.endGroup();
     setData(std::move(data));
 }
