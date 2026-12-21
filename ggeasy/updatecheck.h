@@ -1,7 +1,7 @@
 /********************************************************************************
  * Author    :  Damir Bakiev                                                    *
- * Version   :  na                                                              *
- * Date      :  XXXXX XX, 2026                                                  *
+ * Version   :  0.9.9                                                           *
+ * Date      :  December 21, 2026                                               *
  * Website   :  na                                                              *
  * Copyright :  Damir Bakiev 2016-2026                                          *
  * License   :                                                                  *
@@ -18,7 +18,7 @@
 
 class QNetworkAccessManager;
 
-// Выпуск `tag` ("0.9.8", "v1.2.1") новее версии `current` ("0.9.7.5")?
+// Выпуск `tag` ("0.9.8", "v1.2.1") новее версии `current` ("0.9.9")?
 // Недостающие части считаются нулями.
 bool isNewerVersion(const QString& tag, const QString& current);
 

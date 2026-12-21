@@ -15,7 +15,6 @@ project(file_excellon LANGUAGES CXX)
 set(PLUG_NAME "Excellon")
 set(PLUG_INFO "Opening drill files like Excellon")
 set(PLUG_AUTHOR "X-Ray aka Bakiev Damir")
-set(PLUG_LOCAL_VERSION "3")
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/../../description.json.in
                ${CMAKE_CURRENT_BINARY_DIR}/description.json NEWLINE_STYLE UNIX)
 
