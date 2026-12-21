@@ -468,8 +468,8 @@ bool File::hasBridges() const {
         && gcp.params.contains(Creator::BridgeHeight);
 }
 
-Geo::Polygons File::bridgeRegion(const QPointF& offset, bool scene) {
-    if(!hasBridges()) return {};
+// Радиус круга реза вокруг центра моста.
+double File::bridgeRadius() const {
     const double toolDiam = gcp.getToolDiameter();
 
     // Припуск, если чистовой проход вообще был, -- условие то же, что в
@@ -487,7 +487,23 @@ Geo::Polygons File::bridgeRegion(const QPointF& offset, bool scene) {
     // запасом, а не срезанная.
     const double len = gcp.params.at(Creator::BridgeLen).toDouble();
     const double dist = gcp.side() == GCode::On ? 0.0 : toolDiam * 0.5 + allowance;
-    const double radius = std::hypot((len + toolDiam) * 0.5, dist);
+    return std::hypot((len + toolDiam) * 0.5, dist);
+}
+
+bool File::hasStrayBridge() const {
+    if(!hasBridges()) return false;
+    const double radius = bridgeRadius();
+    return r::any_of(gcp.supportCurvess | v::join | v::join, [&](const Geo::Vertex& center) {
+        const Geo::Polygons disc{Geo::Polygon{Geo::circle(radius * 2.0, center)}};
+        return r::none_of(gcp.toolPathss, [&disc](const Geo::Polylines& paths) {
+            return !Geo::clipOpen(Geo::ClipType_::Intersection, paths, disc).empty();
+        });
+    });
+}
+
+Geo::Polygons File::bridgeRegion(const QPointF& offset, bool scene) {
+    if(!hasBridges()) return {};
+    const double radius = bridgeRadius();
 
     // Круги реза -- одним объединением: соседние мосты могут пересекаться.
     // Зеркало нижней стороны и раскладка применяются к центрам той же

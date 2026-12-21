@@ -43,8 +43,13 @@ public:
     bool hasBridges() const;
     // Круги реза вокруг центров мостов на смещение тайла, одним объединением.
     Geo::Polygons bridgeRegion(const QPointF& offset, bool scene = false);
-    // Верх таба относительно поверхности.
+    // Мост, не задевший ни одной траектории: перемычки от него не будет.
+    bool hasStrayBridge() const;
+    // Верх таба относительно поверхности; ноль -- мост на всю глубину реза.
     double bridgeTabTop();
+
+private:
+    double bridgeRadius() const;
 }; // File
 
 class Creator : public GCode::Creator {

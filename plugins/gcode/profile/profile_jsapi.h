@@ -36,7 +36,7 @@ class BridgesApi final : public QObject {
     // Есть ли мосты у этой УП вообще: не лазер, центры мостов приехали, длина
     // и высота заданы.
     Q_PROPERTY(bool hasBridges READ hasBridges CONSTANT)
-    // Верх таба (отрицательный, от поверхности), от дна реза на BridgeHeight.
+    // Верх таба от поверхности; ноль -- мост на всю глубину реза.
     Q_PROPERTY(double tabTop READ tabTop CONSTANT)
 
 public:
@@ -47,6 +47,8 @@ public:
 
     // Куски пути pathss[pathssIdx][pathIdx] последнего getToolPaths() по
     // кругам мостов, в порядке обхода: [{id, bridge, perimeter}].
+    // У массива ещё startX/startY -- начало обхода -- и, если первым идёт мост,
+    // entryX/entryY -- начало куска за ним.
     Q_INVOKABLE QJSValue chain(int pathssIdx, int pathIdx);
     // Горб над мостом: {up, flat, down} -- id кусков (flat == -1, если полки нет).
     Q_INVOKABLE QJSValue split(int id);
@@ -66,6 +68,7 @@ private:
     // Регион кругов реза считается на смещение текущего тайла и кэшируется.
     std::optional<QPointF> regionOffset_;
     Geo::Polygons region_;
+    bool checked_{};
 };
 
 } // namespace Profile

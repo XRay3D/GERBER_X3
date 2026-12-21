@@ -20,6 +20,19 @@
     </message>
 </context>
 <context>
+    <name>Profile::BridgesApi</name>
+    <message>
+        <location filename="profile_jsapi.cpp" line="55"/>
+        <source>A bridge does not touch any toolpath. Check the bridge positions.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="profile_jsapi.cpp" line="59"/>
+        <source>Full-height bridges need a positive clearance height.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>Profile::Form</name>
     <message>
         <location filename="profile_form.cpp" line="31"/>
@@ -99,109 +112,109 @@
 <context>
     <name>ProfileForm</name>
     <message>
-        <location filename="profileform.ui" line="20"/>
+        <location filename="profileform.ui" line="14"/>
         <source>Form</source>
         <translation>Form</translation>
     </message>
     <message>
-        <location filename="profileform.ui" line="138"/>
+        <location filename="profileform.ui" line="132"/>
         <source>Corner Trimming</source>
         <translation type="unfinished">Corner Trimming</translation>
     </message>
     <message>
-        <location filename="profileform.ui" line="190"/>
+        <location filename="profileform.ui" line="184"/>
         <source>Bridges</source>
         <translation>Bridges</translation>
     </message>
     <message>
-        <location filename="profileform.ui" line="211"/>
+        <location filename="profileform.ui" line="205"/>
         <source>Lenght:</source>
         <translation>Lenght:</translation>
     </message>
     <message>
-        <location filename="profileform.ui" line="221"/>
-        <location filename="profileform.ui" line="256"/>
-        <location filename="profileform.ui" line="315"/>
+        <location filename="profileform.ui" line="215"/>
+        <location filename="profileform.ui" line="250"/>
+        <location filename="profileform.ui" line="309"/>
         <source> mm</source>
         <translation> mm</translation>
     </message>
     <message>
-        <location filename="profileform.ui" line="243"/>
+        <location filename="profileform.ui" line="237"/>
         <source>Height:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="profileform.ui" line="253"/>
+        <location filename="profileform.ui" line="247"/>
         <source>Tab height above the cut bottom. Over each bridge the cutter ramps up and back down without stopping: short bridges leave a triangular tab, long ones a trapezoid.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="profileform.ui" line="278"/>
+        <location filename="profileform.ui" line="272"/>
         <source>Value:</source>
         <translation>Value:</translation>
     </message>
     <message>
-        <location filename="profileform.ui" line="295"/>
+        <location filename="profileform.ui" line="289"/>
         <source>Add Bridge</source>
         <translation>Add Bridge</translation>
     </message>
     <message>
-        <location filename="profileform.ui" line="302"/>
+        <location filename="profileform.ui" line="296"/>
         <source>Clear</source>
         <translation>Clear</translation>
     </message>
     <message>
-        <location filename="profileform.ui" line="40"/>
+        <location filename="profileform.ui" line="34"/>
         <source>Aligin</source>
         <translation>Aligin</translation>
     </message>
     <message>
-        <location filename="profileform.ui" line="58"/>
+        <location filename="profileform.ui" line="52"/>
         <source>Outside</source>
         <translation>Outside</translation>
     </message>
     <message>
-        <location filename="profileform.ui" line="68"/>
+        <location filename="profileform.ui" line="62"/>
         <source>Inside</source>
         <translation>Inside</translation>
     </message>
     <message>
-        <location filename="profileform.ui" line="75"/>
+        <location filename="profileform.ui" line="69"/>
         <source>On</source>
         <translation>On</translation>
     </message>
     <message>
-        <location filename="profileform.ui" line="85"/>
+        <location filename="profileform.ui" line="79"/>
         <source>Direction</source>
         <translation>Direction</translation>
     </message>
     <message>
-        <location filename="profileform.ui" line="103"/>
+        <location filename="profileform.ui" line="97"/>
         <source>Climb</source>
         <translation>Climb</translation>
     </message>
     <message>
-        <location filename="profileform.ui" line="113"/>
+        <location filename="profileform.ui" line="107"/>
         <source>Conventional</source>
         <translation>Conventional</translation>
     </message>
     <message>
-        <location filename="profileform.ui" line="125"/>
+        <location filename="profileform.ui" line="119"/>
         <source>Allowance:</source>
         <translation>Allowance:</translation>
     </message>
     <message>
-        <location filename="profileform.ui" line="312"/>
+        <location filename="profileform.ui" line="306"/>
         <source>Stock left by the roughing pass for the finishing pass. 0 disables the finishing pass.</source>
         <translation>Stock left by the roughing pass for the finishing pass. 0 disables the finishing pass.</translation>
     </message>
     <message>
-        <location filename="profileform.ui" line="177"/>
+        <location filename="profileform.ui" line="171"/>
         <source>Ramp down along the contour. When off, the tool plunges straight down at each depth step.</source>
         <translation>Ramp down along the contour. When off, the tool plunges straight down at each depth step.</translation>
     </message>
     <message>
-        <location filename="profileform.ui" line="180"/>
+        <location filename="profileform.ui" line="174"/>
         <source>Spiral ramp</source>
         <translation>Spiral ramp</translation>
     </message>
