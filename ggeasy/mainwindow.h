@@ -143,7 +143,7 @@ public:
                 "           ",
             };
 
-            static const char* const qtTitlebarContextHelp [[maybe_unused]][]{
+            [[maybe_unused]] static const char* const qtTitlebarContextHelp[]{
                 "10 10 3 1",
                 "  c None",
                 "# c #000000",

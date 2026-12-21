@@ -114,13 +114,13 @@ public:
     virtual void setSide(Side side);
 
     virtual std::vector<GraphicObject> getDataForGC(
-        std::span<Criteria> criterias [[maybe_unused]],
-        GCType gcType [[maybe_unused]],
-        bool test [[maybe_unused]] = {}) const { return {}; };
+        std::span<Criteria> /*criterias*/,
+        GCType /*gcType*/,
+        bool /*test*/ = {}) const { return {}; };
     virtual void initFrom(AbstractFile* file);
     virtual uint32_t type() const = 0;
     virtual void createGi() = 0;
-    virtual void setItemType(int type [[maybe_unused]]);
+    virtual void setItemType(int /*type*/);
     virtual int itemsType() const;
 
     virtual bool isVisible() const;
@@ -131,7 +131,7 @@ public:
     virtual FileTree::Node* node() = 0;
     virtual QIcon icon() const = 0;
 
-    void setTransform(const Transform& transform [[maybe_unused]]);
+    void setTransform(const Transform& /*transform*/);
     const Transform& transform() const;
 
     int32_t id() const;
@@ -227,7 +227,7 @@ inline void AbstractFile::initFrom(AbstractFile* file) {
 
 inline const LayerTypes& AbstractFile::displayedTypes() const { return layerTypes_; }
 
-inline void AbstractFile::setItemType(int type [[maybe_unused]]) { }
+inline void AbstractFile::setItemType(int /*type*/) { }
 
 inline int AbstractFile::itemsType() const { return itemsType_; }
 

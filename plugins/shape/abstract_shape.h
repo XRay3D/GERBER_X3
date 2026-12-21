@@ -103,9 +103,9 @@ public:
     // AbstractShape interface
     virtual QString name() const = 0;
     virtual QIcon icon() const = 0;
-    virtual std::any getVal(int id [[maybe_unused]]) const { return {}; };
-    virtual bool addPt(const QPointF& point [[maybe_unused]]) { return curHandle = {}, false; };
-    virtual void setPt(const QPointF& point [[maybe_unused]]) = 0;
+    virtual std::any getVal(int /*id*/) const { return {}; };
+    virtual bool addPt(const QPointF& /*point*/) { return curHandle = {}, false; };
+    virtual void setPt(const QPointF& /*point*/) = 0;
     Node* node() const;
 
     QVariant data(const QModelIndex& index, int role) const override;
@@ -133,7 +133,7 @@ protected:
 
     virtual void rebuild() = 0;
     // Двойной клик по ручке; true — обработано, иначе откроется док-редактор.
-    virtual bool handleDoubleClick(Handle& handle [[maybe_unused]]) { return false; }
+    virtual bool handleDoubleClick(Handle& /*handle*/) { return false; }
 
     [[= Serial::skip]] Plugin* const plugin;
     mutable std::vector<Handle> handles;

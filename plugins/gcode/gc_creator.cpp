@@ -44,7 +44,7 @@ public:
         : GCode::File{std::move(gcp)}
         , color{color} { } // создаётся в рабочем потоке; текста у отладочного файла нет
     void serialize(Serial::Writer& /*sb*/) const override { } // отладочный, не сохраняется
-    void initFrom(AbstractFile* file [[maybe_unused]]) override { qWarning(__FUNCTION__); }
+    void initFrom(AbstractFile* /*file*/) override { qWarning(__FUNCTION__); }
     QIcon icon() const override { return QIcon::fromTheme(u"crosshairs"_s); }
     uint32_t type() const override { return GC_DBG_FILE; }
     void createGi() override {
