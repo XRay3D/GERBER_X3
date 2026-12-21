@@ -80,6 +80,7 @@ protected:
     // QWidget interface
     void resizeEvent(QResizeEvent* event) override;
     void showEvent(QShowEvent* event) override;
+    void hideEvent(QHideEvent* event) override;
     // FormsUtil interface
     void computePaths() override;
     void updateName() override;

@@ -38,6 +38,9 @@ public:
     void updateColors() override { }
 
     bool ok() const;
+    // Круг моста задевает круг другого моста на сцене: второй мост в том же
+    // месте -- это тот же мост, поставленный дважды.
+    bool overlapsOther() const;
     void updatePath(); // перестроить след под текущие lenght/toolDiam/side
     QPointF snapedPos(const QPointF& pos);
 

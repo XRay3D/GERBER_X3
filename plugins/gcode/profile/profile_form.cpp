@@ -20,7 +20,6 @@
 #include <QMessageBox>
 #include <ranges>
 #include <cmath>
-#include <set>
 
 namespace Profile {
 
@@ -169,8 +168,24 @@ void Form::resizeEvent(QResizeEvent* event) {
 
 void Form::showEvent(QShowEvent* event) {
     updatePixmap();
+    if(!event->spontaneous())
+        for(Gi::Bridge* bridge: App::grView().items<Gi::Bridge>())
+            bridge->setVisible(true);
     // Базовая, а не QWidget: в GCode::Form::showEvent сбрасывается режим правки.
     GCode::Form::showEvent(event);
+}
+
+// Мосты -- принадлежность формы: панель закрыли (или сменили на другую
+// обработку) -- их на сцене не видно, открыли снова -- они на месте. Мост,
+// ехавший за курсором, ещё не поставлен, и вместе с панелью уходит совсем.
+void Form::hideEvent(QHideEvent* event) {
+    GCode::Form::hideEvent(event);
+    if(event->spontaneous()) return; // свернули окно -- сцену тоже не видно
+    auto* view = App::grViewPtr(); // на выходе из приложения его уже нет
+    if(!view) return;
+    delete Gi::Bridge::moveBrPtr; // деструктор сам обнулит указатель
+    for(Gi::Bridge* bridge: view->items<Gi::Bridge>())
+        bridge->setVisible(false);
 }
 
 void Form::onAddBridgeClicked() {
@@ -185,19 +200,16 @@ void Form::onAddBridgeClicked() {
     // Место, которое мост занимает на контуре: перемычка плюс след фрезы.
     const double footprint = Gi::Bridge::lenght + Gi::Bridge::toolDiam;
 
-    // Не сажать два моста в одну точку. Ключ -- точка на сетке 1 мкм: double
-    // напрямую не годится (каст отрицательного в size_t -- UB, а точное
-    // сравнение разводит одну и ту же точку, пришедшую разными путями).
-    std::set<std::pair<long long, long long>> used;
-
-    // Мост в точке: добавить, прилипить, оставить -- если прилип.
-    auto addAt = [&used](QPointF pos) {
-        if(!used.emplace(std::llround(pos.x() * 1e3), std::llround(pos.y() * 1e3)).second) return;
+    // Мост в точке: добавить, прилипить, оставить -- если прилип и место
+    // свободно. Свободу проверяем ПОСЛЕ прилипания: повторное нажатие кнопки
+    // приводит мосты туда же, куда и в прошлый раз, но сырые точки у них
+    // могли разойтись.
+    auto addAt = [](QPointF pos) {
         auto* brItem = App::grView().addItem<Gi::Bridge>();
         brItem->setVisible(true);
         brItem->setOpacity(1.0);
         brItem->setPos(brItem->snapedPos(pos));
-        if(!brItem->ok())
+        if(!brItem->ok() || brItem->overlapsOther())
             delete brItem;
     };
 
@@ -311,6 +323,7 @@ void Form::onAddBridgeClicked() {
 
     switch(auto at = BridgeAlign(ui->cbxBridgeAlignType->currentIndex()); at) {
     case Manually: {
+        if(Gi::Bridge::moveBrPtr) break; // один уже едет за курсором
         auto brItem = new Gi::Bridge;
         App::grView().addItem(brItem);
         brItem->setVisible(true);
