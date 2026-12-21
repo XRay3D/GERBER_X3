@@ -18,7 +18,6 @@
 
 Q_DECLARE_METATYPE(std::set<double>)
 
-#define TR QCoreApplication::translate
 
 namespace ShTxt {
 
@@ -58,42 +57,42 @@ void Editor::setupUi() {
         gridLayout->addWidget(rb_br = new QRadioButton{groupBox}, 2, 2 + 1);
         gridLayout->setColumnStretch(0, 1);
         gridLayout->setColumnStretch(4, 1);
-        formLayout->addRow(new QLabel{TR("TextEditor", "Align:", nullptr), this}, groupBox);
+        formLayout->addRow(new QLabel{tr("Align:"), this}, groupBox);
         rb_bl->setChecked(true);
     }
 
-    formLayout->addRow(new QLabel{TR("TextEditor", "Font:", nullptr), this}, cbxFont = new QFontComboBox{this});
-    formLayout->addRow(new QLabel{TR("TextEditor", "Bold:", nullptr), this}, chbxBold = new QCheckBox{this});
-    formLayout->addRow(new QLabel{TR("TextEditor", "Italic:", nullptr), this}, chbxItalic = new QCheckBox{this});
-    formLayout->addRow(new QLabel{TR("TextEditor", "Angle:", nullptr), this}, dsbxAngle = new DoubleSpinBox{this});
-    formLayout->addRow(new QLabel{TR("TextEditor", "Height:", nullptr), this}, dsbxHeight = new DoubleSpinBox{this});
-    formLayout->addRow(new QLabel{TR("TextEditor", "X/Y:", nullptr), this}, dsbxXY = new DoubleSpinBox{this});
-    formLayout->addRow(new QLabel{TR("TextEditor", "Pos. X:", nullptr), this}, dsbxX = new DoubleSpinBox{this});
-    formLayout->addRow(new QLabel{TR("TextEditor", "Pos. Y:", nullptr), this}, dsbxY = new DoubleSpinBox{this});
-    formLayout->addRow(new QLabel{TR("TextEditor", "Side:", nullptr), this}, cbxSide = new QComboBox{this});
+    formLayout->addRow(new QLabel{tr("Font:"), this}, cbxFont = new QFontComboBox{this});
+    formLayout->addRow(new QLabel{tr("Bold:"), this}, chbxBold = new QCheckBox{this});
+    formLayout->addRow(new QLabel{tr("Italic:"), this}, chbxItalic = new QCheckBox{this});
+    formLayout->addRow(new QLabel{tr("Angle:"), this}, dsbxAngle = new DoubleSpinBox{this});
+    formLayout->addRow(new QLabel{tr("Height:"), this}, dsbxHeight = new DoubleSpinBox{this});
+    formLayout->addRow(new QLabel{tr("X/Y:"), this}, dsbxXY = new DoubleSpinBox{this});
+    formLayout->addRow(new QLabel{tr("Pos. X:"), this}, dsbxX = new DoubleSpinBox{this});
+    formLayout->addRow(new QLabel{tr("Pos. Y:"), this}, dsbxY = new DoubleSpinBox{this});
+    formLayout->addRow(new QLabel{tr("Side:"), this}, cbxSide = new QComboBox{this});
 
-    cbxSide->addItems(TR("TextEditor", "Top|Bottom").split(u'|'));
+    cbxSide->addItems(tr("Top|Bottom").split(u'|'));
 
     dsbxAngle->setDecimals(0);
     dsbxAngle->setMaximum(360.0);
-    dsbxAngle->setSuffix(TR("TextEditor", " \302\260", nullptr));
+    dsbxAngle->setSuffix(tr(" \302\260"));
 
     dsbxHeight->setMaximum(100.0);
-    dsbxHeight->setSuffix(TR("TextEditor", " mm", nullptr));
+    dsbxHeight->setSuffix(tr(" mm"));
 
     dsbxXY->setDecimals(3);
     dsbxXY->setRange(0.001, 1000.0);
-    dsbxXY->setSuffix(TR("TextEditor", " %", nullptr));
+    dsbxXY->setSuffix(tr(" %"));
     dsbxXY->setValue(100.0);
 
     dsbxX->setDecimals(3);
     dsbxX->setRange(-1000.0, +1000.0);
-    dsbxX->setSuffix(TR("TextEditor", " mm", nullptr));
+    dsbxX->setSuffix(tr(" mm"));
     dsbxX->setValue(100.0);
 
     dsbxY->setDecimals(3);
     dsbxY->setRange(-1000.0, +1000.0);
-    dsbxY->setSuffix(TR("TextEditor", " mm", nullptr));
+    dsbxY->setSuffix(tr(" mm"));
     dsbxY->setValue(100.0);
 
     // clang-format off
@@ -121,7 +120,7 @@ void Editor::setupUi() {
     // clang-format on
 
     // Apply
-    auto pushButton = new QPushButton{TR("TextEditor", "Apply"), this};
+    auto pushButton = new QPushButton{tr("Apply"), this};
     pushButton->setIcon(QIcon::fromTheme(u"dialog-ok-apply"_s));
     formLayout->addRow(pushButton);
     connect(pushButton, &QPushButton::clicked, plugin, &Shapes::Plugin::finalizeShape);
@@ -133,7 +132,7 @@ void Editor::setupUi() {
     });
 
     // Add New
-    pushButton = new QPushButton{TR("TextEditor", "Add New"), this};
+    pushButton = new QPushButton{tr("Add New"), this};
     pushButton->setIcon(QIcon::fromTheme(u"list-add"_s));
     formLayout->addRow(pushButton);
     connect(pushButton, &QPushButton::clicked, this, [this] {

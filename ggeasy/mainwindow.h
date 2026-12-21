@@ -17,6 +17,7 @@
 #include <QAction>
 #include <QActionGroup>
 #include <QDockWidget>
+#include <QLibraryInfo>
 #include <QMainWindow>
 #include <QMessageBox>
 #include <QPushButton>
@@ -57,9 +58,17 @@ public:
         static std::vector<std::unique_ptr<QTranslator>> translators;
         translators.clear();
         QDir dir(qApp->applicationDirPath() + u"/translations"_s);
-        for(auto&& str: dir.entryList(QStringList{u"*"_s + locale + u".qm"_s}, QDir::Files)) {
+        const QStringList files = dir.entryList(QStringList{u"*"_s + locale + u".qm"_s}, QDir::Files);
+        for(auto&& str: files) {
             translators.emplace_back(std::make_unique<QTranslator>());
             if(translators.back()->load(str, dir.path()))
+                qApp->installTranslator(translators.back().get());
+        }
+        // Стандартные кнопки и диалоги Qt (Cancel, Yes/No, выбор файла).
+        // Сборка кладёт qtbase_*.qm рядом; нет -- берём из самой Qt.
+        if(const QString qtbase = u"qtbase_"_s + locale; !files.contains(qtbase + u".qm"_s)) {
+            translators.emplace_back(std::make_unique<QTranslator>());
+            if(translators.back()->load(qtbase, QLibraryInfo::path(QLibraryInfo::TranslationsPath)))
                 qApp->installTranslator(translators.back().get());
         }
         Help::setLanguage(locale); // страницы справки -- на языке интерфейса, нет -- на русском

@@ -101,6 +101,15 @@ add_subdirectory(doc/tools)
 qt_add_lupdate(${PROJECT_NAME} TS_FILES ${TS_FILES} SOURCES ${HEADERS} ${SOURCES} ${UIS})
 qt_add_lrelease(${PROJECT_NAME} TS_FILES ${TS_FILES} QM_FILES_OUTPUT_VARIABLE QM_FILES)
 
+# Переводы самой Qt (стандартные кнопки и диалоги) -- рядом с нашими, чтобы
+# уехали вместе с программой. MainWindow::translate грузит все *_<язык>.qm.
+foreach(LANG ru en)
+  set(QTBASE_QM "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_TRANSLATIONS}/qtbase_${LANG}.qm")
+  if(EXISTS "${QTBASE_QM}")
+    configure_file("${QTBASE_QM}" "${OUTPUT_DIRECTORY}/translations/qtbase_${LANG}.qm" COPYONLY)
+  endif()
+endforeach()
+
 target_include_directories(${PROJECT_NAME} PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 
