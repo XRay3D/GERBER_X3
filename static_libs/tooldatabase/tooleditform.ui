@@ -244,13 +244,65 @@
           </widget>
          </item>
          <item row="2" column="0">
+          <widget class="QLabel" name="lblSpotHeight">
+           <property name="text">
+            <string>Height</string>
+           </property>
+          </widget>
+         </item>
+         <item row="2" column="1">
+          <widget class="DoubleSpinBox" name="dsbxSpotHeight">
+           <property name="toolTip">
+            <string>Laser spot size along Y at an angle of 0°, less than 1 mm. Equal to the width: a round spot.</string>
+           </property>
+           <property name="suffix">
+            <string> mm</string>
+           </property>
+           <property name="decimals">
+            <number>3</number>
+           </property>
+           <property name="maximum">
+            <double>100.000000000000000</double>
+           </property>
+           <property name="singleStep">
+            <double>0.010000000000000</double>
+           </property>
+          </widget>
+         </item>
+         <item row="3" column="0">
+          <widget class="QLabel" name="lblSpotAngle">
+           <property name="text">
+            <string>Angle</string>
+           </property>
+          </widget>
+         </item>
+         <item row="3" column="1">
+          <widget class="DoubleSpinBox" name="dsbxSpotAngle">
+           <property name="toolTip">
+            <string>Rotation of the laser spot on the machine, counterclockwise</string>
+           </property>
+           <property name="suffix">
+            <string> °</string>
+           </property>
+           <property name="decimals">
+            <number>1</number>
+           </property>
+           <property name="maximum">
+            <double>180.000000000000000</double>
+           </property>
+           <property name="singleStep">
+            <double>1.000000000000000</double>
+           </property>
+          </widget>
+         </item>
+         <item row="4" column="0">
           <widget class="QLabel" name="sideAngleLabel">
            <property name="text">
             <string>Angle</string>
            </property>
           </widget>
          </item>
-         <item row="2" column="1">
+         <item row="4" column="1">
           <widget class="DoubleSpinBox" name="dsbxAngle">
            <property name="suffix">
             <string> °</string>
@@ -263,14 +315,14 @@
            </property>
           </widget>
          </item>
-         <item row="4" column="0">
+         <item row="6" column="0">
           <widget class="QLabel" name="label">
            <property name="text">
             <string>Lenght:</string>
            </property>
           </widget>
          </item>
-         <item row="4" column="1">
+         <item row="6" column="1">
           <widget class="DoubleSpinBox" name="dsbxLenght">
            <property name="suffix">
             <string> mm</string>
@@ -286,7 +338,7 @@
            </property>
           </widget>
          </item>
-         <item row="3" column="1">
+         <item row="5" column="1">
           <widget class="DoubleSpinBox" name="dsbxMDiam">
            <property name="suffix">
             <string> mm</string>
@@ -296,7 +348,7 @@
            </property>
           </widget>
          </item>
-         <item row="3" column="0">
+         <item row="5" column="0">
           <widget class="QLabel" name="label_3">
            <property name="text">
             <string>M</string>

@@ -12,27 +12,37 @@
 <context>
     <name>QObject</name>
     <message>
-        <location filename="tool.cpp" line="126"/>
+        <location filename="tool.cpp" line="130"/>
+        <source>The laser spot width must be less than %1 mm.</source>
+        <translation>Ширина пятна лазера должна быть меньше %1 мм.</translation>
+    </message>
+    <message>
+        <location filename="tool.cpp" line="132"/>
+        <source>The laser spot height is not set: it must be greater than 0 and less than %1 mm. For a round spot, make it equal to the width.</source>
+        <translation>Высота пятна лазера не задана: она должна быть больше 0 и меньше %1 мм. Для круглого пятна укажите её равной ширине.</translation>
+    </message>
+    <message>
+        <location filename="tool.cpp" line="149"/>
         <source>No valid tool...!!!</source>
         <translation>Инструмент не задан...!!!</translation>
     </message>
     <message>
-        <location filename="tool.cpp" line="200"/>
+        <location filename="tool.cpp" line="230"/>
         <source>Cannot read tool database %1: %2</source>
         <translation>Не удалось прочитать базу инструментов %1: %2</translation>
     </message>
     <message>
-        <location filename="tool.cpp" line="210"/>
+        <location filename="tool.cpp" line="240"/>
         <source>Tool database %1 is damaged: %2</source>
         <translation>База инструментов %1 повреждена: %2</translation>
     </message>
     <message>
-        <location filename="tool.cpp" line="217"/>
+        <location filename="tool.cpp" line="247"/>
         <source>Cannot move it aside; the tool database will not be saved.</source>
         <translation>Отложить её в сторону не удалось; база инструментов не будет сохраняться.</translation>
     </message>
     <message>
-        <location filename="tool.cpp" line="220"/>
+        <location filename="tool.cpp" line="250"/>
         <source>Damaged tool database moved to %1</source>
         <translation>Повреждённая база инструментов перенесена в %1</translation>
     </message>
@@ -106,27 +116,27 @@
         <translation>Информация об инструменте</translation>
     </message>
     <message>
-        <location filename="tool_editform.cpp" line="121"/>
+        <location filename="tool_editform.cpp" line="128"/>
         <source>Drill</source>
         <translation>Сверло</translation>
     </message>
     <message>
-        <location filename="tool_editform.cpp" line="120"/>
+        <location filename="tool_editform.cpp" line="127"/>
         <source>End Mill</source>
         <translation>Концевая фреза</translation>
     </message>
     <message>
-        <location filename="tool_editform.cpp" line="122"/>
+        <location filename="tool_editform.cpp" line="129"/>
         <source>Engraver</source>
         <translation>Гравёр</translation>
     </message>
     <message>
-        <location filename="tool_editform.cpp" line="123"/>
+        <location filename="tool_editform.cpp" line="130"/>
         <source>Thread Mill</source>
         <translation>Резьбовая фреза</translation>
     </message>
     <message>
-        <location filename="tool_editform.cpp" line="124"/>
+        <location filename="tool_editform.cpp" line="131"/>
         <source>Laser</source>
         <translation>Лазер</translation>
     </message>
@@ -187,151 +197,170 @@
     </message>
     <message>
         <location filename="tooleditform.ui" line="226"/>
+        <location filename="tool_editform.cpp" line="295"/>
         <source>Diameter</source>
         <translation>Диаметр</translation>
     </message>
     <message>
         <location filename="tooleditform.ui" line="233"/>
-        <location filename="tooleditform.ui" line="276"/>
-        <location filename="tooleditform.ui" line="292"/>
-        <location filename="tooleditform.ui" line="343"/>
-        <location filename="tooleditform.ui" line="366"/>
-        <location filename="tooleditform.ui" line="389"/>
-        <location filename="tooleditform.ui" line="437"/>
-        <location filename="tooleditform.ui" line="492"/>
+        <location filename="tooleditform.ui" line="259"/>
+        <location filename="tooleditform.ui" line="328"/>
+        <location filename="tooleditform.ui" line="344"/>
+        <location filename="tooleditform.ui" line="395"/>
+        <location filename="tooleditform.ui" line="418"/>
+        <location filename="tooleditform.ui" line="441"/>
+        <location filename="tooleditform.ui" line="489"/>
+        <location filename="tooleditform.ui" line="544"/>
         <source> mm</source>
         <translation> мм</translation>
     </message>
     <message>
         <location filename="tooleditform.ui" line="249"/>
+        <source>Height</source>
+        <translation>Высота</translation>
+    </message>
+    <message>
+        <location filename="tooleditform.ui" line="256"/>
+        <source>Laser spot size along Y at an angle of 0°, less than 1 mm. Equal to the width: a round spot.</source>
+        <translation>Размер пятна лазера по Y при угле 0°, меньше 1 мм. Равна ширине — пятно круглое.</translation>
+    </message>
+    <message>
+        <location filename="tooleditform.ui" line="275"/>
+        <location filename="tooleditform.ui" line="301"/>
         <source>Angle</source>
         <translation>Угол</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="302"/>
+        <location filename="tooleditform.ui" line="282"/>
+        <source>Rotation of the laser spot on the machine, counterclockwise</source>
+        <translation>Поворот пятна лазера на станке, против часовой стрелки</translation>
+    </message>
+    <message>
+        <location filename="tooleditform.ui" line="354"/>
         <source>M</source>
         <translation>M</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="336"/>
+        <location filename="tooleditform.ui" line="388"/>
         <source>Pass (Ap)</source>
         <translation>Проход (Ap)</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="359"/>
+        <location filename="tooleditform.ui" line="411"/>
         <source>Thread Pitch</source>
         <translation>Шаг резьбы</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="382"/>
+        <location filename="tooleditform.ui" line="434"/>
         <source>Depth (Ap)</source>
         <translation>Глубина (Ap)</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="414"/>
+        <location filename="tooleditform.ui" line="466"/>
         <source>Stepover (Ae)</source>
         <translation>Шаг в сторону (Ae)</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="471"/>
+        <location filename="tooleditform.ui" line="523"/>
         <source>Feed per Tooth (Fz)</source>
         <translation>Съём на зуб (Fz)</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="526"/>
+        <location filename="tooleditform.ui" line="578"/>
         <source>Cutting Speed (Vc), Flutes</source>
         <translation>Скорость резания (Vc), зубья</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="535"/>
+        <location filename="tooleditform.ui" line="587"/>
         <source>Cutting speed. When set, the spindle speed is calculated from it and the diameter: n = 1000·Vc/(π·D).</source>
         <translation>Скорость резания. Если задана, обороты шпинделя считаются по ней и диаметру: n = 1000·Vc/(π·D).</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="538"/>
+        <location filename="tooleditform.ui" line="590"/>
         <source>Off</source>
         <translation>Выкл</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="541"/>
+        <location filename="tooleditform.ui" line="593"/>
         <source> m/min</source>
         <translation> м/мин</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="557"/>
+        <location filename="tooleditform.ui" line="609"/>
         <source>Number of flutes: feed = feed per tooth · flutes · spindle speed.</source>
         <translation>Число зубьев: подача = съём на зуб · зубья · обороты.</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="560"/>
+        <location filename="tooleditform.ui" line="612"/>
         <source>z = </source>
         <translation>z = </translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="605"/>
+        <location filename="tooleditform.ui" line="657"/>
         <source>Spindle Speed (N)</source>
         <translation>Обороты шпинделя (N)</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="637"/>
+        <location filename="tooleditform.ui" line="689"/>
         <source>Feed Rate (Vf)</source>
         <translation>Подача (Vf)</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="256"/>
+        <location filename="tooleditform.ui" line="285"/>
+        <location filename="tooleditform.ui" line="308"/>
         <source> °</source>
         <translation> °</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="269"/>
+        <location filename="tooleditform.ui" line="321"/>
         <source>Lenght:</source>
         <translation>Длина:</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="315"/>
+        <location filename="tooleditform.ui" line="367"/>
         <source>Cutting Parameters</source>
         <translation>Параметры резания</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="453"/>
-        <location filename="tooleditform.ui" line="508"/>
+        <location filename="tooleditform.ui" line="505"/>
+        <location filename="tooleditform.ui" line="560"/>
         <source> %</source>
         <translation> %</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="581"/>
+        <location filename="tooleditform.ui" line="633"/>
         <source>Feed Speeds</source>
         <translation>Скорости подачи</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="612"/>
+        <location filename="tooleditform.ui" line="664"/>
         <source> r.p.m.</source>
         <translation> об/мин</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="628"/>
-        <location filename="tooleditform.ui" line="660"/>
+        <location filename="tooleditform.ui" line="680"/>
+        <location filename="tooleditform.ui" line="712"/>
         <source>If checked then automatic calculate!</source>
         <translation>Если отмечено — автоматический расчёт!</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="644"/>
-        <location filename="tooleditform.ui" line="673"/>
+        <location filename="tooleditform.ui" line="696"/>
+        <location filename="tooleditform.ui" line="725"/>
         <source> mm/sec</source>
         <translation> мм/сек</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="666"/>
+        <location filename="tooleditform.ui" line="718"/>
         <source>Plunge Rate</source>
         <translation>Скорость врезания</translation>
     </message>
     <message>
-        <location filename="tooleditform.ui" line="695"/>
+        <location filename="tooleditform.ui" line="747"/>
         <source>Apply</source>
         <translation>Применить</translation>
     </message>
     <message>
-        <location filename="tool_editform.cpp" line="129"/>
+        <location filename="tool_editform.cpp" line="136"/>
         <source>If the offset value is more than 50%, unmilled areas are possible.
 These errors do not appear in the visualization.</source>
         <comment>При значении отступа более 50% возможны не отфрезерованные участки. Эти ошибки не отображаются в визуализации.</comment>
@@ -339,27 +368,37 @@ These errors do not appear in the visualization.</source>
 Эти ошибки не отображаются в визуализации.</translation>
     </message>
     <message>
-        <location filename="tool_editform.cpp" line="402"/>
+        <location filename="tool_editform.cpp" line="295"/>
+        <source>Width</source>
+        <translation>Ширина</translation>
+    </message>
+    <message>
+        <location filename="tool_editform.cpp" line="439"/>
         <source>End Mill (Ø%1 mm)</source>
         <translation>Концевая фреза (Ø%1 мм)</translation>
     </message>
     <message>
-        <location filename="tool_editform.cpp" line="403"/>
+        <location filename="tool_editform.cpp" line="440"/>
         <source>Engrave (%2° %1 mm tip)</source>
         <translation>Гравёр (%2° %1 мм кончик)</translation>
     </message>
     <message>
-        <location filename="tool_editform.cpp" line="404"/>
+        <location filename="tool_editform.cpp" line="441"/>
         <source>Drill (Ø%1 mm)</source>
         <translation>Сверло (Ø%1 мм)</translation>
     </message>
     <message>
-        <location filename="tool_editform.cpp" line="405"/>
+        <location filename="tool_editform.cpp" line="444"/>
         <source>Laser (Ø%1 mm)</source>
         <translation>Лазер (Ø%1 мм)</translation>
     </message>
     <message>
-        <location filename="tool_editform.cpp" line="406"/>
+        <location filename="tool_editform.cpp" line="445"/>
+        <source>Laser (%1×%2 mm %3°)</source>
+        <translation>Лазер (%1×%2 мм %3°)</translation>
+    </message>
+    <message>
+        <location filename="tool_editform.cpp" line="446"/>
         <source>Thread (Ø%1 mm)</source>
         <translation>Резьба (Ø%1 мм)</translation>
     </message>

@@ -66,6 +66,7 @@ private:
     // Обороты по скорости резания и диаметру, если Vc задана.
     void spindleFromVc();
     bool spindleFromVc_{}; // обороты ставит spindleFromVc, а не пользователь
+    bool loading_{}; // значения ставит setTool: запоминать их за видом незачем
     void setChanged(bool fl = true);
     void setVisibleToolWidgets(bool visible);
     void setupToolWidgets(int type);
@@ -84,10 +85,19 @@ private:
     void updateDsbxSpindleSpeed(double val);
     void updateDsbxStepover(double val);
     void updateDsbxLenght(double val);
+    void updateDsbxSpotHeight(double val);
+    // Круглое пятно держится круглым: высота идёт за шириной.
+    void followSpotWidth(double oldWidth, double width);
+    // От чего считается шаг в сторону: диаметр, а у лазера -- меньшая сторона
+    // пятна, чтобы строки перекрывались при любом его повороте.
+    double cutWidth() const;
+    void keepStepoverPercent(); // ширина сменилась: процент тот же, мм -- по нему
+    // Годится ли значение видимого поля для кнопки Apply.
+    bool isAcceptable(const DoubleSpinBox* dsbx) const;
     void updateDsbxOneTurnCutPercent(double val);
     void updateDsbxStepoverPercent(double val);
 
     std::flat_map<QDoubleSpinBox*, decltype(&ToolEditForm::updateDsbxAngle)> updaters_;
-    std::array<std::pair<DoubleSpinBox*, decltype(&Tool::angle)>, 12> getters_;
-    std::array<std::pair<DoubleSpinBox*, decltype(&Tool::setAngle)>, 12> setters_;
+    std::array<std::pair<DoubleSpinBox*, decltype(&Tool::angle)>, 14> getters_;
+    std::array<std::pair<DoubleSpinBox*, decltype(&Tool::setAngle)>, 14> setters_;
 };
