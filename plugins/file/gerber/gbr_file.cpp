@@ -285,6 +285,16 @@ std::vector<const ::GraphicObject*> File::graphicObjects() const {
     return go;
 }
 
+// Как у базы, но объекты очищающей полярности (LPC) -- не медь: они вырезают
+// окна в заливке и сами препятствием не являются.
+std::vector<Geo::Polygon> File::keepOut(bool ignoreCopper) const {
+    std::vector<Geo::Polygon> copper;
+    for(const GrObject& go: graphicObjects_)
+        if(go.state.imgPolarity() == Positive && !(ignoreCopper && go.isType(GraphicObject::Polygon)))
+            copper.append_range(go.fill.all());
+    return copper;
+}
+
 void File::initFrom(AbstractFile* file_) {
     AbstractFile::initFrom(file_);
     static_cast<Node*>(node_)->file = this;
