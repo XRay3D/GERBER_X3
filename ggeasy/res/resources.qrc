@@ -433,6 +433,22 @@
         <file>icons/ggeasy-light/actions/22/help-whatsthis.svg</file>
         <file>icons/ggeasy-dark/actions/16/help-whatsthis.svg</file>
         <file>icons/ggeasy-dark/actions/22/help-whatsthis.svg</file>
+        <file>icons/ggeasy-light/actions/16/text-x-script.svg</file>
+        <file>icons/ggeasy-light/actions/16/draw-polygon.svg</file>
+        <file>icons/ggeasy-light/actions/16/folder-add.svg</file>
+        <file>icons/ggeasy-light/actions/16/image-svg+xml.svg</file>
+        <file>icons/ggeasy-dark/actions/16/text-x-script.svg</file>
+        <file>icons/ggeasy-dark/actions/16/draw-polygon.svg</file>
+        <file>icons/ggeasy-dark/actions/16/folder-add.svg</file>
+        <file>icons/ggeasy-dark/actions/16/image-svg+xml.svg</file>
+        <file>icons/ggeasy-light/actions/22/text-x-script.svg</file>
+        <file>icons/ggeasy-light/actions/22/draw-polygon.svg</file>
+        <file>icons/ggeasy-light/actions/22/folder-add.svg</file>
+        <file>icons/ggeasy-light/actions/22/image-svg+xml.svg</file>
+        <file>icons/ggeasy-dark/actions/22/text-x-script.svg</file>
+        <file>icons/ggeasy-dark/actions/22/draw-polygon.svg</file>
+        <file>icons/ggeasy-dark/actions/22/folder-add.svg</file>
+        <file>icons/ggeasy-dark/actions/22/image-svg+xml.svg</file>
         <file>icons/ggeasy-light/actions/16/help-contents.svg</file>
         <file>icons/ggeasy-light/actions/22/help-contents.svg</file>
         <file>icons/ggeasy-dark/actions/16/help-contents.svg</file>
