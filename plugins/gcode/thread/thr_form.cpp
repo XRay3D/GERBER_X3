@@ -46,6 +46,9 @@ Form::Form(GCode::Plugin* plugin)
     : GCode::Form{plugin, nullptr}
     , ui(new Ui::ThreadForm) {
     ui->setupUi(content);
+    // Файлов в программе по одному на инструмент: имя файла -- по инструменту
+    // и номерам строк таблицы.
+    fileNameFormat_ = u"{name}_{tool}_T{rows}"_s;
 
     grid->setRowStretch(2, 1);
     grid->setRowStretch(7, 0);
@@ -407,12 +410,7 @@ void Form::pickUpTool() {
     }
 }
 
-void Form::updateState() {
-    // worckType = ui->rbInside->isChecked() ? GCType::Drill : (ui->rb_profile->isChecked() ? GCType::Profile : GCType::Pocket);
-    // ui->grbxSide->setEnabled(worckType == GCType::Profile);
-    // ui->grbxDirection->setEnabled(worckType == GCType::Profile || worckType == GCType::Pocket);
-    // side = ui->rb_on->isChecked() ? GCode::On : (ui->rb_out->isChecked() ? GCode::Outer : GCode::Inner);
-}
+void Form::updateState() { updateName(); }
 
 void Form::errorOccurred() {
     [[maybe_unused]] auto tpc = (GCode::Creator*)sender();
@@ -453,7 +451,7 @@ void Form::computePaths() {
     for(int i{}; auto&& row: *model) {
         const int rowIndex = i++; // счётчик строк -- по каждой строке, не только по отмеченным
         if(row.toolId > Tool::ID{} && row.useForCalc) {
-            pathsMap[row.toolId].toolsApertures.push_back(i);
+            pathsMap[row.toolId].toolsApertures.push_back(rowIndex);
             int skipped{};
             for(auto& item: row.items) {
                 if(!item->isUsed()) continue;
@@ -490,28 +488,26 @@ void Form::computePaths() {
             gcp.setStarts(ui->sbxStarts->value());
 
             GCode::File* gcode = new File{std::move(gcp)};
-            gcode->setFileName(
-                App::toolHolder().tool(usedToolId).nameEnc()
-                + u"_T"_s + indexes(pathsMap[usedToolId].toolsApertures));
             if(auto* file = sourceFile()) gcode->setSide(file->side());
 
             // Повторный Create для уже пересчитанного в этом показе формы
             // инструмента -- заменить его УП на месте (тот же id/узел дерева),
-            // а не плодить дубли; при первом Create или после переоткрытия
-            // формы (createdFileIds_ сброшен в showEvent) -- завести новую.
+            // а не плодить дубли; при правке -- встать на место правящейся,
+            // если её ещё не занял другой инструмент этого прогона.
             const std::pair key{sourceId(), usedToolId};
-            auto it = createdFileIds_.find(key);
-            if(it != createdFileIds_.end() && App::project().file(it->second))
-                App::project().replaceFile(it->second, gcode);
-            else
-                createdFileIds_[key] = App::project().addFile(gcode);
+            const auto it = createdFileIds_.find(key);
+            createdFileIds_[key] = placeFile(gcode,
+                {{u"tool", App::toolHolder().tool(usedToolId).nameEnc()}, {u"rows", indexes(data.toolsApertures)}},
+                it != createdFileIds_.end() ? it->second : -1, r::contains(createdFileIds_ | v::values, fileId));
         }
     }
 
     QTimer::singleShot(1, Qt::CoarseTimer, [this] { header->onChecked(); });
 }
 
-void Form::updateName() { }
+void Form::updateName() {
+    setDefaultName(ui->rbInside->isChecked() ? tr("Internal Thread") : tr("External Thread"));
+}
 
 void Form::hideEvent(QHideEvent* event) { // NOTE clean and hide pr gi
     if(event->spontaneous()) return; // окно программы свернули: форма ещё понадобится

@@ -68,7 +68,6 @@ Form::Form(GCode::Plugin* plugin)
     connect(dsbxDepth,            &DepthForm::valueChanged,      this, &Form::updateBridges);
     connect(dsbxDepth,            &DepthForm::valueChanged,      this, &Form::updateAllowanceLimits);
     connect(ui->toolHolder,       &ToolSelectorForm::updateName, this, &Form::updateAllowanceLimits);
-    connect(leName,               &QLineEdit::textChanged,       this, &Form::onNameTextChanged);
     connect(ui->dsbxBridgeLenght, &QDoubleSpinBox::valueChanged, this, &Form::updateBridges);
     connect(ui->pbAddBridge,      &QPushButton::clicked,         this, &Form::onAddBridgeClicked);
     connect(ui->pbClearBridges,   &QPushButton::clicked,         this, &Form::onAddBridgeClicked);
@@ -402,7 +401,6 @@ void Form::updateBridgePos(QPointF pos) {
         Gi::Bridge::moveBrPtr->setPos(pos);
 }
 
-void Form::onNameTextChanged(const QString& arg1) { fileName_ = arg1; }
 
 void Form::editFile(GCode::File* file) {
     const GCode::Params& gcp = file->params();

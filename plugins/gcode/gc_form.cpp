@@ -174,6 +174,7 @@ Form::Form(Plugin* plugin, Creator* tpc)
 
         leName = new QLineEdit{ctrWidget};
         leName->setObjectName(u"leName"_s);
+        connect(leName, &QLineEdit::textChanged, this, [this](const QString& name) { fileName_ = name; });
 
         pbClose = new QPushButton{tr("Close"), ctrWidget};
         pbClose->setIcon(QIcon::fromTheme(u"window-close"_s));
@@ -417,6 +418,11 @@ void Form::showEvent(QShowEvent* event) {
     setEditMode(false);
     fileId = -1;
     replacedIds_.clear();
+    // Новая УП -- и имя по умолчанию, а не то, под которым правили прошлую.
+    if(defaultName_.isEmpty())
+        updateName();
+    else
+        leName->setText(defaultName_);
 }
 
 void Form::setEditMode(bool on) {
@@ -620,6 +626,27 @@ void Form::setDefaultName(const QString& name) {
     if(previous.isEmpty() || !fileName_.startsWith(previous)) return;
     autoName_ = name + fileName_.sliced(previous.size()); // хвост -- номер «(2)»
     leName->setText(autoName_);
+}
+
+int32_t Form::placeFile(File* gcode, NameVars vars, int32_t reuseId, bool editTaken) {
+    QString name = fileNameFormat_;
+    name.replace(u"{name}"_s, fileName_);
+    for(const auto& [key, value]: vars)
+        name.replace(u'{' + key + u'}', value);
+    // Пустое поле «Имя» не должно оставлять висящих разделителей.
+    while(name.startsWith(u'_')) name.removeFirst();
+    gcode->setProgramName(fileName_);
+    gcode->setFileName(name);
+    int32_t target = -1;
+    if(reuseId > -1 && App::project().file(reuseId))
+        target = reuseId;
+    else if(editMode_ && !editTaken && dynamic_cast<File*>(App::project().file(fileId)))
+        target = fileId;
+    if(target > -1)
+        App::project().replaceFile(target, gcode);
+    else
+        target = App::project().addFile(gcode);
+    return target;
 }
 
 bool Form::resolveFileName() {

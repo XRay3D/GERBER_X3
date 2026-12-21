@@ -35,7 +35,6 @@ public:
 
 private slots:
     void onAddBridgeClicked();
-    void onNameTextChanged(const QString& arg1);
 
 private:
     void updateBridges();

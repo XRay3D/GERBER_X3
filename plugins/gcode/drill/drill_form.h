@@ -101,8 +101,8 @@ protected:
     std::vector<RowRef> rowRefs(const std::vector<int>& indexes) const;
     // Положить УП сверловки в проект: вместо посчитанной за этот показ формы
     // для того же инструмента (created), вместо открытой на правку, а если нет
-    // ни той, ни другой -- новой.
-    void storeFile(File* gcode, CreatedFiles& created);
+    // ни той, ни другой -- новой. rows -- номера строк таблицы для имени.
+    void storeFile(File* gcode, CreatedFiles& created, const QString& rows);
     // Строки текущего прогона: их нечем передать через Creator, поэтому лежат
     // здесь между emit createToolpath и приходом файла.
     std::vector<RowRef> pendingRows_;

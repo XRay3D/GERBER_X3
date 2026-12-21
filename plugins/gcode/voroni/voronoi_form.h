@@ -27,7 +27,6 @@ public:
     ~Form() override;
 
 private slots:
-    void onNameTextChanged(const QString& arg1);
 
 private:
     Ui::VoronoiForm* ui;

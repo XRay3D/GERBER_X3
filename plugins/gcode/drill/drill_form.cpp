@@ -59,6 +59,9 @@ Form::Form(GCode::Plugin* plugin)
     : GCode::Form{plugin, nullptr}
     , ui(new Ui::DrillForm) {
     ui->setupUi(content);
+    // Файлов в программе по одному на инструмент: имя файла -- по инструменту
+    // и номерам строк таблицы.
+    fileNameFormat_ = u"{name}_{tool}_T{rows}"_s;
 
     grid->setRowStretch(2, 1);
     grid->setRowStretch(7, 0);
@@ -454,6 +457,7 @@ void Form::updateState() {
     ui->grbxSide->setEnabled(worckType == GCType::Profile);
     ui->grbxDirection->setEnabled(worckType == GCType::Profile || worckType == GCType::Pocket);
     side = ui->rb_on->isChecked() ? GCode::On : (ui->rb_out->isChecked() ? GCode::Outer : GCode::Inner);
+    updateName();
 }
 
 void Form::errorOccurred() {
@@ -544,12 +548,9 @@ void Form::computePaths() {
                 gcode->setRows(rowRefs(data.toolsApertures));
                 gcode->setWorckType(static_cast<int>(worckType));
                 gcode->setSrcFileId(file ? file->id() : ShapesId);
-                gcode->setFileName(
-                    App::toolHolder().tool(usedToolId).nameEnc()
-                    + u"_T"_s + indexes(data.toolsApertures));
                 if(file) gcode->setSide(file->side());
 
-                storeFile(gcode, createdSlotFileIds_);
+                storeFile(gcode, createdSlotFileIds_, indexes(data.toolsApertures));
             }
         }
     }
@@ -621,10 +622,9 @@ void Form::computePaths() {
                 gcode->setRows(rowRefs(val.toolsApertures));
                 gcode->setWorckType(static_cast<int>(worckType));
                 gcode->setSrcFileId(file ? file->id() : ShapesId);
-                gcode->setFileName(App::toolHolder().tool(toolId).nameEnc() + /*type_ +*/ indexes(val.toolsApertures));
                 if(file) gcode->setSide(file->side());
 
-                storeFile(gcode, createdDrillFileIds_);
+                storeFile(gcode, createdDrillFileIds_, indexes(val.toolsApertures));
             }
             if(val.paths.size() && (worckType == GCType::Profile || worckType == GCType::Pocket)) {
                 Job job{.type = worckType, .gcp = {}, .rows = rowRefs(val.toolsApertures), .srcFileId = file ? file->id() : ShapesId};
@@ -643,29 +643,14 @@ void Form::computePaths() {
     QTimer::singleShot(1, Qt::CoarseTimer, [this] { header->onChecked(); });
 }
 
-void Form::storeFile(File* gcode, CreatedFiles& created) {
+void Form::storeFile(File* gcode, CreatedFiles& created, const QString& rows) {
     const CreatedFiles::key_type key{sourceId(), gcode->params().tool().id()};
-    int32_t target = -1;
-    if(auto it = created.find(key); it != created.end() && App::project().file(it->second))
-        target = it->second;
-    else if(editMode_) {
-        // Занятую в этом же прогоне не трогаем: инструментов могло стать больше,
-        // чем было файлов, и второй затёр бы первый.
-        auto taken = [this](const auto& ids) { return r::contains(ids | v::values, fileId); };
-        if(auto* edited = dynamic_cast<File*>(App::project().file(fileId)); edited && !taken(createdSlotFileIds_) && !taken(createdDrillFileIds_)) {
-            target = fileId;
-            // Имя, данное в дереве, переживает пересчёт.
-            if(const QString name = edited->programName(); !name.isEmpty()) {
-                gcode->setProgramName(name);
-                gcode->setFileName(name + u'_' + gcode->params().tool().nameEnc());
-            }
-        }
-    }
-    if(target > -1)
-        App::project().replaceFile(target, gcode);
-    else
-        target = App::project().addFile(gcode);
-    created[key] = target;
+    const auto it = created.find(key);
+    // Занятую в этом же прогоне не трогаем: инструментов могло стать больше,
+    // чем было файлов, и второй затёр бы первый.
+    auto taken = [this](const auto& ids) { return r::contains(ids | v::values, fileId); };
+    created[key] = placeFile(gcode, {{u"tool", gcode->params().tool().nameEnc()}, {u"rows", rows}},
+        it != created.end() ? it->second : -1, taken(createdSlotFileIds_) || taken(createdDrillFileIds_));
 }
 
 std::vector<RowRef> Form::rowRefs(const std::vector<int>& indexes) const {
@@ -737,7 +722,13 @@ void Form::editFile(GCode::File* file_) {
     GCode::Form::editFile(file_);
 }
 
-void Form::updateName() { }
+void Form::updateName() {
+    switch(worckType) {
+    case GCType::Pocket : setDefaultName(tr("Hole Pocket")); break;
+    case GCType::Profile: setDefaultName(tr("Hole Profile")); break;
+    default             : setDefaultName(tr("Drilling")); break;
+    }
+}
 
 void Form::hideEvent(QHideEvent* event) { // NOTE clean and hide pr gi
     if(event->spontaneous()) return; // окно программы свернули: форма ещё понадобится
