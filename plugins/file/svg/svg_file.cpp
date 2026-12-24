@@ -55,8 +55,7 @@ Geo::Polygons File::merge() const {
     Geo::Polylines contours;
     for(const SvgElement& el: *this)
         contours.append_range(Geo::fromPath(el.painterPath));
-    mergedCurves_ = Geo::Polygons{contours};
-    return mergedCurves_;
+    return Geo::Polygons{contours};
 }
 
 } // namespace Svg

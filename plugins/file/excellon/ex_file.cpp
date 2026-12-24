@@ -65,8 +65,7 @@ Geo::Polygons File::merge() const {
     Geo::Polylines contours;
     for(auto&& item: *itemGroup())
         contours.append_range(item->curves());
-    mergedCurves_ = Geo::Polygons{contours};
-    return mergedCurves_;
+    return Geo::Polygons{contours};
 }
 
 void File::createGi() {

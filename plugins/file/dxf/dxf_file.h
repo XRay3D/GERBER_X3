@@ -100,7 +100,7 @@ private:
         CopperGroup,
         CutoffGroup,
     };
-    Geo::Polygons& groupedPaths(Group group = CopperGroup, bool fl = false);
+    const Geo::Polygons& groupedPaths(Group group = CopperGroup, bool fl = false);
 
     // AbstractFile interface
 public:

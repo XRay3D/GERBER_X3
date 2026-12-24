@@ -151,7 +151,7 @@ Geo::Polygons File::merge() const {
     };
 #endif
 
-    mergedCurves_ = {};
+    Geo::Polygons merged;
     for(int i{}; auto&& gObjects: v::chunk_by(graphicObjects_, samePolarity)) {
         // Пачка собирается ГОТОВЫМИ ПОЛИГОНАМИ, а не плоским списком контуров:
         // union всё так же идёт разом, в несколько потоков и с пространственной
@@ -200,40 +200,37 @@ Geo::Polygons File::merge() const {
         // for(const GrObject& go: gObjects)
         //     parts.append_range(go.fill.all());
 
-        std::vector parts{std::from_range,
-            gObjects
-                | v::transform(&GrObject::fill)
-                | v::transform(&Geo::Polygons::all)
-                | v::join};
+        const std::vector<const Geo::Polygons*> parts{std::from_range,
+            gObjects | v::transform([](const GrObject& go) { return &go.fill; })};
 
 #endif
         QElapsedTimer chunkTimer;
         if(qEnvironmentVariableIsSet("GBR_DEBUG_MERGE_TIME")) chunkTimer.start();
 
-        const Geo::Polygons part{std::span<const Geo::Polygon>{parts}};
+        Geo::Polygons part = Geo::united(parts);
 
         if(qEnvironmentVariableIsSet("GBR_DEBUG_MERGE_TIME"))
-            qInfo() << "chunk" << i << "objs" << gObjects.size() << "parts" << parts.size()
+            qInfo() << "chunk" << i << "objs" << gObjects.size()
                     << "buildPart(ms)" << chunkTimer.restart();
 
-        // gbgImage(mergedCurves_.toPath(), u"%1_0_merged"_s.arg(i), gObjects.front().state.imgPolarity());
+        // gbgImage(merged.toPath(), u"%1_0_merged"_s.arg(i), gObjects.front().state.imgPolarity());
 
         // gbgImage(part.toPath(), u"%1_1_part"_s.arg(i), gObjects.front().state.imgPolarity());
 
         if(gObjects.front().state.imgPolarity() == Positive)
-            mergedCurves_ |= part;
+            merged |= std::move(part);
         else
-            mergedCurves_ -= part;
+            merged -= part;
 
         if(qEnvironmentVariableIsSet("GBR_DEBUG_MERGE_TIME"))
             qInfo() << "chunk" << i << "union(ms)" << chunkTimer.elapsed();
 
-        // gbgImage(mergedCurves_.toPath(), u"%1_2_merged"_s.arg(i), gObjects.front().state.imgPolarity());
+        // gbgImage(merged.toPath(), u"%1_2_merged"_s.arg(i), gObjects.front().state.imgPolarity());
 
         ++i;
     }
 
-    return mergedCurves_;
+    return merged;
 }
 
 const QList<Comp::Component>& File::components() const { return components_; }
@@ -242,25 +239,20 @@ const QList<Comp::Component>& File::components() const { return components_; }
 // регион -- его собственные полигоны это медь, а полигоны того, что осталось от
 // габаритной рамки после вычитания меди, -- вырезы. Прежде то же самое
 // получалось объединением с рамкой по NonZero и обходом PolyTree.
-Geo::Polygons& File::groupedPaths(File::Group group, bool /*fl*/) {
-    if(!groupedCurves_.empty() && group_ == group)
-        return groupedCurves_;
+const Geo::Polygons& File::groupedPaths(File::Group group, bool /*fl*/) {
+    // Медь -- сам слитый слой. Отдельной копии у неё нет: на большой плате это
+    // гигабайты и десятки секунд. В groupedCurves_ живут только вырезы.
+    const Geo::Polygons& region = mergedCurves();
+    if(group == CopperGroup) return region;
 
-    group_ = group;
-    const Geo::Polygons region = mergedCurves();
-
-    if(group == CopperGroup) {
-        groupedCurves_ = region;
-    } else {
+    if(groupedCurves_.empty()) {
         // Поле рамки вокруг детали: миллиметр с каждой стороны, лишь бы вырезы
         // оказались внутри неё и отделились от бесконечности.
         constexpr double margin = 1.0;
         QRectF box = region.boundingRect();
         box.adjust(-margin, -margin, margin, margin);
-        const Geo::Polygons frame{Geo::Polylines{Geo::rectangle(box.width(), box.height(), box.center())}};
-        groupedCurves_ = frame - region;
+        groupedCurves_ = Geo::Polygons{Geo::Polylines{Geo::rectangle(box.width(), box.height(), box.center())}} - region;
     }
-
     return groupedCurves_;
 }
 

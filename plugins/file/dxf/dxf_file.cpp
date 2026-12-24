@@ -88,22 +88,19 @@ void File::layersChanged() {
 // регион -- его собственные полигоны это тело, а полигоны того, что осталось от
 // габаритной рамки после вычитания тела, -- вырезы. Прежде то же самое
 // получалось объединением с рамкой по NonZero и обходом PolyTree.
-Geo::Polygons& File::groupedPaths(File::Group group, bool /*fl*/) {
-    if(!groupedCurves_.empty())
-        return groupedCurves_;
+const Geo::Polygons& File::groupedPaths(File::Group group, bool /*fl*/) {
+    // Тело -- сама слитая геометрия, без копии; в groupedCurves_ живут только
+    // вырезы.
+    const Geo::Polygons& region = mergedCurves();
+    if(group == CopperGroup) return region;
 
-    const Geo::Polygons region = mergedCurves();
-
-    if(group == CopperGroup) {
-        groupedCurves_ = region;
-    } else {
+    if(groupedCurves_.empty()) {
         // Поле рамки вокруг детали: миллиметр с каждой стороны, лишь бы вырезы
         // оказались внутри неё и отделились от бесконечности.
         constexpr double margin = 1.0;
         QRectF box = region.boundingRect();
         box.adjust(-margin, -margin, margin, margin);
-        const Geo::Polygons frame{Geo::Polylines{Geo::rectangle(box.width(), box.height(), box.center())}};
-        groupedCurves_ = frame - region;
+        groupedCurves_ = Geo::Polygons{Geo::Polylines{Geo::rectangle(box.width(), box.height(), box.center())}} - region;
     }
 
     return groupedCurves_;
@@ -309,10 +306,9 @@ void File::createGi() {
         }
     }
 
-    // Файловая группировка (её спрашивает gcode) считается по объединённой
-    // геометрии всех слоёв -- по одному слою вырезы не определить.
+    // Вырезы -- по объединённой геометрии всех слоёв и по запросу (groupedPaths):
+    // по одному слою их не определить.
     groupedCurves_ = {};
-    groupedPaths();
 }
 
 bool File::isVisible() const { return visible_; }

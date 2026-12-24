@@ -34,7 +34,7 @@ public:
 
     const Format& format() const { return format_; }
     Format& format() { return format_; }
-    Geo::Polygons& groupedPaths(Group group = CopperGroup, bool fl = false);
+    const Geo::Polygons& groupedPaths(Group group = CopperGroup, bool fl = false);
     bool flashedApertures() const;
     const ApertureMap* apertures() const;
 
@@ -76,7 +76,6 @@ private:
     ApertureMap apertures_;
 
     Format format_;
-    [[= Serial::skip]] Group group_{};
     // Layer layer = Copper;
 
     QVector<int> rawIndex;
@@ -90,6 +89,7 @@ public:
     // Апертуры при чтении цепляются к текущему файлу — крюк ДО чтения полей.
     void preLoad() { crutch = this; }
     void postLoad() {
+        groupedCurves_ = {}; // 0.9.13 и раньше сохраняли здесь копию слитого слоя
         for(GrObject& go: graphicObjects_) {
             go.gFile = this;
             go.state.file_ = this;
