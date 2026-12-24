@@ -69,6 +69,9 @@ private slots:
     void regionWithIslandInHoleSurvivesSerialization();
     void denseRegionWithArcIslandsSurvivesSerialization();
     void smallHolesSurviveSerialization();
+    void selfTouchingHoleSurvivesSerialization();
+    void roundedCuspHoleSurvivesSerialization();
+    void selfTouchingOuterSurvivesSerialization();
     void spanConstructorKeepsBodyNestedInsideHole();
     void translationPreservesAreaOfComplexArcBoundary();
     void translationKeepsEveryPart();
@@ -462,6 +465,64 @@ void PolygonTest::smallHolesSurviveSerialization() {
             qPrintable(QStringLiteral("дырка d=%1 не пережила сериализацию").arg(d)));
         QVERIFY(near(restored.area(), region.area(), 1e-6));
     }
+}
+
+// Регрессия: дорожка в рамке упирается скруглённым концом в её край ровно в
+// одной точке. Вырез рамки CGAL отдаёт контуром, дважды проходящим эту точку;
+// чтение его отбрасывало, рамка заливалась и поглощала всё, что внутри (слой
+// StickHub-B_Silkscreen: 251 тело превращалось в одно).
+void PolygonTest::selfTouchingHoleSurvivesSerialization() {
+    Polygons region = Polygons{squareWithHole()}; // 20x20 с дырой 10x10
+    Polyline track{Vertex(-4.5, -0.5), Vertex(0.0, -0.5, 1.0), Vertex(0.0, 0.5), Vertex(-4.5, 0.5, 1.0)};
+    track.closed = true; // концы дорожки -- полуокружности, левый касается x = -5
+    region |= Polygons{Polylines{track}};
+    region |= Polygons{Polylines{circle(1.0, {3.0, 3.0})}}; // и отдельный островок
+
+    const Polygons restored = serialRoundTrip(region);
+
+    QCOMPARE(restored.size(), region.size());
+    QVERIFY(near(restored.area(), region.area(), 1e-6));
+    QVERIFY(near((restored ^ region).area(), 0.0, 1e-6));
+    QVERIFY(restored.contains({-2.0, 0.0}) && !restored.contains({-2.0, 2.0}));
+}
+
+// То же касание, но по касательной и с округлением: вершины там не совпадают,
+// а контур пересекает сам себя на 1e-16 мм. Вырез взят с настоящей платы
+// (li-ion_charger-F_Silkscreen).
+void PolygonTest::roundedCuspHoleSurvivesSerialization() {
+    const char json[] = R"([{"o":{"c":true,"v":[[87,-67],[88,-67],[88,-66],[87,-66]]},"h":[{"c":true,"v":[)"
+                        R"([87.37484610936778,-66.47528412654579],[87.390057,-66.50570537543967],)"
+                        R"([87.390057,-66.641571],[87.286771,-66.641571,0.9999999999999999],)"
+                        R"([87.286771,-66.491571],[87.23283778692127,-66.491571],)"
+                        R"([87.24098097043,-66.47528434796692],[87.25234052412587,-66.46392519184747],)"
+                        R"([87.28276237543967,-66.448714],[87.3330656245603,-66.448714],)"
+                        R"([87.3634868734542,-66.46392489063223]]}]}])";
+    Polygons region;
+    simdjson::ondemand::parser parser;
+    const simdjson::padded_string padded{std::string_view{json}};
+    auto doc = parser.iterate(padded);
+    simdjson::ondemand::value value;
+    QVERIFY(!doc.get_value().get(value));
+    QVERIFY(!Serial::Adapter<Polygons>::read(value, region));
+
+    QCOMPARE(region.size(), std::size_t{1});
+    // Лепесток от пересечения толщиной 1e-14 мм -- не вырез.
+    QCOMPARE(std::ranges::count_if(region[0].holes(), [](const Polyline& hole) { return hole.area() > 1e-9; }), 1);
+    QVERIFY(near(region.area(), 1.0 - 0.0115395587, 1e-7));
+}
+
+// Дыра касается внешнего края изнутри: точку касания дважды проходит уже
+// внешний контур.
+void PolygonTest::selfTouchingOuterSurvivesSerialization() {
+    Polyline hole{Vertex(-5.0, 0.0), Vertex(0.0, -3.0), Vertex(0.0, 3.0)};
+    hole.closed = true;
+    const Polygons region = square(10.0) - Polygons{Polylines{hole}};
+
+    const Polygons restored = serialRoundTrip(region);
+
+    QCOMPARE(restored.size(), region.size());
+    QVERIFY(near((restored ^ region).area(), 0.0, 1e-9));
+    QVERIFY(!restored.contains({-1.0, 0.0}));
 }
 
 void PolygonTest::polygonFlagSurvivesSerializationAndTransform() {
