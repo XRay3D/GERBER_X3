@@ -34,15 +34,27 @@ QString topicOf(const Page& page, const QString& anchor = {}) {
 QString Window::title;
 QString Window::startTopic;
 
+// Окно закрыли -- оно удалено, и следующий показ создаёт новое.
 Window* Window::instance(QWidget* parent) {
     static QPointer<Window> window;
-    if(!window) window = new Window{parent ? parent->window() : QApplication::activeWindow()};
+    if(!window) {
+        // Главное окно программы, а не диалог, из которого справку открыли:
+        // с ним справка и закрывается.
+        QWidget* main = parent ? parent->window() : QApplication::activeWindow();
+        while(main && main->parentWidget()) main = main->parentWidget()->window();
+        window = new Window{main};
+    }
     return window;
 }
 
-Window::Window(QWidget* parent)
-    : QMainWindow{parent, Qt::Window}
-    , mainWindow_{parent} {
+// Справка -- самостоятельное окно, без хозяина: главное окно её не держит под
+// собой, его можно поднять поверх справки и работать в нём, не закрывая её.
+Window::Window(QWidget* mainWindow)
+    : QMainWindow{nullptr, Qt::Window}
+    , mainWindow_{mainWindow} {
+    setAttribute(Qt::WA_DeleteOnClose);
+    setWindowModality(Qt::NonModal);
+    if(mainWindow) mainWindow->installEventFilter(this);
     setObjectName(u"HelpWindow"_s);
     setWindowTitle(title.isEmpty() ? tr("Help") : title);
 
@@ -225,7 +237,10 @@ Window::Window(QWidget* parent)
     buildContents();
 }
 
-Window::~Window() = default;
+Window::~Window() {
+    if(mainWindow_) mainWindow_->removeEventFilter(this);
+    if(QWidget* owner = parentWidget()) owner->removeEventFilter(this);
+}
 
 void Window::open(const QString& topic) {
     stayUsable();
@@ -265,29 +280,29 @@ void Window::closeEvent(QCloseEvent* event) {
 }
 
 // Модальный диалог блокирует все окна, кроме своих: справку, открытую из него,
-// на это время отдаём ему, а когда он закроется -- возвращаем главному окну.
+// на это время отдаём ему, а когда он закроется -- снова отпускаем.
 void Window::stayUsable() {
     QWidget* modal = QApplication::activeModalWidget();
-    QWidget* owner = modal && modal != this && !isAncestorOf(modal) ? modal : mainWindow_.data();
+    setOwner(modal && modal != this && !isAncestorOf(modal) ? modal : nullptr);
+}
+
+void Window::setOwner(QWidget* owner) {
     if(parentWidget() == owner) return;
     const QRect geometry = this->geometry();
     const bool visible = isVisible();
-    if(parentWidget() && parentWidget() != mainWindow_) parentWidget()->removeEventFilter(this);
+    if(parentWidget()) parentWidget()->removeEventFilter(this);
     setParent(owner, windowFlags());
     setGeometry(geometry);
-    if(owner && owner != mainWindow_) owner->installEventFilter(this);
+    if(owner) owner->installEventFilter(this);
     if(visible) show();
 }
 
 bool Window::eventFilter(QObject* watched, QEvent* event) {
-    if(event->type() == QEvent::Hide && watched == parentWidget() && watched != mainWindow_) {
-        // Диалог закрывается (и может быть удалён вместе со своими окнами).
-        watched->removeEventFilter(this);
-        const QRect geometry = this->geometry();
-        const bool visible = isVisible();
-        setParent(mainWindow_, windowFlags());
-        setGeometry(geometry);
-        if(visible) show();
+    if(event->type() == QEvent::Hide && !event->spontaneous()) {
+        if(watched == parentWidget()) // диалог закрывается и может быть удалён вместе со своими окнами
+            setOwner(nullptr);
+        else if(watched == mainWindow_) // программу закрывают -- справку вместе с ней
+            close();
     }
     return QMainWindow::eventFilter(watched, event);
 }

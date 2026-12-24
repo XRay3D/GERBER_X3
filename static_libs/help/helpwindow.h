@@ -32,7 +32,7 @@ class Browser;
 class Window final : public QMainWindow {
     Q_OBJECT
 public:
-    // Окно одно на программу: создаётся при первом показе.
+    // Окно одно на программу: создаётся при показе, при закрытии удаляется.
     static Window* instance(QWidget* parent = nullptr);
     ~Window() override;
 
@@ -49,7 +49,7 @@ protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
-    explicit Window(QWidget* parent);
+    explicit Window(QWidget* mainWindow);
     void buildContents();
     void prepareDocument();
     void fitImages();
@@ -60,6 +60,7 @@ private:
     void setSideVisible(bool visible);
     void message(const QString& text);
     void stayUsable();
+    void setOwner(QWidget* owner);
     const Section* sectionAt(int position) const;
 
     struct {
@@ -77,7 +78,7 @@ private:
     Query query_;
     QList<std::pair<int, int>> found_;        // вхождения запроса на открытой странице
     QHash<QString, QImage> originals_;       // снимки в исходном размере (2x)
-    QPointer<QWidget> mainWindow_;           // родитель, пока не открыт модальный диалог
+    QPointer<QWidget> mainWindow_;           // главное окно программы: справка закрывается вместе с ним
     qreal lastDpr_{};
     int preparedRevision_{-1};
 };
