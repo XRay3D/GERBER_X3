@@ -105,15 +105,16 @@ fetchcontent_declare(
     ctre
     GIT_REPOSITORY
         "https://github.com/hanickadot/compile-time-regular-expressions.git"
-    GIT_TAG main
+    GIT_TAG v3.11.0
     GIT_SHALLOW ON)
-# Пин на master: поддержка рефлексии GCC 16 (-freflection) появилась после
-# v4.6.6, как и опция SIMDJSON_STATIC_REFLECTION_MODE.
+# Не ниже v5: опции SIMDJSON_STATIC_REFLECTION_MODE (см. выше) в v4.6.6 ещё нет.
 fetchcontent_declare(
     simdjson
-    GIT_REPOSITORY "https://github.com/simdjson/simdjson.git"
-    GIT_TAG v4.6.6
-    GIT_SHALLOW ON)
+    # Архив тега, а не git: GIT_SHALLOW тянет верхушки всех веток репозитория --
+    # десятки мегабайт вместо 10. При смене версии обновить и URL_HASH.
+    URL "https://github.com/simdjson/simdjson/archive/refs/tags/v5.5.0.tar.gz"
+    URL_HASH
+        SHA256=303efabe8349b54ff0cb01e2b90d95a5df818680aaa203961d71b0d99a4673ea)
 # Сторонние цели собираются БЕЗ LTO под mingw. Наш код идёт с -Wa,-mbig-obj
 # (у COFF предел в 65535 секций, см. ниже), и объектные файлы получают иную
 # разновидность контейнера COFF. Сторонние цели наших флагов не наследуют --
