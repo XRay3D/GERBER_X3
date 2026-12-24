@@ -385,6 +385,40 @@ void MainWindow::open() {
     }
 }
 
+namespace {
+
+// Есть ли у имени расширение. Просто искать точку нельзя: имена УП содержат
+// диаметр инструмента («..._M-D1.9MM»), и «9MM» -- не расширение. Поэтому своим
+// считается только короткий хвост, начинающийся с буквы (.tap, .ngc).
+bool hasOwnSuffix(const QString& name) {
+    const QString suffix = QFileInfo{name}.suffix();
+    return 0 < suffix.size() && suffix.size() < 6 && suffix.front().isLetter()
+        && r::all_of(suffix, [](QChar c) { return c.isLetterOrNumber(); });
+}
+
+// getSaveFileName, который не теряет расширение: системный диалог его может и не
+// дописать. Дописанное имя диалог не видел, о замене файла спрашиваем сами.
+// keepOther -- не трогать другое расширение, введённое пользователем.
+QString getSaveName(QWidget* parent, const QString& title, QString name,
+    const QString& filter, const QString& extension, bool keepOther) {
+    const QString suffix = extension.isEmpty() ? QString{} : u'.' + extension;
+    if(!name.endsWith(suffix)) name += suffix;
+    for(;;) {
+        name = QFileDialog::getSaveFileName(parent, title, name, filter);
+        if(name.isEmpty() || name.endsWith(suffix) || (keepOther && hasOwnSuffix(name)))
+            return name;
+        name += suffix;
+        if(!QFileInfo::exists(name)
+            || QMessageBox::warning(parent, title,
+                   QFileDialog::tr("%1 already exists.\nDo you want to replace it?").arg(QDir::toNativeSeparators(name)),
+                   QMessageBox::Yes | QMessageBox::No, QMessageBox::No)
+                == QMessageBox::Yes)
+            return name;
+    }
+}
+
+} // namespace
+
 bool MainWindow::save() {
     if(project_->isUntitled())
         return saveAs();
@@ -394,8 +428,10 @@ bool MainWindow::save() {
 
 bool MainWindow::saveAs() {
     QString file(
-        QFileDialog::getSaveFileName(this, tr("Open File"),
-            suggestedName_.isEmpty() ? project_->name() : suggestedName_, tr("Project (*.g2g)")));
+        // Без .g2g проект потом не открыть: loadFile узнаёт его по расширению.
+        getSaveName(this, tr("Open File"),
+            suggestedName_.isEmpty() ? project_->name() : suggestedName_, tr("Project (*.g2g)"),
+            u"g2g"_s, false));
     if(file.isEmpty())
         return false;
     return saveFile(file);
@@ -1065,9 +1101,10 @@ void MainWindow::saveGCodeFile(int32_t id) {
     if(project_->pinsPlacedMessage())
         return;
     auto* file = project_->file<GCode::File>(id);
-    QString name(QFileDialog::getSaveFileName(this, tr("Save GCode file"),
+    QString name(getSaveName(this, tr("Save GCode file"),
         GCode::File::getLastDir().append(file->shortName()),
-        tr("GCode (*.%1)").arg(App::gcSettings().fileExtension())));
+        tr("GCode (*.%1)").arg(App::gcSettings().fileExtension()),
+        App::gcSettings().fileExtension(), true));
 
     if(name.isEmpty())
         return;
@@ -1122,10 +1159,11 @@ void MainWindow::saveSelectedGCodeFiles() {
                 if(!name.endsWith(App::gcSettings().fileExtension()))
                     name += sideSuffix(file->side());
 
-                name = QFileDialog::getSaveFileName(nullptr,
+                name = getSaveName(nullptr,
                     QObject::tr("Save GCode file"),
                     name,
-                    QObject::tr("GCode (*.%1)").arg(App::gcSettings().fileExtension()));
+                    QObject::tr("GCode (*.%1)").arg(App::gcSettings().fileExtension()),
+                    App::gcSettings().fileExtension(), true);
 
                 if(name.isEmpty())
                     return;
@@ -1141,10 +1179,11 @@ void MainWindow::saveSelectedGCodeFiles() {
             if(!name.endsWith(App::gcSettings().fileExtension()))
                 name += sideSuffix(files.first()->side());
 
-            name = QFileDialog::getSaveFileName(nullptr,
+            name = getSaveName(nullptr,
                 QObject::tr("Save GCode file"),
                 name,
-                QObject::tr("GCode (*.%1)").arg(App::gcSettings().fileExtension()));
+                QObject::tr("GCode (*.%1)").arg(App::gcSettings().fileExtension()),
+                App::gcSettings().fileExtension(), true);
 
             if(name.isEmpty())
                 return;
