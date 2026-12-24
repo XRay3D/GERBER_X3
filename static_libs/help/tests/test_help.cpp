@@ -202,6 +202,39 @@ private slots:
         QVERIFY(w->browser()->textCursor().hasSelection());
         w->close();
     }
+
+    // Справка -- самостоятельное немодальное окно: без хозяина, при закрытии
+    // удаляется, на время модального диалога уходит к нему, закрывается вместе
+    // с главным окном.
+    void windowLifetime() {
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete); // окно прошлого теста
+        QMainWindow main;
+        main.show();
+        Help::show(u"help:moda"_s, &main);
+        QPointer<Help::Window> w = Help::Window::instance();
+        QVERIFY(w->isVisible());
+        QCOMPARE(w->parentWidget(), nullptr);
+        QCOMPARE(w->windowModality(), Qt::NonModal);
+
+        QDialog dialog{&main};
+        dialog.open();
+        Help::show(u"help:modb"_s, &dialog);
+        QCOMPARE(w->parentWidget(), &dialog);
+        dialog.close();
+        QCOMPARE(w->parentWidget(), nullptr);
+        QVERIFY(w->isVisible());
+
+        w->close();
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        QVERIFY(w.isNull());
+
+        Help::show(u"help:moda"_s, &main);
+        w = Help::Window::instance();
+        QVERIFY(w->isVisible());
+        main.close();
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        QVERIFY(w.isNull());
+    }
 };
 
 QTEST_MAIN(TestHelp)
