@@ -608,6 +608,85 @@ Polygons translated(const Polygons& polygons, QPointF offset) {
 using namespace Serial;
 using Geo::Polygon, Geo::Polygons, Geo::Polyline, Geo::Polylines;
 
+namespace {
+
+// Ниточка: толщины у контура нет, терять в нём нечего (NaN -- сюда же).
+bool isThread(double area, double perimeter) {
+    return !(std::abs(area) > perimeter * Geo::exitWeldTolerance);
+}
+
+// Область записанного контура, который точный домен целиком не взял.
+Polygons mended(const Polyline& contour) {
+    if(isThread(contour.signedArea(), contour.perimeter())) return {};
+    const Polygons region = Geo::Cgal::parity(Geo::Cgal::toValidParts(contour));
+    // Пересечение от округления даёт ещё и лепестки без толщины.
+    std::vector<Polygon> bodies;
+    for(const Polygon& body: region)
+        if(!isThread(body.area(), body.perimeter())) bodies.push_back(body);
+    if(bodies.empty())
+        qWarning("Polygon: контур из проекта отброшен (вершин %zu, площадь %.9g)", contour.size(), contour.area());
+    return Polygons{std::span<const Polygon>{bodies}};
+}
+
+// Тело из записанных контуров. Граница, касающаяся сама себя в точке, законна:
+// дорожка упёрлась концом в край выреза, и вырез обходят, проходя точку касания
+// дважды. После округления она и вовсе может себя чуть пересечь. Отбросить
+// такой контур нельзя: без одного выреза тело заливает всё, что в нём лежало.
+// Кусков обычно один; несколько -- если граница рассыпалась в точке касания.
+std::vector<Polygon> restored(const Polyline& outer, const Polylines& holes) {
+    using namespace Geo::Cgal;
+    std::vector<GPoly> intact;
+    Polylines broken;
+    for(const Polyline& hole: holes)
+        if(auto exact = toGPoly(hole, false)) intact.push_back(std::move(*exact));
+        else if(!isThread(hole.signedArea(), hole.perimeter())) broken.push_back(hole);
+
+    Polygons region;
+    if(auto boundary = toGPoly(outer, false)) {
+        // toGPoly() приводит всё к обходу против часовой стрелки, а дырку CGAL
+        // ждёт навстречу телу.
+        std::ranges::for_each(intact, &GPoly::reverse_orientation);
+        Polygon body;
+        body.impl().exact = GPolyWH(std::move(*boundary),
+            std::move_iterator{intact.begin()}, std::move_iterator{intact.end()});
+        if(broken.empty()) return {std::move(body)};
+        region = Polygons{std::move(body)};
+    } else {
+        region = mended(outer);
+        if(!region.empty() && !intact.empty()) region -= parity(std::move(intact));
+    }
+    for(const Polyline& hole: broken) region -= mended(hole);
+    return region.all();
+}
+
+simdjson::error_code readBodies(simdjson::ondemand::value& val, std::vector<Polygon>& bodies) {
+    simdjson::ondemand::object obj;
+    if(auto err = val.get_object().get(obj); err) return err;
+    Polyline outer;
+    Polylines holes;
+    bool inverted{};
+    for(auto field: obj) {
+        std::string_view key;
+        if(auto err = field.unescaped_key().get(key); err) return err;
+        simdjson::ondemand::value v;
+        if(auto err = field.value().get(v); err) return err;
+        if(key == "o") {
+            if(auto err = Adapter<Geo::Polyline>::read(v, outer); err) return err;
+        } else if(key == "h") {
+            if(auto err = Adapter<Geo::Polylines>::read(v, holes); err) return err;
+        } else if(key == "i") {
+            if(auto err = v.get_bool().get(inverted); err) return err;
+        }
+    }
+    for(Polygon& body: restored(outer, holes)) {
+        if(inverted) body.invert();
+        bodies.push_back(std::move(body));
+    }
+    return simdjson::SUCCESS;
+}
+
+} // namespace
+
 void Serial::Adapter<Geo::Polygon>::write(simdjson::builder::string_builder& sb, const Geo::Polygon& polygon) {
     // Пишется КАНОНИЧЕСКОЕ тело плюс флаг, а не то, что отдают
     // outer()/holes(): у помеченного пустотой они уже развёрнуты, и запись их
@@ -627,26 +706,11 @@ void Serial::Adapter<Geo::Polygon>::write(simdjson::builder::string_builder& sb,
 }
 
 simdjson::error_code Serial::Adapter<Geo::Polygon>::read(simdjson::ondemand::value& val, Geo::Polygon& polygon) {
-    simdjson::ondemand::object obj;
-    if(auto err = val.get_object().get(obj); err) return err;
-    Polyline outer;
-    Polylines holes;
-    bool inverted{};
-    for(auto field: obj) {
-        std::string_view key;
-        if(auto err = field.unescaped_key().get(key); err) return err;
-        simdjson::ondemand::value v;
-        if(auto err = field.value().get(v); err) return err;
-        if(key == "o") {
-            if(auto err = Adapter<Geo::Polyline>::read(v, outer); err) return err;
-        } else if(key == "h") {
-            if(auto err = Adapter<Geo::Polylines>::read(v, holes); err) return err;
-        } else if(key == "i") {
-            if(auto err = v.get_bool().get(inverted); err) return err;
-        }
-    }
-    polygon = Polygon{outer, holes};
-    if(inverted) polygon.invert();
+    std::vector<Polygon> bodies;
+    if(auto err = readBodies(val, bodies); err) return err;
+    // Одному полигону -- одно тело: из рассыпавшегося берётся главное.
+    const auto largest = std::ranges::max_element(bodies, {}, &Polygon::area);
+    polygon = largest == bodies.end() ? Polygon{} : std::move(*largest);
     return simdjson::SUCCESS;
 }
 
@@ -672,7 +736,7 @@ simdjson::error_code Serial::Adapter<Geo::Polygons>::read(simdjson::ondemand::va
     for(auto elem: arr) {
         simdjson::ondemand::value v;
         if(auto err = elem.get(v); err) return err;
-        if(auto err = Adapter<Geo::Polygon>::read(v, parsed.emplace_back()); err)
+        if(auto err = readBodies(v, parsed); err)
             return polygons = Polygons{}, err;
     }
     polygons = Polygons{std::span<const Polygon>{parsed}};

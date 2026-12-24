@@ -493,7 +493,7 @@ std::optional<GPoly> buildGPoly(const Polyline& poly, double t) {
 
 } // namespace
 
-std::optional<GPoly> toGPoly(const Polyline& rawPoly) {
+std::optional<GPoly> toGPoly(const Polyline& rawPoly, bool report) {
     const Polyline poly = weldClosedDuplicates(rawPoly);
     if(!poly.closed || poly.size() < 2) return std::nullopt;
 
@@ -575,10 +575,48 @@ std::optional<GPoly> toGPoly(const Polyline& rawPoly) {
     }
     // Потеря детали -- не повод молчать: контур виден в логе, а не «куда-то
     // делась медь» через полгода.
-    qWarning("toGPoly: контур отброшен (вершин %zu, площадь %.9g/точная %.9g; invalid %d, "
-             "расхождение площади %d из 5 попыток)",
-        poly.size(), bulgeArea, lastExactArea, invalid, mismatch);
+    if(report)
+        qWarning("toGPoly: контур отброшен (вершин %zu, площадь %.9g/точная %.9g; invalid %d, "
+                 "расхождение площади %d из 5 попыток)",
+            poly.size(), bulgeArea, lastExactArea, invalid, mismatch);
     return std::nullopt;
+}
+
+std::vector<GPoly> toValidParts(const Polyline& contour) {
+    std::vector<GPoly> parts;
+    auto split = [&parts](this auto&& self, Polyline piece) -> void {
+        piece.closed = true;
+        if(auto whole = toGPoly(piece, false)) {
+            parts.push_back(std::move(*whole));
+            return;
+        }
+        const std::size_t n = piece.size();
+        if(n > 3) {
+            const auto middle = piece.begin() + static_cast<std::ptrdiff_t>(n / 2);
+            Polyline head(piece.begin(), middle + 1), tail(middle, piece.end());
+            tail.push_back(piece.front());
+            head.back().bulge = tail.back().bulge = 0.0; // хорда, туда и обратно
+            self(std::move(head));
+            self(std::move(tail));
+            return;
+        }
+        // Делить дальше некуда: сегмент под каждой дугой и треугольник из хорд.
+        bool arcs{};
+        for(std::size_t i{}; i < n; ++i) {
+            if(!piece[i].isArc()) continue;
+            arcs = true;
+            Polyline segment;
+            segment.push_back(piece[i]);
+            segment.emplace_back(static_cast<const QPointF&>(piece[(i + 1) % n]));
+            segment.closed = true;
+            if(auto exact = toGPoly(segment, false)) parts.push_back(std::move(*exact));
+        }
+        if(!arcs || n < 3) return;
+        for(Vertex& vertex: piece) vertex.bulge = 0.0;
+        if(auto exact = toGPoly(piece, false)) parts.push_back(std::move(*exact));
+    };
+    split(contour);
+    return parts;
 }
 
 namespace {
