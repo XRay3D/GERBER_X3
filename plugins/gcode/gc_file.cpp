@@ -498,9 +498,9 @@ std::vector<QString> File::savePath(const Geo::Polyline& srcCurve, double perime
 
     // ОКРУЖНОСТЬ -- одной командой. Прогибом полный оборот не выражается, и в
     // геометрии она живёт двумя половинами (две вершины с прогибом +-1);
-    // станку же её говорят строкой «G2/G3 I.. J..» без координат конца -- конец
-    // и есть начало. Координаты не пишутся сами: они не изменились, и formated
-    // подавит их как неизменившиеся.
+    // станку же её говорят одной строкой «G2/G3 X.. Y.. I.. J..», где конец --
+    // это начало. X и Y здесь не изменились, но formated их не подавляет: без
+    // осей в кадре дугу не принимает GRBL.
     //
     // На спуске по спирали (zk) круг остаётся двумя половинами: одной командой
     // Z по дуге не набрать.
@@ -601,19 +601,32 @@ QString File::formated(const std::vector<Word>& data) {
         }
     const bool (&flags)[Size] = formatFlags[kind];
 
+    // Слово пишется, если формат требует его всегда либо если оно
+    // ИЗМЕНИЛОСЬ. У координатных изменение -- это другое ЧИСЛО: сравнивать
+    // их записи значило бы сравнивать округления, а на сетке вывода число
+    // и есть окончательное значение.
+    auto same = [this](const Word& word, ssize_t index) {
+        return word.numeric
+            ? lastWritten[index] && lastUnits[index] == word.units
+            : lastValues[index] == word.text;
+    };
+    auto isXY = [](const Word& word) {
+        return !word.text.isEmpty() && u"XY"_sv.contains(word.text.front().toUpper());
+    };
+    // Дуга, которая кончается там же, где началась, -- полный оборот: X и Y не
+    // изменились, но хотя бы одна из осей в кадре обязана быть. GRBL без них
+    // останавливается с ошибкой 26, поэтому конец дуги пишется целиком.
+    const bool fullTurn = kind == Arc
+        && r::none_of(data, [&](const Word& word) {
+               return isXY(word) && !same(word, CMD_LIST.indexOf(word.text.front(), 0, Qt::CaseInsensitive));
+           });
+
     QString ret;
     for(const Word& word: data) {
         if(word.text.isEmpty()) continue;
         const ssize_t index = CMD_LIST.indexOf(word.text.front(), 0, Qt::CaseInsensitive);
         if(index == -1) continue;
-        // Слово пишется, если формат требует его всегда либо если оно
-        // ИЗМЕНИЛОСЬ. У координатных изменение -- это другое ЧИСЛО: сравнивать
-        // их записи значило бы сравнивать округления, а на сетке вывода число
-        // и есть окончательное значение.
-        const bool same = word.numeric
-            ? lastWritten[index] && lastUnits[index] == word.units
-            : lastValues[index] == word.text;
-        if(flags[AlwaysG + index] || !same) {
+        if(flags[AlwaysG + index] || !same(word, index) || (fullTurn && isXY(word))) {
             lastUnits[index] = word.units;
             lastWritten[index] = true;
             lastValues[index] = word.text;

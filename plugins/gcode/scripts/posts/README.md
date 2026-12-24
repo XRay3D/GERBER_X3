@@ -23,7 +23,8 @@ var post = {
 
     // Word format, one string per line kind: linear (G0/G1) and arc (G2/G3),
     // separately for milling and laser (laser inherits milling when omitted).
-    //   ?  write the word only if its value changed
+    //   ?  write the word only if its value changed (X and Y of a full circle
+    //      are always written: GRBL rejects an arc without axis words)
     //   +  always write the word
     //   a space after a word puts a space into the output
     //   a letter that is missing is never written
