@@ -254,6 +254,12 @@ Form::Form(Plugin* plugin, Creator* tpc)
     // сам расчёт.
     connect(this, &Form::createToolpath, this, &Form::startCompute);
 
+    // Форма -- поле плагина и живёт дольше окна: ~Form срабатывает уже после
+    // main, а сцена, проект и настройки, к которым обращается расчёт, к тому
+    // времени удалены. Поэтому при выходе поток останавливают и дожидаются
+    // здесь, пока всё на месте.
+    connect(qApp, &QCoreApplication::aboutToQuit, this, &Form::stopWorker);
+
     setCreator(tpc);
 }
 
