@@ -146,11 +146,14 @@ void Form::updateFiles() {
     disconnect(ui->cbxFile, &QComboBox::currentIndexChanged, this, &Form::on_cbxFileCurrentIndexChanged);
     ui->cbxFile->clear();
 
-    for(auto file: App::project().files()) {
-        auto gos = file->getDataForGC(criterias, GCType::Drill, true);
-        if(gos.size())
-            ui->cbxFile->addItem(file->icon(), file->shortName(), file->id());
-    }
+    // Сверловки (Excellon) -- первыми: ради них форму обычно и открывают, и
+    // по умолчанию выбирается первая. Остальные -- в порядке проекта.
+    auto files = App::project().files()
+        | std::views::filter([](AbstractFile* file) { return !file->getDataForGC(criterias, GCType::Drill, true).empty(); })
+        | r::to<std::vector>();
+    r::stable_partition(files, [](AbstractFile* file) { return file->type() == "Excellon"_hash32; });
+    for(AbstractFile* file: files)
+        ui->cbxFile->addItem(file->icon(), file->shortName(), file->id());
 
     if(auto shapes = App::project().shapes(::Gi::Type::ShCircle); shapes.size()) {
         ui->cbxFile->addItem(shapes.front()->icon(), shapes.front()->name(), ShapesId);
