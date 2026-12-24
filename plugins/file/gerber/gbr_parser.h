@@ -58,8 +58,27 @@ protected:
 
     QPointF parsePosition(const QString& xyStr);
 
-    Geo::Polygons createLine();
-    Geo::Polygons createPolygon();
+    // Чем построить заливку по контуру. Снимок состояния на момент записи:
+    // считается она позже и в другом потоке, когда текущие апертура и масштаб
+    // уже чужие.
+    struct Brush {
+        enum { Region, Round, Rect } kind = Region;
+        double width{}, height{}; // у круглой апертуры -- диаметр в width
+    };
+    Brush brush(); // текущей апертурой; нет такой -- исключение
+    static Geo::Polygons createFill(const Geo::Polyline& path, const Brush& brush);
+
+    // Заливки объектов слоя строятся разом после разбора строк, по объекту на
+    // поток: друг от друга они не зависят, а каждая -- точные булевы операции.
+    // Объекты повтора и блока апертуры считаются сразу: их содержимое нужно уже
+    // по ходу разбора.
+    struct PendingFill {
+        size_t index; // в File::graphicObjects_
+        int lineNum;
+        Brush brush;
+    };
+    std::vector<PendingFill> pendingFills_;
+    void createFills();
 
     std::map<QString, QString> apertureMacro_;
 

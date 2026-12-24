@@ -303,6 +303,33 @@ Polygons::Polygons(std::span<const Polygon> polygons) {
     }
 }
 
+Polygons united(std::span<const Polygons* const> regions) {
+    // Разложение берётся прямо из разбиения, мимо кэша Polygons::all(): объекту
+    // слоя он обычно больше не понадобится, а памяти занял бы столько же,
+    // сколько сама заливка. Сливеры отсеиваются тем же порогом и по той же
+    // причине, что и в конструкторе от span<Polygon>.
+    constexpr double degenerateArea = weldTolerance * weldTolerance;
+    std::vector<std::vector<GPolyWH>> pieces(regions.size());
+    Cgal::parallelFor(regions.size(), [&](std::size_t i) {
+        std::vector<GPolyWH>& mine = pieces[i];
+        regions[i]->impl().exact.polygons_with_holes(std::back_inserter(mine));
+        std::erase_if(mine, [](const GPolyWH& piece) {
+            return !piece.is_unbounded() && std::abs(Cgal::area(piece)) < degenerateArea;
+        });
+    });
+
+    std::vector<GPolyWH> parts;
+    parts.reserve(regions.size());
+    for(std::vector<GPolyWH>& mine: pieces) {
+        std::ranges::move(mine, std::back_inserter(parts));
+        mine = {};
+    }
+
+    Polygons region;
+    joinAll(region.impl().exact, std::move(parts));
+    return region;
+}
+
 Polygons::Polygons(const Polylines& contours) {
     // В плоском списке вложенность выражена одной лишь ориентацией: контур
     // с отрицательной площадью -- пустота внутри чьего-то тела. Регион =
@@ -412,6 +439,12 @@ Polygons& Polygons::operator|=(const Polygons& other) {
     impl_->exact.join(other.impl_->exact);
     impl_->invalidate();
     return *this;
+}
+
+Polygons& Polygons::operator|=(Polygons&& other) {
+    if(!empty()) return *this |= std::as_const(other);
+    checkCancelled();
+    return *this = std::move(other);
 }
 
 Polygons& Polygons::operator&=(const Polygons& other) {

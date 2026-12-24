@@ -449,6 +449,11 @@ private slots:
         QCOMPARE(region.size(), std::size_t{1});
         QCOMPARE(region.begin()->holes().size(), std::size_t{1});
         QCOMPARE(region.area(), 90.0 * 65.0 - 20.0 * 20.0);
+
+        const Polygons direct = fromSelfTouching(contour);
+        QCOMPARE(direct.size(), std::size_t{1});
+        QCOMPARE(direct.area(), region.area());
+        QCOMPARE(fromSelfTouching(rectangle(4.0, 5.0)).area(), 20.0); // простой контур
     }
 
     // Та же врезка в настоящем файле: область G36 из Proba-F_Cu.gbr (KiCad
