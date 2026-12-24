@@ -14,8 +14,6 @@
 #include "ex_settingstab.h"
 #include "ex_types.h"
 
-#include "ctre.hpp"
-
 #include "abstract_file.h"
 
 #include "utils.h"
@@ -46,15 +44,14 @@ bool Plugin::thisIsIt(const QString& fileName) {
     QTextStream in{&file};
     QString line;
 
-    static constexpr ctll::fixed_string regex1{
-        R"(^T(\d+)(?:([CFS])(\d*\.?\d+))?(?:([CFS])(\d*\.?\d+))?(?:([CFS])(\d*\.?\d+))?.*$)"};
-    static constexpr ctll::fixed_string regex2{
-        R"(^.*Holesize.*$)"};
+    // Не ctre: на вход попадает любой файл, а ".*" у ctre рекурсивен -- по кадру
+    // стека на символ. Проект в одну строку на полмегабайта ронял программу.
+    auto isTool = [](QStringView str) { // T<номер>...
+        return str.size() > 1 && str[0] == u'T' && u'0' <= str[1] && str[1] <= u'9';
+    };
 
     while(in.readLineInto(&line)) {
-        std::u16string_view data{line};
-        if(ctre::match<regex1>(data)) return true;
-        if(ctre::match<regex2>(data)) return true;
+        if(isTool(line) || line.contains(u"Holesize"_s)) return true;
     }
 
     return false;
