@@ -24,7 +24,40 @@ on:
   workflow_dispatch:
 
 jobs:
+  # Справка одной книгой (doc/ модулей) -- один PDF на оба архива. Печатает
+  # Chrome, который уже стоит на раннере; шрифты с кириллицей ставим сами.
+  help-pdf:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install pandoc and fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pandoc fonts-noto-core fonts-noto-mono
+
+      - name: Build PDF
+        run: |
+          if [ "${{ github.ref_type }}" = tag ]; then
+            VERSION="${{ github.ref_name }}"
+          else
+            VERSION="${{ github.ref_name }}, ${GITHUB_SHA::8}"
+          fi
+          python3 static_libs/help/tools/make-book.py --title "Справка GGEasy ($VERSION)" \
+            -o GGEasy-help.pdf ggeasy plugins static_libs
+          ls -l GGEasy-help.pdf
+
+      # Имя без "GGEasy-": отдельным файлом в релиз он не идёт, только в архивах.
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: help-pdf
+          path: GGEasy-help.pdf
+          if-no-files-found: error
+
   build-windows:
+    needs: help-pdf
     runs-on: windows-latest
     defaults:
       run:
@@ -67,6 +100,11 @@ jobs:
       - name: Build
         run: cmake --build build --config Release -j"$(nproc)"
 
+      - name: Download help PDF
+        uses: actions/download-artifact@v4
+        with:
+          name: help-pdf
+
       - name: Package
         run: |
           set -eu
@@ -77,7 +115,7 @@ jobs:
 
           mkdir -p "$OUT"
           cp -r "$BIN_DIR"/* "$OUT"/
-          cp -r LICENSE LICENSES THIRD-PARTY.md "$OUT"/
+          cp -r LICENSE LICENSES THIRD-PARTY.md GGEasy-help.pdf "$OUT"/
 
           # Qt-плагины (platforms/, styles/, imageformats/, iconengines/) и
           # сами Qt6*.dll. Плагины приложения передаём windeployqt явно, иначе
@@ -152,6 +190,7 @@ jobs:
   #
   # Что кладётся в архив, а что берётся из системы -- packaging/linux/bundle.sh.
   build-linux:
+    needs: help-pdf
     runs-on: ubuntu-latest
     env:
       GLIBC: "2.28"
@@ -202,6 +241,11 @@ jobs:
       - name: Build
         run: cmake --build build -j"$(nproc)"
 
+      - name: Download help PDF
+        uses: actions/download-artifact@v4
+        with:
+          name: help-pdf
+
       - name: Package
         run: |
           BIN_DIR="$(dirname "$(find bin -maxdepth 3 -type d -name plugins)")"
@@ -210,6 +254,7 @@ jobs:
           VERSION="$(echo '${{ github.ref_name }}' | tr '/' '-')"
           OUT="GGEasy-${VERSION}-linux-x64"
           MAX_GLIBC=$GLIBC packaging/linux/bundle.sh "$BIN_DIR" "$CONDA_PREFIX" "$OUT"
+          cp GGEasy-help.pdf "$OUT"/
           tar -czf "$OUT.tar.gz" "$OUT"
 
       - name: Upload artifact
