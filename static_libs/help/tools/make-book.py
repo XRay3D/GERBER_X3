@@ -165,7 +165,7 @@ def convert(module, page, path, text, shift):
             ident = pid if first else f"{pid}--{anchor}"
             if first:
                 # якорь начала страницы и якорь её первого заголовка -- одно место
-                out.append(f"[]{{#{pid}--{anchor}}}")
+                out.append(f'<span id="{pid}--{anchor}"></span>\n')
             first = False
             out.append(f"{'#' * min(6, level + shift)} {links(m.group(2))} {{#{ident}}}")
             continue
