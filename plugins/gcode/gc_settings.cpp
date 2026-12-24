@@ -14,6 +14,8 @@
 #include "gc_post.h"
 #include "gc_types.h"
 
+#include "geo/boolean.h"
+
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QDesktopServices>
@@ -22,6 +24,7 @@
 #include <QFileDialog>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QUrl>
 
@@ -168,6 +171,35 @@ Tab::Tab(QWidget* parent)
     chbxInfo->setObjectName(u"chbxInfo"_s);
     chbxInfo->setText(QApplication::translate("GCodeSettings", "Add a comment with the parameters G-Code", nullptr));
     vLayout->addWidget(chbxInfo);
+
+    // Расчёт офсетов. Порядок строк -- как в Geo::OffsetMethod.
+    vLayout->addWidget(new QLabel{QApplication::translate("GCodeSettings", "Offset calculation:", nullptr), tabCommon});
+    cbxOffsetMethod = new QComboBox{tabCommon};
+    cbxOffsetMethod->setObjectName(u"cbxOffsetMethod"_s);
+    cbxOffsetMethod->addItem(QApplication::translate("GCodeSettings", "Standard (recommended)", nullptr));
+    cbxOffsetMethod->addItem(QApplication::translate("GCodeSettings", "Fast (experimental)", nullptr));
+    vLayout->addWidget(cbxOffsetMethod);
+    lblOffsetWarning = new QLabel{QApplication::translate("GCodeSettings",
+                                      "Experimental calculation: toolpaths may contain errors. "
+                                      "Check every program before milling.",
+                                      nullptr),
+        tabCommon};
+    lblOffsetWarning->setObjectName(u"lblOffsetWarning"_s);
+    lblOffsetWarning->setWordWrap(true);
+    lblOffsetWarning->setStyleSheet(u"color: #d04000; font-weight: bold;"_s);
+    lblOffsetWarning->hide();
+    vLayout->addWidget(lblOffsetWarning);
+    QObject::connect(cbxOffsetMethod, &QComboBox::currentIndexChanged, lblOffsetWarning,
+        [this](int index) { lblOffsetWarning->setVisible(index == int(Geo::OffsetMethod::Equidistant)); });
+    // activated -- только выбор пользователя: чтение настроек не переспрашивает.
+    QObject::connect(cbxOffsetMethod, &QComboBox::activated, tabCommon, [this](int index) {
+        if(index == int(Geo::OffsetMethod::Equidistant)
+            && QMessageBox::warning(this, cbxOffsetMethod->itemText(index),
+                   lblOffsetWarning->text() + u"\n\n"_s + QApplication::translate("GCodeSettings", "Use it anyway?", nullptr),
+                   QMessageBox::Yes | QMessageBox::No, QMessageBox::No)
+                != QMessageBox::Yes)
+            cbxOffsetMethod->setCurrentIndex(int(Geo::OffsetMethod::Capsules));
+    });
     vLayout->addStretch();
 
     // Вкладка на каждый gcode-плагин: скрипт + собственные настройки.
@@ -205,6 +237,11 @@ void Tab::readSettings(MySettings& settings) {
     App::gcSettings().info_ = settings.getValue(chbxInfo, App::gcSettings().info_);
     App::gcSettings().sameFolder_ = settings.getValue(chbxSameGFolder, App::gcSettings().sameFolder_);
 
+    // Испорченное значение -- на надёжный способ.
+    if(settings.getValue(cbxOffsetMethod, int(Geo::OffsetMethod::Capsules)) < 0)
+        cbxOffsetMethod->setCurrentIndex(int(Geo::OffsetMethod::Capsules));
+    Geo::setOffsetMethod(Geo::OffsetMethod{cbxOffsetMethod->currentIndex()});
+
     // Ensure scripts and posts are on disk before listing them
     File::ensureDefaultScripts();
 
@@ -229,6 +266,7 @@ void Tab::writeSettings(MySettings& settings) {
     settings.beginGroup(u"GCode"_s);
     App::gcSettings().info_ = settings.setValue(chbxInfo);
     App::gcSettings().sameFolder_ = settings.setValue(chbxSameGFolder);
+    Geo::setOffsetMethod(Geo::OffsetMethod{settings.setValue(cbxOffsetMethod)});
 
     App::gcSettings().postId_ = cbxPost->currentData().toString();
     settings.QSettings::setValue(u"Post"_s, App::gcSettings().postId_);

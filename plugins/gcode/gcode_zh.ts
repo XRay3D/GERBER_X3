@@ -323,6 +323,26 @@
             <translation>在G代码中添加参数注释</translation>
         </message>
         <message>
+            <source>Offset calculation:</source>
+            <translation>偏移计算：</translation>
+        </message>
+        <message>
+            <source>Standard (recommended)</source>
+            <translation>标准（推荐）</translation>
+        </message>
+        <message>
+            <source>Fast (experimental)</source>
+            <translation>快速（实验性）</translation>
+        </message>
+        <message>
+            <source>Experimental calculation: toolpaths may contain errors. Check every program before milling.</source>
+            <translation>实验性计算：刀具路径可能存在错误。铣削前请检查每个程序。</translation>
+        </message>
+        <message>
+            <source>Use it anyway?</source>
+            <translation>仍要使用吗？</translation>
+        </message>
+        <message>
             <location filename="gc_settings.cpp" line="50" />
             <source>File Extension:</source>
             <translation>文件扩展名：</translation>

@@ -16,6 +16,7 @@ add_library(
   include/geo/arcrecovery.h
   include/geo/boolean.h
   include/geo/cancel.h
+  include/geo/equidistant.h
   include/geo/fill.h
   include/geo/mapping.h
   include/geo/parallel.h
@@ -28,6 +29,7 @@ add_library(
   src/cgal.cpp
   src/cgal.h
   src/clipopen.cpp
+  src/equidistant.cpp
   src/fill.cpp
   src/mapping.cpp
   src/offsetcapsules.h

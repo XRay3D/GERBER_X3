@@ -16,6 +16,7 @@
 #include <QImage>
 #include <QPainter>
 #include <QPainterPath>
+#include <QScopeGuard>
 #include <QTest>
 
 #include <cmath>
@@ -85,6 +86,7 @@ private slots:
     void concaveCornerIsTrimmed();
     void vanishingHoleDisappears();
     void islandInsideHoleSurvives();
+    void methodIsSwitchable();
     void pinchedNeckIsRefused();
     void randomRoundedShapesMatch();
 };
@@ -212,6 +214,33 @@ void EquidistantTest::islandInsideHoleSurvives() {
     QVERIFY(shrunk.has_value());
     QCOMPARE(shrunk->all().size(), 1u);
     QVERIFY(sameAsCapsules(speck, -4.0));
+}
+
+// Переключатель: по умолчанию капсулы; с эквидистантой Inflate даёт тот же
+// ответ и там, где она отказывается считать.
+void EquidistantTest::methodIsSwitchable() {
+    QCOMPARE(offsetMethod(), OffsetMethod::Capsules);
+
+    const Polygons ring{
+        Polylines{
+                  rectangle(-12, -12, 12, 12, true),
+                  rectangle(-4, -4, 4, 4, false)}
+    };
+    const Polygons plane = ring.all().front().complement(); // без внешней границы -- отказ
+    QVERIFY(!Equidistant::offset(plane, +1.0).has_value());
+
+    const double grown = rasterArea(Inflate(ring, +2.0));
+    const std::vector<double> deltas{-1.0, -20.0};
+    const std::vector<Polygons> series = InflateSeries(ring, deltas);
+    const Polygons planeGrown = Inflate(plane, +1.0);
+
+    setOffsetMethod(OffsetMethod::Equidistant);
+    const auto restore = qScopeGuard([] { setOffsetMethod(OffsetMethod::Capsules); });
+    QVERIFY(std::abs(rasterArea(Inflate(ring, +2.0)) - grown) < areaTolerance);
+    const std::vector<Polygons> fast = InflateSeries(ring, deltas);
+    for(std::size_t i{}; i < deltas.size(); ++i)
+        QVERIFY(std::abs(rasterArea(fast[i]) - rasterArea(series[i])) < areaTolerance);
+    QCOMPARE((ring & Inflate(plane, +1.0)).all().size(), (ring & planeGrown).all().size());
 }
 
 // Перешеек, схлопывающийся целиком, схема разбирать не умеет и обязана честно

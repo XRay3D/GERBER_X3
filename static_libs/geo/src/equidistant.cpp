@@ -409,6 +409,8 @@ std::optional<Polygons> offset(const Polygons& region, double delta) {
     // лежащий внутри неё (см. Polygons(std::span<const Polygon>)).
     std::vector<Polylines> bodies;
     for(const Polygon& body: region.all()) {
+        // Внешней границы нет (плоскость с дырками) или помечена пустота.
+        if(body.isUnbounded() || body.isInverted()) return std::nullopt;
         Polylines shifted;
         bool outer = true; // contours() отдаёт внешнюю границу первой
         for(const Polyline& contour: body.contours()) {
