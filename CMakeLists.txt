@@ -200,7 +200,10 @@ elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
         # -fcf-protection=full -fvtable-verify=preinit
         -freflection -fstack-protector-strong)
     if(CMAKE_SYSTEM_NAME STREQUAL Linux)
-        add_compile_options(-fhardened -fstack-clash-protection)
+        # -Wno-hardened: на каждый "#pragma GCC target" из immintrin.h (его тянет
+        # и QObject) GCC 16 ложно пишет, что -fhardened не включил
+        # -fcf-protection=full. На деле CET включён: IBT и SHSTK в объектниках есть.
+        add_compile_options(-fhardened -Wno-hardened -fstack-clash-protection)
         add_link_options(-Wl,-z,relro -Wl,-z,now)
     endif()
     # У COFF предел в 65535 секций на объектный файл, и unity-сборка вместе с
