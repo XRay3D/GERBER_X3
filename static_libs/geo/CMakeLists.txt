@@ -31,6 +31,7 @@ add_library(
   src/clipopen.cpp
   src/equidistant.cpp
   src/fill.cpp
+  src/groups.cpp
   src/mapping.cpp
   src/offsetcapsules.h
   src/polygon.cpp

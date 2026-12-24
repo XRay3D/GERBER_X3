@@ -93,6 +93,18 @@ Polyline toPolyline(const GPoly& pgn);
 void joinAll(PolySet& region, std::vector<GPoly> parts);
 void joinAll(PolySet& region, std::vector<GPolyWH> parts);
 
+// Операции по группам соприкасающихся тел (groups.cpp): вместо общего
+// разбиения -- список НЕПЕРЕСЕКАЮЩИХСЯ тел, и считается только задетое. bodies
+// -- такой список, результат прежней операции; others -- любые тела, хоть и
+// внахлёст. Порядок результата -- по номерам тел на входе. Неограниченных тел
+// здесь быть не может: габарита у них нет.
+std::vector<GPolyWH> joinGroups(std::vector<GPolyWH> bodies, const std::vector<const GPolyWH*>& others);
+std::vector<GPolyWH> subtractGroups(std::vector<GPolyWH> bodies, const std::vector<const GPolyWH*>& others);
+
+// Кусок без площади. Неограниченный сюда не относится: площади у него нет по
+// другой причине -- она бесконечна.
+bool isSliver(const GPolyWH& body);
+
 // То же деревом и теми же потоками, но XOR: точка внутри, если её накрыло
 // нечётное число контуров. Цепочка region ^= контур прогоняет через каждую
 // операцию весь накопленный слой, то есть квадратична по числу контуров.

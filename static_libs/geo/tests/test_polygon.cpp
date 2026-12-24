@@ -75,7 +75,121 @@ private slots:
     void unitedKeepsNestingAndMatchesSpan();
     void unitedInsideWorkerMatchesOutside();
     void emptyRegionTakesTemporaryWhole();
+    void groupsMatchWholePartition();
+    void subtractOfHugeBodyMatches();
+    void scatteredRegionSupportsEveryOperation();
 };
+
+namespace {
+
+std::vector<const Polygons*> pointersTo(const std::vector<Polygons>& regions) {
+    std::vector<const Polygons*> all;
+    for(const Polygons& region: regions) all.push_back(&region);
+    return all;
+}
+
+// То же тело точка в точку: симметрическая разность пуста, и частей поровну.
+bool sameRegion(const Polygons& a, const Polygons& b) {
+    std::size_t holesA{}, holesB{};
+    for(const Polygon& p: a) holesA += p.holes().size();
+    for(const Polygon& p: b) holesB += p.holes().size();
+    return a.size() == b.size() && holesA == holesB && near((a ^ b).area(), 0.0, 1e-9);
+}
+
+} // namespace
+
+// Слой платы в миниатюре: дорожки внахлёст, кольца с островами, касание
+// сторонами и одиночки -- прибавить, вычесть, снова прибавить. Счёт по группам
+// обязан дать ровно то же, что общее разбиение.
+void PolygonTest::groupsMatchWholePartition() {
+    std::vector<Polygons> copper, clear, again;
+    for(int i{}; i < 12; ++i)
+        for(int j{}; j < 12; ++j) {
+            const QPointF at(i * 10.0, j * 10.0);
+            copper.push_back(Polygons{Polylines{rectangle(4.0 + (i + j) % 3 * 4.0, 2.0, at)}}); // часть -- впритык и внахлёст
+            if((i + j) % 4 == 0) {
+                Polyline hole = circle(6.0, at + QPointF(0, 5));
+                hole.reverse();
+                copper.push_back(Polygons{Polygon{circle(8.0, at + QPointF(0, 5)), {hole}}});
+                copper.push_back(Polygons{Polylines{circle(2.0, at + QPointF(0, 5))}});
+            }
+            if(j % 2) clear.push_back(Polygons{Polylines{circle(3.0, at + QPointF(i % 3, 0))}});
+            if(i % 3 == 0) again.push_back(Polygons{Polylines{circle(1.0, at)}});
+        }
+    clear.push_back(Polygons{Polylines{rectangle(130.0, 1.0, {55.0, 50.0})}}); // поперёк многих тел
+    clear.push_back(Polygons{Polylines{circle(5.0, {500.0, 500.0})}});          // мимо всего
+
+    Polygons groups;
+    groups.unite(pointersTo(copper));
+    Polygons whole = copper.front(); // от готовой области -- общим разбиением
+    for(const Polygons& region: copper) whole |= region;
+    QVERIFY(sameRegion(groups, whole));
+
+    groups.subtract(pointersTo(clear));
+    for(const Polygons& region: clear) whole -= region;
+    QVERIFY(sameRegion(groups, whole));
+
+    groups.unite(pointersTo(again));
+    for(const Polygons& region: again) whole |= region;
+    QVERIFY(sameRegion(groups, whole));
+
+    // Порядок тел не зависит от того, какой поток успел раньше.
+    Polygons repeat;
+    repeat.unite(pointersTo(copper));
+    repeat.subtract(pointersTo(clear)).unite(pointersTo(again));
+    QCOMPARE(repeat.size(), groups.size());
+    for(std::size_t i{}; i < repeat.size(); ++i)
+        QCOMPARE(repeat[i].boundingRect(), groups[i].boundingRect());
+}
+
+// Одно громоздкое чужое тело над многими мелкими -- группа считается целиком,
+// а не заново для каждого своего тела.
+void PolygonTest::subtractOfHugeBodyMatches() {
+    std::vector<Polygons> pads;
+    Polylines windows;
+    for(int i{}; i < 20; ++i)
+        for(int j{}; j < 20; ++j) {
+            pads.push_back(Polygons{Polylines{circle(2.0, {i * 4.0, j * 4.0})}});
+            Polyline window = rectangle(1.0, 1.0, {i * 4.0, j * 4.0});
+            window.reverse();
+            windows.push_back(std::move(window));
+        }
+    const std::vector<Polygons> sheet{Polygons{Polygon{rectangle(100.0, 100.0, {38.0, 38.0}), windows}}};
+
+    Polygons region;
+    region.unite(pointersTo(pads)).subtract(pointersTo(sheet));
+    QCOMPARE(region.size(), std::size_t{400}); // от каждой площадки остаётся квадрат окна
+    QVERIFY(near(region.area(), 400.0, 1e-9));
+}
+
+// Регион без общего разбиения ведёт себя как всякий другой.
+void PolygonTest::scatteredRegionSupportsEveryOperation() {
+    const std::vector<Polygons> parts{square(10.0), Polygons{Polylines{rectangle(10.0, 10.0, {20.0, 0.0})}}};
+    Polygons region;
+    region.unite(pointersTo(parts));
+    const Polygons cut{Polylines{rectangle(20.0, 2.0, {10.0, 0.0})}}; // задевает оба
+
+    QVERIFY(near((region & cut).area(), 20.0));
+    QVERIFY(near((region - cut).area(), 180.0));
+    QVERIFY(near((region | cut).area(), 220.0));
+    QVERIFY(near((region ^ cut).area(), 200.0));
+    QVERIFY(region.contains({0.0, 0.0}) && !region.contains({10.0, 0.0}));
+    QVERIFY((~region).isUnbounded());
+    QVERIFY(near(region.boundaryBand(0.5).area(), 2.0 * (4.0 * 10.0 - 4.0 + pi * 0.25 + 3.0), 1e-6));
+
+    Polygons scattered = region; // операнд той же природы
+    region |= scattered;
+    QVERIFY(near(region.area(), 200.0));
+    region |= region;
+    QVERIFY(near(region.area(), 200.0));
+    scattered -= scattered;
+    QVERIFY(scattered.empty());
+    QCOMPARE(region.size(), std::size_t{2});
+    // Чистая копия: правка одной другую не трогает.
+    const Polygons copy = region;
+    region -= copy;
+    QVERIFY(region.empty() && near(copy.area(), 200.0));
+}
 
 // Объединение регионов -- то же, что конструктор от всех их полигонов: дырка
 // одного не вычитает чужое тело внутри неё, пустые не мешают.
@@ -85,13 +199,13 @@ void PolygonTest::unitedKeepsNestingAndMatchesSpan() {
     const Polygons nothing;
     const std::vector<const Polygons*> all{&ring, &nothing, &island};
 
-    const Polygons merged = united(all);
+    const Polygons merged = Polygons{}.unite(all);
     QCOMPARE(merged.size(), std::size_t{2});
     QVERIFY(near(merged.area(), 400.0 - pi * 16.0 + pi * 4.0));
 
     const std::vector<Polygon> parts{ring[0], island[0]};
     QVERIFY(near(merged.area(), Polygons{std::span<const Polygon>{parts}}.area()));
-    QVERIFY(united({}).empty());
+    QVERIFY(Polygons{}.unite({}).empty());
 }
 
 // Слияние внутри рабочего потока идёт без своих потоков -- результат обязан
