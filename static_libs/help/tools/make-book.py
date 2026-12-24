@@ -197,7 +197,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def chromium():
-    for name in ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable"):
+    # Сперва Chrome из пакета: голой сборке chromium (раннеры GitHub) Ubuntu не
+    # даёт песочницы, и она падает на старте.
+    for name in ("google-chrome-stable", "google-chrome", "chromium", "chromium-browser"):
         if shutil.which(name):
             return shutil.which(name)
     return None
@@ -248,10 +250,12 @@ def main():
         if out.endswith(".pdf"):
             if chrome := chromium():
                 # Закладки PDF -- из заголовков, ссылки внутри книги работают.
-                subprocess.run([chrome, "--headless", "--disable-gpu", "--no-first-run",
-                                f"--user-data-dir={tmp}/profile", "--no-pdf-header-footer",
-                                "--generate-pdf-document-outline", f"--print-to-pdf={out}",
-                                "file://" + html], check=True, stderr=subprocess.DEVNULL)
+                run = subprocess.run([chrome, "--headless", "--disable-gpu", "--no-first-run",
+                                      f"--user-data-dir={tmp}/profile", "--no-pdf-header-footer",
+                                      "--generate-pdf-document-outline", f"--print-to-pdf={out}",
+                                      "file://" + html], stderr=subprocess.PIPE, text=True)
+                if run.returncode or not os.path.exists(out):
+                    sys.exit(f"PDF: {chrome} завершился с кодом {run.returncode}\n{run.stderr}")
             elif shutil.which("xelatex"):
                 subprocess.run(["pandoc", "-f", "gfm+attributes", md, "-o", out, "--pdf-engine=xelatex",
                                 "--toc", "--toc-depth=3", "-V", "mainfont=DejaVu Serif",
