@@ -207,23 +207,13 @@ Geo::Polygons File::merge() const {
         QElapsedTimer chunkTimer;
         if(qEnvironmentVariableIsSet("GBR_DEBUG_MERGE_TIME")) chunkTimer.start();
 
-        Geo::Polygons part = Geo::united(parts);
-
-        if(qEnvironmentVariableIsSet("GBR_DEBUG_MERGE_TIME"))
-            qInfo() << "chunk" << i << "objs" << gObjects.size()
-                    << "buildPart(ms)" << chunkTimer.restart();
-
-        // gbgImage(merged.toPath(), u"%1_0_merged"_s.arg(i), gObjects.front().state.imgPolarity());
-
-        // gbgImage(part.toPath(), u"%1_1_part"_s.arg(i), gObjects.front().state.imgPolarity());
-
         if(gObjects.front().state.imgPolarity() == Positive)
-            merged |= std::move(part);
+            merged.unite(parts);
         else
-            merged -= part;
+            merged.subtract(parts);
 
         if(qEnvironmentVariableIsSet("GBR_DEBUG_MERGE_TIME"))
-            qInfo() << "chunk" << i << "union(ms)" << chunkTimer.elapsed();
+            qInfo() << "chunk" << i << "objs" << gObjects.size() << "bodies" << merged.size() << "(ms)" << chunkTimer.elapsed();
 
         // gbgImage(merged.toPath(), u"%1_2_merged"_s.arg(i), gObjects.front().state.imgPolarity());
 

@@ -212,16 +212,79 @@ QPainterPath Polygon::toPath() const {
 // Polygons
 // ---------------------------------------------------------------------------
 
+// Регион живёт в одном из двух видов, и хотя бы один из них есть всегда.
+//
+// РАЗБИЕНИЕ -- точное, одно на весь регион: им считаются операции вообще.
+// РОССЫПЬ -- разбиения нет, есть только список непересекающихся тел. Её отдают
+// unite()/subtract() и операции над россыпями: слой в десятки тысяч тел так и живёт,
+// потому что общее разбиение ему стоило бы минут и гигабайт, а нужно оно
+// редко. Понадобилось -- строится из тел по первому требованию.
+//
+// Как и прочие ленивые виды, требование это не потокобезопасно: регион, общий
+// для потоков, каждому отдаётся своей копией (см. InflateSeries).
 struct Polygons::Impl {
-    PolySet exact;
-    mutable std::optional<std::vector<Polygon>> view;
+private:
+    mutable std::optional<PolySet> set_;
+    mutable std::optional<std::vector<Polygon>> view_{std::in_place};
 
-    void invalidate() { view.reset(); }
+public:
+    bool scattered() const { return !set_; }
 
-    void materialize() const {
-        if(view) return;
-        std::vector<GPolyWH> parts;
-        exact.polygons_with_holes(std::back_inserter(parts));
+    const PolySet& set() const {
+        if(!set_) {
+            std::vector<GPolyWH> parts{std::from_range,
+                *view_ | std::views::transform([](const Polygon& body) -> const GPolyWH& { return body.impl().exact; })};
+            try {
+                joinAll(set_.emplace(), std::move(parts)); // на месте: перемещения у разбиения нет
+            } catch(...) {
+                set_.reset(); // отмена -- недостроенное разбиение не оставляем
+                throw;
+            }
+        }
+        return *set_;
+    }
+
+    // Разбиение под правку: разложенный вид после неё уже чужой.
+    PolySet& edit() {
+        set();
+        view_.reset();
+        return *set_;
+    }
+
+    const std::vector<Polygon>& view() const {
+        if(!view_) {
+            std::vector<GPolyWH> parts;
+            set_->polygons_with_holes(std::back_inserter(parts));
+            view_ = wrap(std::move(parts));
+        }
+        return *view_;
+    }
+
+    void scatter(std::vector<GPolyWH> bodies) {
+        view_ = wrap(std::move(bodies));
+        set_.reset();
+    }
+
+    bool empty() const { return view_ ? view_->empty() : set_->is_empty(); }
+    std::size_t size() const { return view_ ? view_->size() : set_->number_of_polygons_with_holes(); }
+
+    // Операция над россыпью: считается только задетое. Свои тела уходят в неё
+    // без копии, так что прерванная отменой оставляет регион пустым.
+    void combine(const std::vector<const GPolyWH*>& others, decltype(&joinGroups) operation) {
+        std::vector<GPolyWH> bodies;
+        bodies.reserve(view_->size());
+        for(Polygon& polygon: *view_) bodies.push_back(std::move(polygon.impl().exact));
+        view_->clear();
+        scatter(operation(std::move(bodies), others));
+    }
+
+    // Тела россыпи -- операндом чужой операции.
+    std::vector<const GPolyWH*> bodies() const {
+        return {std::from_range, *view_ | std::views::transform([](const Polygon& body) { return &body.impl().exact; })};
+    }
+
+private:
+    static std::vector<Polygon> wrap(std::vector<GPolyWH> parts) {
         std::vector<Polygon> polygons;
         polygons.reserve(parts.size());
         for(GPolyWH& part: parts) {
@@ -232,7 +295,7 @@ struct Polygons::Impl {
             impl.exact = std::move(part);
             polygons.push_back(Polygon{std::move(impl)});
         }
-        view = std::move(polygons);
+        return polygons;
     }
 };
 
@@ -250,28 +313,17 @@ Polygons::Polygons(Impl&& impl): impl_{std::in_place, std::move(impl)} { }
 // выходит пустым: вычитать её не из чего, и это не оплошность, а то же
 // самое, что даст Polygons{polygon.contours()}.
 Polygons::Polygons(const Polygon& polygon) {
-    if(!polygon.empty() && !polygon.isInverted()) impl_->exact.join(polygon.impl().exact);
+    if(!polygon.empty() && !polygon.isInverted()) impl_->edit().join(polygon.impl().exact);
 }
 
 Polygons::Polygons(std::initializer_list<Polygon> polygons) {
     // Сперва все тела, и лишь потом пустоты: вычитать надо из уже собранного,
     // иначе пустота, поданная раньше своего тела, не встретит его вовсе.
     for(const Polygon& polygon: polygons)
-        if(!polygon.empty() && !polygon.isInverted()) impl_->exact.join(polygon.impl().exact);
+        if(!polygon.empty() && !polygon.isInverted()) impl_->edit().join(polygon.impl().exact);
     for(const Polygon& polygon: polygons)
-        if(!polygon.empty() && polygon.isInverted()) impl_->exact.difference(polygon.impl().exact);
+        if(!polygon.empty() && polygon.isInverted()) impl_->edit().difference(polygon.impl().exact);
 }
-
-namespace {
-
-// Кусок без площади. Неограниченный сюда не относится: площади у него нет по
-// другой причине -- она бесконечна.
-bool isSliver(const Polygon& polygon) {
-    constexpr double degenerateArea = weldTolerance * weldTolerance;
-    return !polygon.isUnbounded() && std::abs(polygon.area()) < degenerateArea;
-}
-
-} // namespace
 
 Polygons::Polygons(std::span<const Polygon> polygons) {
     // Тела -- одним объединением на всю пачку (многопоточным), пустоты --
@@ -292,30 +344,34 @@ Polygons::Polygons(std::span<const Polygon> polygons) {
     std::vector<GPolyWH> solids, voids;
     solids.reserve(polygons.size());
     for(const Polygon& polygon: polygons)
-        if(!polygon.empty() && !isSliver(polygon))
+        if(!polygon.empty() && !isSliver(polygon.impl().exact))
             (polygon.isInverted() ? voids : solids).push_back(polygon.impl().exact);
 
-    joinAll(impl_->exact, std::move(solids));
+    PolySet& region = impl_->edit();
+    joinAll(region, std::move(solids));
     if(!voids.empty()) {
         PolySet holes;
         joinAll(holes, std::move(voids));
-        impl_->exact.difference(holes);
+        region.difference(holes);
     }
 }
 
-Polygons united(std::span<const Polygons* const> regions) {
-    // Разложение берётся прямо из разбиения, мимо кэша Polygons::all(): объекту
-    // слоя он обычно больше не понадобится, а памяти занял бы столько же,
-    // сколько сама заливка. Сливеры отсеиваются тем же порогом и по той же
-    // причине, что и в конструкторе от span<Polygon>.
-    constexpr double degenerateArea = weldTolerance * weldTolerance;
+namespace {
+
+// Тела многих регионов одним списком. Разложение берётся прямо из разбиения,
+// мимо кэша Polygons::all(): объекту слоя он обычно больше не понадобится, а
+// памяти занял бы столько же, сколько сама заливка. Сливеры отсеиваются тем же
+// порогом и по той же причине, что и в конструкторе от span<Polygon>.
+std::vector<GPolyWH> bodiesOf(std::span<const Polygons* const> regions) {
     std::vector<std::vector<GPolyWH>> pieces(regions.size());
     Cgal::parallelFor(regions.size(), [&](std::size_t i) {
         std::vector<GPolyWH>& mine = pieces[i];
-        regions[i]->impl().exact.polygons_with_holes(std::back_inserter(mine));
-        std::erase_if(mine, [](const GPolyWH& piece) {
-            return !piece.is_unbounded() && std::abs(Cgal::area(piece)) < degenerateArea;
-        });
+        const Polygons::Impl& region = regions[i]->impl();
+        if(region.scattered())
+            for(const Polygon& body: region.view()) mine.push_back(body.impl().exact);
+        else
+            region.set().polygons_with_holes(std::back_inserter(mine));
+        std::erase_if(mine, isSliver);
     });
 
     std::vector<GPolyWH> parts;
@@ -324,10 +380,32 @@ Polygons united(std::span<const Polygons* const> regions) {
         std::ranges::move(mine, std::back_inserter(parts));
         mine = {};
     }
+    return parts;
+}
 
-    Polygons region;
-    joinAll(region.impl().exact, std::move(parts));
-    return region;
+} // namespace
+
+Polygons& Polygons::unite(std::span<const Polygons* const> regions) {
+    checkCancelled();
+    std::vector<GPolyWH> parts = bodiesOf(regions);
+    if(impl_->scattered() && std::ranges::none_of(parts, &GPolyWH::is_unbounded))
+        impl_->combine({std::from_range, parts | std::views::transform([](const GPolyWH& p) { return &p; })}, joinGroups);
+    else
+        joinAll(impl_->edit(), std::move(parts)); // габарита нет -- группы не разделить
+    return *this;
+}
+
+Polygons& Polygons::subtract(std::span<const Polygons* const> regions) {
+    checkCancelled();
+    std::vector<GPolyWH> parts = bodiesOf(regions);
+    if(impl_->scattered() && std::ranges::none_of(parts, &GPolyWH::is_unbounded))
+        impl_->combine({std::from_range, parts | std::views::transform([](const GPolyWH& p) { return &p; })}, subtractGroups);
+    else {
+        PolySet removed;
+        joinAll(removed, std::move(parts));
+        impl_->edit().difference(removed);
+    }
+    return *this;
 }
 
 Polygons::Polygons(const Polylines& contours) {
@@ -351,17 +429,18 @@ Polygons::Polygons(const Polylines& contours) {
     std::vector<GPoly> solids, voids;
     for(std::size_t i = 0; i < contours.size(); ++i)
         if(exact[i]) (isVoid[i] ? voids : solids).push_back(std::move(*exact[i]));
-    joinAll(impl_->exact, std::move(solids));
+    PolySet& region = impl_->edit();
+    joinAll(region, std::move(solids));
     if(!voids.empty()) {
         PolySet holes;
         joinAll(holes, std::move(voids));
-        impl_->exact.difference(holes);
+        region.difference(holes);
     }
 }
 
 Polygons Cgal::parity(std::vector<GPoly> contours) {
     Polygons region;
-    xorAll(region.impl().exact, std::move(contours));
+    xorAll(region.impl().edit(), std::move(contours));
     return region;
 }
 
@@ -375,18 +454,15 @@ Polygons Cgal::unite(const Polylines& capsules) {
         if(part) parts.push_back(std::move(*part));
 
     Polygons region;
-    joinAll(region.impl().exact, std::move(parts));
+    joinAll(region.impl().edit(), std::move(parts));
     return region;
 }
 
-bool Polygons::empty() const { return impl_->exact.is_empty(); }
+bool Polygons::empty() const { return impl_->empty(); }
 
-std::size_t Polygons::size() const { return impl_->exact.number_of_polygons_with_holes(); }
+std::size_t Polygons::size() const { return impl_->size(); }
 
-const std::vector<Polygon>& Polygons::all() const {
-    impl_->materialize();
-    return *impl_->view;
-}
+const std::vector<Polygon>& Polygons::all() const { return impl_->view(); }
 
 Polylines Polygons::contours() const {
     Polylines all;
@@ -414,7 +490,7 @@ bool Polygons::contains(QPointF point) const {
     // Локализация точки прямо в разбиении: региону для этого не нужно
     // раскладываться на полигоны, а полигонам -- на контуры.
     const Traits::Point_2 query(K::FT(point.x()), K::FT(point.y()));
-    return impl_->exact.oriented_side(query) == CGAL::ON_POSITIVE_SIDE;
+    return impl_->set().oriented_side(query) == CGAL::ON_POSITIVE_SIDE;
 }
 
 QPainterPath Polygons::toPath() const {
@@ -426,7 +502,7 @@ QPainterPath Polygons::toPath() const {
 
 Polygons Polygons::boundaryBand(double radius) const {
     Polygons band;
-    if(radius > 0.0) joinAll(band.impl_->exact, boundaryCapsules(impl_->exact, radius));
+    if(radius > 0.0) joinAll(band.impl_->edit(), boundaryCapsules(impl_->set(), radius));
     return band;
 }
 
@@ -436,8 +512,11 @@ Polygons Polygons::boundaryBand(double radius) const {
 // ближайшей границе, а не по завершении всей цепочки.
 Polygons& Polygons::operator|=(const Polygons& other) {
     checkCancelled();
-    impl_->exact.join(other.impl_->exact);
-    impl_->invalidate();
+    if(this == &other) return *this;
+    if(impl_->scattered() && other.impl_->scattered())
+        impl_->combine(other.impl_->bodies(), joinGroups);
+    else
+        impl_->edit().join(other.impl_->set());
     return *this;
 }
 
@@ -449,29 +528,29 @@ Polygons& Polygons::operator|=(Polygons&& other) {
 
 Polygons& Polygons::operator&=(const Polygons& other) {
     checkCancelled();
-    impl_->exact.intersection(other.impl_->exact);
-    impl_->invalidate();
+    impl_->edit().intersection(other.impl_->set());
     return *this;
 }
 
 Polygons& Polygons::operator-=(const Polygons& other) {
     checkCancelled();
-    impl_->exact.difference(other.impl_->exact);
-    impl_->invalidate();
+    if(this == &other) return *this = Polygons{};
+    if(impl_->scattered() && other.impl_->scattered())
+        impl_->combine(other.impl_->bodies(), subtractGroups);
+    else
+        impl_->edit().difference(other.impl_->set());
     return *this;
 }
 
 Polygons& Polygons::operator^=(const Polygons& other) {
     checkCancelled();
-    impl_->exact.symmetric_difference(other.impl_->exact);
-    impl_->invalidate();
+    impl_->edit().symmetric_difference(other.impl_->set());
     return *this;
 }
 
 Polygons& Polygons::invert() {
     checkCancelled();
-    impl_->exact.complement();
-    impl_->invalidate();
+    impl_->edit().complement();
     return *this;
 }
 
@@ -483,7 +562,7 @@ Polygons Polygon::complement() const {
     // Пометка пустотой сюда не вмешивается: она о том, как тело СОБИРАЮТ, а
     // дополняется само тело.
     Polygons region;
-    if(!empty()) region.impl().exact.join(impl_->exact);
+    if(!empty()) region.impl().edit().join(impl_->exact);
     return region.invert();
 }
 
