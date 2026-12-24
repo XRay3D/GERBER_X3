@@ -91,6 +91,14 @@ struct InflateSpot_ {
     Polygons operator()(const Polylines& polylines, double delta, QPointF shift) const;
 } inline InflateSpot;
 
+// Сумма Минковского линии с ПРЯМОУГОЛЬНИКОМ width x height, стороны которого
+// параллельны осям, -- след прямоугольного инструмента: каждый отрезок заметает
+// выпуклую оболочку прямоугольника, поставленного в оба его конца, --
+// шестиугольник, который заодно накрывает и стык. Круглым офсетом такое не
+// заменить: след прямоугольника шире по диагоналям, чем полоса постоянной
+// ширины. Дуги дробятся на хорды по pi/8. Одна точка -- сам прямоугольник.
+Polygons sweepRectangle(const Polyline& path, double width, double height);
+
 struct BooleanOp_ {
     enum FillRule {
         EvenOdd,
@@ -223,6 +231,10 @@ Polygons evenOdd(const Polylines& contours);
 // в середину ребра без вершины, и настоящее самопересечение сюда не
 // относятся -- спецификация Gerber их и не допускает.
 Polylines splitSelfTouching(const Polyline& contour);
+
+// Область из одного такого контура: петли порознь, вложенность по чётности.
+// Простой контур становится телом сразу, без булевых операций.
+Polygons fromSelfTouching(const Polyline& contour);
 
 struct Normalized {
     Polygons region; // всё, что удалось замкнуть

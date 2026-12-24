@@ -33,7 +33,17 @@ private slots:
     void fromPathToleranceIsAbsolute();
     void fromPathKeepsOpenAfterClosed();
     void transformedPolygonKeepsOrientationCanon();
+    void convexHullDropsInnerAndCollinear();
 };
+
+void UtilTest::convexHullDropsInnerAndCollinear() {
+    const Polyline hull = convexHull({{0, 0}, {4, 0}, {2, 0}, {4, 4}, {0, 4}, {1, 2}, {0, 0}});
+    QCOMPARE(hull.size(), std::size_t(4));
+    QVERIFY(hull.isClosed() && hull.isPositive());
+    QVERIFY(near(hull.area(), 16.0, 1e-12));
+    QVERIFY(convexHull({{0, 0}, {1, 1}, {2, 2}}).empty());
+    QVERIFY(convexHull({{0, 0}, {1, 1}}).empty());
+}
 
 void UtilTest::primitivesMatchAnalyticShapes() {
     constexpr double d = 8.0, r = d / 2.0;

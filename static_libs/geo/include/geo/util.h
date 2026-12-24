@@ -142,6 +142,10 @@ Polyline obround(double width, double height, QPointF center = {});
 // |sweep| >= 2*pi даёт замкнутую окружность.
 Polyline arc(QPointF center, double radius, double startAngle, double sweep);
 
+// Выпуклая оболочка точек (обход Эндрю), против часовой стрелки. Меньше трёх
+// разных точек или все на одной прямой -- пусто.
+Polyline convexHull(std::vector<QPointF> points);
+
 //------------------------------------------------------------------------------
 // Трансформации.
 //

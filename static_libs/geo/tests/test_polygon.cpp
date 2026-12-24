@@ -3,6 +3,7 @@
 // неограниченный, и почти всё остальное ведёт себя на нём иначе.
 
 #include "geo/geo_json.h"
+#include "geo/parallel.h"
 #include "geo/polygon.h"
 #include "geo/util.h"
 
@@ -71,7 +72,55 @@ private slots:
     void spanConstructorKeepsBodyNestedInsideHole();
     void translationPreservesAreaOfComplexArcBoundary();
     void translationKeepsEveryPart();
+    void unitedKeepsNestingAndMatchesSpan();
+    void unitedInsideWorkerMatchesOutside();
+    void emptyRegionTakesTemporaryWhole();
 };
+
+// Объединение регионов -- то же, что конструктор от всех их полигонов: дырка
+// одного не вычитает чужое тело внутри неё, пустые не мешают.
+void PolygonTest::unitedKeepsNestingAndMatchesSpan() {
+    const Polygons ring{squareWithHole()};
+    const Polygons island{Polylines{circle(4.0)}}; // целиком в дырке кольца
+    const Polygons nothing;
+    const std::vector<const Polygons*> all{&ring, &nothing, &island};
+
+    const Polygons merged = united(all);
+    QCOMPARE(merged.size(), std::size_t{2});
+    QVERIFY(near(merged.area(), 400.0 - pi * 16.0 + pi * 4.0));
+
+    const std::vector<Polygon> parts{ring[0], island[0]};
+    QVERIFY(near(merged.area(), Polygons{std::span<const Polygon>{parts}}.area()));
+    QVERIFY(united({}).empty());
+}
+
+// Слияние внутри рабочего потока идёт без своих потоков -- результат обязан
+// быть тем же, и до порога числа кусков, и после него.
+void PolygonTest::unitedInsideWorkerMatchesOutside() {
+    for(const int count: {40, 200, 700}) {
+        Polylines chain; // перекрывающиеся диски в ряд, по 25 на строку
+        for(int i{}; i < count; ++i) chain.push_back(circle(1.5, {i % 25 * 1.0, i / 25 * 1.0}));
+        const Polygons outside{chain};
+        std::vector<Polygons> inside(16);
+        parallelFor(inside.size(), [&](std::size_t i) { inside[i] = Polygons{chain}; });
+        for(const Polygons& region: inside) {
+            QCOMPARE(region.size(), outside.size());
+            QVERIFY(near(region.area(), outside.area()));
+        }
+    }
+}
+
+void PolygonTest::emptyRegionTakesTemporaryWhole() {
+    Polygons region;
+    region |= square(10.0);
+    QVERIFY(near(region.area(), 100.0));
+    region |= Polygons{Polylines{rectangle(10.0, 10.0, {5.0, 0.0})}}; // непустой -- обычное объединение
+    QCOMPARE(region.size(), std::size_t{1});
+    QVERIFY(near(region.area(), 150.0));
+    region |= Polygons{};
+    QVERIFY(near(region.area(), 150.0));
+    QVERIFY(near((Polygons{} | square(3.0)).area(), 9.0));
+}
 
 void PolygonTest::polygonWithHoleMeasuresBodyOnly() {
     const Polygon polygon = squareWithHole();

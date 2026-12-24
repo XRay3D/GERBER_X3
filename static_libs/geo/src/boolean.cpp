@@ -190,6 +190,61 @@ Polygons BooleanOp_::operator()(
     return result;
 }
 
+namespace {
+
+// Точки контура: дуги дробятся на хорды. Нужно лишь для следа ПРЯМОУГОЛЬНОГО
+// инструмента -- у круглого след строится точно, суммой Минковского с диском
+// (Inflate), и дробить там нечего.
+std::vector<QPointF> flatten(const Polyline& path) {
+    std::vector<QPointF> points;
+    if(path.empty()) return points;
+
+    points.push_back(path.front());
+    for(auto&& [from, to]: segments(path)) {
+        if(const auto arc = arcOf(from, to, from.bulge)) {
+            const int steps = std::max(2, static_cast<int>(std::ceil(std::abs(arc->theta) / (pi / 8))));
+            for(int i = 1; i <= steps; ++i) points.push_back(arc->pointAt(double(i) / steps));
+        } else
+            points.push_back(to);
+    }
+    return points;
+}
+
+} // namespace
+
+Polygons sweepRectangle(const Polyline& path, double width, double height) {
+    const std::vector<QPointF> points = flatten(path);
+    if(points.empty() || width <= 0.0 || height <= 0.0) return {};
+
+    const double w = width / 2.0, h = height / 2.0;
+    auto corners = [w, h](QPointF c) {
+        return std::array{
+            QPointF{c.x() - w, c.y() - h},
+            QPointF{c.x() + w, c.y() - h},
+            QPointF{c.x() + w, c.y() + h},
+            QPointF{c.x() - w, c.y() + h}
+        };
+    };
+
+    Polylines swept;
+    if(points.size() == 1) {
+        swept.push_back(rectangle(width, height, points.front()));
+    } else {
+        swept.reserve(points.size() - 1);
+        for(std::size_t i = 1; i < points.size(); ++i) {
+            std::vector<QPointF> box;
+            box.reserve(8);
+            for(QPointF p: corners(points[i - 1])) box.push_back(p);
+            for(QPointF p: corners(points[i])) box.push_back(p);
+            if(Polyline hull = convexHull(std::move(box)); !hull.empty())
+                swept.push_back(std::move(hull));
+        }
+    }
+    // Все куски -- тела, так что регион собирается одним объединением, а не
+    // цепочкой из стольких же булевых операций.
+    return Polygons{swept};
+}
+
 //------------------------------------------------------------------------------
 // Нормализация чертёжной геометрии (см. geo/boolean.h).
 
@@ -441,6 +496,12 @@ Polylines splitSelfTouching(const Polyline& contour) {
     }
     take(std::move(stack));
     return loops;
+}
+
+Polygons fromSelfTouching(const Polyline& contour) {
+    const Polylines loops = splitSelfTouching(contour);
+    if(loops.size() == 1) return Polygons{Polygon{loops.front()}};
+    return evenOdd(loops);
 }
 
 Normalized normalize(Polylines polylines, double glue) {

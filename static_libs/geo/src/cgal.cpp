@@ -129,6 +129,13 @@ constexpr std::size_t chunksPerWorker = 2;
 // таким пучком само, а потоки на нём стоят дороже самой работы.
 constexpr std::size_t minChunkSize = 16;
 
+// То же для слияния, начатого из рабочего потока. Там ядра уже заняты соседними
+// задачами, и ради дорожки в сотню капсул заводить второй ярус потоков незачем:
+// на слое из десятков тысяч дорожек запуск стоил дороже самих объединений. Но
+// громаду, доставшуюся одному потоку, делить по-прежнему надо -- см.
+// mergeAllImpl.
+constexpr std::size_t minNestedParts = 512;
+
 unsigned workerCount() {
     const unsigned hardware = std::thread::hardware_concurrency();
     return hardware ? hardware : 1;
@@ -804,12 +811,12 @@ void mergeAllImpl(PolySet& region, std::vector<Part> parts, const Merge& merge) 
     const std::size_t n = parts.size();
     const unsigned workers = workerCount();
     const std::size_t chunks = std::min(chunksPerWorker * workers, n / minChunkSize);
-    if(chunks < 2) {
+    if(chunks < 2 || (insideParallel && n < minNestedParts)) {
         merge(region, parts.begin(), parts.end());
         return;
     }
-    // Вложенность (вызов из тела parallelFor) дерево слияний НЕ гасит,
-    // и это взвешенно: задачи внешнего уровня бывают несравнимы -- одно
+    // Вложенность (вызов из тела parallelFor) дерево слияний на БОЛЬШОМ числе
+    // кусков НЕ гасит, и это взвешенно: задачи внешнего уровня бывают несравнимы -- одно
     // огромное тело и десятки мелких, -- и погашенное дерево оставляло бы
     // всю громаду одному потоку, пока остальные простаивают. Лишние потоки
     // при ровных задачах стоят дешевле (замерено: в пределах шума), чем
@@ -846,9 +853,11 @@ void mergeAllImpl(PolySet& region, std::vector<Part> parts, const Merge& merge) 
         }
     };
     {
+        // Потоков не больше, чем кусков: лишние только родились бы и вышли.
+        const std::size_t threads = std::min<std::size_t>(workers, chunks);
         std::vector<std::jthread> pool;
-        pool.reserve(workers);
-        for(unsigned w = 0; w < workers; ++w) pool.emplace_back(buildChunks);
+        pool.reserve(threads);
+        for(std::size_t w = 0; w < threads; ++w) pool.emplace_back(buildChunks);
     }
 
     // Дерево слияний: на каждом уровне пары независимы и идут параллельно,

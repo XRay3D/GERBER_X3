@@ -506,4 +506,34 @@ QPainterPath toPath(const Polylines& polylines) {
     return path;
 }
 
+Polyline convexHull(std::vector<QPointF> points) {
+    std::ranges::sort(points, [](QPointF l, QPointF r) {
+        return l.x() != r.x() ? l.x() < r.x() : l.y() < r.y();
+    });
+    points.erase(std::unique(points.begin(), points.end()), points.end());
+    if(points.size() < 3) return {};
+
+    auto cross = [](QPointF o, QPointF a, QPointF b) {
+        return (a.x() - o.x()) * (b.y() - o.y()) - (a.y() - o.y()) * (b.x() - o.x());
+    };
+
+    std::vector<QPointF> hull(points.size() * 2);
+    std::size_t k{};
+    for(QPointF p: points) {
+        while(k >= 2 && cross(hull[k - 2], hull[k - 1], p) <= 0.0) --k;
+        hull[k++] = p;
+    }
+    for(std::size_t i = points.size() - 1, lower = k + 1; i > 0; --i) {
+        QPointF p = points[i - 1];
+        while(k >= lower && cross(hull[k - 2], hull[k - 1], p) <= 0.0) --k;
+        hull[k++] = p;
+    }
+    hull.resize(k - 1);
+    if(hull.size() < 3) return {}; // все на одной прямой
+
+    Polyline contour{std::from_range, hull};
+    contour.closed = true;
+    return contour;
+}
+
 } // namespace Geo

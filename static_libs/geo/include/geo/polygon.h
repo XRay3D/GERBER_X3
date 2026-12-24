@@ -28,6 +28,7 @@
 
 #include <memory>
 #include <span>
+#include <utility>
 #include <vector>
 
 class QPainterPath;
@@ -192,15 +193,21 @@ public:
 
     // Булевы операции -- точные, целиком внутри CGAL-домена.
     Polygons& operator|=(const Polygons& other); // объединение
+    // Временный операнд: пустой регион забирает его целиком, без копии. У слоя
+    // платы копия точного разбиения -- это секунды и гигабайты.
+    Polygons& operator|=(Polygons&& other);
     Polygons& operator&=(const Polygons& other); // пересечение
     Polygons& operator-=(const Polygons& other); // разность
     Polygons& operator^=(const Polygons& other); // симметрическая разность
 
-    friend Polygons operator|(Polygons l, const Polygons& r) { return l |= r; }
-    friend Polygons operator&(Polygons l, const Polygons& r) { return l &= r; }
-    friend Polygons operator-(Polygons l, const Polygons& r) { return l -= r; }
-    friend Polygons operator^(Polygons l, const Polygons& r) { return l ^= r; }
-    friend Polygons operator~(Polygons region) { return region.invert(); }
+    // Операция правит параметр, а наружу он уходит ПЕРЕМЕЩЕНИЕМ: `return l |= r`
+    // отдавал бы ссылку, то есть лишнюю полную копию результата.
+    friend Polygons operator|(Polygons l, const Polygons& r) { return std::move(l |= r); }
+    friend Polygons operator|(Polygons l, Polygons&& r) { return std::move(l |= std::move(r)); }
+    friend Polygons operator&(Polygons l, const Polygons& r) { return std::move(l &= r); }
+    friend Polygons operator-(Polygons l, const Polygons& r) { return std::move(l -= r); }
+    friend Polygons operator^(Polygons l, const Polygons& r) { return std::move(l ^= r); }
+    friend Polygons operator~(Polygons region) { return std::move(region.invert()); }
 
     // Инверсия (дополнение) региона на месте: точка попадает в результат
     // ровно тогда, когда НЕ попадала в исходный. Операция точная и, как
@@ -242,6 +249,15 @@ private:
 // перенос, а не общая трансформация.
 Polygon translated(const Polygon& polygon, QPointF offset);
 Polygons translated(const Polygons& polygons, QPointF offset);
+
+// Объединение многих регионов -- то же, что Polygons{span<Polygon>} от всех их
+// полигонов, но разбираются они здесь же, в несколько потоков, и второй копии
+// тел не заводится. Обычный случай -- слой платы: десятки тысяч объектов, у
+// каждого своя готовая заливка.
+//
+// Регионы -- РАЗНЫЕ объекты: один и тот же, поданный дважды, обходили бы два
+// потока разом, а обход точного разбиения этого не терпит.
+Polygons united(std::span<const Polygons* const> regions);
 
 // Сериализация -- через КОНТУРЫ, а не через точное представление: последнее
 // рационально (числа неограниченной длины), и укладывать его в поток незачем

@@ -84,7 +84,30 @@ private slots:
     void longSpotKeepsThinTrackDark();
     void spotStaysOffHole();
     void spotGrowsLineAndBody();
+    void rectangleSweepsHexagon();
+    void rectangleSweepsJointAndPoint();
 };
+
+// Прямоугольник, проведённый по отрезку, заметает шестиугольник: сам
+// прямоугольник плюс проекции хода на обе стороны.
+void InflateTest::rectangleSweepsHexagon() {
+    constexpr double w = 2.0, h = 1.0;
+    const Polygons swept = sweepRectangle(Polyline{Vertex(0.0, 0.0), Vertex(5.0, 3.0)}, w, h);
+    QCOMPARE(swept.size(), std::size_t{1});
+    QVERIFY(std::abs(swept.area() - (w * h + 5.0 * h + 3.0 * w)) < 1e-9);
+    QCOMPARE(swept.boundingRect(), QRectF(-1.0, -0.5, 7.0, 4.0));
+}
+
+void InflateTest::rectangleSweepsJointAndPoint() {
+    // Прямой угол: стык накрыт самим прямоугольником, без щели и скругления.
+    const Polygons corner = sweepRectangle(Polyline{Vertex(0.0, 0.0), Vertex(4.0, 0.0), Vertex(4.0, 4.0)}, 1.0, 1.0);
+    QCOMPARE(corner.size(), std::size_t{1});
+    QVERIFY(std::abs(corner.area() - 9.0) < 1e-9);
+
+    const Polygons point = sweepRectangle(Polyline{Vertex(1.0, 1.0)}, 2.0, 3.0);
+    QVERIFY(std::abs(point.area() - 6.0) < 1e-9);
+    QVERIFY(sweepRectangle(Polyline{Vertex(0.0, 0.0), Vertex(1.0, 0.0)}, 0.0, 1.0).empty());
+}
 
 // Дуга РАДИУСОМ МЕНЬШЕ офсета -- случай, на котором внутренняя окружность
 // вырождается. Прежде её резали на хорды и раздували каждую отдельно: вместо

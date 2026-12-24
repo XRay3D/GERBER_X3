@@ -12,6 +12,7 @@
 
 #include "geo/boolean.h"
 #include "geo/cancel.h"
+#include "geo/parallel.h"
 #include "geo/util.h"
 
 #include "abstract_fileplugin.h"
@@ -24,6 +25,7 @@
 #include "utils.h"
 #include <QElapsedTimer>
 #include <algorithm>
+#include <atomic>
 #include <ctre.hpp>
 // #include <st acktrace>
 #include <boost/stacktrace.hpp>
@@ -52,96 +54,6 @@ Internal Plane Layer1,2,...,16  .GP1, .GP2, ... , .GP16
 *The GTP file isn’t necessary for the PCB fabrication, because it is used to create a stencil(if your design had SMD parts).
 */
 namespace Gerber {
-
-namespace {
-
-// Точки контура: дуги дробятся на хорды. Нужно лишь для следа ПРЯМОУГОЛЬНОЙ
-// апертуры -- у круглой след строится точно, суммой Минковского с диском
-// (Geo::Inflate), и дробить там нечего.
-std::vector<QPointF> flatten(const Geo::Polyline& path) {
-    std::vector<QPointF> points;
-    if(path.empty()) return points;
-
-    points.push_back(path.front());
-    for(auto&& [from, to]: Geo::segments(path)) {
-        if(const auto arc = Geo::arcOf(from, to, from.bulge)) {
-            const int steps = std::max(2, static_cast<int>(std::ceil(std::abs(arc->theta) / (pi / 8))));
-            for(int i = 1; i <= steps; ++i) points.push_back(arc->pointAt(double(i) / steps));
-        } else
-            points.push_back(to);
-    }
-    return points;
-}
-
-// Выпуклая оболочка (обход Эндрю), против часовой стрелки.
-Geo::Polyline convexHull(std::vector<QPointF> points) {
-    std::ranges::sort(points, [](QPointF l, QPointF r) {
-        return l.x() != r.x() ? l.x() < r.x() : l.y() < r.y();
-    });
-    points.erase(std::unique(points.begin(), points.end()), points.end());
-    if(points.size() < 3) return {};
-
-    auto cross = [](QPointF o, QPointF a, QPointF b) {
-        return (a.x() - o.x()) * (b.y() - o.y()) - (a.y() - o.y()) * (b.x() - o.x());
-    };
-
-    std::vector<QPointF> hull(points.size() * 2);
-    std::size_t k{};
-    for(QPointF p: points) {
-        while(k >= 2 && cross(hull[k - 2], hull[k - 1], p) <= 0.0) --k;
-        hull[k++] = p;
-    }
-    for(std::size_t i = points.size() - 1, lower = k + 1; i > 0; --i) {
-        QPointF p = points[i - 1];
-        while(k >= lower && cross(hull[k - 2], hull[k - 1], p) <= 0.0) --k;
-        hull[k++] = p;
-    }
-    hull.resize(k - 1);
-
-    Geo::Polyline contour{std::from_range, hull};
-    contour.closed = true;
-    return contour;
-}
-
-// Сумма Минковского контура с ПРЯМОУГОЛЬНОЙ апертурой: каждый отрезок
-// заметает выпуклую оболочку прямоугольника, поставленного в оба его конца, --
-// шестиугольник, который заодно накрывает и стык. Круглым офсетом такое не
-// заменить: у квадратной апертуры след шире по диагоналям, чем полоса
-// постоянной ширины.
-Geo::Polygons sweepRectangle(const Geo::Polyline& path, double width, double height) {
-    const std::vector<QPointF> points = flatten(path);
-    if(points.empty() || width <= 0.0 || height <= 0.0) return {};
-
-    const double w = width / 2.0, h = height / 2.0;
-    auto corners = [w, h](QPointF c) {
-        return std::array{
-            QPointF{c.x() - w, c.y() - h},
-            QPointF{c.x() + w, c.y() - h},
-            QPointF{c.x() + w, c.y() + h},
-            QPointF{c.x() - w, c.y() + h}
-        };
-    };
-
-    Geo::Polylines swept;
-    if(points.size() == 1) {
-        swept.push_back(Geo::rectangle(width, height, points.front()));
-    } else {
-        swept.reserve(points.size() - 1);
-        for(std::size_t i = 1; i < points.size(); ++i) {
-            std::vector<QPointF> box;
-            box.reserve(8);
-            for(QPointF p: corners(points[i - 1])) box.push_back(p);
-            for(QPointF p: corners(points[i])) box.push_back(p);
-            if(Geo::Polyline hull = convexHull(std::move(box)); !hull.empty())
-                swept.push_back(std::move(hull));
-        }
-    }
-    // Все куски -- тела, так что регион собирается одним объединением, а не
-    // цепочкой из стольких же булевых операций.
-    return Geo::Polygons{swept};
-}
-
-} // namespace
 
 QDebug operator<<(QDebug debug, const std::string_view& sw) {
     QDebugStateSaver saver{debug};
@@ -240,6 +152,8 @@ void Parser::parseLines(const QString& gerberLines, const QString& fileName) {
             if(abSrIdStack_.top().workingType == WorkingType::StepRepeat) closeStepRepeat();
         });
 
+        createFills();
+
         qDebug()
             << file->shortName() << t.elapsed() << u"ms"_s;
 
@@ -269,10 +183,9 @@ void Parser::parseLines(const QString& gerberLines, const QString& fileName) {
             if(attFile.function_ && attFile.function_->function == Attr::File::Profile)
                 file->setItemType(File::ApPaths);
 
-            file->mergedCurves();
+            file->mergedCurves(); // слить здесь, в рабочем потоке, а не в GUI
             file->components_ = components.values();
             file->nets_ = std::move(nets_);
-            file->groupedPaths();
             file->graphicObjects_.shrink_to_fit();
             emit afp->fileReady(file);
         }
@@ -535,91 +448,40 @@ void Parser::storePath() {
         return;
     }
 
-    int type = GrObject::FlDrawn;
+    const bool isRegion = state_.region() == On;
+    const Brush fillBrush = isRegion ? Brush{} : brush();
 
     if(aperFunctionMap.contains(state_.aperture())
         && aperFunctionMap[state_.aperture()].function_->function == Attr::Aperture::ComponentOutline)
         components[refDes].addFootprint(path_);
 
-    switch(state_.region()) {
-    case On:
-        type |= GrObject::Polygon;
-        state_.setType(Region);
-        switch(abSrIdStack_.top().workingType) {
-        case WorkingType::Normal: {
-            auto& go = file->graphicObjects_.emplace_back(GrObject{
-                goId_++,
-                state_,
-                createPolygon(),
-                file,
-                GrObject::Type(type),
-                std::move(path_),
-            });
-            go.name = u"D%1|Polygon"_s.arg(state_.aperture());
-        } break;
-        case WorkingType::StepRepeat:
-            stepRepeat_.storage.append(GrObject{
-                goId_++,
-                state_,
-                createPolygon(),
-                file,
-                GrObject::Type(type),
-                std::move(path_),
-            });
-            break;
-        case WorkingType::ApertureBlock:
-            apBlock(abSrIdStack_.top().apertureBlockId)->append(GrObject{
-                goId_++,
-                state_,
-                createPolygon(),
-                file,
-                GrObject::Type(type),
-                std::move(path_),
-            });
-            break;
-        }
-        break;
-    case Off:
-        type |= GrObject::PolyLine;
-        state_.setType(Line);
-        switch(abSrIdStack_.top().workingType) {
-        case WorkingType::Normal: {
-            auto& go = file->graphicObjects_.emplace_back(GrObject{
-                goId_++,
-                state_,
-                createLine(),
-                file,
-                GrObject::Type(type),
-                std::move(path_),
-            });
-            go.name = u"D%1|PolyLine"_s.arg(state_.aperture());
-        } break;
-        case WorkingType::StepRepeat:
-            stepRepeat_.storage.append(GrObject{
-                static_cast<int32_t>(stepRepeat_.storage.size()),
-                state_,
-                createLine(),
-                file,
-                GrObject::Type(type),
-                std::move(path_),
-            });
-            break;
-        case WorkingType::ApertureBlock:
-            apBlock(abSrIdStack_.top().apertureBlockId)->append(GrObject{
-                static_cast<int32_t>(apBlock(abSrIdStack_.top().apertureBlockId)->ApBlock::V::size()),
-                state_,
-                createLine(),
-                file,
-                GrObject::Type(type),
-                std::move(path_),
-            });
-            break;
-        }
-        break;
+    // Ориентацию контура приводит к канону сам конструктор Polygon, а
+    // полярность применяет слой при слиянии -- разворачивать здесь нечего.
+    if(isRegion) path_.close();
+    state_.setType(isRegion ? Region : Line);
+    const auto type = GrObject::Type(GrObject::FlDrawn | (isRegion ? GrObject::Polygon : GrObject::PolyLine));
+
+    switch(abSrIdStack_.top().workingType) {
+    case WorkingType::Normal: {
+        pendingFills_.push_back({file->graphicObjects_.size(), lineNum_, fillBrush});
+        auto& go = file->graphicObjects_.emplace_back(GrObject{goId_++, state_, {}, file, type, std::move(path_)});
+        go.name = (isRegion ? u"D%1|Polygon"_s : u"D%1|PolyLine"_s).arg(state_.aperture());
+    } break;
+    case WorkingType::StepRepeat: {
+        const int32_t id = isRegion ? goId_++ : static_cast<int32_t>(stepRepeat_.storage.size());
+        Geo::Polygons fill = createFill(path_, fillBrush);
+        stepRepeat_.storage.append(GrObject{id, state_, std::move(fill), file, type, std::move(path_)});
+    } break;
+    case WorkingType::ApertureBlock: {
+        ApBlock* block = apBlock(abSrIdStack_.top().apertureBlockId);
+        const int32_t id = isRegion ? goId_++ : static_cast<int32_t>(block->ApBlock::V::size());
+        Geo::Polygons fill = createFill(path_, fillBrush);
+        block->append(GrObject{id, state_, std::move(fill), file, type, std::move(path_)});
+    } break;
     }
 
     resetStep();
-} // namespace Gerber
+}
 
 void Parser::storeFlash() {
     state_.setType(Aperture);
@@ -710,6 +572,7 @@ void Parser::reset() {
     currentGerbLine_.clear();
     goId_ = 0;
     path_.clear();
+    pendingFills_.clear();
     state_ = State(file);
     stepRepeat_.reset();
     refDes.clear();
@@ -755,48 +618,73 @@ QPointF Parser::parsePosition(const QString& xyStr) {
     return state_.curPos();
 }
 
-Geo::Polygons Parser::createLine() {
-    Geo::Polygons solution;
+Parser::Brush Parser::brush() {
     AbstractAperture* ap = aperture();
     ap->setUsed();
+    const double sc = state_.scaling();
     if(ap->type() == Rectangle) {
         auto rect = static_cast<ApRectangle*>(ap);
-        const double sc = state_.scaling();
-        solution = sweepRectangle(path_, rect->width_ * sc, rect->height_ * sc);
-    } else {
-        // Круглая апертура: след -- сумма Минковского контура с диском, а это
-        // ровно раздувание. delta у Geo::Inflate -- ПОЛНАЯ ширина, как и у
-        // прежнего Inflate64, который делил её пополам внутри.
-        const double size = ap->size() * state_.scaling();
-        if(qFuzzyIsNull(size)) return {};
-        solution = Geo::Inflate(Geo::Polylines{path_}, size);
+        return {Brush::Rect, rect->width_ * sc, rect->height_ * sc};
     }
-
-    // Полярность здесь НЕ применяется -- ровно как у вспышек
-    // (AbstractAperture::draw): она живёт в state графического объекта, и
-    // вычитание отрицательных штрихов делает слой при слиянии (File::merge).
-    //
-    // Прежний разворот контуров выражал то же самое в плоском списке и был
-    // безобиден. Инверсия точного региона -- НЕ он: она считает настоящее
-    // дополнение и уходит в неограниченную часть плоскости, у которой нет
-    // внешней границы. Такой объект merge() потом разбирает по контурам,
-    // видит одни лишь дырки -- и не вычитает ничего вовсе.
-
-    // new Gi::Debug{solution};
-
-    return {solution};
+    return {Brush::Round, ap->size() * sc};
 }
 
-Geo::Polygons Parser::createPolygon() {
-    // Ориентацию контура приводит к канону сам конструктор Polygon, а
-    // полярность применяет слой при слиянии -- разворачивать здесь нечего.
-    path_.close();
-    // Дырки область выражает врезками -- контур касается сам себя, и целиком
-    // точная геометрия его не берёт. Разбираем на простые петли; вложенность
-    // по ним считает evenOdd -- обход петель у генераторов бывает любой.
-    Geo::Polylines loops = Geo::splitSelfTouching(path_);
-    if(loops.size() == 1) return {Geo::Polygon{loops.front()}};
-    return Geo::evenOdd(loops);
+// Полярность здесь НЕ применяется -- ровно как у вспышек
+// (AbstractAperture::draw): она живёт в state графического объекта, и
+// вычитание отрицательных штрихов делает слой при слиянии (File::merge).
+//
+// Прежний разворот контуров выражал то же самое в плоском списке и был
+// безобиден. Инверсия точного региона -- НЕ он: она считает настоящее
+// дополнение и уходит в неограниченную часть плоскости, у которой нет
+// внешней границы. Такой объект merge() потом разбирает по контурам,
+// видит одни лишь дырки -- и не вычитает ничего вовсе.
+Geo::Polygons Parser::createFill(const Geo::Polyline& path, const Brush& brush) {
+    switch(brush.kind) {
+    case Brush::Region:
+        // Дырки область выражает врезками -- контур касается сам себя.
+        return Geo::fromSelfTouching(path);
+    case Brush::Rect: return Geo::sweepRectangle(path, brush.width, brush.height);
+    case Brush::Round:
+        // След круглой апертуры -- сумма Минковского контура с диском, а это
+        // ровно раздувание. delta у Geo::Inflate -- ПОЛНАЯ ширина.
+        if(qFuzzyIsNull(brush.width)) return {};
+        return Geo::Inflate(Geo::Polylines{path}, brush.width);
+    }
+    return {};
+}
+
+void Parser::createFills() {
+    if(pendingFills_.empty()) return;
+    auto& objects = file->graphicObjects_;
+    const auto total = static_cast<int>(pendingFills_.size());
+
+    // Второй проход прогресса: разбор строк -- лишь малая часть работы.
+    emit afp->fileProgress(file->name(), total, 0);
+
+    std::vector<QString> failures(pendingFills_.size()); // пусто -- заливка построена
+    std::atomic<int> done{};
+    Geo::parallelFor(pendingFills_.size(), [&](std::size_t i) {
+        GrObject& go = objects[pendingFills_[i].index];
+        try {
+            go.fill = createFill(go.path, pendingFills_[i].brush);
+        } catch(const Geo::Cancelled&) {
+            throw; // отмена пользователем -- не сбой, ловим ДО std::exception
+        } catch(const std::exception& e) {
+            failures[i] = QString::fromUtf8(e.what());
+            if(failures[i].isEmpty()) failures[i] = u"unknown error"_s;
+        }
+        if(const int n = ++done; !(n % 1000)) emit afp->fileProgress(file->name(), 0, n);
+    });
+
+    // Не построенный объект в слой не идёт -- как и пропущенный при разборе.
+    // С конца: номера ещё не разобранных от удаления не сдвигаются.
+    for(size_t i = failures.size(); i--;) {
+        if(failures[i].isEmpty()) continue;
+        lineNum_ = pendingFills_[i].lineNum;
+        skipped(failures[i]);
+        objects.erase(objects.begin() + static_cast<std::ptrdiff_t>(pendingFills_[i].index));
+    }
+    pendingFills_.clear();
 }
 
 bool Parser::parseAperture(const QString& gLine) {
