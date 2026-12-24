@@ -91,7 +91,9 @@ public:
 
     const std::vector<Gi::Group*>& itemGroups() const;
 
-    Geo::Polygons mergedCurves() const;
+    // Слитая геометрия файла; считается при первом обращении и живёт, пока жив
+    // файл. Ссылкой: копия точного слоя большой платы -- секунды и гигабайты.
+    const Geo::Polygons& mergedCurves() const;
 
     std::vector<QString>& lines();
     const std::vector<QString>& lines() const;
@@ -141,6 +143,7 @@ public:
     void setUserColor(bool userColor);
 
 protected:
+    // Только считает и отдаёт; хранит результат mergedCurves().
     virtual Geo::Polygons merge() const { return {}; };
 
     [[= Serial::skip]] LayerTypes layerTypes_;
@@ -189,7 +192,10 @@ inline Gi::Group* AbstractFile::itemGroup(int type) const {
 
 inline const std::vector<Gi::Group*>& AbstractFile::itemGroups() const { return itemGroups_; }
 
-inline Geo::Polygons AbstractFile::mergedCurves() const { return !mergedCurves_.empty /*size*/ () ? mergedCurves_ : merge(); }
+inline const Geo::Polygons& AbstractFile::mergedCurves() const {
+    if(mergedCurves_.empty()) mergedCurves_ = merge();
+    return mergedCurves_;
+}
 
 inline std::vector<QString>& AbstractFile::lines() { return lines_; }
 
