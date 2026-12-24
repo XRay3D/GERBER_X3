@@ -9,9 +9,11 @@
 #include "geo/boolean.h"
 #include "cgal.h" // parallelFor
 #include "geo/cancel.h"
+#include "geo/equidistant.h"
 #include "geo/util.h"
 #include "offsetcapsules.h"
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <optional>
 #include <ranges>
@@ -23,6 +25,8 @@
 namespace Geo {
 
 namespace {
+
+std::atomic<OffsetMethod> currentOffsetMethod{OffsetMethod::Capsules};
 
 // Куски Минковского границы одной полилинии, раздутой на d.
 //
@@ -56,6 +60,9 @@ Polygons grow(Polygons region, const Polylines& boundary, double d) {
 
 } // namespace
 
+void setOffsetMethod(OffsetMethod method) { currentOffsetMethod = method; }
+OffsetMethod offsetMethod() { return currentOffsetMethod; }
+
 Polygons Inflate_::operator()(const Polylines& polylines, double delta) const {
     // Сжатие -- через границу САМОГО региона, а не через поданные контуры:
     // у наложившихся друг на друга контуров общий шов границей уже не
@@ -84,6 +91,10 @@ Polygons Inflate_::operator()(const Polylines& polylines) const {
 Polygons Inflate_::operator()(const Polygons& region, double delta) const {
     const double d = std::abs(delta) * 0.5;
     if(d <= 0.0) return region;
+
+    if(offsetMethod() == OffsetMethod::Equidistant)
+        if(std::optional<Polygons> fast = Equidistant::offset(region, delta))
+            return std::move(*fast);
 
     // Одна и та же полоса вдоль границы -- и наружу, и внутрь: снаружи она
     // прирастает к региону, изнутри съедается из него. Во втором случае

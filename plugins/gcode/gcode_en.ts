@@ -352,6 +352,26 @@
         <translation>Add a comment with the parameters G-Code</translation>
     </message>
     <message>
+        <source>Offset calculation:</source>
+        <translation>Offset calculation:</translation>
+    </message>
+    <message>
+        <source>Standard (recommended)</source>
+        <translation>Standard (recommended)</translation>
+    </message>
+    <message>
+        <source>Fast (experimental)</source>
+        <translation>Fast (experimental)</translation>
+    </message>
+    <message>
+        <source>Experimental calculation: toolpaths may contain errors. Check every program before milling.</source>
+        <translation>Experimental calculation: toolpaths may contain errors. Check every program before milling.</translation>
+    </message>
+    <message>
+        <source>Use it anyway?</source>
+        <translation>Use it anyway?</translation>
+    </message>
+    <message>
         <location filename="gc_settings.cpp" line="199"/>
         <location filename="gc_settings.cpp" line="200"/>
         <source>File extension: .%1</source>

@@ -41,6 +41,8 @@ class Tab : public AbstractFileSettings {
     QCheckBox* chbxInfo;
     QCheckBox* chbxSameGFolder;
     QComboBox* cbxPost;
+    QComboBox* cbxOffsetMethod;
+    QLabel* lblOffsetWarning;
     QLabel* lblPostDescription;
     QTabWidget* tabWidget;
     std::vector<PluginTab*> pluginTabs_;

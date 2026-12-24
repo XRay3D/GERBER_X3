@@ -352,6 +352,26 @@
         <translation>Добавлять комментарий с параметрами УП</translation>
     </message>
     <message>
+        <source>Offset calculation:</source>
+        <translation>Расчёт офсетов:</translation>
+    </message>
+    <message>
+        <source>Standard (recommended)</source>
+        <translation>Обычный (рекомендуется)</translation>
+    </message>
+    <message>
+        <source>Fast (experimental)</source>
+        <translation>Быстрый (экспериментальный)</translation>
+    </message>
+    <message>
+        <source>Experimental calculation: toolpaths may contain errors. Check every program before milling.</source>
+        <translation>Экспериментальный расчёт: в траекториях возможны ошибки. Проверяйте каждую УП перед фрезерованием.</translation>
+    </message>
+    <message>
+        <source>Use it anyway?</source>
+        <translation>Всё равно включить?</translation>
+    </message>
+    <message>
         <location filename="gc_settings.cpp" line="199"/>
         <location filename="gc_settings.cpp" line="200"/>
         <source>File extension: .%1</source>
