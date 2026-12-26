@@ -162,6 +162,26 @@ void stitchArcs(Polyline& poly, double tolerance) {
     poly = std::move(out);
 }
 
+void splitArcs(Polyline& polyline, double maxSweep) {
+    if(maxSweep <= 0.0) return;
+    Polyline out;
+    out.closed = polyline.closed;
+    out.width = polyline.width;
+    out.reserve(polyline.size());
+    for(std::size_t i{}; i < polyline.size(); ++i) {
+        const Vertex& from = out.emplace_back(polyline[i]);
+        const bool last = i + 1 == polyline.size();
+        if(last && !polyline.closed) break;
+        const auto arc = arcOf(from, polyline[last ? 0 : i + 1], from.bulge);
+        if(!arc || std::abs(arc->theta) <= maxSweep) continue;
+        const int parts = static_cast<int>(std::ceil(std::abs(arc->theta) / maxSweep));
+        const double bulge = bulgeOf(arc->theta / parts);
+        out.back().bulge = bulge;
+        for(int k = 1; k < parts; ++k) out.emplace_back(arc->pointAt(double(k) / parts), bulge);
+    }
+    polyline = std::move(out);
+}
+
 //------------------------------------------------------------------------------
 
 Polyline circle(double diameter, QPointF center) {
