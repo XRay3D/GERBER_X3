@@ -395,14 +395,13 @@ Polygons evenOdd(const Polylines& contours) {
         // Порога по числу вершин здесь быть не может: в bulge-виде окружность
         // -- это ДВЕ вершины с прогибом 1 (полный оборот прогибом не
         // выражается, см. Geo::circle), и «меньше трёх -- не контур» выкидывало
-        // бы ровно её. Годность решает toGPoly: вырожденный и самокасающийся
-        // контуры он не берёт.
+        // бы ровно её. Годность решает toGPoly; что он не взял, чинится ниже.
         if(!contour.isClosed() || contour.size() < 2) return;
         // Ориентация не значит НИЧЕГО: каждый контур входит телом, а дырки
         // получаются сами -- вложенный контур накрывает точку второй раз.
         bodies[i] = contour;
         if(bodies[i].signedArea() < 0) bodies[i].reverse();
-        exact[i] = Cgal::toGPoly(bodies[i]);
+        exact[i] = Cgal::toGPoly(bodies[i], false);
     });
 
     // Дубликаты отсеиваются до счёта чётности, иначе контур, нарисованный
@@ -416,19 +415,23 @@ Polygons evenOdd(const Polylines& contours) {
     // самая левая вершина общая с тем же допуском, поэтому сверять нужно лишь
     // соседей по ней, а не всех со всеми.
     std::vector<Cgal::GPoly> parts;
+    Polylines broken; // касаются сами себя: вырез, вставший к краю одной точкой
     std::multimap<double, std::size_t> seen; // левый край -> индекс тела
     for(std::size_t i{}; i < bodies.size(); ++i) {
-        if(!exact[i]) continue;
         const Polyline& body = bodies[i];
+        if(body.empty()) continue;
         const double left = std::ranges::min(body | std::views::transform([](const Vertex& v) { return v.x(); }));
         const std::ranges::subrange near{seen.lower_bound(left - exitWeldTolerance), seen.upper_bound(left + exitWeldTolerance)};
         auto seenAlready = [&](std::size_t j) { return sameContour(bodies[j], body, exitWeldTolerance); };
         if(std::ranges::any_of(near | std::views::values, seenAlready)) continue;
         seen.emplace(left, i);
-        parts.push_back(std::move(*exact[i]));
+        if(exact[i]) parts.push_back(std::move(*exact[i]));
+        else broken.push_back(body);
         checkCancelled();
     }
-    return Cgal::parity(std::move(parts));
+    Polygons region = Cgal::parity(std::move(parts));
+    for(const Polyline& contour: broken) region ^= Cgal::mended(contour);
+    return region;
 }
 
 Polylines splitSelfTouching(const Polyline& contour) {

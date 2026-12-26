@@ -308,52 +308,6 @@ Polylines& rotate(Polylines& polylines, double angle, QPointF center) {
     return polylines;
 }
 
-namespace {
-
-// Зеркало меняет знак обхода каждого контура, и внешняя граница начинает
-// выглядеть дыркой. Разворот возвращает канон, не трогая формы.
-void restoreOrientation(Polylines& contours, const QTransform& tr) {
-    if(tr.determinant() >= 0.0) return;
-    for(auto& contour: contours) contour.reverse();
-}
-
-} // namespace
-
-Polygon transformed(const Polygon& polygon, const QTransform& tr) {
-    // Чистый перенос -- САМЫЙ частый случай (вспышка апертуры в точку на
-    // плате) -- считается точно, без выхода в double и обратно: см.
-    // Geo::translated. Остаток (поворот, масштаб, зеркало) через double
-    // пройти вынужден -- у CGAL-домена этой библиотеки нет представления
-    // для иррационального cos/sin произвольного угла.
-    if(tr.type() <= QTransform::TxTranslate)
-        return translated(polygon, QPointF{tr.dx(), tr.dy()});
-
-    Polylines outer{polygon.outer()};
-    Polylines holes{polygon.holes()};
-    transform(outer, tr);
-    transform(holes, tr);
-    restoreOrientation(outer, tr);
-    restoreOrientation(holes, tr);
-    // Конструктор приводит обход к канону сам, так что развёрнутые контуры
-    // помеченного пустотой дадут то же самое тело; пометку переносим отдельно.
-    Polygon result{outer.front(), holes};
-    if(polygon.isInverted()) result.invert();
-    return result;
-}
-
-Polygons transformed(const Polygons& polygons, const QTransform& tr) {
-    if(tr.type() <= QTransform::TxTranslate)
-        return translated(polygons, QPointF{tr.dx(), tr.dy()});
-
-    // Поштучно, а не общим списком контуров: у каждого тела свои дырки, и в
-    // плоском списке вложенность выражена одной ориентацией -- дырка одного
-    // тела вычла бы чужое тело, лежащее внутри неё, и оно бы пропало.
-    std::vector<Polygon> parts;
-    parts.reserve(polygons.size());
-    for(const Polygon& polygon: polygons) parts.push_back(transformed(polygon, tr));
-    return Polygons{std::span<const Polygon>{parts}};
-}
-
 //------------------------------------------------------------------------------
 
 // Параметр возвращается отдельным return: в выражении через запятую он не
