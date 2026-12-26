@@ -617,8 +617,6 @@ QString File::formatedText(const std::vector<QString>& data) {
 }
 
 QString File::boardLine(std::vector<Word> data) {
-    if(skew_.isIdentity()) return formated(data);
-
     auto find = [&data](QChar letter) {
         return r::find_if(data, [letter](const Word& word) { return !word.text.isEmpty() && word.text.front().toUpper() == letter; });
     };
@@ -637,6 +635,13 @@ QString File::boardLine(std::vector<Word> data) {
 
     const QPointF from = logical_, to{toX.value_or(from.x()), toY.value_or(from.y())};
     logical_ = to;
+
+    // Без поправки прямая идёт как написана, а дуга -- если написана словами
+    // поста. Диалекта скрипт не знает: у резьбы I/J всегда, а пост может
+    // просить R или хорды, и тогда дуга пересобирается, как и под поправкой.
+    const auto arcs = App::gcSettings().post().arcs();
+    const bool native = (arcs == Post::Arcs::IJ && (toI || toJ)) || (arcs == Post::Arcs::R && toR);
+    if(skew_.isIdentity() && (!isArc || native)) return formated(data);
 
     if(!isArc) {
         const QPointF point = skew_.map(to);

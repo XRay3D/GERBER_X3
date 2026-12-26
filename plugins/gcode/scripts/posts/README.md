@@ -61,8 +61,9 @@ circle as one block); `"r"` writes `G2/G3 X Y R` (arcs of 180° and more are
 split in two); `"linear"` replaces every arc with G1 chords within
 `arcTolerance`.
 
-Limitation: `threading.js` writes helical `G2/G3 … I J` blocks directly and is
-not adapted by the `arcs` setting.
+Arcs that a script writes itself through `file.formatted([...])` (the helices of
+`threading.js`) follow the same setting: written with `I J` or `R`, they are
+converted when the post asks for something else.
 
 Industrial controller posts (Fanuc, Haas, Sinumerik, Heidenhain ISO) are
 reasonable templates, not certified posts -- check the header/footer against
