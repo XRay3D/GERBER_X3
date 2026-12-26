@@ -174,8 +174,9 @@ inline Polylines capsulesFor(const Vertex& from, QPointF to, double d) {
 //
 // Точку даёт та капсула, что построена от ДУГИ: её координата выведена из той
 // самой геометрии, которой стык и задан.
+inline constexpr double coincident = 1e-9;
+
 inline void weldJoint(const Polyline& donor, Polyline& taker) {
-    constexpr double coincident = 1e-9;
     for(Vertex& t: taker) {
         const Vertex* best{};
         double bestDist = coincident;

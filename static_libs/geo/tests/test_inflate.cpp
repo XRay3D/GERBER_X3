@@ -78,6 +78,7 @@ private slots:
     void arcSmallerThanOffsetStaysOneArc();
     void shrunkDiscKeepsTwoVertices();
     void rejectedCapsuleLeavesNoGap();
+    void secondOffsetLeavesNoSlit();
     void roundSpotIsPlainInflate();
     void spotShrinksRectangle_data();
     void spotShrinksRectangle();
@@ -347,6 +348,37 @@ void InflateTest::spotGrowsLineAndBody() {
     const Polygons body = InflateSpot(Polygons{Polylines{rectangle(-5, -5, 5, 5, true)}}, 2.0, spotShift(6.0, 2.0, 90.0));
     const QRectF grown = body.boundingRect();
     QVERIFY(std::abs(grown.width() - 12.0) < 1e-6 && std::abs(grown.height() - 16.0) < 1e-6);
+}
+
+// Повторный офсет скруглённого угла: на стыке дуги с отрезком первый оставляет
+// кривую в сотую нанометра, и второй открывал там щель до самой стенки. Контур
+// шёл по ней туда и обратно -- фреза заезжала в деталь на свой радиус.
+void InflateTest::secondOffsetLeavesNoSlit() {
+    auto reversals = [](const Polyline& contour) {
+        int count{};
+        for(std::size_t i{}; i < contour.size(); ++i) {
+            const Vertex& from = contour[i];
+            const Vertex& tip = contour[(i + 1) % contour.size()];
+            const QPointF in = QPointF{tip} - from;
+            const QPointF out = QPointF{contour[(i + 2) % contour.size()]} - tip;
+            const double scale = std::hypot(in.x(), in.y()) * std::hypot(out.x(), out.y());
+            count += !from.isArc() && !tip.isArc() && scale > 1e-6
+                && QPointF::dotProduct(in, out) < -0.999 * scale;
+        }
+        return count;
+    };
+
+    const double quarter = std::tan(std::numbers::pi / 8.0);
+    for(const double x: {1.1, 13.37})
+        for(const double first: {0.01, 0.02, 0.05}) {
+            const double y = -91.1, r = 0.1;
+            Polyline body{Vertex(x, y - 0.635), Vertex(x + 1.27, y - 0.635), Vertex(x + 1.27, y + 0.635 - r, quarter),
+                Vertex(x + 1.27 - r, y + 0.635), Vertex(x, y + 0.635)};
+            body.closed = true;
+            const Polygons grown = Inflate(Inflate(Polygons{Polylines{body}}, first), 0.15);
+            for(const Polyline& contour: grown.contours())
+                QVERIFY2(!reversals(contour), qPrintable(u"x %1, припуск %2"_s.arg(x).arg(first)));
+        }
 }
 
 QTEST_APPLESS_MAIN(InflateTest)

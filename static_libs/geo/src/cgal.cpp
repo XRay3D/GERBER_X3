@@ -205,6 +205,16 @@ void sortSpatially(std::vector<Part>& parts) {
     parts = std::move(sorted);
 }
 
+// Микрокривые контура -- в доли нанометра, след прежней операции на стыке дуги с
+// отрезком. Тело такой кривой тоньше порога Offset::weldJoint: сварка сводит его
+// торцы в один, тело пропадает, а соседи остаются врозь на его ширину. Диска на
+// гладком стыке нет, и в офсете открывалась щель от стенки на весь радиус.
+// Без микрокривой соседи свариваются друг с другом.
+void dropMicroCurves(std::vector<CurveGeometry>& curves) {
+    auto isMicro = [](const CurveGeometry& c) { return distance(c.from, c.to) < Offset::coincident; };
+    if(!std::ranges::all_of(curves, isMicro)) std::erase_if(curves, isMicro);
+}
+
 // Куски Минковского ОДНОГО контура точной границы с кругом радиуса d.
 //
 // Тела рёбер собираются отдельно от дисков потому, что перед выдачей соседи
@@ -217,6 +227,7 @@ void appendContourCapsules(Polylines& out, const GPoly& contour, double d) {
     for(auto it = contour.curves_begin(); it != contour.curves_end(); ++it)
         curves.push_back(geometryOf(*it));
     if(curves.empty()) return;
+    dropMicroCurves(curves);
 
     // Тело дуги радиусом меньше d -- не кольцевой сектор, а СЕКТОР от центра
     // (см. Offset::capsulesFor), и он покрывает не всю сумму Минковского
@@ -259,7 +270,9 @@ void appendContourCapsules(Polylines& out, const GPoly& contour, double d) {
         const QPointF t0 = tangent(prev, prev.to);
         const QPointF t1 = tangent(curve, curve.from);
         const double turn = std::abs(t0.x() * t1.y() - t0.y() * t1.x());
-        const bool smooth = turn < 1e-9 && (t0.x() * t1.x() + t0.y() * t1.y()) > 0.0;
+        // Зазор на месте выброшенных микрокривых сварка торцов обязана закрыть.
+        const bool smooth = turn < 1e-9 && (t0.x() * t1.x() + t0.y() * t1.y()) > 0.0
+            && distance(prev.to, curve.from) < 0.9 * Offset::coincident;
         if(!smooth || pie(prev) || pie(curve))
             out.push_back(Offset::disc(curve.from, d));
 
