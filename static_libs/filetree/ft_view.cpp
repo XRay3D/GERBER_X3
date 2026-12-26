@@ -19,6 +19,7 @@
 #include "gc_plugin.h"
 #include "gc_types.h"
 #include "project.h"
+#include "shape_group.h"
 #include "shapepluginin.h"
 
 #include <QFileDialog>
@@ -56,10 +57,12 @@ void View::updateTree() {
 
 void View::onSelectionChanged(const QItemSelection& selected, const QItemSelection& deselected) {
     // indexes() отдаёт каждую колонку строки: выделение ставим один раз на строку.
-    for(auto& index: selected.indexes())
-        if(index.column() == 0) model_->setData(index, true, Role::Select);
+    // Сначала снять: строка группы снимает выделение со всех своих фигур, а
+    // новой могла стать строка одной из них.
     for(auto& index: deselected.indexes())
         if(index.column() == 0) model_->setData(index, false, Role::Select);
+    for(auto& index: selected.indexes())
+        if(index.column() == 0) model_->setData(index, true, Role::Select);
 }
 
 void View::hideOther() {
@@ -90,6 +93,7 @@ void View::setModel(QAbstractItemModel* model) {
 
     connect(model_, &Model::rowsInserted, this, &View::updateTree);
     connect(model_, &Model::rowsRemoved, this, &View::updateTree);
+    connect(model_, &Model::rowsMoved, this, &View::updateTree); // папка создаётся пустой и раскрыться не успела
     connect(model_, &Model::updateActions, this, &View::updateTree);
     connect(model_, &Model::select, this, [this](const QModelIndex& index) {
         selectionModel()->select(index, QItemSelectionModel::Rows | QItemSelectionModel::ClearAndSelect);
@@ -145,7 +149,9 @@ void View::contextMenuEvent(QContextMenuEvent* event) {
                 [rows = QList<QPersistentModelIndex>{selectedRows.begin(), selectedRows.end()}, this] {
                     // Удалённые фигуры возвращает один шаг отмены.
                     const bool shapes = r::any_of(rows, [](const QPersistentModelIndex& index) {
-                        return index.isValid() && static_cast<Node*>(index.internalPointer())->type_ == Type::AbstractShape;
+                        if(!index.isValid()) return false;
+                        const auto* node = static_cast<Node*>(index.internalPointer());
+                        return node->type_ == Type::AbstractShape || dynamic_cast<const Shapes::GroupNode*>(node);
                     });
                     if(shapes) App::undoStack().beginMacro(tr("Delete shapes"));
                     for(auto&& index: rows)

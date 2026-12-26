@@ -40,6 +40,8 @@
         <file>icons/ggeasy-dark/actions/16/list-add.svg</file>
         <file>icons/ggeasy-dark/actions/16/list-remove.svg</file>
         <file>icons/ggeasy-dark/actions/16/node.svg</file>
+        <file>icons/ggeasy-dark/actions/16/object-group.svg</file>
+        <file>icons/ggeasy-dark/actions/16/object-ungroup.svg</file>
         <file>icons/ggeasy-dark/actions/16/path-difference.svg</file>
         <file>icons/ggeasy-dark/actions/16/path-exclusion.svg</file>
         <file>icons/ggeasy-dark/actions/16/path-intersection.svg</file>
@@ -97,6 +99,8 @@
         <file>icons/ggeasy-dark/actions/22/list-add.svg</file>
         <file>icons/ggeasy-dark/actions/22/list-remove.svg</file>
         <file>icons/ggeasy-dark/actions/22/node.svg</file>
+        <file>icons/ggeasy-dark/actions/22/object-group.svg</file>
+        <file>icons/ggeasy-dark/actions/22/object-ungroup.svg</file>
         <file>icons/ggeasy-dark/actions/22/path-difference.svg</file>
         <file>icons/ggeasy-dark/actions/22/path-exclusion.svg</file>
         <file>icons/ggeasy-dark/actions/22/path-intersection.svg</file>
@@ -217,6 +221,8 @@
         <file>icons/ggeasy-light/actions/16/list-add.svg</file>
         <file>icons/ggeasy-light/actions/16/list-remove.svg</file>
         <file>icons/ggeasy-light/actions/16/node.svg</file>
+        <file>icons/ggeasy-light/actions/16/object-group.svg</file>
+        <file>icons/ggeasy-light/actions/16/object-ungroup.svg</file>
         <file>icons/ggeasy-light/actions/16/path-difference.svg</file>
         <file>icons/ggeasy-light/actions/16/path-exclusion.svg</file>
         <file>icons/ggeasy-light/actions/16/path-intersection.svg</file>
@@ -274,6 +280,8 @@
         <file>icons/ggeasy-light/actions/22/list-add.svg</file>
         <file>icons/ggeasy-light/actions/22/list-remove.svg</file>
         <file>icons/ggeasy-light/actions/22/node.svg</file>
+        <file>icons/ggeasy-light/actions/22/object-group.svg</file>
+        <file>icons/ggeasy-light/actions/22/object-ungroup.svg</file>
         <file>icons/ggeasy-light/actions/22/path-difference.svg</file>
         <file>icons/ggeasy-light/actions/22/path-exclusion.svg</file>
         <file>icons/ggeasy-light/actions/22/path-intersection.svg</file>

@@ -91,6 +91,14 @@ public:
     ~AbstractShape() override;
 
     std::vector<AbstractShape*> static shapes();
+
+    // Группа: фигуры с одним номером выделяются на поле и двигаются вместе, в
+    // дереве лежат в своей папке. 0 -- вне группы. Номер входит в снимок, так
+    // что группировку откатывает обычный шаг правки.
+    int32_t group() const { return group_; }
+    void setGroup(int32_t group) { group_ = group; }
+    // Рамка могла задеть группу частью: довыделить её целиком.
+    static void completeGroups();
     static void updateGrabMargins(); // сменился масштаб вида
 
     // QGraphicsItem interface
@@ -132,6 +140,7 @@ public:
     std::string toJson() const;
     void commitEdit(int mergeKey = -1);
     static void commitEdits(std::span<AbstractShape* const> shapes, int mergeKey = -1);
+    bool isDrawing() const; // ещё рисуется мышью: в истории отмены её пока нет
     void pushCreated(); // шаг отмены «фигура создана», снимок -- текущий
     // Взялись за другое поле или другую фигуру: следующая правка -- новый шаг
     // отмены, даже если её ключ слияния прежний.
@@ -144,8 +153,8 @@ protected:
     double scale() const; // 1 / масштаб вида: мировой размер экранного пикселя
     bool inHandle(const QPointF& point);
 
-    bool isDrawing() const; // ещё рисуется мышью: в истории отмены её пока нет
     std::string makeSnapshot() const;
+    void syncGroup(); // остальных в группе -- выделить или снять, как эту
 
     virtual void rebuild() = 0;
     // Двойной клик по ручке; true — обработано, иначе откроется док-редактор.
@@ -201,9 +210,13 @@ protected:
     [[= Serial::rename("id")]] mutable int32_t serialId_{-1};
     [[= Serial::rename("visible")]] mutable bool serialVisible_{true};
     [[= Serial::rename("editable")]] mutable bool serialEditable_{true};
+    [[= Serial::rename("group")]] int32_t group_{}; // в старых проектах ключа нет
 
     // групповое перемещение
     [[= Serial::skip]] int moveFlag{};
+    // Нажали на ручку фигуры, выделенной в группе одной (строкой дерева): её
+    // правят отдельно, остальных не довыделять.
+    [[= Serial::skip]] bool solo_{};
 
     // Заливаются только замкнутые контуры: открытая ломаная или дуга,
     // залитая по неявной хорде, выглядела бы областью, а щелчок внутри неё

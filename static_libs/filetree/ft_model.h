@@ -77,6 +77,9 @@ public:
     // программы; одиночный лежит прямо в «GCode». Подпапка заводится и убирается
     // по надобности -- когда инструментов стало меньше или больше.
     void groupProgram(const QString& programName, const std::vector<Node*>& nodes);
+    // Держать фигуру в папке её группы, а без группы -- прямо в «Фигурах».
+    // Папка группы появляется с первой фигурой и уходит с последней.
+    void placeShape(Shapes::AbstractShape* shape);
     // Перенести узел в другую папку, не разрушая его.
     void moveNode(Node* node, Node* newParent);
 
@@ -120,6 +123,7 @@ private:
     int addFile(Node* item, AbstractFile* file);
     void addFile(AbstractFile* file);
     void addShape(Shapes::AbstractShape* shape);
+    Node* shapeFolder(const Shapes::AbstractShape* shape);
 
     void addItem(Gi::Item* item);
 };

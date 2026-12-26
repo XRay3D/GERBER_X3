@@ -88,6 +88,33 @@ std::vector<AbstractShape*> AbstractShape::shapes() {
             | v::filter(&Gi::Item::isEditable)};
 }
 
+namespace {
+
+// Фигуры той же группы на поле, кроме неё самой.
+auto groupMates(const AbstractShape* shape) {
+    std::vector<AbstractShape*> mates;
+    if(shape->group())
+        mates.assign_range(App::project().shapes()
+            | v::filter([shape](AbstractShape* s) { return s != shape && s->group() == shape->group() && s->isVisible(); }));
+    return mates;
+}
+
+} // namespace
+
+void AbstractShape::syncGroup() {
+    for(AbstractShape* shape: groupMates(this)) shape->setSelected(isSelected());
+}
+
+void AbstractShape::completeGroups() {
+    std::set<int32_t> groups;
+    const auto all = App::project().shapes();
+    for(AbstractShape* shape: all)
+        if(shape->group_ && shape->isSelected()) groups.insert(shape->group_);
+    if(groups.empty()) return;
+    for(AbstractShape* shape: all)
+        if(shape->isVisible() && groups.contains(shape->group_)) shape->setSelected(true);
+}
+
 void AbstractShape::paint(QPainter* painter, const QStyleOptionGraphicsItem* /*option*/, QWidget*) {
     if(App::drawPdf()) [[unlikely]] {
         penColor_ = Qt::black;
@@ -374,15 +401,20 @@ void AbstractShape::mouseDoubleClickEvent(QGraphicsSceneMouseEvent* event) {
 
 void AbstractShape::mousePressEvent(QGraphicsSceneMouseEvent* event) {
     // QPointF pos = snappedPos(event);
+    const bool alone = isSelected() && r::none_of(groupMates(this), &AbstractShape::isSelected);
     QGraphicsItem::mousePressEvent(event);
-    if(!isEditable()) return;
-    // Ручки строились под прежний зум -- перестроить, иначе попадание мимо.
-    if(scale() != handleScale_) AbstractShape::redraw();
-    moveFlag = (!inHandle(event->pos())) ? +1 : -1; // +1 групповое перемещение
+    if(isEditable()) {
+        // Ручки строились под прежний зум -- перестроить, иначе попадание мимо.
+        if(scale() != handleScale_) AbstractShape::redraw();
+        moveFlag = (!inHandle(event->pos())) ? +1 : -1; // +1 групповое перемещение
+    }
+    solo_ = alone && moveFlag < 0;
+    if(!solo_) syncGroup();
 }
 
 void AbstractShape::mouseReleaseEvent(QGraphicsSceneMouseEvent* event) {
-    QGraphicsItem::mouseReleaseEvent(event);
+    QGraphicsItem::mouseReleaseEvent(event); // щелчок без сдвига снимает выделение с прочих
+    if(!std::exchange(solo_, false)) syncGroup();
     if(moveFlag > +1) {
         // Группу таскали за pos(): сдвиг -- в ручки, redraw обнуляет pos().
         const auto moved = shapes();

@@ -30,6 +30,7 @@
 #include "plugindialog.h"
 #include "project.h"
 #include "settingsdialog.h"
+#include "shape_ops.h"
 #include "shapepluginin.h"
 #include "tool_database.h"
 
@@ -1093,11 +1094,22 @@ void MainWindow::createActionsShape() {
     toolBar->addSeparator();
 #endif
 
-    // toolBar->addAction(QIcon::fromTheme({}), tr("Create Group"), this, [] {
-    //     Paths p{CirclePath(100 * uScale, {100 * uScale, 100 * uScale})};
-    //     App::project().addItem(new Gi::DataPath{p, nullptr});
-    // });
+    // Операции над выделенным: причина отказа -- в строке состояния.
+    auto addOperation = [toolBar, this](const QString& icon, const QString& text, auto&& operation) {
+        auto* action = toolBar->addAction(QIcon::fromTheme(icon), text, this, [this, text, operation] {
+            if(const QString reason = operation(text); !reason.isEmpty()) statusBar()->showMessage(reason, 5000);
+        });
+        Help::setTopic(action, u"help:shape/operations.md"_s);
+        return action;
+    };
 
+    addOperation(u"object-group"_s, tr("Group"), [](const QString&) { return Shapes::groupSelected(); })->setShortcut(QKeySequence{u"Ctrl+G"_s});
+    addOperation(u"object-ungroup"_s, tr("Ungroup"), [](const QString&) { return Shapes::ungroupSelected(); })->setShortcut(QKeySequence{u"Ctrl+U"_s});
+
+    // Рамку отпустили -- задетые частью группы выделяются целиком.
+    connect(ui.grView, &GraphicsView::rubberBandChanged, this, [](QRect rect) {
+        if(rect.isNull()) Shapes::AbstractShape::completeGroups();
+    });
     connect(ui.grView, &GraphicsView::scaleChanged, this, &Shapes::AbstractShape::updateGrabMargins);
 }
 
