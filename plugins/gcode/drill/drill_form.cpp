@@ -83,6 +83,7 @@ Form::Form(GCode::Plugin* plugin)
         settings.getValue(ui->rb_profile);
         settings.getValue(ui->rbClimb);
         settings.getValue(ui->chbxZoomToSelected);
+        readFinishing(settings);
         settings.endGroup();
     }
 
@@ -116,6 +117,7 @@ Form::~Form() {
     settings.setValue(ui->rb_pocket);
     settings.setValue(ui->rb_profile);
     settings.setValue(ui->chbxZoomToSelected);
+    writeFinishing(settings);
     settings.endGroup();
 
     // for (auto* var : App::grView().items<Gi::DataSolid>())
@@ -337,6 +339,8 @@ void Form::on_cbxFileCurrentIndexChanged() {
     delete oldSelection;
     delete oldModel;
     connect(model, &Model::set, header, &Header::set);
+    connect(model, &Model::set, this, &Form::updateFinishing);
+    updateFinishing();
     ui->toolTable->resizeColumnsToContents();
     ui->toolTable->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
     ui->toolTable->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
@@ -460,7 +464,23 @@ void Form::updateState() {
     ui->grbxSide->setEnabled(worckType == GCType::Profile);
     ui->grbxDirection->setEnabled(worckType == GCType::Profile || worckType == GCType::Pocket);
     side = ui->rb_on->isChecked() ? GCode::On : (ui->rb_out->isChecked() ? GCode::Outer : GCode::Inner);
+    showFinishing(worckType != GCType::Drill);
+    updateFinishing();
     updateName();
+}
+
+// Отверстия каждой фрезы проходит она сама, так что припуск ограничен по самой
+// тонкой из таблицы.
+double Form::finishDiameter() const {
+    if(!model || (worckType == GCType::Profile && side == GCode::On)) return 0.0;
+    double diameter{};
+    for(const Row& row: model->data()) {
+        if(row.toolId <= Tool::ID::Null || !App::toolHolder().find(row.toolId)) continue;
+        const Tool& tool = App::toolHolder().tool(row.toolId);
+        if(tool.type() == Tool::Drill || tool.type() == Tool::Laser) continue;
+        if(const double d = tool.getDiameter(dsbxDepth->value()); diameter == 0.0 || d < diameter) diameter = d;
+    }
+    return diameter;
 }
 
 void Form::errorOccurred() {
@@ -637,6 +657,7 @@ void Form::computePaths() {
                 job.gcp.params[GCode::Params::Depth] = dsbxDepth->value();
                 if(file) job.gcp.params[GCode::Params::FileSide].setValue(file->side());
                 job.gcp.closedCurves = Geo::Polygons{val.paths};
+                setFinishing(job.gcp);
                 jobs_.push_back(std::move(job));
             }
         }

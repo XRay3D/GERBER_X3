@@ -47,6 +47,7 @@ protected:
 protected:
     void computePaths() override;
     void updateName() override;
+    double finishDiameter() const override;
 
 public:
     void editFile(GCode::File* file) override;

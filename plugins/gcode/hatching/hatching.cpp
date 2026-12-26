@@ -27,8 +27,16 @@ void Creator::create() {
         gcp.params[Pass].toInt());
 }
 
-void Creator::createRaster(const Tool& tool, const double depth, const double angle, const double hatchStep, const int prPass) {
+void Creator::createRaster(const Tool& tool, const double depth, const double angle, const double hatchStep, int prPass) {
     toolDiameter = tool.getDiameter(depth);
+
+    // Чистовому нужна ровная стенка с одним припуском, а не гребешки от строк:
+    // черновой обход по контуру при нём есть всегда.
+    const bool finishing = takeAllowance(tool, depth);
+    if(finishing) {
+        leaveAllowance();
+        if(prPass == NoProfilePass) prPass = Last;
+    }
 
     // Поле снаружи шире фрезы, иначе вокруг детали она не помещается.
     switch(gcp.side()) {
@@ -41,6 +49,7 @@ void Creator::createRaster(const Tool& tool, const double depth, const double an
     stepOver = tool.stepover();
 
     Geo::Polylines profilePaths;
+    Geo::Polylines walled; // обход по стенке: между штрихами металл остаётся
 
     for(const Geo::Polygon& group: groupedPss) {
         // Карман -- группа, сжатая на радиус (delta у Inflate -- полная ширина).
@@ -63,6 +72,8 @@ void Creator::createRaster(const Tool& tool, const double depth, const double an
             r::for_each(profilePaths, &Geo::Polyline::reverse);
     }
 
+    if(finishing) walled = profilePaths;
+
     returnPss.clear();
     switch(prPass) {
     case NoProfilePass:
@@ -77,6 +88,12 @@ void Creator::createRaster(const Tool& tool, const double depth, const double an
         if(!profilePaths.empty()) returnPss.push_back(std::move(profilePaths));
         break;
     default: break;
+    }
+
+    if(finishing) {
+        Geo::Polylines walls = wallContours();
+        GCode::sortByProximity(walls, App::home().pos() + App::zero().pos());
+        finishWalls(std::move(walls), walled.empty() ? Geo::Polygons{} : sweptAlong(std::move(walled), toolDiameter));
     }
 
     if(returnPss.size()) {
