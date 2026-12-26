@@ -96,6 +96,7 @@ private:
             shape->setEditable(editable);
             shape->setSelected(selected);
             App::fileModel().updateNode(shape); // имя надписи и скрипта
+            App::fileModel().placeShape(shape); // группа тоже в снимке
             touched[shape->plugin] = shape;
         }
         notifyEditors(touched);

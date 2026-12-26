@@ -17,6 +17,7 @@
 #include "gc_types.h"
 #include "md5.h"
 #include "project.h"
+#include "shape_group.h"
 
 #include <QTimer>
 #include <QUndoStack>
@@ -95,10 +96,29 @@ void Model::addShape(Shapes::AbstractShape* shape) {
     if(!shape)
         return;
 
-    static constexpr uint32_t type = "Shapes"_hash32;
-    auto si = App::shapePlugins().begin()->second;
-    appendChild(folderNode(type, si->folderName()), shape);
+    appendChild(shapeFolder(shape), shape);
     // emit select(createIndex(rowCount, 0, shape /*->node()*/));
+}
+
+Node* Model::shapeFolder(const Shapes::AbstractShape* shape) {
+    static constexpr uint32_t type = "Shapes"_hash32;
+    Node* root = folderNode(type, App::shapePlugins().begin()->second->folderName());
+    if(!shape->group()) return root;
+    for(int i{}; i < root->childCount(); ++i)
+        if(auto* node = dynamic_cast<Shapes::GroupNode*>(root->child(i)); node && node->id() == shape->group())
+            return node;
+    auto* node = new Shapes::GroupNode{shape->group()};
+    appendChild(root, node);
+    return node;
+}
+
+void Model::placeShape(Shapes::AbstractShape* shape) {
+    if(!shape || !shape->parent()) return;
+    Node* from = shape->parent();
+    Node* to = shapeFolder(shape);
+    if(from == to) return;
+    moveNode(shape, to);
+    if(!from->childCount() && dynamic_cast<Shapes::GroupNode*>(from)) removeNode(from);
 }
 
 void Model::addItem(Gi::Item* item) {
@@ -231,6 +251,11 @@ bool Model::setData(const QModelIndex& index, const QVariant& value, int role) {
     if(ok && role != Select) {
         App::project().setChanged();
         emit dataChanged(index, index, {role});
+        // Галочка папки -- общая для её строк (группа фигур).
+        if(const QModelIndex folder = index.parent(); folder.isValid()) {
+            const QModelIndex cell = folder.siblingAtColumn(index.column());
+            emit dataChanged(cell, cell, {role});
+        }
     }
     return ok;
 }
@@ -261,7 +286,8 @@ bool Model::removeRows(int row, int count, const QModelIndex& index) {
 
     // Несколько фигур разом («удалить все фигуры») -- один шаг отмены.
     const bool shapes = count > 1 && r::any_of(v::iota(row, row + count), [item](int i) {
-        return item->child(i)->type_ == Type::AbstractShape;
+        const Node* node = item->child(i);
+        return node->type_ == Type::AbstractShape || dynamic_cast<const Shapes::GroupNode*>(node);
     });
     if(shapes) App::undoStack().beginMacro(tr("Delete shapes"));
     for(int i = row; i < row + count; ++i)
