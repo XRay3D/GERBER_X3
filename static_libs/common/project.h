@@ -63,6 +63,10 @@ public:
         return nullptr;
     }
 
+    // Сам объект файла, а не то, что лежит под его id: после закрытия или
+    // перечитывания с диска ссылка пуста.
+    std::weak_ptr<AbstractFile> fileRef(int32_t id);
+
     template <typename T = AbstractFile>
     std::vector<T*> files() {
         QMutexLocker locker(&mutex);

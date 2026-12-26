@@ -69,6 +69,7 @@ public:
         if(App::splashScreenPtr())
             App::splashScreen().showMessage(QObject::tr("Preparing: ") + shortName() + u"\n\n\n"_s, Qt::AlignBottom | Qt::AlignHCenter, Qt::white);
         createGi();
+        applyItemEdits();
         setTransform(transform_);
         setVisible(visible_);
     }
@@ -103,6 +104,22 @@ public:
     // файла. ignoreCopper -- одноимённая настройка термобарьеров. Отдаётся
     // копиями и без слияния: забирают её в GUI-потоке, а сливают в рабочем.
     virtual std::vector<Geo::Polygon> keepOut(bool ignoreCopper) const;
+
+    // Правка меди фигурами: регион элемента group/index (в его координатах)
+    // вместо того, что строит createGi(). Опустевший элемент не удаляется: по
+    // номерам в группе на элементы ссылаются УП.
+    struct ItemEdit {
+        int group{}, index{};
+        Geo::Polygons region;
+    };
+    // Правка элемента, если она есть.
+    const ItemEdit* itemEdit(int group, int index) const;
+    // Заменить регион; edited == false -- это его исходный вид, правку забыть.
+    void setItemRegion(int group, int index, const Geo::Polygons& region, bool edited = true);
+    // Элементы построены заново (файл правят в редакторе): прежним правкам
+    // меди и их шагам отмены применяться не к чему.
+    void forgetItemEdits() { itemEdits_.clear(), ++itemsVersion_; }
+    int itemsVersion() const { return itemsVersion_; }
 
     enum Group {
         CopperGroup,
@@ -160,6 +177,9 @@ protected:
     mutable bool visible_{}; // preSave актуализирует, postLoad применяет
     [[= Serial::skip]] std::vector<Gi::Group*> itemGroups_{new Gi::Group};
     std::vector<QString> lines_;
+    std::vector<ItemEdit> itemEdits_; // перечитанный с диска файл начинает без них
+    [[= Serial::skip]] int itemsVersion_{};
+    void applyItemEdits();
     // QTransform transform_;
     Transform transform_;
 };
