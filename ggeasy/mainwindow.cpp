@@ -754,15 +754,34 @@ void MainWindow::createActionsEdit() {
 
     editMenu->addSeparator();
 
-    undoAct = undoStack_.createUndoAction(this, tr("Undo"));
+    // Не действия самого стека: рисуемой фигуры в нём ещё нет, и пока она
+    // рисуется, отменяются её точки, а не правки других фигур.
+    undoAct = editMenu->addAction(QIcon::fromTheme(u"edit-undo"_s), {}, this, [this] {
+        if(auto* plugin = drawingPlugin()) plugin->undoPoint();
+        else undoStack_.undo();
+    });
     undoAct->setShortcut(QKeySequence::Undo);
-    undoAct->setIcon(QIcon::fromTheme(u"edit-undo"_s));
-    editMenu->addAction(undoAct);
-
-    redoAct = undoStack_.createRedoAction(this, tr("Redo"));
+    redoAct = editMenu->addAction(QIcon::fromTheme(u"edit-redo"_s), {}, &undoStack_, &QUndoStack::redo);
     redoAct->setShortcut(QKeySequence::Redo);
-    redoAct->setIcon(QIcon::fromTheme(u"edit-redo"_s));
-    editMenu->addAction(redoAct);
+
+    connect(&undoStack_, &QUndoStack::indexChanged, this, &MainWindow::updateUndoActions);
+    for(auto& [type, plugin]: App::shapePlugins())
+        connect(plugin, &Shapes::Plugin::drawingChanged, this, &MainWindow::updateUndoActions);
+    updateUndoActions();
+}
+
+Shapes::Plugin* MainWindow::drawingPlugin() const {
+    for(auto& [type, plugin]: App::shapePlugins())
+        if(plugin->isDrawing()) return plugin;
+    return nullptr;
+}
+
+void MainWindow::updateUndoActions() {
+    const bool drawing = drawingPlugin();
+    undoAct->setEnabled(drawing || undoStack_.canUndo());
+    undoAct->setText(drawing ? tr("Undo last point") : QString{tr("Undo") + u' ' + undoStack_.undoText()}.trimmed());
+    redoAct->setEnabled(!drawing && undoStack_.canRedo());
+    redoAct->setText(QString{tr("Redo") + u' ' + undoStack_.redoText()}.trimmed());
 }
 
 void MainWindow::createActionsService() {

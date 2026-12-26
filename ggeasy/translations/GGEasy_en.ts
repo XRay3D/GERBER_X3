@@ -1244,6 +1244,11 @@ Do you want to save your changes?</translation>
         <translation>Undo</translation>
     </message>
     <message>
+        <location filename="../mainwindow.cpp" line="782"/>
+        <source>Undo last point</source>
+        <translation>Undo last point</translation>
+    </message>
+    <message>
         <location filename="../mainwindow.cpp" line="692"/>
         <source>Recent Files...</source>
         <translation>Recent Files...</translation>

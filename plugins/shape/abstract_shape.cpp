@@ -76,7 +76,7 @@ AbstractShape::~AbstractShape() {
     if(App::projectPtr()) App::project().deleteShape(id_);
     // Удалили посреди рисования (Undo, закрытие проекта) -- плагин не должен
     // держать её как «рисуемую».
-    if(isDrawing()) plugin->item = nullptr;
+    if(isDrawing()) plugin->setItem(nullptr);
     plugin->editor()->remove(this);
 }
 

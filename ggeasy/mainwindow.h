@@ -312,6 +312,8 @@ private:
     QAction* closeAllAct_ = nullptr;
     QAction* redoAct = nullptr;
     QAction* undoAct = nullptr;
+    Shapes::Plugin* drawingPlugin() const; // чья фигура сейчас рисуется
+    void updateUndoActions();
 
     QMenu* fileMenu = nullptr;
     QMenu* helpMenu = nullptr;

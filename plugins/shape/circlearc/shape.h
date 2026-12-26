@@ -31,6 +31,7 @@ public:
     QIcon icon() const override;
 
     bool addPt(const QPointF& pt) override;
+    bool undoPt() override;
     void setPt(const QPointF& pt) override;
 
     double radius() const;

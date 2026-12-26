@@ -137,6 +137,15 @@ bool Shape::addPt(const QPointF& pt) {
     return true;
 }
 
+bool Shape::undoPt() {
+    if(curHandle != handles.data() + Center) return false;
+    const QPointF cursor = *curHandle;
+    radius_ = 0; // радиус задавал центр; без него -- снова полуокружность
+    curHandle = handles.data() + Point2;
+    setPt(cursor);
+    return true;
+}
+
 void Shape::setPt(const QPointF& pt) {
     if(curHandle) *curHandle = pt;
     redraw();
