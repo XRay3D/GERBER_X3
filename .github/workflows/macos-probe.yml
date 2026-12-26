@@ -1,0 +1,44 @@
+name: macOS probe
+on:
+  push:
+    branches: [ci/macos]
+jobs:
+  qt:
+    runs-on: macos-15
+    timeout-minutes: 180
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "15.0"
+    steps:
+      - uses: actions/checkout@v5
+      - run: brew install gcc ninja
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/qt
+          key: qt-macos-${{ hashFiles('packaging/macos/build-qt.sh') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: packaging/macos/build-qt.sh "$HOME/qt" 2>&1 | tee qt.log | grep -vE '^\[[0-9]+/[0-9]+\] (Building|Automatic|Generating)|^-- (Installing|Up-to-date)' ; exit ${PIPESTATUS[0]}
+      - run: du -sh ~/qt; otool -L ~/qt/lib/libQt6Core.dylib
+      - run: tar -czf qt.tgz -C ~ qt
+      - uses: actions/upload-artifact@v4
+        with: {name: qt-macos, path: qt.tgz}
+  compile:
+    runs-on: macos-15
+    timeout-minutes: 120
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "15.0"
+    steps:
+      - uses: actions/checkout@v5
+        with: {submodules: "true"}
+      - run: brew install gcc ninja cmake cgal boost gmp mpfr tbb qtbase qtdeclarative qtsvg qttools icu4c@78 || brew install icu4c
+      - name: Configure
+        run: |
+          brew list --versions | grep -E "gcc|cgal|boost|qt|icu|tbb"
+          G=$(brew --prefix gcc)/bin
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=$G/gcc-16 -DCMAKE_CXX_COMPILER=$G/g++-16 \
+            -DCMAKE_PREFIX_PATH="$(brew --prefix)" -DICU_ROOT="$(brew --prefix icu4c)" -DGERBER_NATIVE_MARCH=OFF -DCMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE=OFF -DGIT_REF_NAME=probe -DGIT_SHA=${{ github.sha }}
+      - name: Build everything that builds
+        run: cmake --build build -- -k 0 2>&1 | tee build.log | grep -E "error|FAILED|ndefined|warning: |^ld|\"_" | head -400; tail -5 build.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: compile-log, path: build.log}
