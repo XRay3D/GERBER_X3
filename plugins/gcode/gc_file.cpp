@@ -231,6 +231,10 @@ void File::regenerate(unsigned sections) {
             | v::filter([post = &App::gcSettings().post()](QString& str) { return !post->isComment(str); })
             | v::join_with(u'\n')
             | r::to<QString>());
+
+    // Открытое окно просмотра -- отсюда: раньше текста ещё нет.
+    if(sections == All && QThread::isMainThread())
+        Dialog::programChanged(*this);
 }
 
 QString File::generationError() const {

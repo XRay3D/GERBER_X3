@@ -80,7 +80,6 @@ bool Node::setData(const QModelIndex& index, const QVariant& value, int role) {
             // же. Сама геометрия на сцене не меняется: зеркалит вывод, а не
             // чертёж.
             gcFile->regenerate();
-            Dialog::programChanged(file->id(), gcFile->lines2(), file->name());
             // Подпись в дереве несёт сторону суффиксом (_TS/_BS), и её строка
             // тоже устарела.
             App::fileModel().updateNode(this);

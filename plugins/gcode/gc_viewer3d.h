@@ -16,6 +16,7 @@
 #include <QOpenGLShaderProgram>
 #include <QOpenGLVertexArrayObject>
 #include <QOpenGLWidget>
+#include <QRectF>
 #include <QVector3D>
 
 #include <vector>
@@ -93,7 +94,8 @@ public:
     explicit Viewer3d(QWidget* parent = nullptr);
     ~Viewer3d() override;
 
-    // Разобрать текст УП и построить траекторию.
+    // Разобрать текст УП и построить траекторию. Камера вписывается только в
+    // первую: пересчитанная УП показывается с того же места.
     void setProgramText(const QString& text);
     // Подсветить отрезки, полученные из строк [first, last] текста УП.
     // Отрицательный first снимает подсветку.
@@ -211,6 +213,7 @@ private:
     QVector3D bbMin_{};
     QVector3D bbMax_{};
     float sceneRadius_{10.f};
+    QRectF framed_; // план траектории, на которую наведена камера
 
     // Камера: точка интереса, азимут/возвышение в градусах и удаление.
     QVector3D center_{};
