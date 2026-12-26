@@ -571,6 +571,12 @@ std::vector<AbstractFile*> Project::files(const std::vector<uint32_t>& types) {
     return rfiles;
 }
 
+std::weak_ptr<AbstractFile> Project::fileRef(int32_t id) {
+    std::lock_guard _{mutex};
+    auto it = files_.find(id);
+    return it == files_.end() ? std::weak_ptr<AbstractFile>{} : it->second;
+}
+
 Shapes::AbstractShape* Project::shape(int32_t id) {
     std::lock_guard _{mutex};
     auto it = shapes_.find(id); // operator[] вставил бы nullptr, shapes<T>() его разыменует

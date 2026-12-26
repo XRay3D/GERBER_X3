@@ -69,6 +69,7 @@ void File::clearGi() {
 
 void File::rebuild() {
     clearGi();
+    forgetItemEdits();
     createGi();
     addToScene();
     setTransform(transform_);

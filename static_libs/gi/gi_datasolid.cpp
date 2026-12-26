@@ -73,6 +73,14 @@ Geo::Polygons DataFill::region() const {
     return Geo::transformed(region_, transform());
 }
 
+void DataFill::setLocalRegion(Geo::Polygons region) {
+    shape_ = region.toPath();
+    curves_ = region.contours();
+    region_ = std::move(region);
+    geometryChanged();
+    update();
+}
+
 // Paths& DataFill::getPaths() {
 //     return curves_;
 // }

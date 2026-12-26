@@ -33,6 +33,10 @@ public:
     // Geo::Polygons& getCurvess();
     void setCurves(Geo::Polylines paths, int alternate = {}) override;
     Geo::Polygons region() const override;
+    // Тот же регион в координатах самого элемента, без поворота и сдвига файла:
+    // так его правят булевы операции, не пропуская через double.
+    const Geo::Polygons& localRegion() const { return region_; }
+    void setLocalRegion(Geo::Polygons region);
     // Item interface
     void updateColors() override;
 

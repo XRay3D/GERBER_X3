@@ -10,9 +10,11 @@
  ********************************************************************************/
 #include "shape_ops.h"
 
+#include "abstract_file.h"
 #include "abstract_shape.h"
 #include "ft_model.h"
 #include "geo/util.h"
+#include "gi_datasolid.h"
 #include "graphicsview.h"
 #include "project.h"
 #include "shapepluginin.h"
@@ -273,17 +275,140 @@ QString combineShapes(Geo::ClipType_ type, const QString& title, const std::vect
     return replaceShapes(sources, result, title) ? QString{} : QObject::tr("Nothing to change");
 }
 
+//------------------------------------------------------------------------------
+// Медь файлов
+
+// Правка меди: регионы элементов одного файла до и после.
+struct UndoCopper final : QUndoCommand {
+    struct State {
+        int group, index;
+        Geo::Polygons before, after;
+        bool edited; // правка была и до этого шага
+    };
+
+    UndoCopper(std::weak_ptr<AbstractFile> file, std::vector<State>&& states, const QString& text)
+        : QUndoCommand{text}
+        , file_{std::move(file)}
+        , states_{std::move(states)}
+        , version_{file_.lock()->itemsVersion()} { }
+
+    void undo() override {
+        if(auto file = target())
+            for(const State& state: states_) file->setItemRegion(state.group, state.index, state.before, state.edited);
+    }
+    void redo() override {
+        if(auto file = target())
+            for(const State& state: states_) file->setItemRegion(state.group, state.index, state.after);
+    }
+
+private:
+    std::weak_ptr<AbstractFile> file_;
+    std::vector<State> states_;
+    int version_;
+
+    // Файл закрыли, перечитали или построили заново -- шаг пуст.
+    std::shared_ptr<AbstractFile> target() const {
+        auto file = file_.lock();
+        if(!file || file->itemsVersion() != version_) return {};
+        App::project().setChanged();
+        return file;
+    }
+};
+
+// Один файл: операция над медью всех выделенных элементов разом, а куски
+// результата -- тем элементам, из которых они вышли.
+std::unique_ptr<UndoCopper> clipCopper(Geo::ClipType_ type, const QString& title, std::span<Gi::DataFill* const> items, const Geo::Polygons& clips) {
+    bool invertible{};
+    const QTransform toLocal = items.front()->transform().inverted(&invertible);
+    if(!invertible) return {};
+    const Geo::Polygons local = Geo::transformed(clips, toLocal);
+    // Касание -- тоже встреча: пересекать QRectF с общим краем не пересекает.
+    constexpr double gap = Geo::exitWeldTolerance;
+    const QRectF reach = local.boundingRect().adjusted(-gap, -gap, gap, gap);
+
+    std::vector<Gi::DataFill*> hit;
+    r::copy_if(items, std::back_inserter(hit), [&](const Gi::DataFill* item) {
+        return !item->localRegion().empty() && (type == Intersection || reach.intersects(item->localRegion().boundingRect()));
+    });
+    if(hit.empty()) {
+        if(type == Difference || type == Intersection) return {};
+        hit.push_back(items.front()); // новый островок меди
+    }
+
+    Geo::Polygons copper = hit.front()->localRegion();
+    if(hit.size() > 1) copper.unite(std::vector<const Geo::Polygons*>{std::from_range, hit | v::drop(1) | v::transform(&Gi::DataFill::localRegion) | v::transform([](const Geo::Polygons& p) { return &p; })});
+    copper = Geo::BooleanOp(type, Geo::FillRule_::NonZero, copper, local);
+
+    std::vector<std::vector<Geo::Polygon>> parts(hit.size());
+    if(hit.size() == 1) {
+        parts.front() = copper.all();
+    } else {
+        for(const Geo::Polygon& body: copper) {
+            const QRectF bounds = body.boundingRect();
+            const Geo::Polygons region{body};
+            const auto from = r::find_if(hit, [&](const Gi::DataFill* item) {
+                return bounds.intersects(item->localRegion().boundingRect()) && !(region & item->localRegion()).empty();
+            });
+            parts[from == hit.end() ? 0 : from - hit.begin()].push_back(body);
+        }
+    }
+
+    auto ref = App::project().fileRef(items.front()->file()->id());
+    const auto file = ref.lock();
+    if(!file) return {};
+    std::vector<UndoCopper::State> states;
+    for(auto&& [item, bodies]: v::zip(hit, parts)) {
+        Geo::Polygons after{std::span<const Geo::Polygon>{bodies}};
+        if((after ^ item->localRegion()).empty()) continue;
+        for(int group{}; const Gi::Group* items: file->itemGroups()) {
+            const auto it = r::find(*items, item, [](const auto& ptr) { return ptr.get(); });
+            if(it != items->end()) {
+                const int index = int(it - items->begin());
+                states.push_back({group, index, item->localRegion(), std::move(after), bool(file->itemEdit(group, index))});
+                break;
+            }
+            ++group;
+        }
+    }
+    if(states.empty()) return {};
+    return std::make_unique<UndoCopper>(std::move(ref), std::move(states), title);
+}
+
+QString combineCopper(Geo::ClipType_ type, const QString& title, const std::vector<Gi::DataFill*>& fills, const std::vector<AbstractShape*>& shapes) {
+    Geo::Polylines closed;
+    for(const AbstractShape* shape: shapes) closed.append_range(shape->curves() | v::filter(&Geo::Polyline::isClosed));
+    const Geo::Polygons clips = Geo::evenOdd(closed);
+    if(clips.empty()) return QObject::tr("Select a closed shape together with the copper");
+
+    std::map<const AbstractFile*, std::vector<Gi::DataFill*>> files;
+    for(Gi::DataFill* item: fills)
+        if(item->file()) files[item->file()].push_back(item);
+    std::vector<std::unique_ptr<UndoCopper>> steps;
+    for(const auto& [file, items]: files)
+        if(auto step = clipCopper(type, title, items, clips)) steps.push_back(std::move(step));
+    if(steps.empty()) return QObject::tr("The shapes do not change the copper");
+
+    App::undoStack().beginMacro(title);
+    for(auto& step: steps) App::undoStack().push(step.release());
+    App::undoStack().endMacro();
+    return {};
+}
+
 } // namespace
 
 QString combine(Geo::ClipType_ type, const QString& title) {
     finishDrawing();
     const std::vector<AbstractShape*> shapes = selectedShapes();
-    if(shapes.empty()) return QObject::tr("Select at least two shapes");
+    std::vector<Gi::DataFill*> fills;
+    for(QGraphicsItem* item: App::grView().scene()->selectedItems())
+        if(item->type() == Gi::Type::DataSolid && item->isVisible()) fills.push_back(static_cast<Gi::DataFill*>(item));
+
+    if(shapes.empty()) return fills.empty() ? QObject::tr("Select at least two shapes") : QObject::tr("Select a closed shape together with the copper");
     if(const auto* shape = withoutArea(shapes))
         return QObject::tr("The outline of \"%1 (%2)\" encloses no area").arg(shape->name()).arg(shape->id());
 
     QGuiApplication::setOverrideCursor(Qt::WaitCursor);
-    const QString reason = combineShapes(type, title, shapes);
+    const QString reason = fills.empty() ? combineShapes(type, title, shapes) : combineCopper(type, title, fills, shapes);
     QGuiApplication::restoreOverrideCursor();
     return reason;
 }
