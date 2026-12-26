@@ -2,6 +2,7 @@
 // внимание -- инверсии: она единственная из булевых уводит регион в
 // неограниченный, и почти всё остальное ведёт себя на нём иначе.
 
+#include "geo/boolean.h"
 #include "geo/geo_json.h"
 #include "geo/parallel.h"
 #include "geo/polygon.h"
@@ -9,6 +10,7 @@
 
 #include <QPainterPath>
 #include <QTest>
+#include <QTransform>
 
 #include <cmath>
 #include <numbers>
@@ -72,6 +74,8 @@ private slots:
     void selfTouchingHoleSurvivesSerialization();
     void roundedCuspHoleSurvivesSerialization();
     void selfTouchingOuterSurvivesSerialization();
+    void tangentHoleSurvivesRounding();
+    void halvedCircleOnEdgeSurvives();
     void spanConstructorKeepsBodyNestedInsideHole();
     void translationPreservesAreaOfComplexArcBoundary();
     void translationKeepsEveryPart();
@@ -523,6 +527,59 @@ void PolygonTest::selfTouchingOuterSurvivesSerialization() {
     QCOMPARE(restored.size(), region.size());
     QVERIFY(near((restored ^ region).area(), 0.0, 1e-9));
     QVERIFY(!restored.contains({-1.0, 0.0}));
+}
+
+// Круглый вырез касается дуги или прямой края, другого выреза -- или сразу двух
+// краёв, и тело держится на точках. Точная операция такое тело даёт, но после
+// округления вырез чуть вылезает за край; тело терялось при первой же операции.
+void PolygonTest::tangentHoleSurvivesRounding() {
+    const auto disk = [](double radius, QPointF center) { return Polygons{Polylines{circle(2 * radius, center)}}; };
+    const std::vector<Polygons> regions{
+        disk(1.0, {}) - disk(0.3, {0.7, 0.0}),
+        disk(1.0, {}) - disk(0.3, {0.7 * 0.6, 0.7 * 0.8}),
+        square(2.0) - disk(0.4, {0.0, 0.6}),
+        square(4.0) - disk(0.5, {-0.5, 0.0}) - disk(0.7, {0.7, 0.0}),
+        square(2.0) - disk(1.0, {}),
+        disk(1.0, {}) - disk(0.5, {0.5, 0.0}) - disk(0.5, {-0.5, 0.0}),
+    };
+    const Polygons apart = disk(0.1, {50.0, 50.0});
+
+    for(const Polygons& region: regions) {
+        const auto same = [&](const Polygons& result, double area, double tolerance = 1e-6) {
+            Polygons joined = result;
+            joined |= apart; // негодное тело пропадало здесь
+            return near(joined.area() - apart.area(), area, tolerance);
+        };
+        QVERIFY(same(serialRoundTrip(region), region.area()));
+        for(int degrees{7}; degrees < 360; degrees += 11)
+            for(const auto& [x, y]: {std::pair{1.0, 1.0}, {-1.0, 1.0}, {1.3, 0.8}}) {
+                QTransform tr;
+                tr.translate(12.345, -6.789).rotate(degrees).scale(x, y);
+                const Polygons result = transformed(region, tr);
+                // Неравный масштаб собирает дуги заново, с отступом до mappingTolerance.
+                const bool exact = std::abs(x) == std::abs(y);
+                QVERIFY(same(result, region.area() * std::abs(x * y), exact ? 1e-6 : 0.01));
+                QVERIFY(same(serialRoundTrip(result), result.area()));
+            }
+    }
+}
+
+// Вырез, повёрнутый туда и обратно, вылезает за край на ошибку округления, и
+// граница тела становится квадратом с почти полной окружностью внутри. Свип
+// режет её ровно пополам, и в double обе половины складывались в «дугу» с
+// бесконечным прогибом: вырез исчезал.
+void PolygonTest::halvedCircleOnEdgeSurvives() {
+    const Polyline cut = circle(6.0, {2.0, 0.0});
+    const double area = 100.0 - cut.area();
+    for(int degrees{}; degrees < 360; degrees += 3) {
+        QTransform tr;
+        tr.rotate(degrees);
+        const Polygons region = square(10.0) - Polygons{Polylines{cut * tr * tr.inverted()}};
+        QVERIFY(near(region.area(), area, 1e-4));
+        QVERIFY(near(evenOdd(region.contours()).area(), area, 1e-4));
+        QVERIFY(near(serialRoundTrip(region).area(), area, 1e-4));
+        QVERIFY(near(transformed(region, tr).area(), area, 1e-4));
+    }
 }
 
 void PolygonTest::polygonFlagSurvivesSerializationAndTransform() {

@@ -2,8 +2,16 @@
 #include "cgal.h"
 #include "geo/cancel.h"
 #include "geo/geo_json.h"
+#include "geo/mapping.h"
+#include "geo/util.h"
 
 #include <QPainterPath>
+#include <QTransform>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <numbers>
 
 namespace Geo {
 
@@ -575,7 +583,159 @@ bool Polygons::isUnbounded() const {
 }
 
 // ---------------------------------------------------------------------------
-// Точный перенос
+// Тело из контуров, побывавших в double
+// ---------------------------------------------------------------------------
+
+namespace {
+
+// Ниточка: толщины у контура нет, терять в нём нечего (NaN -- сюда же).
+bool isThread(double area, double perimeter) {
+    return !(std::abs(area) > perimeter * exitWeldTolerance);
+}
+
+std::vector<Polygon> withoutThreads(const Polygons& region) {
+    std::vector<Polygon> bodies;
+    for(const Polygon& body: region)
+        if(!isThread(body.area(), body.perimeter())) bodies.push_back(body);
+    return bodies;
+}
+
+struct Piece {
+    QPointF first, last;
+    std::optional<Arc> arc;
+    QRectF rect;
+    std::size_t contour{};
+
+    double distanceTo(QPointF point) const {
+        double nearest = std::min(distance(point, first), distance(point, last));
+        if(arc) {
+            const QPointF ray = point - arc->center;
+            double turn = std::remainder(std::atan2(ray.y(), ray.x()) - arc->startAngle, 2 * std::numbers::pi);
+            if(arc->theta > 0 && turn < 0) turn += 2 * std::numbers::pi;
+            if(arc->theta < 0 && turn > 0) turn -= 2 * std::numbers::pi;
+            if(std::abs(turn) <= std::abs(arc->theta))
+                nearest = std::min(nearest, std::abs(std::hypot(ray.x(), ray.y()) - arc->radius));
+        } else if(const QPointF along = last - first; !along.isNull()) {
+            const double t = QPointF::dotProduct(point - first, along) / QPointF::dotProduct(along, along);
+            if(t > 0 && t < 1) nearest = std::min(nearest, distance(point, first + along * t));
+        }
+        return nearest;
+    }
+
+    // Ближайшая к точке точка опорной кривой; у дуги их две, по обе стороны центра.
+    std::array<QPointF, 2> feet(QPointF point) const {
+        if(!arc) {
+            const QPointF along = last - first;
+            const double square = QPointF::dotProduct(along, along);
+            const QPointF foot = square > 0 ? first + along * (QPointF::dotProduct(point - first, along) / square) : first;
+            return {foot, foot};
+        }
+        const QPointF ray = point - arc->center;
+        const double length = std::hypot(ray.x(), ray.y());
+        if(!(length > 0)) return {first, last};
+        const QPointF radius = ray * (arc->radius / length);
+        return {arc->center + radius, arc->center - radius};
+    }
+
+    // Касание, а не пересечение вообще: ближе всего куски сходятся либо в конце
+    // одного из них, либо на общей нормали, а она идёт через центр дуги.
+    bool touches(const Piece& other, double tolerance) const {
+        const auto close = [tolerance](const Piece& piece, QPointF point) { return piece.distanceTo(point) <= tolerance; };
+        if(close(other, first) || close(other, last) || close(*this, other.first) || close(*this, other.last)) return true;
+        const auto normal = [&](const Piece& curve, const Piece& round) {
+            return round.arc && std::ranges::any_of(curve.feet(round.arc->center), [&](QPointF foot) {
+                return close(curve, foot) && close(round, foot);
+            });
+        };
+        return normal(*this, other) || normal(other, *this);
+    }
+};
+
+// Подходят ли разные контуры тела вплотную. Касаться в точке им можно, но
+// координаты в double чуть сдвинуты, и касание превращается в пересечение --
+// такой Polygon_with_holes_2 негоден, и первая же операция его теряет. Допуск с
+// запасом на неравный масштаб: он собирает дуги заново, и отходят обе кривые.
+bool contoursTouch(const Polyline& outer, const Polylines& holes) {
+    constexpr double tolerance = 2 * mappingTolerance;
+    std::vector<Piece> pieces;
+    auto add = [&pieces, contour = std::size_t{}](const Polyline& polyline) mutable {
+        for(std::size_t i{}; i < polyline.size(); ++i) {
+            const Vertex &from = polyline[i], &to = polyline[(i + 1) % polyline.size()];
+            Polyline segment{from, to};
+            segment.closed = false;
+            pieces.push_back({from, to, from.isArc() ? arcOf(from, to, from.bulge) : std::nullopt,
+                segment.boundingRect().adjusted(-tolerance, -tolerance, tolerance, tolerance), contour});
+        }
+        ++contour;
+    };
+    add(outer);
+    for(const Polyline& hole: holes) add(hole);
+
+    std::ranges::sort(pieces, {}, [](const Piece& piece) { return piece.rect.left(); });
+    for(auto piece = pieces.begin(); piece != pieces.end(); ++piece)
+        for(auto other = piece + 1; other != pieces.end() && other->rect.left() <= piece->rect.right(); ++other)
+            if(piece->contour != other->contour
+                && piece->rect.top() <= other->rect.bottom() && other->rect.top() <= piece->rect.bottom()
+                && piece->touches(*other, tolerance)) return true;
+    return false;
+}
+
+} // namespace
+
+Polygons Cgal::mended(const Polyline& contour) {
+    if(isThread(contour.signedArea(), contour.perimeter())) return {};
+    // Пересечение от округления даёт ещё и лепестки без толщины.
+    const std::vector<Polygon> bodies = withoutThreads(parity(toValidParts(contour)));
+    if(bodies.empty())
+        qWarning("Polygon: контур отброшен (вершин %zu, площадь %.9g)", contour.size(), contour.area());
+    return Polygons{std::span<const Polygon>{bodies}};
+}
+
+// Граница, касающаяся сама себя в точке, законна: дорожка упёрлась концом в край
+// выреза, и вырез обходят, проходя точку касания дважды. После округления она и
+// вовсе может себя чуть пересечь. Отбросить такой контур нельзя: без одного
+// выреза тело заливает всё, что в нём лежало.
+std::vector<Polygon> Cgal::assemble(const Polyline& outer, const Polylines& holes) {
+    if(outer.size() < 2) return {};
+    std::vector<GPoly> intact;
+    Polylines broken;
+    for(const Polyline& hole: holes)
+        if(auto exact = toGPoly(hole, false)) intact.push_back(std::move(*exact));
+        else if(!isThread(hole.signedArea(), hole.perimeter())) broken.push_back(hole);
+
+    Polygons region;
+    if(auto boundary = toGPoly(outer, false)) {
+        Polygon body;
+        if(broken.empty() && !contoursTouch(outer, holes)) {
+            // toGPoly() приводит всё к обходу против часовой стрелки, а дырку CGAL
+            // ждёт навстречу телу.
+            std::ranges::for_each(intact, &GPoly::reverse_orientation);
+            body.impl().exact = GPolyWH(std::move(*boundary),
+                std::move_iterator{intact.begin()}, std::move_iterator{intact.end()});
+            return {std::move(body)};
+        }
+        body.impl().exact = GPolyWH(std::move(*boundary));
+        region = Polygons{std::move(body)};
+    } else {
+        region = mended(outer);
+    }
+    if(!region.empty() && !intact.empty()) {
+        Polygons removed;
+        joinAll(removed.impl().edit(), std::move(intact));
+        region -= removed;
+    }
+    for(const Polyline& hole: broken) region -= mended(hole);
+    return withoutThreads(region);
+}
+
+// Одному полигону -- одно тело: из рассыпавшегося берётся главное.
+Polygon Cgal::largest(std::vector<Polygon> bodies) {
+    const auto body = std::ranges::max_element(bodies, {}, &Polygon::area);
+    return body == bodies.end() ? Polygon{} : std::move(*body);
+}
+
+// ---------------------------------------------------------------------------
+// Перенос и преобразование
 // ---------------------------------------------------------------------------
 
 Polygon translated(const Polygon& polygon, QPointF offset) {
@@ -595,6 +755,46 @@ Polygons translated(const Polygons& polygons, QPointF offset) {
     return Polygons{std::span<const Polygon>{parts}};
 }
 
+namespace {
+
+// Тело после поворота, масштаба или зеркала. Через double: у точного домена этой
+// библиотеки нет представления для иррационального cos/sin произвольного угла.
+// Кусков обычно один; несколько -- если тело держалось на одной точке касания.
+std::vector<Polygon> transformedBodies(const Polygon& polygon, const QTransform& tr) {
+    Polyline outer = polygon.outer();
+    Polylines holes = polygon.holes();
+    transform(outer, tr);
+    transform(holes, tr);
+    // Обход, развёрнутый зеркалом или пометкой, assemble() приводит к канону
+    // сам; пометка переносится отдельно.
+    std::vector<Polygon> bodies = assemble(outer, holes);
+    if(polygon.isInverted()) std::ranges::for_each(bodies, &Polygon::invert);
+    return bodies;
+}
+
+} // namespace
+
+// Чистый перенос -- САМЫЙ частый случай (вспышка апертуры в точку на плате) --
+// считается точно, без выхода в double и обратно: см. translated().
+Polygon transformed(const Polygon& polygon, const QTransform& tr) {
+    if(tr.type() <= QTransform::TxTranslate)
+        return translated(polygon, QPointF{tr.dx(), tr.dy()});
+    return largest(transformedBodies(polygon, tr));
+}
+
+Polygons transformed(const Polygons& polygons, const QTransform& tr) {
+    if(tr.type() <= QTransform::TxTranslate)
+        return translated(polygons, QPointF{tr.dx(), tr.dy()});
+
+    // Поштучно, а не общим списком контуров: у каждого тела свои дырки, и в
+    // плоском списке вложенность выражена одной ориентацией -- дырка одного
+    // тела вычла бы чужое тело, лежащее внутри неё, и оно бы пропало.
+    std::vector<Polygon> parts;
+    parts.reserve(polygons.size());
+    for(const Polygon& polygon: polygons) parts.append_range(transformedBodies(polygon, tr));
+    return Polygons{std::span<const Polygon>{parts}};
+}
+
 // ---------------------------------------------------------------------------
 // Сериализация
 // ---------------------------------------------------------------------------
@@ -609,55 +809,6 @@ using namespace Serial;
 using Geo::Polygon, Geo::Polygons, Geo::Polyline, Geo::Polylines;
 
 namespace {
-
-// Ниточка: толщины у контура нет, терять в нём нечего (NaN -- сюда же).
-bool isThread(double area, double perimeter) {
-    return !(std::abs(area) > perimeter * Geo::exitWeldTolerance);
-}
-
-// Область записанного контура, который точный домен целиком не взял.
-Polygons mended(const Polyline& contour) {
-    if(isThread(contour.signedArea(), contour.perimeter())) return {};
-    const Polygons region = Geo::Cgal::parity(Geo::Cgal::toValidParts(contour));
-    // Пересечение от округления даёт ещё и лепестки без толщины.
-    std::vector<Polygon> bodies;
-    for(const Polygon& body: region)
-        if(!isThread(body.area(), body.perimeter())) bodies.push_back(body);
-    if(bodies.empty())
-        qWarning("Polygon: контур из проекта отброшен (вершин %zu, площадь %.9g)", contour.size(), contour.area());
-    return Polygons{std::span<const Polygon>{bodies}};
-}
-
-// Тело из записанных контуров. Граница, касающаяся сама себя в точке, законна:
-// дорожка упёрлась концом в край выреза, и вырез обходят, проходя точку касания
-// дважды. После округления она и вовсе может себя чуть пересечь. Отбросить
-// такой контур нельзя: без одного выреза тело заливает всё, что в нём лежало.
-// Кусков обычно один; несколько -- если граница рассыпалась в точке касания.
-std::vector<Polygon> restored(const Polyline& outer, const Polylines& holes) {
-    using namespace Geo::Cgal;
-    std::vector<GPoly> intact;
-    Polylines broken;
-    for(const Polyline& hole: holes)
-        if(auto exact = toGPoly(hole, false)) intact.push_back(std::move(*exact));
-        else if(!isThread(hole.signedArea(), hole.perimeter())) broken.push_back(hole);
-
-    Polygons region;
-    if(auto boundary = toGPoly(outer, false)) {
-        // toGPoly() приводит всё к обходу против часовой стрелки, а дырку CGAL
-        // ждёт навстречу телу.
-        std::ranges::for_each(intact, &GPoly::reverse_orientation);
-        Polygon body;
-        body.impl().exact = GPolyWH(std::move(*boundary),
-            std::move_iterator{intact.begin()}, std::move_iterator{intact.end()});
-        if(broken.empty()) return {std::move(body)};
-        region = Polygons{std::move(body)};
-    } else {
-        region = mended(outer);
-        if(!region.empty() && !intact.empty()) region -= parity(std::move(intact));
-    }
-    for(const Polyline& hole: broken) region -= mended(hole);
-    return region.all();
-}
 
 simdjson::error_code readBodies(simdjson::ondemand::value& val, std::vector<Polygon>& bodies) {
     simdjson::ondemand::object obj;
@@ -678,7 +829,7 @@ simdjson::error_code readBodies(simdjson::ondemand::value& val, std::vector<Poly
             if(auto err = v.get_bool().get(inverted); err) return err;
         }
     }
-    for(Polygon& body: restored(outer, holes)) {
+    for(Polygon& body: Geo::Cgal::assemble(outer, holes)) {
         if(inverted) body.invert();
         bodies.push_back(std::move(body));
     }
@@ -708,9 +859,7 @@ void Serial::Adapter<Geo::Polygon>::write(simdjson::builder::string_builder& sb,
 simdjson::error_code Serial::Adapter<Geo::Polygon>::read(simdjson::ondemand::value& val, Geo::Polygon& polygon) {
     std::vector<Polygon> bodies;
     if(auto err = readBodies(val, bodies); err) return err;
-    // Одному полигону -- одно тело: из рассыпавшегося берётся главное.
-    const auto largest = std::ranges::max_element(bodies, {}, &Polygon::area);
-    polygon = largest == bodies.end() ? Polygon{} : std::move(*largest);
+    polygon = Geo::Cgal::largest(std::move(bodies));
     return simdjson::SUCCESS;
 }
 

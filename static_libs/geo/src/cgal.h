@@ -19,6 +19,7 @@
 class QPainterPath;
 
 namespace Geo {
+class Polygon;
 class Polygons;
 }
 
@@ -119,6 +120,17 @@ void xorAll(PolySet& region, std::vector<GPoly> parts);
 // Регион из контуров по чётности накрытия (xorAll). Живёт в polygon.cpp:
 // устройство Polygons::Impl видно только там.
 Polygons parity(std::vector<GPoly> contours);
+
+// Область контура, который toGPoly() не берёт целиком (см. toValidParts): по
+// чётности и без лепестков, у которых толщины нет.
+Polygons mended(const Polyline& contour);
+
+// Тело из контуров, побывавших в double (JSON, поворот, зеркало, масштаб). Не
+// теряет его, когда контур касается сам себя или дырка -- края: такое касание
+// после округления бывает пересечением. Кусков обычно один; несколько -- если
+// тело в точке касания рассыпалось. Живёт в polygon.cpp, как и parity.
+std::vector<Polygon> assemble(const Polyline& outer, const Polylines& holes);
+Polygon largest(std::vector<Polygon> bodies);
 
 // Перенос ТОЧНОГО тела на (dx, dy) -- БЕЗ выхода в double и обратно. Прямые
 // сдвигаются по коэффициентам, окружности -- по центру, концы кривых -- по
