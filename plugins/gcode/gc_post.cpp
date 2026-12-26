@@ -10,8 +10,8 @@
  ********************************************************************************/
 #include "gc_post.h"
 #include "gc_types.h"
+#include "paths.h"
 
-#include <QCoreApplication>
 #include <QDebug>
 #include <QDir>
 #include <QFile>
@@ -64,7 +64,7 @@ Post::Post()
 Post::~Post() = default;
 
 QString Post::postsDir() {
-    return QCoreApplication::applicationDirPath() + u"/scripts/posts"_s;
+    return Paths::scripts() + u"/posts"_s;
 }
 
 std::vector<Post::Info> Post::available() {

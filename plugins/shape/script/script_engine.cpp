@@ -10,11 +10,10 @@
  *******************************************************************************/
 #include "script_engine.h"
 #include "geo/util.h"
+#include "paths.h"
 
-#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
-#include <QSaveFile>
 #include <QFileInfo>
 #include <QJSValueIterator>
 #include <QSettings>
@@ -289,23 +288,11 @@ ScriptRegistry::ScriptRegistry(QObject* parent)
 }
 
 QString ScriptRegistry::dirPath() {
-    return QCoreApplication::applicationDirPath() + u"/scripts/shapes"_s;
+    return Paths::scripts() + u"/shapes"_s;
 }
 
 void ScriptRegistry::ensureDefaultScripts() {
-    QDir{}.mkpath(dirPath_);
-    const QDir resDir{u":/shape/scripts"_s};
-    for(const QString& fileName: resDir.entryList(QDir::Files)) {
-        const QString destPath = dirPath_ + u'/' + fileName;
-        if(QFile::exists(destPath)) continue;
-        QFile src{u":/shape/scripts/"_s + fileName};
-        // QSaveFile: недописанный файл не появится, и при следующем запуске
-        // копия будет сделана заново.
-        QSaveFile dst{destPath};
-        if(!src.open(QIODevice::ReadOnly) || !dst.open(QIODevice::WriteOnly)
-            || dst.write(src.readAll()) < 0 || !dst.commit())
-            qWarning() << "ScriptRegistry: cannot write" << destPath << dst.errorString();
-    }
+    Paths::extractScripts(u":/shape/scripts"_s, dirPath_);
 }
 
 QStringList ScriptRegistry::scripts() const {

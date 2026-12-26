@@ -22,10 +22,10 @@
 #include "gi_gcpath.h"
 #include "gi_point.h"
 #include "math.h"
+#include "paths.h"
 #include "plugintypes.h"
 #include "project.h"
 
-#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -141,26 +141,10 @@ void File::ensureDefaultScripts() {
     if(done) return;
     done = true;
 
-    const QString scriptsDirPath = QCoreApplication::applicationDirPath() + u"/scripts"_s;
-    QDir{}.mkpath(scriptsDirPath);
-
-    // Extract all embedded script resources to disk if they are missing
-    // (скрипты плагинов -- в scripts/, посты -- в scripts/posts/).
-    auto extract = [](const QString& resPrefix, const QString& dirPath) {
-        QDir{}.mkpath(dirPath);
-        const QDir resDir{resPrefix};
-        for(const QString& fileName: resDir.entryList(QDir::Files)) {
-            const QString destPath = dirPath + u'/' + fileName;
-            if(!QFile::exists(destPath)) {
-                QFile src{resPrefix + u'/' + fileName};
-                QFile dst{destPath};
-                if(src.open(QIODevice::ReadOnly) && dst.open(QIODevice::WriteOnly | QIODevice::Truncate))
-                    dst.write(src.readAll());
-            }
-        }
-    };
-    extract(u":/gcode/scripts"_s, scriptsDirPath);
-    extract(u":/gcode/scripts/posts"_s, Post::postsDir());
+    // Скрипты плагинов -- в scripts/, посты -- в scripts/posts/.
+    const QString scriptsDirPath = Paths::scripts();
+    Paths::extractScripts(u":/gcode/scripts"_s, scriptsDirPath);
+    Paths::extractScripts(u":/gcode/scripts/posts"_s, Post::postsDir());
 
     // Set default script path for plugins that have no configured script
     for(auto& [type, ptr]: App::gCodePlugins()) {

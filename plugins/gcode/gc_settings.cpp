@@ -13,11 +13,11 @@
 #include "gc_plugin.h"
 #include "gc_post.h"
 #include "gc_types.h"
+#include "paths.h"
 
 #include "geo/boolean.h"
 
 #include <QComboBox>
-#include <QCoreApplication>
 #include <QDesktopServices>
 #include <QDir>
 #include <QDoubleSpinBox>
@@ -35,11 +35,14 @@ namespace GCode {
 
 namespace {
 
+// Папка, в которой лежит папка скриптов, -- обычно папка программы.
+QDir scriptsRoot() { return QDir{QFileInfo{Paths::scripts()}.path()}; }
+
 // В настройках путь лежит так, чтобы программу можно было перенести: скрипт по
 // умолчанию -- пустой строкой, свой внутри папки программы -- относительно неё.
 QString toStored(const QString& path, const QString& defaultPath) {
     if(path.isEmpty() || QDir::cleanPath(path) == QDir::cleanPath(defaultPath)) return {};
-    const QString relative = QDir{QCoreApplication::applicationDirPath()}.relativeFilePath(path);
+    const QString relative = scriptsRoot().relativeFilePath(path);
     const bool outside = QDir::isAbsolutePath(relative) || relative == u".."_s || relative.startsWith(u"../"_s);
     return outside ? path : relative;
 }
@@ -48,7 +51,7 @@ QString toStored(const QString& path, const QString& defaultPath) {
 // скрипта по умолчанию, а программу перенесли) -- берётся скрипт по умолчанию.
 QString fromStored(const QString& stored, const QString& defaultPath) {
     if(stored.isEmpty()) return defaultPath;
-    const QString path = QDir::cleanPath(QDir{QCoreApplication::applicationDirPath()}.absoluteFilePath(stored));
+    const QString path = QDir::cleanPath(scriptsRoot().absoluteFilePath(stored));
     if(QFile::exists(path)) return path;
     qWarning().noquote() << u"GCode: script not found, the default one is used:"_s << path;
     return defaultPath;
@@ -60,7 +63,7 @@ QString fromStored(const QString& stored, const QString& defaultPath) {
 // PluginTab
 
 QString PluginTab::defaultScriptPath(const QString& gcName) {
-    return QCoreApplication::applicationDirPath() + u"/scripts/"_s + gcName.toLower() + u".js"_s;
+    return Paths::scripts() + u'/' + gcName.toLower() + u".js"_s;
 }
 
 PluginTab::PluginTab(Plugin* plugin, QWidget* parent)
@@ -152,7 +155,7 @@ Tab::Tab(QWidget* parent)
         hLayout->addWidget(cbxPost, 1);
         auto btnFolder = new QPushButton{QApplication::translate("GCodeSettings", "Open scripts folder", nullptr), tabCommon};
         QObject::connect(btnFolder, &QPushButton::clicked, tabCommon, [] {
-            QDesktopServices::openUrl(QUrl::fromLocalFile(QCoreApplication::applicationDirPath() + u"/scripts"_s));
+            QDesktopServices::openUrl(QUrl::fromLocalFile(Paths::scripts()));
         });
         hLayout->addWidget(btnFolder);
         vLayout->addLayout(hLayout);

@@ -1,3 +1,5 @@
+#include "ggcore_export.h"
+
 #include "app.h"
 #include <QJsonObject>
 
