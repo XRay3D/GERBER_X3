@@ -397,6 +397,10 @@ void AbstractShape::hoverEnterEvent(QGraphicsSceneHoverEvent* event) {
 }
 
 QVariant AbstractShape::itemChange(GraphicsItemChange change, const QVariant& value) {
+    // Сцена ищет фигуру в индексе по boundingRect(), а с выделением он меняется
+    // на ручки. Предупредить её до смены, иначе после удаления фигуры в индексе
+    // останется висячий указатель.
+    if(change == ItemSelectedChange) prepareGeometryChange();
     auto value_ = Gi::Item::itemChange(change, value);
     if(change == ItemSelectedHasChanged) {
         // boundingRect()/shape() зависят от isSelected() (объединение с ручками)
