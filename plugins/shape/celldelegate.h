@@ -11,7 +11,7 @@
 #pragma once
 
 #include "doublespinbox.h"
-#include "abstract_shape.h"
+#include "shapepluginin.h"
 
 #include <QStyledItemDelegate>
 #include <set>
@@ -52,6 +52,7 @@ public:
 protected:
     QWidget* track(QDoubleSpinBox* dsbx) const {
         AbstractShape::newEditSession(); // набор в одной ячейке -- один шаг отмены
+        watchField(dsbx);
         connect(dsbx, &QDoubleSpinBox::valueChanged, this, [this, dsbx] {
             auto* self = const_cast<CellDelegate*>(this);
             self->committing = true;
