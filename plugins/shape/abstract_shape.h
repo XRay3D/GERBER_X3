@@ -96,7 +96,8 @@ public:
     // дереве лежат в своей папке. 0 -- вне группы. Номер входит в снимок, так
     // что группировку откатывает обычный шаг правки.
     int32_t group() const { return group_; }
-    void setGroup(int32_t group) { group_ = group; }
+    int groupState() const; // Gi::Item::ColorState закраски группы
+    void setGroup(int32_t group) { group_ = group, groupChanged(); }
     // Рамка могла задеть группу частью: довыделить её целиком.
     static void completeGroups();
     static void updateGrabMargins(); // сменился масштаб вида
@@ -110,6 +111,9 @@ public:
     QRectF boundingRect() const override;
     QRectF contentRect() const override;
     QPainterPath shape() const override;
+    // Отверстие группы щелчка не ловит, хотя shape() его фигуры закрыт целиком.
+    bool contains(const QPointF& point) const override;
+    bool collidesWithPath(const QPainterPath& path, Qt::ItemSelectionMode mode) const override;
 
     // Gi::Item interface
     void updateColors() override;
@@ -235,6 +239,16 @@ protected:
     [[= Serial::skip]] double grabMargin_{};
     QRectF ownRect() const;        // фигура и ручки выделенной
     QPainterPath linePath() const; // полоса вдоль линии, за которую её ловит мышь
+    const QPainterPath& closedPath() const { return hasOpen_ ? fill_ : shape_; }
+
+    // Группа закрашивается одним контуром по чёт/нечет -- так её видят и
+    // обработки: контур внутри контура -- отверстие. Держит закраску одна
+    // фигура, нижняя из видимых, сами фигуры рисуют только линии.
+    [[= Serial::skip]] std::unique_ptr<QGraphicsItem> groupFill_;
+    [[= Serial::skip]] int32_t fillGroup_{}; // группа, под которую построена
+    void groupChanged();                     // перестроить закраску группы, прежней и нынешней
+    static void rebuildGroupFills();
+    bool inGroupFill(const QPointF& point) const;
 };
 
 // commitEdits по любому диапазону фигур (вид с фильтром выделенных и т.п.).
