@@ -9,8 +9,8 @@
 //   SHOT_OUT   -- каталог снимков;
 //   SHOT_PHASE -- board (плата Gerber со сверловкой Excellon, файлы переданы
 //                 программе в командной строке), x3 (Gerber X3 с атрибутами
-//                 %TO: компоненты, цепи) или dxf (плоский чертёж и чертёж с
-//                 3D-сетью);
+//                 %TO: компоненты, цепи), lines (чертёж lines.dxf с открытыми
+//                 линиями) или dxf (плоский чертёж и чертёж с 3D-сетью);
 //   SHOT_DATA  -- каталог файлов платы: их правка вызывает окно перезагрузки;
 //   SHOT_ONLY  -- снимать только эти имена (через запятую), для отладки.
 #include "abstract_file.h"
@@ -28,6 +28,7 @@
 #include <QDockWidget>
 #include <QFile>
 #include <QGraphicsSceneContextMenuEvent>
+#include <QGroupBox>
 #include <QHeaderView>
 #include <QKeyEvent>
 #include <QLineEdit>
@@ -493,6 +494,14 @@ void boardSteps() {
         once([] { click(child<QAbstractButton>(dockForm(), u"pbAddBridge"_s)); }),
         pause(2),
         once([] { saveDock(u"profile-form"_s); saveDock(u"gcode-form"_s); }),
+        once([] { child<QGroupBox>(dockForm(), u"grbxFinish"_s)->setChecked(true); }),
+        pause(1),
+        once([] {
+            auto group = child<QGroupBox>(dockForm(), u"grbxFinish"_s);
+            save(u"gcode-finish"_s, group);
+            group->setChecked(false);
+        }),
+        pause(1),
         once([] { save(u"gcode-create"_s, mw()); }),
         once([] { save(u"tooldatabase-selector"_s, child(dockForm(), u"toolHolder"_s)); }),
         once([outline] {
@@ -897,6 +906,26 @@ void x3Steps() {
     });
 }
 
+// Профиль открытых линий с одной стороны: метки хода и готовая траектория.
+void linesSteps() {
+    const QString lines = u"lines"_s;
+    append({
+        once(layout),
+        {[lines] { return !fileItems(lines).empty(); }},
+        pause(2),
+        once([lines] { select(lines); }),
+        openForm(u"Profile"_s, "Profile::Form"),
+        once([] {
+            check(u"rbOutside"_s);
+            check(u"rbClimb"_s);
+            if(auto c = child<QComboBox>(dockForm(), u"cbxOpenSide"_s)) c->setCurrentIndex(1);
+        }),
+        create(),
+        pause(2),
+        once([lines] { saveFit(u"profile-openside"_s, bounds(lines), 0.12); }),
+    });
+}
+
 // DXF: плоский чертёж со слоями и чертёж с 3D-сетью (второй файл).
 void dxfSteps() {
     append({
@@ -960,6 +989,7 @@ void setup() {
     const QString phase = qEnvironmentVariable("SHOT_PHASE");
     if(phase == u"dxf"_s) dxfSteps();
     else if(phase == u"x3"_s) x3Steps();
+    else if(phase == u"lines"_s) linesSteps();
     else boardSteps();
     QTimer::singleShot(1500, qApp, runSteps);
 }

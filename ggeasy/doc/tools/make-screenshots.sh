@@ -58,6 +58,18 @@ shoot() {
     timeout 900 "$exe" "$@" 2>&1 | grep '^SHOT' || true)
 }
 shoot board "${files[@]}"
+# Две открытые линии -- для меток хода в профиле.
+python3 - "$tmp/lines.dxf" <<'EOF'
+import sys
+out = [0, 'SECTION', 2, 'ENTITIES']
+for line in ([(5, 5), (5, 9), (8, 9, -0.5), (10, 9), (10, 5)], [(13, 5), (13, 9), (18, 9)]):
+    out += [0, 'LWPOLYLINE', 8, '0', 90, len(line), 70, 0]
+    for x, y, *bulge in line:
+        out += [10, x, 20, y] + ([42, bulge[0]] if bulge else [])
+out += [0, 'ENDSEC', 0, 'EOF']
+open(sys.argv[1], 'w').write('\n'.join(map(str, out)) + '\n')
+EOF
+shoot lines "$tmp/lines.dxf"
 if [[ -n ${SHOT_X3:-} ]]; then
   x3=()
   for pattern in '*F_Cu*' '*Edge_Cuts*' '*pnp_top*'; do
