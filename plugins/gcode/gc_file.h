@@ -184,6 +184,10 @@ protected:
     static inline constexpr auto COORD_LIST = u"XYZIJR"_sv;
 
     std::vector<double> getDepths();
+    // То же для чистового: на всю кромку шаг -- её длина (Tool::lenght),
+    // шагами -- те же глубины, что у чернового.
+    std::vector<double> getFinishDepths();
+    std::vector<double> depthsBy(double pass) const; // поровну, шагом не больше pass
 
     [[= Serial::skip]] bool formatFlags[KindCount][Size]{};
     [[= Serial::skip]] Code gCode_ = GNull;

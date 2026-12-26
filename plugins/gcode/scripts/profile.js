@@ -11,7 +11,9 @@ function generate(file) {
             bridgesTile(file, pathss, depths);
         else
             millingProfileTile(file, pathss, depths);
-    });
+    }, bridges ? function(file, pathss, from) {
+        bridgesTile(file, pathss, file.getFinishDepths(), from);
+    } : undefined);
 }
 
 // Full-height tabs are crossed at clearance. For lower tabs, on
@@ -22,14 +24,17 @@ function generate(file) {
 //   ext.split(id)    -> {up, flat, down}   (flat == -1 when the hump is a triangle)
 //   ext.reverse(id)  -> id
 //   ext.lines(id, perimeter, depth) -> gcode lines (perimeter > 0 && depth != 0: ramp)
-function bridgesTile(file, pathss, depths) {
+// from is set for the finishing pass (see finishingTile): paths from that one on are
+// walked one way, lifting between the levels; the start is already milled out.
+function bridgesTile(file, pathss, depths, from) {
+    var finish = from !== undefined;
     var ext    = file.ext;
     var tabTop = ext.tabTop;
-    var spiral = file.spiralRamp;
+    var spiral = file.spiralRamp && !finish;
     var full = tabTop >= 0;
     var clearance = file.properties.clearence;
 
-    for (var i = 0; i < pathss.length; i++) {
+    for (var i = finish ? from : 0; i < pathss.length; i++) {
         var paths = pathss[i];
         for (var j = 0; j < paths.length; j++) {
             var path  = paths[j];
@@ -52,9 +57,10 @@ function bridgesTile(file, pathss, depths) {
 
             // Open path is walked back and forth (zigzag): plunging where the
             // tool already stands is cheaper.
-            var zigzag = !path.closed;
+            var open   = !path.closed;
+            var zigzag = open && !finish;
             // Skip a full tab at the open end instead of touching Z0 on it.
-            if (full && zigzag && chain[0].bridge) {
+            if (full && open && chain[0].bridge) {
                 chain.shift();
                 chain.startX = chain.entryX;
                 chain.startY = chain.entryY;
@@ -85,7 +91,7 @@ function bridgesTile(file, pathss, depths) {
                         var hump = ext.split(piece.id);
                         // On an open end the tab runs to the very end of the
                         // path: no ramp on that side, stay at the tab top.
-                        if (zigzag && k === 0) {
+                        if (open && k === 0) {
                             plungeTo(file, tabTop);
                             appendLines(file, ext.lines(hump.up, 0, 0));
                         } else {
@@ -93,7 +99,7 @@ function bridgesTile(file, pathss, depths) {
                         }
                         if (hump.flat >= 0)
                             appendLines(file, ext.lines(hump.flat, 0, 0));
-                        if (zigzag && k === chain.length - 1)
+                        if (open && k === chain.length - 1)
                             appendLines(file, ext.lines(hump.down, 0, 0));
                         else
                             appendLines(file, ext.lines(hump.down, ext.perimeter(hump.down), depth));
@@ -113,8 +119,13 @@ function bridgesTile(file, pathss, depths) {
 
             file.startPath(chain.startX, chain.startY);
             var pass = 0;
-            for (var d = 0; d < passes.length; d++, pass++)
+            for (var d = 0; d < passes.length; d++, pass++) {
+                if (finish && d > 0) {
+                    if (!full || file.z !== clearance) file.endPath();
+                    file.startPath(chain.startX, chain.startY);
+                }
                 millPass(zigzag && (pass & 1) ? reversedChain : chain, passes[d], spiral);
+            }
             if (spiral) // clean up the ramp step, as in millingProfileTile
                 millPass(zigzag && (pass & 1) ? reversedChain : chain, passes[passes.length - 1], false);
             if (!full || file.z !== clearance) file.endPath();

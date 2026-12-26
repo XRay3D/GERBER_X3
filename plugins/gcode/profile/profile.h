@@ -47,10 +47,10 @@ public:
     bool hasStrayBridge() const;
     // Верх таба относительно поверхности; ноль -- мост на всю глубину реза.
     double bridgeTabTop();
-
-private:
-    double bridgeRadius() const;
 }; // File
+
+// Радиус круга реза вокруг центра моста.
+double bridgeRadius(const GCode::Params& gcp);
 
 class Creator : public GCode::Creator {
 
@@ -64,20 +64,27 @@ public:
     static inline const QString BridgeHeight = u"BridgeHeight"_s;
     static inline const QString TrimmingCorners = u"TrimmingCorners"_s;
     static inline const QString TrimmingOpenPaths = u"TrimmingOpenPaths"_s;
-    static inline const QString Allowance = u"Allowance"_s;
+    static inline const QString OpenSide = u"OpenSide"_s; // OpenLineSide, снаружи
+
+    // С какой стороны идти вдоль разомкнутой линии, если смотреть от её начала
+    // к концу. Порядок -- как в списке формы.
+    enum OpenLineSide : int {
+        AllRound,
+        RightSide,
+        LeftSide,
+    };
 
 private:
     void createProfile(const Tool& tool, const double depth);
 
-    // Порядок обхода и направление фрезерования. Вынесено из reorder(), потому
-    // что черновой и чистовой наборы обязаны обходиться одинаково -- иначе
-    // проходы не будут соответствовать друг другу.
+    // Порядок обхода и направление фрезерования -- одни и те же у чернового и
+    // чистового наборов, иначе проходы не будут соответствовать друг другу.
     Geo::Polylines orderContours(Geo::Polylines contours);
 
-    // Чистовой проход по целевому контуру -- пока такой же, как черновой, и
-    // дописывается в те же returnPss. Касательный подвод/отвод отложен, см.
-    // #if 0 в начале profile.cpp.
-    void makeFinishing();
+    // Куда ведётся середина фрезы: замкнутые контуры и -- отдельно -- проходы
+    // вдоль одной стороны открытых линий. allowance -- на сколько не дойти до
+    // стенки.
+    std::pair<Geo::Polylines, Geo::Polylines> targetContours(const Tool& tool, double allowance) const;
 
     // Укорачивает открытые пути на радиус фрезы с каждого конца: инструмент
     // круглый, и на самом конце линии он бы залез за неё. Путь короче
@@ -86,13 +93,11 @@ private:
 
     // «Собачьи кости» во внутренних прямых углах: круглая фреза угол не
     // выбирает, и в него добавляется нырок по биссектрисе.
-    void cornerTrimming();
-
-    // Порядок обхода контуров по вложенности и направление фрезерования.
-    void reorder();
+    void cornerTrimming(Geo::Polyline& path) const;
 
 protected:
     void create() override; // Creator interface
+    bool canLead(QPointF point) const override;
     uint32_t type() override { return PROFILE; }
     bool possibleTest() const override { return true; }
 };

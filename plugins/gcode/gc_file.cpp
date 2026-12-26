@@ -440,16 +440,21 @@ Geo::Polylines File::mirrorAndOffsetCurves(const QPointF& offset, Geo::Polylines
     return curves;
 }
 
-std::vector<double> File::getDepths() {
-    auto& tool = gcp.tool();
+std::vector<double> File::getDepths() { return depthsBy(gcp.tool().passDepth()); }
+
+std::vector<double> File::getFinishDepths() {
+    return gcp.finishPass() == Params::FullFlute ? depthsBy(gcp.tool().lenght()) : getDepths();
+}
+
+std::vector<double> File::depthsBy(double pass) const {
     // Заточка сверла входит в глубину ДО деления на проходы: иначе последний
     // проход выходил бы глубже шага на её длину.
-    const auto gDepth{gcp.getDepth() + tool.getDepth()};
-    // passDepth <= 0 -- проход один (иначе ceil(gDepth / 0) -> int(inf), UB).
-    if(tool.passDepth() <= 0.0 || gDepth < tool.passDepth() || qFuzzyCompare(gDepth, tool.passDepth()))
+    const auto gDepth{gcp.getDepth() + gcp.tool().getDepth()};
+    // pass <= 0 -- проход один (иначе ceil(gDepth / 0) -> int(inf), UB).
+    if(pass <= 0.0 || gDepth < pass || qFuzzyCompare(gDepth, pass))
         return {-gDepth};
 
-    const int count = static_cast<int>(ceil(gDepth / tool.passDepth()));
+    const int count = static_cast<int>(ceil(gDepth / pass));
     const double depth = gDepth / count;
     std::vector<double> depths(count);
     for(int i{}; i < count; ++i)

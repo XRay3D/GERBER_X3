@@ -36,6 +36,7 @@ private:
 
     int direction{};
     void updatePixmap();
+    void updateSkipShort();
     void rb_clicked();
     const QStringList names;
     static inline const QString pixmaps[]{
@@ -51,6 +52,7 @@ protected:
 protected:
     void computePaths() override;
     void updateName() override;
+    double finishDiameter() const override;
 
 public:
     void editFile(GCode::File* file) override;

@@ -14,8 +14,11 @@
 #include "ui_profileform.h"
 
 #include "gc_gi_bridge.h"
+#include "geo/boolean.h"
+#include "geo/path.h"
 #include "geo/util.h"
 #include "graphicsview.h"
+#include "project.h"
 #include "settings.h"
 #include <QMessageBox>
 #include <ranges>
@@ -41,6 +44,14 @@ Form::Form(GCode::Plugin* plugin)
         tr("Split"),                       // Разделить на Х частей.
     });
 
+    // Порядок -- как в Creator::OpenLineSide.
+    ui->cbxOpenSide->addItems({tr("All round"), tr("On the right"), tr("On the left")});
+
+    // Рамкой выделяют по одному элементу: стрелки ждут конца.
+    marksTimer_.setSingleShot(true);
+    marksTimer_.setInterval(50);
+    connect(&marksTimer_, &QTimer::timeout, this, &Form::updateSideMarks);
+
     MySettings settings;
     settings.beginGroup(u"Profile"_s);
     settings.getValue(ui->dsbxBridgeLenght, 1.0);
@@ -53,20 +64,20 @@ Form::Form(GCode::Plugin* plugin)
     settings.getValue(ui->cbxTrimming);
     settings.getValue(ui->dsbxBridgeValue, 1.0);
     settings.getValue(ui->cbxBridgeAlignType, 1.0);
-    settings.getValue(ui->dsbxAllowance, 0.0);
+    settings.getValue(ui->cbxOpenSide, 0);
+    readFinishing(settings);
     settings.getValue(ui->cbxSpiral, true);
     settings.getValue(varName(trimming_), 0);
     settings.endGroup();
 
-    updateAllowanceLimits();
-
+    showFinishing(true);
     rb_clicked();
 
     // clang-format off
     connect(App::grViewPtr(),     &GraphicsView::mouseMove,      this, &Form::updateBridgePos);
     connect(dsbxDepth,            &DepthForm::valueChanged,      this, &Form::updateBridges);
-    connect(dsbxDepth,            &DepthForm::valueChanged,      this, &Form::updateAllowanceLimits);
-    connect(ui->toolHolder,       &ToolSelectorForm::updateName, this, &Form::updateAllowanceLimits);
+    connect(ui->toolHolder,       &ToolSelectorForm::updateName, this, &Form::updateFinishing);
+    connect(ui->cbxOpenSide,      &QComboBox::currentIndexChanged, this, &Form::updateSideMarks);
     connect(ui->dsbxBridgeLenght, &QDoubleSpinBox::valueChanged, this, &Form::updateBridges);
     connect(ui->pbAddBridge,      &QPushButton::clicked,         this, &Form::onAddBridgeClicked);
     connect(ui->pbClearBridges,   &QPushButton::clicked,         this, &Form::onAddBridgeClicked);
@@ -98,7 +109,8 @@ Form::~Form() {
     settings.setValue(ui->cbxTrimming);
     settings.setValue(ui->cbxBridgeAlignType);
     settings.setValue(ui->dsbxBridgeValue);
-    settings.setValue(ui->dsbxAllowance);
+    settings.setValue(ui->cbxOpenSide);
+    writeFinishing(settings);
     settings.setValue(ui->cbxSpiral);
     settings.setValue(varName(trimming_));
     settings.endGroup();
@@ -130,11 +142,11 @@ void Form::computePaths() {
 
     if(side == GCode::On)
         gcp.params[Creator::TrimmingOpenPaths] = ui->cbxTrimming->isChecked();
-    else {
+    else
         gcp.params[Creator::TrimmingCorners] = ui->cbxTrimming->isChecked();
-        // При On офсета нет вовсе -- припуску там негде жить, виджет погашен.
-        gcp.params[Creator::Allowance] = ui->dsbxAllowance->value();
-    }
+    if(side == GCode::Outer && ui->cbxOpenSide->currentIndex() != Creator::AllRound)
+        gcp.params[Creator::OpenSide] = ui->cbxOpenSide->currentIndex();
+    setFinishing(gcp);
 
     // Мостики: в расчёт уходят центры ok-мостов полилинией в supportCurvess
     // (сериализуется с проектом), длина и высота таба -- параметрами. Круги
@@ -173,6 +185,9 @@ void Form::showEvent(QShowEvent* event) {
             bridge->setVisible(true);
     // Базовая, а не QWidget: в GCode::Form::showEvent сбрасывается режим правки.
     GCode::Form::showEvent(event);
+    if(event->spontaneous()) return;
+    connect(App::grView().scene(), &QGraphicsScene::selectionChanged, &marksTimer_, qOverload<>(&QTimer::start), Qt::UniqueConnection);
+    updateSideMarks();
 }
 
 // Мосты -- принадлежность формы: панель закрыли (или сменили на другую
@@ -183,6 +198,8 @@ void Form::hideEvent(QHideEvent* event) {
     if(event->spontaneous()) return; // свернули окно -- сцену тоже не видно
     auto* view = App::grViewPtr(); // на выходе из приложения его уже нет
     if(!view) return;
+    delete sideMarks_;
+    disconnect(view->scene(), nullptr, &marksTimer_, nullptr);
     delete Gi::Bridge::moveBrPtr(); // деструктор сам обнулит указатель
     for(Gi::Bridge* bridge: view->items<Gi::Bridge>())
         bridge->setVisible(false);
@@ -386,27 +403,77 @@ void Form::rb_clicked() {
 
     updateName();
     updateButtonIconSize();
-    updateAllowanceLimits();
+    updateFinishing();
+
+    // Внутрь линию не сожмёшь, а поверху она одна.
+    ui->lblOpenSide->setEnabled(side == GCode::Outer);
+    ui->cbxOpenSide->setEnabled(side == GCode::Outer);
+    updateSideMarks();
 
     updatePixmap();
 }
 
-void Form::updateAllowanceLimits() {
+double Form::finishDiameter() const {
     // При On контур не смещается вовсе, чистовому проходу неоткуда взяться.
-    ui->dsbxAllowance->setEnabled(side != GCode::On);
+    const Tool& tool = ui->toolHolder->tool();
+    return side == GCode::On || tool.type() == Tool::Laser ? 0.0 : tool.getDiameter(dsbxDepth->value());
+}
 
-    const double radius = ui->toolHolder->tool().getDiameter(dsbxDepth->value()) * 0.5;
-    if(radius <= 0.0) return;
+// Стрелка хода линии с кружком фрезы сбоку. Размер экранный: смысл в ней при
+// любом масштабе один.
+class SideMarks final : public QGraphicsObject {
+public:
+    SideMarks(const Geo::Polylines& lines, bool left) {
+        setAcceptedMouseButtons(Qt::NoButton);
+        setZValue(std::numeric_limits<double>::max());
+        for(const Geo::Polyline& line: lines)
+            if(line.perimeter() > 0.0) addMark(line, left);
+    }
+    QRectF boundingRect() const override { return {}; }
+    void paint(QPainter*, const QStyleOptionGraphicsItem*, QWidget*) override { }
 
-    // Больше половины радиуса за один чистовой проход не снять -- дальше это уже
-    // не зачистка, а второй черновой.
-    ui->dsbxAllowance->setMaximum(radius * 0.5);
+private:
+    void addMark(const Geo::Polyline& line, bool left) {
+        const auto [first, second] = Geo::splitAt(line, line.perimeter() * 0.5);
+        const QPointF dir = Geo::tangentAt(second[0], second[1], 0.0);
+        QPainterPath arrow;
+        arrow.moveTo(-14, 0);
+        arrow.lineTo(+14, 0);
+        arrow.moveTo(+7, -5);
+        arrow.lineTo(+14, 0);
+        arrow.lineTo(+7, +5);
+        QPainterPath mill;
+        mill.addEllipse(QPointF{-4, left ? -10 : +10}, 5, 5);
+        const QColor color = Qt::green; // как у мостиков: траектории белые
+        for(const bool filled: {false, true}) {
+            auto* item = new QGraphicsPathItem{filled ? mill : arrow, this};
+            item->setFlag(ItemIgnoresTransformations);
+            item->setAcceptedMouseButtons(Qt::NoButton);
+            item->setPen(filled ? QPen{Qt::NoPen} : QPen{color, 2.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin});
+            item->setBrush(filled ? QBrush{color} : QBrush{Qt::NoBrush});
+            item->setPos(second.front());
+            // На экране Y вниз, на сцене вверх.
+            item->setRotation(qRadiansToDegrees(std::atan2(-dir.y(), dir.x())));
+        }
+    }
+};
 
-    // Разумная величина -- десятая радиуса; всё, что больше, приводим к ней при
-    // смене инструмента или глубины. Ноль не трогаем: это «чистового не надо».
-    const double sane = radius * 0.1;
-    if(!qFuzzyIsNull(ui->dsbxAllowance->value()) && ui->dsbxAllowance->value() > sane)
-        ui->dsbxAllowance->setValue(sane);
+void Form::updateSideMarks() {
+    delete sideMarks_;
+    const bool shown = isVisible() && side == GCode::Outer && ui->cbxOpenSide->currentIndex() != Creator::AllRound;
+    if(!shown || !App::grViewPtr()) return;
+
+    // Те же линии и тем же порядком, что уйдут в расчёт (getNewGcpWithGi):
+    // сшитая из кусков идёт так, как её повернула Geo::normalize.
+    Geo::Polylines lines;
+    for(Gi::Item* gi: selectedItems())
+        for(Geo::Polyline& curve: gi->curves())
+            if(!curve.isClosed()) lines.push_back(std::move(curve));
+    if(lines.empty()) return;
+    lines = Geo::normalize(std::move(lines), App::project().glue()).open;
+    // Тысяча стрелок уже ничего не показывает, а сцену тормозит.
+    lines.resize(std::min<std::size_t>(lines.size(), 1000));
+    App::grView().scene()->addItem(sideMarks_ = new SideMarks{lines, ui->cbxOpenSide->currentIndex() == Creator::LeftSide});
 }
 
 void Form::updateBridgePos(QPointF pos) {
@@ -418,8 +485,8 @@ void Form::updateBridgePos(QPointF pos) {
 void Form::editFile(GCode::File* file) {
     const GCode::Params& gcp = file->params();
 
-    // Радиокнопки первыми: их rb_clicked() зовёт updateName() и updateAllowanceLimits(),
-    // то есть перебивает и имя, и припуск. База ставит имя после этого.
+    // Радиокнопки первыми: их rb_clicked() зовёт updateName() и updateFinishing(),
+    // то есть перебивает и имя, и припуск. База ставит их после этого.
     if(gcp.params.contains(GCode::Params::Side))
         switch(gcp.side()) {
         case GCode::On   : ui->rbOn->setChecked(true); break;
@@ -446,11 +513,11 @@ void Form::editFile(GCode::File* file) {
             ? value(Creator::TrimmingOpenPaths).toBool()
             : value(Creator::TrimmingCorners).toBool());
 
-    // База ставит глубину, имя, сторону платы и восстанавливает сцену. Глубина
-    // тянет updateAllowanceLimits(), а тот приводит припуск к десятой радиуса --
-    // поэтому сохранённый припуск ставим ПОСЛЕ базы.
+    if(side == GCode::Outer)
+        ui->cbxOpenSide->setCurrentIndex(static_cast<int>(value(Creator::OpenSide).toInt()));
+
+    // База ставит глубину, имя, чистовой, сторону платы и восстанавливает сцену.
     GCode::Form::editFile(file);
-    ui->dsbxAllowance->setValue(value(Creator::Allowance).toDouble());
 
     // Мостики: восстановить по центрам из УП -- ПОСЛЕ базы, когда сцена
     // (видимость и выделение) уже восстановлена и снапу есть к чему липнуть.

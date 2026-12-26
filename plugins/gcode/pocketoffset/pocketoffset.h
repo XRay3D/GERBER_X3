@@ -39,6 +39,9 @@ private:
     // проход» и собрать файл. cutArea -- область, заметённая фрезой.
     void finishPocket(const Tool& tool, Geo::Polygons&& cutArea);
 
+    // Чистовой по стенкам кармана; cutArea -- что выбрано, прирастает заметённым.
+    void finishPockets(Geo::Polygons& cutArea);
+
     // Тела, внутри которых и ходит фреза. Результат живёт в groupedPss.
     const std::vector<Geo::Polygon>& pocketBodies(const double depth);
 

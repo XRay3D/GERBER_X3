@@ -37,9 +37,6 @@ struct Hump {
     Geo::Polyline up, flat, down;
 };
 
-// Режет разомкнутый кусок в точке на расстоянии `length` вдоль дуги от начала.
-std::pair<Geo::Polyline, Geo::Polyline> splitAt(const Geo::Polyline& path, double length);
-
 Hump splitBridge(const Geo::Polyline& piece, double rampLen);
 
 // Куски пути по кругам мостов в порядке обхода. Пустым не бывает:

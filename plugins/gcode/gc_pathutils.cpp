@@ -143,49 +143,6 @@ void rotateToNearest(Geo::Polyline& polyline, QPointF point) {
     std::rotate(polyline.begin(), nearest, polyline.end());
 }
 
-namespace {
-
-// Ближайшая к point точка сегмента from -> to (с прогибом from.bulge):
-// параметр t и сама точка.
-std::pair<double, QPointF> closestOnSegment(const Geo::Vertex& from, const Geo::Vertex& to, QPointF point) {
-    if(const auto arc = Geo::arcOf(from, to, from.bulge)) {
-        // Угол точки от центра, отсчитанный от начала дуги ПО ХОДУ дуги: попал
-        // в размах -- ближайшая точка на самой окружности, нет -- один из концов.
-        const double a = std::atan2(point.y() - arc->center.y(), point.x() - arc->center.x());
-        const double sweep = std::abs(arc->theta);
-        double rel = std::fmod((a - arc->startAngle) * (arc->theta < 0.0 ? -1.0 : 1.0), 2.0 * pi);
-        if(rel < 0.0) rel += 2.0 * pi;
-        if(rel <= sweep) {
-            const double t = rel / sweep;
-            return {t, arc->pointAt(t)};
-        }
-        return Geo::distance(point, from) <= Geo::distance(point, to)
-            ? std::pair{0.0, QPointF{from}}
-            : std::pair{1.0, QPointF{to}};
-    }
-    const QPointF d = to - from;
-    const double len2 = QPointF::dotProduct(d, d);
-    const double t = len2 > 0.0 ? std::clamp(QPointF::dotProduct(point - from, d) / len2, 0.0, 1.0) : 0.0;
-    return {t, from + d * t};
-}
-
-} // namespace
-
-ClosestPoint closestPoint(const Geo::Polyline& polyline, QPointF point) {
-    ClosestPoint best;
-    std::size_t i{};
-    for(const auto& [from, to]: Geo::segments(polyline)) {
-        const auto [t, pt] = closestOnSegment(from, to, point);
-        if(const double d = Geo::distance(point, pt); d < best.distance)
-            best = {i, t, pt, d};
-        ++i;
-    }
-    // Одинокая вершина сегментов не даёт, но точкой всё же является.
-    if(polyline.size() == 1)
-        best = {0, 0.0, polyline.front(), Geo::distance(point, polyline.front())};
-    return best;
-}
-
 void rotateToClosest(Geo::Polyline& polyline, QPointF point) {
     if(!polyline.closed || polyline.size() < 2) return;
     const ClosestPoint cp = closestPoint(polyline, point);

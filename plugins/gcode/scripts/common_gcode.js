@@ -9,6 +9,7 @@
 //                       workRect{x, y, width, height}, home{x, y}, zero{x, y}, pins[]
 //   file.laser, file.spiralRamp, file.notTile, file.toolDiameter, ...
 //   file.getDepths(), file.getToolPaths(ox, oy), file.savePathLines(...),
+//   file.finishFrom, file.getFinishDepths() - finishing pass: first group and levels
 //   file.startPath(x, y), file.endPath(), file.addLine(s), file.formatted([...]),
 //   file.g0()..g3(), file.fmtX()..fmtF(), file.strFeed/strPlungeFeed/strSpindle,
 //   file.comment(text), file.spindleOn(), file.spindleOff(), file.laserOn(dyn), file.laserOff()
@@ -22,7 +23,10 @@ function appendLines(file, lines) {
 
 // Iterate over all tile positions and invoke callback(file, pathss, ox, oy)
 // for each tile that has non-empty tool paths. Honours file.notTile.
-function forEachTile(file, callback) {
+// The callback gets roughing groups only; the finishing ones (file.finishFrom and
+// on) are written right after it by finishCallback(file, pathss, from), which is
+// finishingTile() unless the script passes its own.
+function forEachTile(file, callback, finishCallback) {
     var props      = file.properties;
     var stepsX     = props.tailing.stepsX;
     var stepsY     = props.tailing.stepsY;
@@ -36,8 +40,14 @@ function forEachTile(file, callback) {
             var ox     = (workWidth  + spaceX) * xi;
             var oy     = (workHeight + spaceY) * yi;
             var pathss = file.getToolPaths(ox, oy);
-            if (pathss.length > 0)
-                callback(file, pathss, ox, oy);
+            // A Profile script from before the finishing pass knows nothing of the last
+            // argument: it gets all the groups, as finishingTile() would cut the bridges.
+            var whole  = !finishCallback && file.ext && file.ext.hasBridges;
+            var from   = whole ? pathss.length : Math.min(file.finishFrom, pathss.length);
+            if (from > 0)
+                callback(file, from < pathss.length ? pathss.slice(0, from) : pathss, ox, oy);
+            if (from < pathss.length)
+                (finishCallback || finishingTile)(file, pathss, from);
             if (file.notTile)
                 return;
         }
@@ -70,6 +80,24 @@ function laserTile(file, pathss) {
             appendLines(file, file.savePathLines(i, j, false, 0, 0));
             file.endPath();
             end = path.closed ? start : path[path.length - 1];
+        }
+    }
+}
+
+// Finishing pass: one lap per level, always in the direction of the path. The lead
+// into the wall is a part of the path, and its start is already milled out, so the
+// tool goes down there straight and leaves the wall before it is lifted.
+function finishingTile(file, pathss, from) {
+    var depths = file.getFinishDepths();
+    for (var i = from; i < pathss.length; i++) {
+        for (var j = 0; j < pathss[i].length; j++) {
+            var start = pathss[i][j][0];
+            for (var d = 0; d < depths.length; d++) {
+                file.startPath(start.x, start.y);
+                plungeTo(file, depths[d]);
+                appendLines(file, file.savePathLines(i, j, false, 0, 0));
+                file.endPath();
+            }
         }
     }
 }

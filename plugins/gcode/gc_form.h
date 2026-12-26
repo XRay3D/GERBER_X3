@@ -19,6 +19,8 @@
 #include <QtWidgets>
 #include <thread>
 
+class MySettings;
+
 namespace GCode {
 
 class File;
@@ -51,6 +53,23 @@ protected:
             button->setIconSize({16, 16});
     }
     void addUsedGi(class ::Gi::Item* gi);
+    // Выделенное на сцене в порядке файлов и элементов. Сцена отдаёт его как
+    // придётся, а ход линии, сшитой из кусков, зависит от того, кто первый.
+    static std::vector<class ::Gi::Item*> selectedItems();
+
+    // Чистовой проход -- группа с галкой под полями обработки. Плагин, у
+    // которого есть стенки, показывает её в конструкторе и рядом со своими
+    // настройками читает и пишет её.
+    void showFinishing(bool on) { grbxFinish->setVisible(on); }
+    void readFinishing(MySettings& settings);
+    void writeFinishing(MySettings& settings) const;
+    // Диаметр фрезы чистового на нынешней глубине; ноль -- чистового быть не
+    // может (лазер, обход «Поверху»). После смены того, от чего он зависит,
+    // плагин зовёт updateFinishing.
+    virtual double finishDiameter() const { return 0.0; }
+    void updateFinishing();
+    bool finishing() const;
+    void setFinishing(Params& params) const;
     QWidget* widget() const { return ctrWidget; }
 
     // Уже существующая в проекте УП с таким именем программы, кроме exceptId.
@@ -138,11 +157,18 @@ protected:
     QPushButton* pbClose;
     QPushButton* pbCreate;
     QWidget* content;
+    QGroupBox* grbxFinish;
     QGridLayout* grid;
     Params gcp;
 
 private:
     Creator* creator_{nullptr};
+
+    class DoubleSpinBox* dsbxAllowance;
+    QComboBox* cbxFinishMode;
+    double finishDiameter_{}; // для которого поле припуска уже подобрано
+
+    void createFinishing();
 
     QDialogButtonBox* errBtnBox;
     class TableView* errTable;

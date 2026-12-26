@@ -49,8 +49,10 @@ Form::Form(GCode::Plugin* plugin)
     settings.getValue(ui->sbxSteps);
     settings.getValue(ui->sbxToolQty);
     settings.getValue(ui->dsbxSkipShort);
+    readFinishing(settings);
     settings.endGroup();
 
+    showFinishing(true);
     rb_clicked();
     // clang-format off
     connect(ui->rbClimb,        &QRadioButton::clicked,        this, &Form::rb_clicked);
@@ -65,6 +67,7 @@ Form::Form(GCode::Plugin* plugin)
     connect(ui->toolHolder4,    &ToolSelectorForm::updateName, this, &Form::updateName);
 
     connect(ui->sbxSteps,       &QSpinBox::valueChanged,       this, &Form::onSbxStepsValueChanged);
+    connect(grbxFinish,         &QGroupBox::toggled,           this, &Form::updateSkipShort);
     // clang-format on
     if(ui->sbxSteps->value() == 0)
         ui->sbxSteps->setSuffix(tr(" - Infinity"));
@@ -81,6 +84,7 @@ Form::~Form() {
     settings.setValue(ui->sbxSteps);
     settings.setValue(ui->sbxToolQty);
     settings.setValue(ui->dsbxSkipShort);
+    writeFinishing(settings);
     settings.endGroup();
     delete ui;
 }
@@ -127,6 +131,7 @@ void Form::computePaths() {
         gcp.params[Creator::OffsetSteps] = ui->sbxSteps->value();
     if(gcp.tools.size() > 1)
         gcp.params[Creator::SkipShort] = ui->dsbxSkipShort->value();
+    setFinishing(gcp);
 
     fileCount = static_cast<int>(gcp.tools.size());
     emit createToolpath(&gcp);
@@ -138,6 +143,26 @@ void Form::onSbxStepsValueChanged(int arg1) {
 
 void Form::updateName() {
     setDefaultName(names[side]);
+    updateFinishing(); // сюда же приходит и смена инструмента
+    updateSkipShort();
+}
+
+// Стенки проходит последняя фреза, а она -- самая тонкая из задействованных.
+double Form::finishDiameter() const {
+    const ToolSelectorForm* holders[]{ui->toolHolder1, ui->toolHolder2, ui->toolHolder3, ui->toolHolder4};
+    double diameter{};
+    for(const ToolSelectorForm* holder: std::span{holders}.first(std::clamp(ui->sbxToolQty->value(), 1, 4))) {
+        const Tool& tool = holder->tool();
+        if(const double d = tool.getDiameter(dsbxDepth->value()); d > 0.0 && (diameter == 0.0 || d < diameter))
+            diameter = tool.type() == Tool::Laser ? 0.0 : d;
+    }
+    return diameter;
+}
+
+// Чистовой проходит стенки целиком: пропущенный угол резал бы полной фрезой.
+void Form::updateSkipShort() {
+    ui->labelSkipShort->setEnabled(!finishing());
+    ui->dsbxSkipShort->setEnabled(!finishing());
 }
 
 void Form::updatePixmap() {

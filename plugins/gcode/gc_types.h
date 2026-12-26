@@ -201,6 +201,18 @@ public:
     // Спиральное врезание. Ключ общий, а не плагинный: читает его
     // File::saveMillingProfile, который живёт здесь же, в общем слое.
     static inline const QString SpiralRamp = u"SpiralRamp"_s;
+    // Чистовой проход по стенкам: припуск, мм, и чем его снимать (FinishPass).
+    // Без FinishMode чистового нет: в прежних проектах один припуск означал
+    // второй проход профиля, и он лежит среди обычных групп.
+    static inline const QString Allowance = u"Allowance"_s;
+    static inline const QString FinishMode = u"FinishMode"_s;
+    // С какой группы toolPathss начинается чистовой; ставит Creator.
+    static inline const QString FinishFrom = u"FinishFrom"_s;
+
+    enum FinishPass : int {
+        FullFlute,   // на всю режущую кромку
+        FinishSteps, // шагами, как черновой
+    };
 
     Params() {
         if(!params.contains(MultiToolIndex)) params[MultiToolIndex] = 0;
@@ -256,6 +268,12 @@ public:
     bool chamfer() const { return params.contains(Chamfer) && params.at(Chamfer).toBool(); }
     int starts() const { return params.contains(Starts) ? std::max(1, static_cast<int>(params.at(Starts).toInt())) : 1; }
     bool slotMilling() const { return params.contains(SlotMilling) && params.at(SlotMilling).toBool(); }
+    bool finishing() const { return params.contains(FinishMode); }
+    FinishPass finishPass() const { return finishing() ? static_cast<FinishPass>(params.at(FinishMode).toInt()) : FinishSteps; }
+    double allowance() const { return params.contains(Allowance) ? params.at(Allowance).toDouble() : 0.0; }
+    std::size_t finishFrom() const {
+        return params.contains(FinishFrom) ? std::min(params.at(FinishFrom).toUInt(), toolPathss.size()) : toolPathss.size();
+    }
     // Отсутствие ключа == спираль включена: проекты, сохранённые до её
     // появления, ведут себя как раньше.
     bool spiralRamp() const { return !params.contains(SpiralRamp) || params.at(SpiralRamp).toBool(); }

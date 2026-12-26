@@ -11,6 +11,8 @@
 #include "gc_creator.h"
 
 #include "geo/boolean.h"
+#include "geo/parallel.h"
+#include "geo/path.h"
 // #include "gc_file.h"
 #include "gc_file.h"
 #include "gc_types.h"
@@ -84,6 +86,9 @@ void Creator::reset() {
     file_ = nullptr;
 
     closedSrc = {};
+    wallSrc = {};
+    allowance_ = 0.0;
+    finishDiameter_ = 0.0;
     openSrcPaths.clear();
     returnPs.clear();
     returnPss.clear();
@@ -344,6 +349,170 @@ void Creator::continueCalc() {
         answered_ = true;
     }
     cv.notify_all();
+}
+
+bool Creator::takeAllowance(const Tool& tool, double depth) {
+    allowance_ = 0.0;
+    gcp.params.erase(Params::FinishFrom);
+    if(!gcp.finishing() || tool.type() == Tool::Laser || gcp.side() == On) return false;
+    finishDiameter_ = tool.getDiameter(depth);
+    // Больше четверти диаметра чистовой не снимает, меньше допуска -- нечего.
+    allowance_ = std::clamp(gcp.allowance(), 10.0 * Geo::exitWeldTolerance, finishDiameter_ * 0.25);
+    gcp.params[Params::Allowance] = allowance_;
+    return true;
+}
+
+void Creator::leaveAllowance() {
+    wallSrc = closedSrc;
+    closedSrc = Geo::Inflate(wallSrc, (gcp.side() == Outer ? +2.0 : -2.0) * allowance_);
+}
+
+Geo::Polylines Creator::wallContours() const {
+    Geo::Polylines contours = Geo::Inflate(wallSrc, (gcp.side() == Outer ? +1.0 : -1.0) * finishDiameter_).contours();
+    if(gcp.reversedTravel()) r::for_each(contours, &Geo::Polyline::reverse);
+    return contours;
+}
+
+Geo::Polygons Creator::sweptAlong(Geo::Polylines loops, double diameter, QPointF shift) {
+    for(Geo::Polyline& loop: loops)
+        if(loop.closed) {
+            loop.push_back(Geo::Vertex{loop.front()});
+            loop.closed = false;
+        }
+    return Geo::InflateSpot(loops, diameter, shift);
+}
+
+Geo::Polygons Creator::finishWalls(Geo::Polylines contours, const Geo::Polygons& swept) {
+    std::erase_if(contours, [](const Geo::Polyline& contour) { return contour.size() < 2; });
+    if(contours.empty()) return {};
+    const double diameter = finishDiameter_;
+
+    // Где середина фрезы может стоять, не касаясь материала. Допуск -- чтобы
+    // черновой в один проход дал здесь полоску, а не линию без площади.
+    const double tolerance = diameter * 0.005;
+    const Geo::Polygons free = swept.empty() ? Geo::Polygons{} : Geo::Inflate(swept, 4.0 * tolerance - diameter);
+    const Geo::Polylines freeEdges = free.contours();
+    auto isFree = [&](QPointF point) { return Geo::encloses(freeEdges, point); };
+
+    // Куда с припуском фреза не вошла, а без него входит: чистовой резал бы там
+    // целиком и на всю глубину. Такие места сперва проходятся по-черновому. У
+    // стенки до выбранного -- припуск, в прямом углу -- в полтора раза больше.
+    const Geo::Polylines tight = free.empty()
+        ? contours
+        : Geo::clipOpen(Geo::ClipType_::Difference, contours, Geo::Inflate(free, 4.0 * allowance_));
+    Geo::Polylines cut;
+    for(const Geo::Polyline& path: tight)
+        if(path.closed || path.perimeter() > diameter * 0.25) {
+            cut.push_back(path);
+            returnPss.push_back({path});
+        }
+
+    // Стенка по ту сторону фрезы от свободного места: у попутного хода материал
+    // справа.
+    const bool freeLeft = !gcp.convent();
+
+    std::vector<QRectF> boxes;
+    boxes.reserve(contours.size());
+    for(const Geo::Polyline& contour: contours) {
+        const double reach = diameter;
+        boxes.push_back(contour.boundingRect().adjusted(-reach, -reach, +reach, +reach));
+    }
+    auto toWall = [&](QPointF point) {
+        double best = std::numeric_limits<double>::max();
+        for(auto&& [contour, box]: v::zip(contours, boxes))
+            if(box.contains(point)) best = std::min(best, closestPoint(contour, point).distance);
+        return best;
+    };
+    // Дуга подвода (или отвода) в свободном месте и чужих стенок не задевает.
+    auto arcFits = [&](const Geo::Vertex& start, const Geo::Vertex& end, bool in) {
+        const QPointF outer = in ? QPointF{start} : QPointF{end};
+        if(!canLead(outer) || !isFree(outer)) return false;
+        const auto arc = Geo::arcOf(start, end, start.bulge);
+        if(!arc) return false;
+        for(const double t: {0.0, 0.25, 0.5, 0.75}) {
+            const double off = arc->radius * (1.0 - std::cos(arc->theta * (1.0 - t)));
+            if(toWall(arc->pointAt(in ? t : 1.0 - t)) < off * 0.25) return false;
+        }
+        return true;
+    };
+    // Ближайшее свободное место, если до него не дальше, чем до чернового в углу.
+    std::vector<QRectF> freeBoxes;
+    for(const Geo::Polyline& edge: freeEdges) {
+        const double reach = allowance_ * 3.0;
+        freeBoxes.push_back(edge.boundingRect().adjusted(-reach, -reach, +reach, +reach));
+    }
+    auto step = [&](QPointF point) -> std::optional<QPointF> {
+        if(isFree(point)) return {};
+        ClosestPoint best;
+        for(auto&& [edge, box]: v::zip(freeEdges, freeBoxes))
+            if(box.contains(point))
+                if(const ClosestPoint cp = closestPoint(edge, point); cp.distance < best.distance) best = cp;
+        if(best.distance > allowance_ * 3.0 || !canLead(best.point)) return {};
+        return best.point;
+    };
+
+    // Первыми пробуются места подальше от углов: в углу касательной нет, а на
+    // коротком участке подвод не уложится.
+    auto lead = [&](const Geo::Polyline& contour) -> Geo::Polyline {
+        struct Candidate {
+            double at{};
+            double room{}; // до ближнего конца участка
+            double radius{};
+        };
+        std::vector<Candidate> candidates;
+        double at{};
+        for(auto&& [from, to]: Geo::segments(contour)) {
+            const double length = Geo::segmentLength(from, to);
+            double radius = diameter * 0.5;
+            if(const auto arc = Geo::arcOf(from, to, from.bulge); arc && (arc->theta > 0.0) == freeLeft)
+                radius = std::min(radius, arc->radius * 0.5);
+            for(const double part: {0.5, 0.25, 0.75, 0.125, 0.375, 0.625, 0.875})
+                candidates.emplace_back(at + length * part, length * std::min(part, 1.0 - part), radius);
+            at += length;
+        }
+        r::sort(candidates, r::greater{}, &Candidate::room);
+        candidates.resize(std::min<std::size_t>(candidates.size(), 64));
+
+        for(const Candidate& candidate: candidates) {
+            Geo::LeadPath led = Geo::withLeads(contour, candidate.at, allowance_, candidate.radius, freeLeft);
+            if(!led) continue;
+            const Geo::Polyline& path = led.path;
+            const std::size_t n = path.size();
+            if(arcFits(path[0], path[1], true) && arcFits(path[n - 2], path[n - 1], false))
+                return std::move(led.path);
+        }
+        // Дуге места нет -- короткий прямой ход от выбранного к стенке.
+        for(const Candidate& candidate: candidates) {
+            Geo::Polyline path = Geo::openedAt(contour, candidate.at);
+            if(!canLead(path.front())) continue;
+            if(const auto from = step(path.front())) {
+                path.insert(path.begin(), Geo::Vertex{*from});
+                path.emplace_back(*from);
+                return path;
+            }
+        }
+        return contour;
+    };
+
+    // Контуры друг от друга не зависят, а порядок групп -- порядок обхода.
+    Geo::Polylines finish(contours.size());
+    Geo::parallelFor(contours.size(), [&](std::size_t i) {
+        const Geo::Polyline& contour = contours[i];
+        if(contour.closed) {
+            finish[i] = lead(contour);
+            return;
+        }
+        // У разомкнутого пути круга нет: заход и выход -- прямо на его концах.
+        Geo::Polyline path = contour;
+        if(const auto from = step(path.front())) path.insert(path.begin(), Geo::Vertex{*from});
+        if(const auto to = step(path.back())) path.emplace_back(*to);
+        finish[i] = std::move(path);
+    });
+
+    gcp.params[Params::FinishFrom] = static_cast<qsizetype>(returnPss.size());
+    for(const Geo::Polyline& path: finish) returnPss.push_back({path});
+    cut.append_range(std::move(finish));
+    return sweptAlong(std::move(cut), diameter);
 }
 
 bool Creator::checkMilling(SideOfMilling side) {

@@ -114,9 +114,9 @@
     </layout>
    </item>
    <item row="5" column="0">
-    <widget class="QLabel" name="label">
+    <widget class="QLabel" name="lblOpenSide">
      <property name="text">
-      <string>Allowance:</string>
+      <string>Open lines:</string>
      </property>
      <property name="alignment">
       <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
@@ -301,18 +301,9 @@
     </widget>
    </item>
    <item row="5" column="1">
-    <widget class="DoubleSpinBox" name="dsbxAllowance">
+    <widget class="QComboBox" name="cbxOpenSide">
      <property name="toolTip">
-      <string>Stock left by the roughing pass for the finishing pass. 0 disables the finishing pass.</string>
-     </property>
-     <property name="suffix">
-      <string> mm</string>
-     </property>
-     <property name="decimals">
-      <number>3</number>
-     </property>
-     <property name="singleStep">
-      <double>0.010000000000000</double>
+      <string>How to go along a line that is not closed: around it on both sides, or on one side only, counted along the line. The arrows on the scene show the course of the selected lines and the side of the tool.</string>
      </property>
     </widget>
    </item>

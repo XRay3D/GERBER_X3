@@ -134,6 +134,36 @@ protected:
     // кратчайшим. Результат -- в returnPss.
     void stacking(Geo::Polylines& paths);
 
+    // Чистовой проход по стенкам, общий для всех обработок. Порядок в create():
+    //   1. takeAllowance -- нужен ли он вообще, и какой припуск;
+    //   2. leaveAllowance -- отодвинуть стенки: черновые режимы считают как
+    //      обычно и сами оставляют припуск (профилю незачем, он идёт одной
+    //      линией и отступает сам);
+    //   3. finishWalls -- когда черновое готово и лежит в returnPss.
+
+    // tool -- та фреза, что пойдёт чистовой.
+    bool takeAllowance(const Tool& tool, double depth);
+    void leaveAllowance();
+    // Обход исходных стенок фрезой takeAllowance: обходят её серединой, в
+    // направлении, которое просит пользователь.
+    Geo::Polylines wallContours() const;
+    // Дописывает в returnPss черновой там, куда с припуском фреза не вошла, и
+    // чистовой с подводами. contours -- куда ведёт чистовой, обход уже нужный;
+    // swept -- что к этому времени выбрано. Возвращает заметённое этими путями.
+    Geo::Polygons finishWalls(Geo::Polylines contours, const Geo::Polygons& swept);
+    // Можно ли здесь подвести фрезу (над мостиком -- нельзя).
+    virtual bool canLead(QPointF /*point*/) const { return true; }
+
+    // Полоса, которую фреза сняла вдоль петель. Замкнутый контур для Inflate --
+    // залитая фигура, а при счётных витках середина остаётся нетронутой: петли
+    // размыкаются, повторив первую вершину в конце.
+    // shift -- вытянутость пятна лазера, у фрезы ноль.
+    static Geo::Polygons sweptAlong(Geo::Polylines loops, double diameter, QPointF shift = {});
+
+    double allowance_{};      // припуск; ноль -- чистового нет
+    double finishDiameter_{}; // фреза чистового
+    Geo::Polygons wallSrc;    // closedSrc до leaveAllowance
+
     virtual void create() { }             /* = 0; */
     virtual uint32_t type() { return 0; } /* = 0; */
     virtual bool possibleTest() const { return false; }

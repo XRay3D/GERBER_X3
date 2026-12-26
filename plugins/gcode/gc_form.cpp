@@ -12,11 +12,13 @@
 
 #include "abstract_file.h"
 #include "app.h"
+#include "doublespinbox.h"
 #include "ft_model.h"
 #include "geo/boolean.h"
 #include "gi_error.h"
 #include "graphicsview.h"
 #include "project.h"
+#include "settings.h"
 
 #include <QAbstractTableModel>
 #include <QHeaderView>
@@ -214,12 +216,17 @@ Form::Form(Plugin* plugin, Creator* tpc)
         grid->setContentsMargins(6, 6, 6, 6);
         grid->setSpacing(6);
 
+        createFinishing();
+        auto body = new QVBoxLayout;
+        body->addWidget(content, 1);
+        body->addWidget(grbxFinish);
+
         int row{};
         constexpr int rowSpan{1}, columnSpan{2};
         // clang-format off
         grid->addWidget(dsbxDepth,                       row, 0, rowSpan, columnSpan); // row 0
         grid->addWidget(line(),                        ++row, 0, rowSpan, columnSpan); // row 1
-        grid->addWidget(content,                       ++row, 0, rowSpan, columnSpan); // row 2
+        grid->addLayout(body,                          ++row, 0, rowSpan, columnSpan); // row 2
         grid->addWidget(line(),                        ++row, 0, rowSpan, columnSpan); // row 3
         grid->addWidget(new QLabel{tr("Name:"), this}, ++row, 0);                      // row 4
         grid->addWidget(leName,                          row, 1);                      // row 4
@@ -270,6 +277,120 @@ Form::~Form() {
     stopWorker();
     delete creator_;
     qDebug(__FUNCTION__);
+}
+
+// Группа без галки -- одна подпись, без рамки. Ни setFlat, ни снятый
+// SC_GroupBoxFrame во всех стилях её не убирают.
+class FoldingGroupBox final : public QGroupBox {
+public:
+    using QGroupBox::QGroupBox;
+
+protected:
+    void paintEvent(QPaintEvent* event) override {
+        if(isChecked()) return QGroupBox::paintEvent(event);
+        QStyleOptionGroupBox group;
+        initStyleOption(&group);
+        QStylePainter painter{this};
+        QStyleOptionButton box;
+        box.QStyleOption::operator=(group);
+        box.rect = style()->subControlRect(QStyle::CC_GroupBox, &group, QStyle::SC_GroupBoxCheckBox, this);
+        painter.drawPrimitive(QStyle::PE_IndicatorCheckBox, box);
+        painter.drawItemText(style()->subControlRect(QStyle::CC_GroupBox, &group, QStyle::SC_GroupBoxLabel, this),
+            Qt::TextShowMnemonic | Qt::AlignCenter, palette(), isEnabled(), title(), foregroundRole());
+    }
+};
+
+void Form::createFinishing() {
+    grbxFinish = new FoldingGroupBox{tr("Finishing pass"), ctrWidget};
+    grbxFinish->setObjectName(u"grbxFinish"_s);
+    grbxFinish->setCheckable(true);
+    grbxFinish->setChecked(false);
+    grbxFinish->setToolTip(tr("Roughing leaves an allowance at the walls, and one more pass takes it off."));
+    grbxFinish->hide();
+
+    auto fields = new QWidget{grbxFinish};
+
+    dsbxAllowance = new DoubleSpinBox{fields};
+    dsbxAllowance->setObjectName(u"dsbxAllowance"_s);
+    dsbxAllowance->setDecimals(3);
+    dsbxAllowance->setSingleStep(0.01);
+    dsbxAllowance->setMinimum(0.001);
+    dsbxAllowance->setSuffix(tr(" mm"));
+    dsbxAllowance->setToolTip(tr("Stock left by the roughing pass for the finishing pass."));
+
+    cbxFinishMode = new QComboBox{fields};
+    cbxFinishMode->setObjectName(u"cbxFinishMode"_s);
+    // Порядок -- как в Params::FinishPass.
+    cbxFinishMode->addItems({tr("Full cutting edge"), tr("By depth steps")});
+    cbxFinishMode->setToolTip(tr("Full cutting edge: one lap per cutting edge length (the \"Length\" of the tool).\nBy depth steps: a lap per roughing step."));
+
+    auto form = new QFormLayout{fields};
+    form->setContentsMargins({});
+    form->addRow(tr("Allowance:"), dsbxAllowance);
+    form->addRow(tr("Pass:"), cbxFinishMode);
+
+    auto layout = new QVBoxLayout{grbxFinish};
+    layout->setContentsMargins(6, 6, 6, 6);
+    layout->addWidget(fields);
+
+    // Без галки от группы остаётся одна строка.
+    auto fold = [this, layout, fields](bool on) {
+        fields->setVisible(on);
+        const int margin = on ? 6 : 0;
+        layout->setContentsMargins(margin, margin, margin, margin);
+        QStyleOptionGroupBox option;
+        option.initFrom(grbxFinish);
+        option.text = grbxFinish->title();
+        option.subControls = QStyle::SC_GroupBoxCheckBox | QStyle::SC_GroupBoxLabel;
+        option.rect.setSize(grbxFinish->sizeHint());
+        auto bottom = [&](QStyle::SubControl part) {
+            return grbxFinish->style()->subControlRect(QStyle::CC_GroupBox, &option, part, grbxFinish).bottom() + 1;
+        };
+        grbxFinish->setMaximumHeight(on ? QWIDGETSIZE_MAX : std::max(bottom(QStyle::SC_GroupBoxCheckBox), bottom(QStyle::SC_GroupBoxLabel)));
+    };
+    fold(false);
+    connect(grbxFinish, &QGroupBox::toggled, this, fold);
+    connect(dsbxDepth, &DepthForm::valueChanged, this, &Form::updateFinishing);
+}
+
+void Form::readFinishing(MySettings& settings) {
+    const double allowance = settings.value(dsbxAllowance->objectName()).toDouble();
+    if(allowance > 0.0) dsbxAllowance->setValue(allowance);
+    // Прежде чистовой включался самим припуском, и ноль был отказом от него.
+    grbxFinish->setChecked(settings.value(grbxFinish->objectName(), allowance > 0.0).toBool());
+    settings.getValue(cbxFinishMode, Params::FullFlute);
+}
+
+void Form::writeFinishing(MySettings& settings) const {
+    settings.setValue(dsbxAllowance);
+    settings.setValue(grbxFinish->objectName(), grbxFinish->isChecked());
+    settings.setValue(cbxFinishMode);
+}
+
+void Form::updateFinishing() {
+    const double diameter = finishDiameter();
+    grbxFinish->setEnabled(diameter > 0.0);
+    if(diameter <= 0.0) return;
+
+    // Больше четверти диаметра за один проход не снять -- это уже не зачистка,
+    // а второй черновой.
+    dsbxAllowance->setMaximum(std::max(diameter * 0.25, dsbxAllowance->minimum()));
+
+    // Новой фрезе -- не больше двадцатой доли диаметра; то, что задано для этой
+    // же, не трогаем.
+    const double previous = std::exchange(finishDiameter_, diameter);
+    if(qFuzzyCompare(previous, diameter)) return;
+    const double sane = diameter * 0.05;
+    const bool unset = dsbxAllowance->value() <= dsbxAllowance->minimum();
+    if(unset || (previous > 0.0 && dsbxAllowance->value() > sane)) dsbxAllowance->setValue(sane);
+}
+
+bool Form::finishing() const { return !grbxFinish->isHidden() && grbxFinish->isChecked() && finishDiameter() > 0.0; }
+
+void Form::setFinishing(Params& params) const {
+    if(!finishing()) return;
+    params.params[Params::Allowance] = dsbxAllowance->value();
+    params.params[Params::FinishMode] = cbxFinishMode->currentIndex();
 }
 
 // Запуск расчёта: своё состояние потоку отдают ЦЕЛИКОМ (Params переезжают в
@@ -404,6 +525,15 @@ void Form::editFile(File* file) {
     if(auto it = gcp.params.find(Params::Depth); it != gcp.params.end())
         dsbxDepth->setValue(it->second.toDouble());
 
+    // После глубины: смена фрезы и глубины подбирает припуск заново. У УП из
+    // прежних версий чистовой узнаётся по припуску, и шёл он шагами.
+    grbxFinish->setChecked(gcp.finishing() || gcp.allowance() > 0.0);
+    if(grbxFinish->isChecked()) {
+        updateFinishing();
+        dsbxAllowance->setValue(gcp.allowance());
+        cbxFinishMode->setCurrentIndex(gcp.finishPass());
+    }
+
     // Имя ставится последним: у плагинов rb_clicked() дёргает updateName(), и
     // тот перебил бы его именем по умолчанию для выбранной стороны.
     fileName_ = file->programName();
@@ -525,7 +655,7 @@ const Params& Form::getNewGcpWithGi() {
     //     проглатывала выделенные вместе с ней отверстия внутри неё.
     std::vector<Geo::Polygon> closedParts;
     Geo::Polylines closedContours;
-    for(auto* gi: App::grView().selectedItems<Gi::Item>()) {
+    for(auto* gi: selectedItems()) {
         qDebug() << gi << gi->file();
         // switch(gi->type()) {
         // case Gi::Type::DataSolid:
@@ -720,6 +850,12 @@ bool Form::resolveFileName() {
     fileName_ = target;
     if(leName->text() != target) leName->setText(target);
     return true;
+}
+
+std::vector<Gi::Item*> Form::selectedItems() {
+    auto items = App::grView().selectedItems<Gi::Item>();
+    r::stable_sort(items, {}, [](const Gi::Item* gi) { return std::pair{gi->file() ? gi->file()->id() : -1, gi->id()}; });
+    return items;
 }
 
 void Form::addUsedGi(Gi::Item* gi) {
