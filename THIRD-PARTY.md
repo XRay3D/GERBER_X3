@@ -50,7 +50,7 @@ These files are neither compiled nor shipped, and the licenses above do not exte
 
 - `gte_win/gerberthumbnailprovider.h`: © Microsoft Corporation, Microsoft Public License.
   It is **not compatible with the GPL** and must not be linked into GGEasy;
-- `gte_win/clipper`, `GTE_Win/clipper`: Clipper, © Angus Johnson, BSL-1.0;
+- `gte_win/clipper`: Clipper, © Angus Johnson, BSL-1.0;
 - `plugins/file/TopoR/qserializer.h`: © Agadzhanov Vladimir, Jerry Jacobs, MIT;
 - `plugins/gcode/voroni/jc_voronoi.h`: © Mathias Westerdahl, MIT;
 - `static_libs/syntax_highlighters/qsyntaxhighlighter-chaiscript`: © Klemens Morgenstern, MIT (X11);
