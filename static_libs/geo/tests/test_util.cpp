@@ -34,6 +34,7 @@ private slots:
     void fromPathKeepsOpenAfterClosed();
     void transformedPolygonKeepsOrientationCanon();
     void convexHullDropsInnerAndCollinear();
+    void splitArcsKeepsShape();
 };
 
 void UtilTest::convexHullDropsInnerAndCollinear() {
@@ -268,6 +269,43 @@ void UtilTest::transformedPolygonKeepsOrientationCanon() {
 
     const Polygons region = transformed(Polygons{polygon}, QTransform::fromScale(-1.0, 1.0));
     QVERIFY(near(region.area(), area, 1e-6));
+}
+
+// Дуги больше предела режутся, форма, замкнутость и ширина остаются прежними.
+void UtilTest::splitArcsKeepsShape() {
+    // Сектор-«пакман»: дуга в 270 градусов замыкает контур.
+    Polyline pacman{{0.0, 10.0, bulgeOf(1.5 * pi)}, {10.0, 0.0}, {0.0, 0.0}};
+    pacman.close();
+    pacman.width = 0.5;
+    const double area = pacman.signedArea(), length = pacman.perimeter();
+    QVERIFY(near(area, 75.0 * pi, 1e-9));
+
+    Polyline split = pacman;
+    splitArcs(split, pi);
+    QCOMPARE(split.size(), std::size_t{4}); // дуга -- двумя половинами
+    QVERIFY(split.closed);
+    QCOMPARE(split.width, 0.5);
+    QVERIFY(near(split.signedArea(), area, 1e-9));
+    QVERIFY(near(split.perimeter(), length, 1e-9));
+    for(auto&& [from, to]: segments(split))
+        if(const auto arc = arcOf(from, to, from.bulge)) QVERIFY(std::abs(arc->theta) <= pi + 1e-12);
+
+    // Замыкающая дуга (на последней вершине) режется так же.
+    Polyline tail{{10.0, 0.0}, {0.0, 0.0}, {0.0, 10.0, bulgeOf(1.5 * pi)}};
+    tail.close();
+    splitArcs(tail, pi);
+    QCOMPARE(tail.size(), std::size_t{4});
+    QVERIFY(near(tail.signedArea(), area, 1e-9));
+
+    // Полуокружности предел pi не трогает, прогиб последней вершины открытой
+    // линии ничего не значит.
+    Polyline circled = circle(8.0);
+    splitArcs(circled, pi + 1e-9);
+    QCOMPARE(circled.size(), std::size_t{2});
+    Polyline open{{0.0, 0.0, 1.0}, {4.0, 0.0, 5.0}};
+    splitArcs(open, pi / 2 + 1e-9);
+    QCOMPARE(open.size(), std::size_t{3});
+    QVERIFY(!open.closed);
 }
 
 QTEST_APPLESS_MAIN(UtilTest)
