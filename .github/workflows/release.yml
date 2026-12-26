@@ -1,8 +1,9 @@
 name: Build & Release
 
-# Собирает GGEasy для Windows (MSYS2 UCRT64) и Linux (conda-forge) при пуше в
-# master и при пуше тега версии, затем публикует архивы в GitHub Releases.
-# Ручной запуск собирает и проверяет, но ничего не публикует.
+# Собирает GGEasy для Windows (MSYS2 UCRT64) и Linux (conda-forge) при пуше тега
+# версии и публикует архивы в GitHub Releases. Пуш в master ничего не собирает:
+# иначе каждый выпуск строился бы дважды. Проверить сборку до тега можно ручным
+# запуском (Actions -> Build & Release -> Run workflow), он ничего не публикует.
 #
 # Архив для Windows самодостаточен: рядом с бинарниками кладутся Qt-плагины (windeployqt)
 # и весь рантайм MSYS2/UCRT64 (libgcc, libstdc++, libwinpthread, Boost, ICU
@@ -19,7 +20,6 @@ name: Build & Release
 
 on:
   push:
-    branches: [master]
     tags: ["[0-9]+.[0-9]+*"]
   workflow_dispatch:
 
@@ -345,13 +345,7 @@ jobs:
         id: changelog
         run: |
           set -eu
-          # Только теги версий: скользящий continuous указывает на последнюю
-          # сборку master, и список изменений от него бывает пуст.
-          if [[ "${{ github.ref_type }}" == "tag" ]]; then
-            PREV_TAG="$(git tag --sort=-creatordate | grep -E '^[0-9]+\.[0-9]' | grep -vxF "${{ github.ref_name }}" | head -n1 || true)"
-          else
-            PREV_TAG="$(git tag --sort=-creatordate | grep -E '^[0-9]+\.[0-9]' | head -n1 || true)"
-          fi
+          PREV_TAG="$(git tag --sort=-creatordate | grep -E '^[0-9]+\.[0-9]' | grep -vxF "${{ github.ref_name }}" | head -n1 || true)"
 
           {
             echo "log<<EOF"
@@ -367,23 +361,11 @@ jobs:
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Publish tagged release
-        if: github.ref_type == 'tag'
+      - name: Publish
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
           name: GGEasy ${{ github.ref_name }}
           body: ${{ steps.changelog.outputs.log }}
           prerelease: false
-          files: dist/**
-
-      - name: Publish rolling master build
-        if: github.ref_type == 'branch'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: continuous
-          name: "GGEasy (master, continuous build)"
-          body: ${{ steps.changelog.outputs.log }}
-          prerelease: true
-          target_commitish: ${{ github.sha }}
           files: dist/**
