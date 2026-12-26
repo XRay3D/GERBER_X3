@@ -20,6 +20,7 @@ add_library(
   include/geo/fill.h
   include/geo/mapping.h
   include/geo/parallel.h
+  include/geo/path.h
   include/geo/polygon.h
   include/geo/polyline.h
   include/geo/util.h
@@ -34,6 +35,7 @@ add_library(
   src/groups.cpp
   src/mapping.cpp
   src/offsetcapsules.h
+  src/path.cpp
   src/polygon.cpp
   src/polyline.cpp
   src/util.cpp)
