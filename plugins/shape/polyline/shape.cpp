@@ -144,6 +144,15 @@ bool Shape::addPt(const QPointF& pt) {
     return true;
 }
 
+bool Shape::undoPt() {
+    const size_t n = handles.size();
+    if(n <= 4) return false; // поставлена одна точка
+    const QPointF cursor = handles.back();
+    handles.resize(n - 2);
+    setPt(cursor); // плавающий угол остаётся под курсором
+    return true;
+}
+
 bool Shape::isClosed() const { return closed; }
 
 void Shape::setClosed(bool fl) {

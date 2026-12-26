@@ -1181,6 +1181,11 @@ The project is left without a name so that saving does not erase them from the f
         <translation>Отменить</translation>
     </message>
     <message>
+        <location filename="../mainwindow.cpp" line="782"/>
+        <source>Undo last point</source>
+        <translation>Отменить последнюю точку</translation>
+    </message>
+    <message>
         <location filename="../mainwindow.cpp" line="726"/>
         <source>Redo</source>
         <translation>Повторить</translation>

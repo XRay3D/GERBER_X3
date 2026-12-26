@@ -32,6 +32,7 @@ public:
     QIcon icon() const override;
     void setPt(const QPointF& pt) override;
     bool addPt(const QPointF& pt) override;
+    bool undoPt() override;
 
     bool isClosed() const;
     void setClosed(bool fl);

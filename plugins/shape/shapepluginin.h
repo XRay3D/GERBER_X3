@@ -38,6 +38,7 @@ class GGCORE_EXPORT Plugin : public QObject, public PluginData {
     // std::atomic<AbstractShape*> item {};
     friend class AbstractShape;
     AbstractShape* item{};
+    void setItem(AbstractShape* shape);
     void requestEditor() { emit showEditor(editor()); }
     void finishShape();
     static void selectOnly(AbstractShape* shape);
@@ -49,6 +50,10 @@ public:
     void addPoint(const QPointF& point);
     void updPoint(const QPointF& point);
     void finalizeShape();
+    bool isDrawing() const { return item; }
+    // Отмена, пока фигура рисуется: снять последнюю поставленную точку, а с
+    // первой -- и саму фигуру. Рисование остаётся включённым.
+    void undoPoint();
     // Фигура с кнопки «Add New» редактора: готова сразу, без щелчков.
     void addNewShape(AbstractShape* shape);
 
@@ -66,6 +71,7 @@ public:
 
 signals:
     void actionUncheck(bool = false);
+    void drawingChanged(); // фигуру начали или закончили рисовать
     void showEditor(QWidget*);
 
 protected:

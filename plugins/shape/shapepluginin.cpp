@@ -1,5 +1,6 @@
 #include "shapepluginin.h"
 #include "app.h"
+#include "ft_model.h"
 #include "project.h"
 
 #include <QKeyEvent>
@@ -27,9 +28,14 @@ void watchField(QWidget* field) {
     field->installEventFilter(filter);
 }
 
+void Plugin::setItem(AbstractShape* shape) {
+    item = shape;
+    emit drawingChanged();
+}
+
 void Plugin::addPoint(const QPointF& point) {
     if(item == nullptr) {
-        item = createShape(point);
+        setItem(createShape(point)); // до дерева: удалённая недорисованная -- не шаг отмены
         App::project().addShape(item);
         // Таблица редактора показывает выделенные фигуры: рисуемая видна в
         // ней сразу и одна.
@@ -43,6 +49,12 @@ void Plugin::updPoint(const QPointF& point) {
     if(!item) return;
     item->setPt(point);
     if(auto* e = editor(); e && e->isVisible()) e->geometryChanged(); // числа идут за курсором
+}
+
+void Plugin::undoPoint() {
+    if(!item) return;
+    if(!item->undoPt()) return App::fileModel().removeNode(item); // деструктор снимет item
+    if(auto* e = editor(); e && e->isVisible()) e->geometryChanged();
 }
 
 void Plugin::selectOnly(AbstractShape* shape) {
@@ -65,7 +77,7 @@ void Plugin::finishShape() {
     if(App::settings().newShapesEditable()) item->setEditable(true);
     item->setSelected(true);
     item->pushCreated();
-    item = nullptr;
+    setItem(nullptr);
 }
 
 void Plugin::addNewShape(AbstractShape* shape) {

@@ -109,6 +109,8 @@ public:
     virtual std::any getVal(int /*id*/) const { return {}; };
     virtual bool addPt(const QPointF& /*point*/) { return curHandle = {}, false; };
     virtual void setPt(const QPointF& /*point*/) = 0;
+    // Снять последнюю поставленную точку рисуемой фигуры; false -- осталась одна.
+    virtual bool undoPt() { return false; }
     Node* node() const;
 
     QVariant data(const QModelIndex& index, int role) const override;
