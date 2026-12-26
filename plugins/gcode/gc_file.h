@@ -226,6 +226,19 @@ protected:
     // же подавлением повторов, что и вывод C++.
     QString formatedText(const std::vector<QString>& data);
 
+    // Поправка перекоса осей станка (Skew::toMachine) на время regenerate() и
+    // последняя точка ДО неё. Точка нужна потому, что поправка связывает X с Y:
+    // строка, где задана одна ось, может сдвинуть обе.
+    //
+    // formated() и arcLines() пишут уже готовые, поправленные координаты.
+    // Всё, что считано в координатах платы, идёт через boardLine(), а
+    // траектории -- через savePath().
+    [[= Serial::skip]] QTransform skew_;
+    [[= Serial::skip]] QPointF logical_;
+    // Строка УП по словам в координатах платы. Дуга под поправкой дугой не
+    // остаётся, и строк тогда несколько -- через перевод строки.
+    QString boardLine(std::vector<Word> data);
+
     struct Coord {
         QChar c;
         Word operator()(double mm) const { return {c, toUnits(mm)}; }
@@ -270,8 +283,9 @@ protected:
     bool runJsScript(const QString& scriptPath);
     // Контекст для функций поста.
     Post::Context postContext();
-    // Одна дуга в текущем диалекте (I/J, R или хордами).
-    void arcLines(std::vector<QString>& lines, const Geo::Vertex& fr, const Geo::Vertex& to, const Geo::Arc& arc, double zFrom, double zTo, const Word& power);
+    // Одна дуга в текущем диалекте (I/J, R или хордами). tail -- слова после
+    // координат: подача, мощность.
+    void arcLines(std::vector<QString>& lines, const Geo::Vertex& fr, const Geo::Vertex& to, const Geo::Arc& arc, double zFrom, double zTo, const std::vector<Word>& tail);
 
     // AbstractFile interfaces
     // initFrom не переопределяется: базовая реализация переносит ровно то, что

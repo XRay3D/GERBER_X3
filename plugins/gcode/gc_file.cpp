@@ -35,6 +35,7 @@
 #include <QSaveFile>
 #include <QThread>
 #include <algorithm>
+#include <array>
 
 #undef emit
 #include <execution>
@@ -331,6 +332,9 @@ void File::initSave() {
     for(bool& written: lastWritten)
         written = false;
     gCode_ = GNull;
+
+    skew_ = App::gcSettings().skew(laser).toMachine();
+    logical_ = {};
 }
 
 void File::writeHeader() {
@@ -373,6 +377,9 @@ void File::addInfo() {
         lines_.emplace_back(comment(QObject::tr("\tTool Pass Depth: %1").arg(gcp.tool().passDepth())));
         lines_.emplace_back(comment(QObject::tr("\t          Depth: %1").arg(gcp.getDepth())));
         lines_.emplace_back(comment(QObject::tr("\t           Side: %1").arg(side_[side()])));
+        if(!skew_.isIdentity())
+            lines_.emplace_back(comment(QObject::tr("\t      Axes angle: %1° (compensated)")
+                    .arg(90.0 - App::gcSettings().skew(toolType() == Tool::Laser).angle(), 0, 'f', 3)));
     }
 }
 
@@ -382,7 +389,7 @@ void File::writeFooter() {
     if(toolType() == Tool::Laser) {
         lines_.emplace_back(post.laserOff(ctx));
         QPointF home(App::home().pos() - App::zero().pos());
-        lines_.emplace_back(formated({g0(), x(home.x()), y(home.y())})); // HomeXY
+        lines_.emplace_back(boardLine({g0(), x(home.x()), y(home.y())})); // HomeXY
     } else {
         lines_.emplace_back(formated({g0(), z(App::project().safeZ())})); // HomeZ
         // QPointF home(App::home().pos() - App::zero().pos()); // FIXME
@@ -395,10 +402,10 @@ FileTree::Node* File::node() { return node_ ? node_ : node_ = new Node{this}; }
 
 void File::startPath(const QPointF& point) {
     if(toolType() == Tool::Laser) {
-        lines_.emplace_back(formated({g0(), x(point.x()), y(point.y()), speed(0)})); // start xy
+        lines_.emplace_back(boardLine({g0(), x(point.x()), y(point.y()), speed(0)})); // start xy
         // gCodeText_.push_back(formated({ g1(), strSpindle() }));
     } else {
-        lines_.emplace_back(formated({g0(), x(point.x()), y(point.y()), strSpindle()})); // start xy
+        lines_.emplace_back(boardLine({g0(), x(point.x()), y(point.y()), strSpindle()})); // start xy
         lines_.emplace_back(formated({g0(), z(App::project().plunge())}));             // start plunge
         lines_.emplace_back(formated({g1(), z(z_ = 0), strPlungeFeed()}));               // start z0 surface
         // lastValues[AlwaysF].clear();
@@ -475,6 +482,13 @@ std::vector<QString> File::savePath(const Geo::Polyline& srcCurve, double perime
     // последняя точка перед станком -- тут и проверяем.
     Geo::Polyline curve = srcCurve;
     Geo::stitchArcs(curve);
+    // На сетке вывода, как и точки скриптов: иначе дуга «в ту же точку» после
+    // этого пути оказалась бы не полным кругом, а обрывком.
+    const QPointF finish = curve.closed ? curve.front() : curve.back();
+    logical_ = {fromUnits(toUnits(finish.x())), fromUnits(toUnits(finish.y()))};
+    // Дальше -- координаты станка. Поправка дугу дугой не оставляет: овал
+    // собирается из нескольких (Geo::mapped), и пишутся они так же, как любые.
+    Geo::transform(curve, skew_);
 
     // Дуга -- свойство пары вершин: центр (а с ним I/J и выбор G2/G3) считается
     // по прогибу НАЧАЛЬНОЙ вершины сегмента, отдельно взятая вершина о дуге
@@ -482,7 +496,7 @@ std::vector<QString> File::savePath(const Geo::Polyline& srcCurve, double perime
     double zLast = z_; // Z последней написанной точки, в паре к last
     auto emitSegment = [this, &lines, &zLast, &power](const Geo::Vertex& fr, const Geo::Vertex& to) {
         if(auto arc = Geo::arcOf(fr, to, fr.bulge))
-            arcLines(lines, fr, to, *arc, zLast, z_, power);
+            arcLines(lines, fr, to, *arc, zLast, z_, {strFeed(), power});
         else
             lines.emplace_back(formated({g1(), x(to.x()), y(to.y()), z(z_), strFeed(), power}));
     };
@@ -542,11 +556,15 @@ std::vector<QString> File::savePath(const Geo::Polyline& srcCurve, double perime
 // Дуга fr -> to в диалекте поста; zFrom -> zTo -- спуск по ней (спираль). Где
 // дуга уходит станку не одной командой, Z делится по кускам: отданный весь
 // первой хорде, он стал бы почти отвесным врезанием на рабочей подаче.
-void File::arcLines(std::vector<QString>& lines, const Geo::Vertex& fr, const Geo::Vertex& to, const Geo::Arc& arc, double zFrom, double zTo, const Word& power) {
+void File::arcLines(std::vector<QString>& lines, const Geo::Vertex& fr, const Geo::Vertex& to, const Geo::Arc& arc, double zFrom, double zTo, const std::vector<Word>& tail) {
+    auto line = [&](std::vector<Word> words) {
+        words.append_range(tail);
+        lines.emplace_back(formated(words));
+    };
     switch(App::gcSettings().post().arcs()) {
     case Post::Arcs::IJ: {
         auto [I, J] = arc.center - static_cast<const QPointF&>(fr);
-        lines.emplace_back(formated({g(fr), x(to.x()), y(to.y()), z(zTo), i(I), j(J), strFeed(), power}));
+        line({g(fr), x(to.x()), y(to.y()), z(zTo), i(I), j(J)});
         break;
     }
     case Post::Arcs::R: {
@@ -558,11 +576,11 @@ void File::arcLines(std::vector<QString>& lines, const Geo::Vertex& fr, const Ge
             Geo::Vertex head{fr};
             head.bulge = mid.bulge;
             const double zMid = std::midpoint(zFrom, zTo);
-            if(auto a = Geo::arcOf(head, mid, head.bulge)) arcLines(lines, head, mid, *a, zFrom, zMid, power);
-            if(auto a = Geo::arcOf(mid, to, mid.bulge)) arcLines(lines, mid, to, *a, zMid, zTo, power);
+            if(auto a = Geo::arcOf(head, mid, head.bulge)) arcLines(lines, head, mid, *a, zFrom, zMid, tail);
+            if(auto a = Geo::arcOf(mid, to, mid.bulge)) arcLines(lines, mid, to, *a, zMid, zTo, tail);
             break;
         }
-        lines.emplace_back(formated({g(fr), x(to.x()), y(to.y()), z(zTo), rad(arc.radius), strFeed(), power}));
+        line({g(fr), x(to.x()), y(to.y()), z(zTo), rad(arc.radius)});
         break;
     }
     case Post::Arcs::Linear: {
@@ -572,7 +590,7 @@ void File::arcLines(std::vector<QString>& lines, const Geo::Vertex& fr, const Ge
         const int n = std::max(1, static_cast<int>(std::ceil(std::abs(arc.theta) / std::max(step, 1e-6))));
         for(int k = 1; k <= n; ++k) {
             const QPointF pt = k == n ? static_cast<const QPointF&>(to) : arc.pointAt(double(k) / n);
-            lines.emplace_back(formated({g1(), x(pt.x()), y(pt.y()), z(std::lerp(zFrom, zTo, double(k) / n)), strFeed(), power}));
+            line({g1(), x(pt.x()), y(pt.y()), z(std::lerp(zFrom, zTo, double(k) / n))});
         }
         break;
     }
@@ -595,7 +613,105 @@ QString File::formatedText(const std::vector<QString>& data) {
         else
             words.emplace_back(text);
     }
-    return formated(words);
+    return boardLine(std::move(words));
+}
+
+QString File::boardLine(std::vector<Word> data) {
+    if(skew_.isIdentity()) return formated(data);
+
+    auto find = [&data](QChar letter) {
+        return r::find_if(data, [letter](const Word& word) { return !word.text.isEmpty() && word.text.front().toUpper() == letter; });
+    };
+    auto value = [&](QChar letter) -> std::optional<double> {
+        const auto it = find(letter);
+        return it != data.end() && it->numeric ? std::optional{fromUnits(it->units)} : std::nullopt;
+    };
+
+    const auto toX = value(u'X'), toY = value(u'Y'), toI = value(u'I'), toJ = value(u'J'), toR = value(u'R');
+    Code code = gCode_;
+    if(const auto it = find(u'G'); it != data.end())
+        if(const int num = QStringView{it->text}.sliced(1).toInt(); num >= 0 && num <= 3)
+            code = std::array{G00, G01, G02, G03}[num];
+    const bool isArc = (code == G02 || code == G03) && (toI || toJ || toR);
+    if(!toX && !toY && !isArc) return formated(data); // XY на месте
+
+    const QPointF from = logical_, to{toX.value_or(from.x()), toY.value_or(from.y())};
+    logical_ = to;
+
+    if(!isArc) {
+        const QPointF point = skew_.map(to);
+        // Ось, которой в строке не было, дописывается рядом с заданной: не
+        // изменилась -- formated() её и не напишет.
+        if(!toX) data.insert(find(u'Y'), x(point.x()));
+        if(!toY) data.insert(std::next(find(u'X')), y(point.y()));
+        *find(u'X') = x(point.x());
+        *find(u'Y') = y(point.y());
+        return formated(data);
+    }
+
+    // Дуга, которую скрипт написал сам. Центр -- по I/J либо по R: там он на
+    // перпендикуляре к хорде, со стороны, заданной направлением и знаком R.
+    const auto dir = code == G03 ? Geo::Vertex::Ccw : Geo::Vertex::Cw;
+    QPointF center = from + QPointF{toI.value_or(0.0), toJ.value_or(0.0)};
+    if(!toI && !toJ) {
+        const QPointF chord = to - from;
+        const double len = std::hypot(chord.x(), chord.y());
+        if(len > 0.0) {
+            const double h = std::sqrt(std::max(0.0, *toR * *toR - len * len / 4.0)) * (*toR < 0.0 ? -1.0 : 1.0) * (dir == Geo::Vertex::Ccw ? 1.0 : -1.0);
+            center = (from + to) / 2.0 + QPointF{-chord.y(), chord.x()} * (h / len);
+        }
+    }
+
+    // Точки пришли с сетки вывода, и на концах радиусы расходятся на её шаг:
+    // промежуточные вершины берутся по дуге от начала, конец -- как написан.
+    const QPointF arm = from - center;
+    const double sweep = Geo::arcSweep(from, to, center, dir);
+    const int parts = std::max(1, static_cast<int>(std::ceil(std::abs(sweep) / std::numbers::pi - 1e-6)));
+    Geo::Polyline curve;
+    for(int k{}; k < parts; ++k) {
+        const double angle = sweep * k / parts, cos = std::cos(angle), sin = std::sin(angle);
+        curve.emplace_back(center + QPointF{arm.x() * cos - arm.y() * sin, arm.x() * sin + arm.y() * cos}, Geo::bulgeOf(sweep / parts));
+    }
+    curve.emplace_back(to);
+    Geo::transform(curve, skew_);
+
+    // Прочие слова строки (подача, обороты) едут с каждым куском: повторы
+    // подавит formated().
+    std::vector<Word> tail;
+    r::copy_if(data, std::back_inserter(tail), [](const Word& word) {
+        return !word.text.isEmpty() && !u"GXYZIJR"_sv.contains(word.text.front().toUpper());
+    });
+
+    const ssize_t zIndex = CMD_LIST.indexOf(u'Z');
+    const double zFrom = lastWritten[zIndex] ? fromUnits(lastUnits[zIndex]) : z_;
+    const double zTo = value(u'Z').value_or(zFrom);
+    const double length = curve.perimeter();
+
+    std::vector<QString> lines;
+    double passed{}, zLast = zFrom;
+    QPointF last = curve.front();
+    for(auto&& [fr, end]: Geo::segments(curve)) {
+        passed += Geo::segmentLength(fr, end);
+        const double zNext = length > 0.0 ? std::lerp(zFrom, zTo, passed / length) : zTo;
+        // Обрывок короче единицы вывода остался бы одними I/J, а это полный круг.
+        if(toUnits(end.x()) == toUnits(last.x()) && toUnits(end.y()) == toUnits(last.y())) continue;
+        if(auto arc = Geo::arcOf(fr, end, fr.bulge)) {
+            arcLines(lines, fr, end, *arc, zLast, zNext, tail);
+        } else {
+            std::vector<Word> words{g1(), x(end.x()), y(end.y()), z(zNext)};
+            words.append_range(tail);
+            lines.emplace_back(formated(words));
+        }
+        last = end;
+        zLast = zNext;
+    }
+    // Последний обрывок пропущен -- его доля Z остаётся.
+    if(toUnits(zLast) != toUnits(zTo)) {
+        std::vector<Word> words{g1(), z(zTo)};
+        words.append_range(tail);
+        lines.emplace_back(formated(words));
+    }
+    return QStringList{lines.begin(), lines.end()}.join(u'\n');
 }
 
 QString File::formated(const std::vector<Word>& data) {

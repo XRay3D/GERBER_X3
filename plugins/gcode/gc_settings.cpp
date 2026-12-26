@@ -20,8 +20,11 @@
 #include <QCoreApplication>
 #include <QDesktopServices>
 #include <QDir>
+#include <QDoubleSpinBox>
 #include <QFile>
 #include <QFileDialog>
+#include <QGridLayout>
+#include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMessageBox>
@@ -200,6 +203,8 @@ Tab::Tab(QWidget* parent)
                 != QMessageBox::Yes)
             cbxOffsetMethod->setCurrentIndex(int(Geo::OffsetMethod::Capsules));
     });
+
+    vLayout->addWidget(createSkewGroup(tabCommon));
     vLayout->addStretch();
 
     // Вкладка на каждый gcode-плагин: скрипт + собственные настройки.
@@ -212,6 +217,111 @@ Tab::Tab(QWidget* parent)
 }
 
 Tab::~Tab() { }
+
+//------------------------------------------------------------------------------
+// Перекос осей
+
+QGroupBox* Tab::createSkewGroup(QWidget* parent) {
+    auto group = new QGroupBox{QApplication::translate("GCodeSettings", "Machine axes skew", nullptr), parent};
+    group->setObjectName(u"grbxSkew"_s);
+    auto grid = new QGridLayout{group};
+    grid->setContentsMargins(6, 6, 6, 6);
+
+    auto hint = new QLabel{QApplication::translate("GCodeSettings",
+                               "Cut a rectangle on the machine and measure both of its diagonals, mm. "
+                               "Zero diagonals - no compensation.",
+                               nullptr),
+        group};
+    hint->setWordWrap(true);
+    grid->addWidget(hint, 0, 0, 1, 6);
+
+    const QString headers[]{
+        QApplication::translate("GCodeSettings", "Side X", nullptr),
+        QApplication::translate("GCodeSettings", "Side Y", nullptr),
+        QApplication::translate("GCodeSettings", "Diagonal ⟋", nullptr),
+        QApplication::translate("GCodeSettings", "Diagonal ⟍", nullptr),
+    };
+    for(int column = 1; const QString& text: headers)
+        grid->addWidget(new QLabel{text, group}, 1, column++);
+    grid->setColumnStretch(5, 1);
+
+    auto createRow = [&](SkewRow& row, int line, const QString& name, const QString& text) {
+        grid->addWidget(new QLabel{text, group}, line, 0);
+        auto spinBox = [&](int column, const char* field, const QString& toolTip) {
+            auto box = new QDoubleSpinBox{group};
+            box->setObjectName(u"dsbx"_s + name + QLatin1StringView{field});
+            box->setDecimals(3);
+            box->setRange(0.0, 9999.0);
+            box->setSingleStep(0.01);
+            box->setToolTip(toolTip);
+            grid->addWidget(box, line, column);
+            QObject::connect(box, &QDoubleSpinBox::valueChanged, group, [&row] { row.showResult(); });
+            return box;
+        };
+        row.result = new QLabel{group};
+        row.result->setObjectName(u"lbl"_s + name);
+        row.result->setWordWrap(true);
+        const Skew defaults;
+        row.width = spinBox(1, "Width", QApplication::translate("GCodeSettings", "Side of the rectangle along X, as it was drawn", nullptr));
+        row.height = spinBox(2, "Height", QApplication::translate("GCodeSettings", "Side of the rectangle along Y, as it was drawn", nullptr));
+        row.diagonal1 = spinBox(3, "Diagonal1", QApplication::translate("GCodeSettings", "From the near left corner to the far right one, as the part lay on the table", nullptr));
+        row.diagonal2 = spinBox(4, "Diagonal2", QApplication::translate("GCodeSettings", "From the near right corner to the far left one, as the part lay on the table", nullptr));
+        row.width->setValue(defaults.width);
+        row.height->setValue(defaults.height);
+        grid->addWidget(row.result, line + 1, 1, 1, 5);
+        row.showResult();
+    };
+    createRow(skewRows_[MillRow], 2, u"SkewMill"_s, QApplication::translate("GCodeSettings", "Mill", nullptr));
+    createRow(skewRows_[LaserRow], 4, u"SkewLaser"_s, QApplication::translate("GCodeSettings", "Laser", nullptr));
+    return group;
+}
+
+Skew Tab::SkewRow::skew() const {
+    return {
+        .width = width->value(),
+        .height = height->value(),
+        .diagonal1 = diagonal1->value(),
+        .diagonal2 = diagonal2->value(),
+    };
+}
+
+void Tab::SkewRow::showResult() const {
+    const Skew value = skew();
+    QString text;
+    bool error{};
+    switch(value.state()) {
+    case Skew::Off:
+        text = QApplication::translate("GCodeSettings", "not applied", nullptr);
+        break;
+    case Skew::Mismatch:
+        text = QApplication::translate("GCodeSettings", "not applied: the diagonals do not fit the sides", nullptr);
+        error = true;
+        break;
+    case Skew::TooLarge:
+        text = QApplication::translate("GCodeSettings", "not applied: the skew is more than %1°", nullptr).arg(Skew::maxAngle);
+        error = true;
+        break;
+    case Skew::Active:
+        text = QApplication::translate("GCodeSettings", "angle %1°, %2 mm per 100 mm", nullptr)
+                   .arg(QLocale{}.toString(90.0 - value.angle(), 'f', 3), QLocale{}.toString(std::abs(value.sine()) * 100.0, 'f', 2));
+        break;
+    }
+    result->setText(text);
+    result->setStyleSheet(error ? u"color: #d04000; font-weight: bold;"_s : QString{});
+}
+
+void Tab::SkewRow::read(const MySettings& settings, const Skew& defaults) const {
+    settings.getValue(width, defaults.width);
+    settings.getValue(height, defaults.height);
+    settings.getValue(diagonal1, defaults.diagonal1);
+    settings.getValue(diagonal2, defaults.diagonal2);
+}
+
+void Tab::SkewRow::write(MySettings& settings) const {
+    for(auto box: {width, height, diagonal1, diagonal2}) settings.setValue(box);
+}
+
+//------------------------------------------------------------------------------
 
 void Tab::fillPosts() {
     const QString current = cbxPost->currentData().toString();
@@ -241,6 +351,11 @@ void Tab::readSettings(MySettings& settings) {
     if(settings.getValue(cbxOffsetMethod, int(Geo::OffsetMethod::Capsules)) < 0)
         cbxOffsetMethod->setCurrentIndex(int(Geo::OffsetMethod::Capsules));
     Geo::setOffsetMethod(Geo::OffsetMethod{cbxOffsetMethod->currentIndex()});
+
+    skewRows_[MillRow].read(settings, Skew{});
+    skewRows_[LaserRow].read(settings, Skew{});
+    App::gcSettings().millSkew_ = skewRows_[MillRow].skew();
+    App::gcSettings().laserSkew_ = skewRows_[LaserRow].skew();
 
     // Ensure scripts and posts are on disk before listing them
     File::ensureDefaultScripts();
@@ -275,7 +390,16 @@ void Tab::writeSettings(MySettings& settings) {
     for(auto tab: pluginTabs_)
         tab->writeSettings(settings);
 
+    for(const SkewRow& row: skewRows_) row.write(settings);
+    const Skew mill = skewRows_[MillRow].skew(), laser = skewRows_[LaserRow].skew();
+    const bool skewChanged = mill != App::gcSettings().millSkew_ || laser != App::gcSettings().laserSkew_;
+    App::gcSettings().millSkew_ = mill;
+    App::gcSettings().laserSkew_ = laser;
+
     settings.endGroup();
+
+    // Готовые УП -- сразу с новой поправкой, а не после следующей записи.
+    if(skewChanged) regenerateGCodeFiles();
 }
 
 } // namespace GCode

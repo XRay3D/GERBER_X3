@@ -17,6 +17,7 @@
 #include "serial.h"
 
 #include "gc_post.h"
+#include "gc_skew.h"
 #include "tool.h"
 
 #include <QColor>
@@ -345,6 +346,12 @@ public:
         ShortRetract, // отскок в отверстии -- только сломать стружку
     };
     int drillRetract_{FullRetract};
+
+    // Перекос осей. Сверлят и засвечивают нередко на разных станках, поэтому
+    // порознь: фреза со сверлом -- одно, лазер -- другое.
+    Skew millSkew_;
+    Skew laserSkew_;
+    const Skew& skew(bool laser) const { return laser ? laserSkew_ : millSkew_; }
 
     bool info() const { return info_; }
     bool sameFolder() const { return sameFolder_; }

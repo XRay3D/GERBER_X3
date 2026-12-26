@@ -12,10 +12,15 @@
 
 #include "abstract_fileplugin.h"
 
+#include "gc_skew.h"
+
 #include <QMap>
+#include <array>
 #include <vector>
 
 class QComboBox;
+class QDoubleSpinBox;
+class QGroupBox;
 class QLabel;
 
 namespace GCode {
@@ -46,6 +51,19 @@ class Tab : public AbstractFileSettings {
     QLabel* lblPostDescription;
     QTabWidget* tabWidget;
     std::vector<PluginTab*> pluginTabs_;
+
+    // Перекос осей станка: строка на фрезу и строка на лазер.
+    struct SkewRow {
+        QDoubleSpinBox *width, *height, *diagonal1, *diagonal2;
+        QLabel* result;
+        Skew skew() const;
+        void showResult() const;
+        void read(const MySettings& settings, const Skew& defaults) const;
+        void write(MySettings& settings) const;
+    };
+    enum { MillRow, LaserRow };
+    std::array<SkewRow, 2> skewRows_;
+    QGroupBox* createSkewGroup(QWidget* parent);
 
     void fillPosts();
     void showPostDescription();

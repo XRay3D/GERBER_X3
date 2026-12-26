@@ -170,7 +170,12 @@ void GcFileProxy::endPath() {
 }
 
 void GcFileProxy::addLine(const QString& line) {
-    file_->lines_.emplace_back(line);
+    // formatted() под поправкой перекоса даёт дугу несколькими строками, а
+    // нумерация и фильтры работают по одной.
+    if(file_->skew_.isIdentity())
+        file_->lines_.emplace_back(line);
+    else
+        file_->lines_.append_range(line.split(u'\n'));
 }
 
 QString GcFileProxy::comment(const QString& text) const { return File::comment(text); }
