@@ -17,7 +17,7 @@
 <context>
     <name>GCode::Dialog</name>
     <message>
-        <location filename="gc_programdialog.cpp" line="209"/>
+        <location filename="gc_programdialog.cpp" line="224"/>
         <source>3D preview is unavailable.
 
 %1</source>
@@ -26,37 +26,37 @@
 %1</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="227"/>
+        <location filename="gc_programdialog.cpp" line="242"/>
         <source>Fit</source>
         <translation>Fit</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="231"/>
+        <location filename="gc_programdialog.cpp" line="246"/>
         <source>Iso</source>
         <translation>Iso</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="232"/>
+        <location filename="gc_programdialog.cpp" line="247"/>
         <source>Top</source>
         <translation>Top</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="233"/>
+        <location filename="gc_programdialog.cpp" line="248"/>
         <source>Front</source>
         <translation>Front</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="234"/>
+        <location filename="gc_programdialog.cpp" line="249"/>
         <source>Left</source>
         <translation>Left</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="236"/>
+        <location filename="gc_programdialog.cpp" line="251"/>
         <source>Rapids</source>
         <translation>Rapids</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="242"/>
+        <location filename="gc_programdialog.cpp" line="257"/>
         <source>Perspective</source>
         <translation>Perspective</translation>
     </message>
@@ -70,8 +70,8 @@
     </message>
     <message>
         <location filename="gc_form.cpp" line="185"/>
-        <location filename="gc_form.cpp" line="540"/>
-        <location filename="gc_form.cpp" line="954"/>
+        <location filename="gc_form.cpp" line="569"/>
+        <location filename="gc_form.cpp" line="983"/>
         <source>Create</source>
         <translation>Create</translation>
     </message>
@@ -91,110 +91,110 @@
         <translation>Break</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="461"/>
+        <location filename="gc_form.cpp" line="490"/>
         <source>The tool doesn`t fit in the Working items!</source>
         <translation>The tool doesn`t fit in the Working items!</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="431"/>
-        <location filename="gc_form.cpp" line="684"/>
+        <location filename="gc_form.cpp" line="460"/>
+        <location filename="gc_form.cpp" line="713"/>
         <source>Warning</source>
         <translation>Warning</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="283"/>
+        <location filename="gc_form.cpp" line="304"/>
         <source>Finishing pass</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="287"/>
+        <location filename="gc_form.cpp" line="308"/>
         <source>Roughing leaves an allowance at the walls, and one more pass takes it off.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="297"/>
+        <location filename="gc_form.cpp" line="318"/>
         <source> mm</source>
         <translation type="unfinished"> mm</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="298"/>
+        <location filename="gc_form.cpp" line="319"/>
         <source>Stock left by the roughing pass for the finishing pass.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="303"/>
+        <location filename="gc_form.cpp" line="324"/>
         <source>Full cutting edge</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="303"/>
+        <location filename="gc_form.cpp" line="324"/>
         <source>By depth steps</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="304"/>
+        <location filename="gc_form.cpp" line="325"/>
         <source>Full cutting edge: one lap per cutting edge length (the &quot;Length&quot; of the tool).
 By depth steps: a lap per roughing step.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="308"/>
+        <location filename="gc_form.cpp" line="329"/>
         <source>Allowance:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="309"/>
+        <location filename="gc_form.cpp" line="330"/>
         <source>Pass:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="540"/>
-        <location filename="gc_form.cpp" line="954"/>
+        <location filename="gc_form.cpp" line="569"/>
+        <location filename="gc_form.cpp" line="983"/>
         <source>Update</source>
         <translation>Update</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="684"/>
+        <location filename="gc_form.cpp" line="713"/>
         <source>No data for working...</source>
         <translation>No data for working...</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="764"/>
+        <location filename="gc_form.cpp" line="793"/>
         <source>Toolpath name</source>
         <translation>Toolpath name</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="789"/>
+        <location filename="gc_form.cpp" line="818"/>
         <source>Toolpath &quot;%1&quot; is open for editing, but the name has been changed to &quot;%2&quot;.</source>
         <translation>Toolpath &quot;%1&quot; is open for editing, but the name has been changed to &quot;%2&quot;.</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="791"/>
+        <location filename="gc_form.cpp" line="820"/>
         <source>Rename</source>
         <translation>Rename</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="791"/>
+        <location filename="gc_form.cpp" line="820"/>
         <source>Save as New</source>
         <translation>Save as New</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="806"/>
+        <location filename="gc_form.cpp" line="835"/>
         <source>Toolpath &quot;%1&quot; already exists in the project.</source>
         <translation>Toolpath &quot;%1&quot; already exists in the project.</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="807"/>
+        <location filename="gc_form.cpp" line="836"/>
         <source>Replace</source>
         <translation>Replace</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="807"/>
+        <location filename="gc_form.cpp" line="836"/>
         <source>Add Number</source>
         <translation>Add Number</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="952"/>
+        <location filename="gc_form.cpp" line="981"/>
         <source>Cancel</source>
         <translation>Cancel</translation>
     </message>
@@ -363,73 +363,153 @@ By depth steps: a lap per roughing step.</source>
 <context>
     <name>GCodeSettings</name>
     <message>
-        <location filename="gc_settings.cpp" line="71"/>
+        <location filename="gc_settings.cpp" line="74"/>
         <source>G-code generation script:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="90"/>
+        <location filename="gc_settings.cpp" line="93"/>
         <source>Default</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="138"/>
+        <location filename="gc_settings.cpp" line="141"/>
         <source>Common Settings</source>
         <translation>Common Settings</translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="144"/>
+        <location filename="gc_settings.cpp" line="147"/>
         <source>Postprocessor (CNC controller dialect):</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="150"/>
+        <location filename="gc_settings.cpp" line="153"/>
         <source>Open scripts folder</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="166"/>
+        <location filename="gc_settings.cpp" line="169"/>
         <source>Save the G-Code to the project folder.</source>
         <translation>Save the G-Code to the project folder.</translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="172"/>
+        <location filename="gc_settings.cpp" line="175"/>
         <source>Add a comment with the parameters G-Code</source>
         <translation>Add a comment with the parameters G-Code</translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="176"/>
+        <location filename="gc_settings.cpp" line="179"/>
         <source>Offset calculation:</source>
         <translation>Offset calculation:</translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="179"/>
+        <location filename="gc_settings.cpp" line="182"/>
         <source>Standard (recommended)</source>
         <translation>Standard (recommended)</translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="180"/>
+        <location filename="gc_settings.cpp" line="183"/>
         <source>Fast (experimental)</source>
         <translation>Fast (experimental)</translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="182"/>
+        <location filename="gc_settings.cpp" line="185"/>
         <source>Experimental calculation: toolpaths may contain errors. Check every program before milling.</source>
         <translation>Experimental calculation: toolpaths may contain errors. Check every program before milling.</translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="198"/>
+        <location filename="gc_settings.cpp" line="201"/>
         <source>Use it anyway?</source>
         <translation>Use it anyway?</translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="231"/>
-        <location filename="gc_settings.cpp" line="232"/>
+        <location filename="gc_settings.cpp" line="225"/>
+        <source>Machine axes skew</source>
+        <translation>Machine axes skew</translation>
+    </message>
+    <message>
+        <location filename="gc_settings.cpp" line="230"/>
+        <source>Cut a rectangle on the machine and measure both of its diagonals, mm. Zero diagonals - no compensation.</source>
+        <translation>Cut a rectangle on the machine and measure both of its diagonals, mm. Zero diagonals - no compensation.</translation>
+    </message>
+    <message>
+        <location filename="gc_settings.cpp" line="239"/>
+        <source>Side X</source>
+        <translation>Side X</translation>
+    </message>
+    <message>
+        <location filename="gc_settings.cpp" line="240"/>
+        <source>Side Y</source>
+        <translation>Side Y</translation>
+    </message>
+    <message>
+        <location filename="gc_settings.cpp" line="241"/>
+        <source>Diagonal ⟋</source>
+        <translation>Diagonal ⟋</translation>
+    </message>
+    <message>
+        <location filename="gc_settings.cpp" line="242"/>
+        <source>Diagonal ⟍</source>
+        <translation>Diagonal ⟍</translation>
+    </message>
+    <message>
+        <location filename="gc_settings.cpp" line="265"/>
+        <source>Side of the rectangle along X, as it was drawn</source>
+        <translation>Side of the rectangle along X, as it was drawn</translation>
+    </message>
+    <message>
+        <location filename="gc_settings.cpp" line="266"/>
+        <source>Side of the rectangle along Y, as it was drawn</source>
+        <translation>Side of the rectangle along Y, as it was drawn</translation>
+    </message>
+    <message>
+        <location filename="gc_settings.cpp" line="267"/>
+        <source>From the near left corner to the far right one, as the part lay on the table</source>
+        <translation>From the near left corner to the far right one, as the part lay on the table</translation>
+    </message>
+    <message>
+        <location filename="gc_settings.cpp" line="268"/>
+        <source>From the near right corner to the far left one, as the part lay on the table</source>
+        <translation>From the near right corner to the far left one, as the part lay on the table</translation>
+    </message>
+    <message>
+        <location filename="gc_settings.cpp" line="274"/>
+        <source>Mill</source>
+        <translation>Mill</translation>
+    </message>
+    <message>
+        <location filename="gc_settings.cpp" line="275"/>
+        <source>Laser</source>
+        <translation>Laser</translation>
+    </message>
+    <message>
+        <location filename="gc_settings.cpp" line="294"/>
+        <source>not applied</source>
+        <translation>not applied</translation>
+    </message>
+    <message>
+        <location filename="gc_settings.cpp" line="297"/>
+        <source>not applied: the diagonals do not fit the sides</source>
+        <translation>not applied: the diagonals do not fit the sides</translation>
+    </message>
+    <message>
+        <location filename="gc_settings.cpp" line="301"/>
+        <source>not applied: the skew is more than %1°</source>
+        <translation>not applied: the skew is more than %1°</translation>
+    </message>
+    <message>
+        <location filename="gc_settings.cpp" line="305"/>
+        <source>angle %1°, %2 mm per 100 mm</source>
+        <translation>angle %1°, %2 mm per 100 mm</translation>
+    </message>
+    <message>
+        <location filename="gc_settings.cpp" line="341"/>
+        <location filename="gc_settings.cpp" line="342"/>
         <source>File extension: .%1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="79"/>
+        <location filename="gc_settings.cpp" line="82"/>
         <source>Browse...</source>
         <translation>Browse...</translation>
     </message>
@@ -437,109 +517,114 @@ By depth steps: a lap per roughing step.</source>
 <context>
     <name>QObject</name>
     <message>
-        <location filename="gc_file.cpp" line="240"/>
+        <location filename="gc_file.cpp" line="245"/>
         <source>Error in the post-processor script:</source>
         <translation>Error in the post-processor script:</translation>
     </message>
     <message>
-        <location filename="gc_node.cpp" line="92"/>
+        <location filename="gc_node.cpp" line="91"/>
         <source>Warning</source>
         <translation>Warning</translation>
     </message>
     <message>
-        <location filename="gc_node.cpp" line="93"/>
+        <location filename="gc_node.cpp" line="92"/>
         <source>The laser spot is rotated by %1°, and the toolpath is calculated for the board side selected when it was created. After changing the side, create the toolpath again.</source>
         <translation>The laser spot is rotated by %1°, and the toolpath is calculated for the board side selected when it was created. After changing the side, create the toolpath again.</translation>
     </message>
     <message>
-        <location filename="gc_node.cpp" line="160"/>
+        <location filename="gc_node.cpp" line="159"/>
         <source>&amp;Save Toolpath</source>
         <translation>&amp;Save Toolpath</translation>
     </message>
     <message>
-        <location filename="gc_node.cpp" line="164"/>
+        <location filename="gc_node.cpp" line="163"/>
         <source>&amp;Hide other</source>
         <translation>&amp;Hide other</translation>
     </message>
     <message>
-        <location filename="gc_node.cpp" line="168"/>
+        <location filename="gc_node.cpp" line="167"/>
         <source>&amp;Show source</source>
         <translation>&amp;Show source</translation>
     </message>
     <message>
-        <location filename="gc_node.cpp" line="172"/>
+        <location filename="gc_node.cpp" line="171"/>
         <source>&amp;Delete Toolpath</source>
         <translation>&amp;Delete Toolpath</translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="83"/>
+        <location filename="gc_settings.cpp" line="86"/>
         <source>Select Script</source>
         <translation>Select Script</translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="85"/>
+        <location filename="gc_settings.cpp" line="88"/>
         <source>JavaScript (*.js);;All files (*)</source>
         <translation>JavaScript (*.js);;All files (*)</translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="238"/>
+        <location filename="gc_file.cpp" line="243"/>
         <source>Error in the G-code script:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="353"/>
+        <location filename="gc_file.cpp" line="361"/>
         <source>	         Source: %1 [%2]</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="354"/>
+        <location filename="gc_file.cpp" line="362"/>
         <source>#%1 (deleted)</source>
         <translation>#%1 (deleted)</translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="360"/>
+        <location filename="gc_file.cpp" line="368"/>
         <source>Top|Bottom</source>
         <translation>Top|Bottom</translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="362"/>
+        <location filename="gc_file.cpp" line="370"/>
         <source>	           Name: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="364"/>
+        <location filename="gc_file.cpp" line="372"/>
         <source>	        Program: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="366"/>
+        <location filename="gc_file.cpp" line="374"/>
         <source>	           Tool: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="367"/>
+        <location filename="gc_file.cpp" line="375"/>
         <source>	  Tool Stepover: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="368"/>
+        <location filename="gc_file.cpp" line="376"/>
         <source>	 Feed Rate mm/s: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="369"/>
+        <location filename="gc_file.cpp" line="377"/>
         <source>	Tool Pass Depth: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="370"/>
+        <location filename="gc_file.cpp" line="378"/>
         <source>	          Depth: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="371"/>
+        <location filename="gc_file.cpp" line="379"/>
         <source>	           Side: %1</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="gc_file.cpp" line="381"/>
+        <source>	      Axes angle: %1° (compensated)</source>
+        <translation>	      Axes angle: %1° (compensated)</translation>
     </message>
     <message>
         <location filename="gc_form.cpp" line="112"/>

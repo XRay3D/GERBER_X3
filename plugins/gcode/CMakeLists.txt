@@ -65,3 +65,7 @@ endforeach()
 
 # Справка модуля -- doc/ (ресурсы :/help/gcode/).
 help_add_module(${PROJECT_NAME})
+
+if(BUILD_TESTING)
+  add_subdirectory(tests)
+endif()
