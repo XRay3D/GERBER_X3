@@ -90,6 +90,8 @@ std::vector<AbstractShape*> AbstractShape::shapes() {
 
 namespace {
 
+int selectCounter{};
+
 // Фигуры той же группы на поле, кроме неё самой.
 auto groupMates(const AbstractShape* shape) {
     std::vector<AbstractShape*> mates;
@@ -113,6 +115,11 @@ void AbstractShape::completeGroups() {
     if(groups.empty()) return;
     for(AbstractShape* shape: all)
         if(shape->isVisible() && groups.contains(shape->group_)) shape->setSelected(true);
+    dropSelectOrder();
+}
+
+void AbstractShape::dropSelectOrder() {
+    for(AbstractShape* shape: App::project().shapes()) shape->selectOrder_ = 0;
 }
 
 void AbstractShape::paint(QPainter* painter, const QStyleOptionGraphicsItem* /*option*/, QWidget*) {
@@ -465,6 +472,9 @@ QVariant AbstractShape::itemChange(GraphicsItemChange change, const QVariant& va
         prepareGeometryChange();
         updateHandleShape();
         newEditSession();
+        // Рамка задевает фигуры как попало: порядок выделения по ней не судить.
+        const auto* view = App::grViewPtr();
+        selectOrder_ = value.toBool() && view && view->rubberBandRect().isNull() ? ++selectCounter : 0;
         if(value.toBool()) plugin->editor()->updateData();
     }
     return value_;

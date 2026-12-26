@@ -625,6 +625,7 @@ void MainWindow::selectAll() {
         for(QGraphicsItem* item: App::grView().items())
             if(item->isVisible() && item->opacity() > 0 && item->type() != Gi::Type::Guide)
                 item->setSelected(true);
+        Shapes::AbstractShape::dropSelectOrder(); // «Разница» считает от первой выделенной
     }
 }
 
@@ -1047,53 +1048,6 @@ void MainWindow::createActionsShape() {
 
     toolBar->addSeparator();
 
-#if 0 // FIXME
-    static constexpr auto executor = +[](ClipType type) {
-        auto selectedItems = App::grView().selectedItems();
-        Paths clipPaths;
-        for(QGraphicsItem* clipItem: selectedItems)
-            if(clipItem->type() >= Gi::Type::ShCircle)
-                clipPaths.append_range(static_cast<Gi::Item*>(clipItem)->paths());
-
-        std::set<Gi::Item*> rmi;
-        for(QGraphicsItem* item: selectedItems) {
-            if(item->type() == Gi::Type::DataSolid) {
-                auto gitem = static_cast<Gi::DataFill*>(item);
-                cl::Clipper64 clipper;
-                clipper.AddSubject(gitem->paths());
-                clipper.AddClip(clipPaths);
-                Paths paths;
-                clipper.Execute(type, FillRule::EvenOdd, paths /*FillRule::Positive*/);
-                if(paths.empty()) {
-                    rmi.emplace(gitem);
-                } else {
-                    ReversePaths(paths); // NOTE ??
-                    gitem->setPaths(paths);
-                }
-            }
-        }
-
-        for(auto* file: rmi | v::transform(&Gi::Item::file) | r::to<std::set>())
-            std::erase_if(*file->itemGroup(),
-                [&rmi](auto&& gi) {
-                    auto it = rmi.find(gi.get());
-                    bool fl = it != rmi.end();
-                    rmi.erase(it);
-                    return fl;
-                });
-    };
-    toolBar->addAction(QIcon::fromTheme(u"path-union"_s), tr("Union"),
-        [] { executor(ClipType::Union); });
-    toolBar->addAction(QIcon::fromTheme(u"path-difference"_s), tr("Difference"),
-        [] { executor(ClipType::Difference); });
-    toolBar->addAction(QIcon::fromTheme(u"path-exclusion"_s), tr("Exclusion"),
-        [] { executor(ClipType::Xor); });
-    toolBar->addAction(QIcon::fromTheme(u"path-intersection"_s), tr("Intersection"),
-        [] { executor(ClipType::Intersection); });
-
-    toolBar->addSeparator();
-#endif
-
     // Операции над выделенным: причина отказа -- в строке состояния.
     auto addOperation = [toolBar, this](const QString& icon, const QString& text, auto&& operation) {
         auto* action = toolBar->addAction(QIcon::fromTheme(icon), text, this, [this, text, operation] {
@@ -1102,6 +1056,13 @@ void MainWindow::createActionsShape() {
         Help::setTopic(action, u"help:shape/operations.md"_s);
         return action;
     };
+    using enum Geo::BooleanOp_::ClipType;
+    addOperation(u"path-union"_s, tr("Union"), [](const QString& text) { return Shapes::combine(Union, text); });
+    addOperation(u"path-difference"_s, tr("Difference"), [](const QString& text) { return Shapes::combine(Difference, text); });
+    addOperation(u"path-exclusion"_s, tr("Exclusion"), [](const QString& text) { return Shapes::combine(Xor, text); });
+    addOperation(u"path-intersection"_s, tr("Intersection"), [](const QString& text) { return Shapes::combine(Intersection, text); });
+
+    toolBar->addSeparator();
 
     addOperation(u"object-group"_s, tr("Group"), [](const QString&) { return Shapes::groupSelected(); })->setShortcut(QKeySequence{u"Ctrl+G"_s});
     addOperation(u"object-ungroup"_s, tr("Ungroup"), [](const QString&) { return Shapes::ungroupSelected(); })->setShortcut(QKeySequence{u"Ctrl+U"_s});

@@ -153,6 +153,33 @@ bool Shape::undoPt() {
     return true;
 }
 
+void Shape::setCurves(Geo::Polylines curves, int /*param*/) {
+    if(curves.empty() || curves.front().size() < 2) return;
+    Geo::Polyline curve{std::move(curves.front())};
+    // Дуга здесь -- центр и два угла, то есть не больше полуокружности.
+    Geo::splitArcs(curve, std::numbers::pi + 1e-7);
+    closed = curve.closed;
+    handles.assign(1, Handle{{}, Handle::Center});
+    for(size_t i{}; i < curve.size(); ++i) {
+        handles.emplace_back(curve[i]);
+        if(i + 1 == curve.size() && !closed) break;
+        const QPointF a = curve[i], b = curve[(i + 1) % curve.size()], mid = (a + b) / 2;
+        const auto arc = Geo::arcOf(a, b, curve[i].bulge);
+        if(!arc) {
+            handles.emplace_back(mid, Handle::Adder);
+            continue;
+        }
+        // Сторону, в которую дуга выгнута, говорит сторона центра (segBulge).
+        // Ровно на хорде, у полуокружности, он не говорит ничего -- сдвиг в
+        // миллиардную долю хорды сторону сохраняет, как в фигуре «Дуга».
+        const QPointF n{a.y() - b.y(), b.x() - a.x()}; // левая нормаль хорды
+        const double t = QPointF::dotProduct(arc->center - mid, n) / QPointF::dotProduct(n, n);
+        handles.emplace_back(mid + n * (arc->theta > 0 ? std::max(t, 1e-9) : std::min(t, -1e-9)), Handle::Center2);
+    }
+    curHandle = {};
+    redraw();
+}
+
 bool Shape::isClosed() const { return closed; }
 
 void Shape::setClosed(bool fl) {
