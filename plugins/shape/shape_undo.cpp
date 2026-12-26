@@ -27,8 +27,11 @@ namespace {
 // должны записывать новых шагов.
 bool applying{};
 
+// Номер сеанса правки: сливаются только шаги одного сеанса.
+int editSession{};
+
 struct Applying {
-    Applying() { applying = true; }
+    Applying() { applying = true, ++editSession; }
     ~Applying() { applying = false; }
 };
 
@@ -50,16 +53,20 @@ struct UndoEdit final : QUndoCommand {
     UndoEdit(std::vector<State>&& states, int mergeKey)
         : QUndoCommand{QObject::tr("Edit shape")}
         , states_{std::move(states)}
-        , mergeKey_{mergeKey} { }
+        , mergeKey_{mergeKey}
+        , session_{editSession} { }
 
     int id() const override { return mergeKey_; }
     bool mergeWith(const QUndoCommand* other) override {
         // Тот же mergeKey -- значит, тоже UndoEdit (других команд с id нет).
-        const auto& next = static_cast<const UndoEdit*>(other)->states_;
-        if(next.size() != states_.size()
+        const auto* edit = static_cast<const UndoEdit*>(other);
+        const auto& next = edit->states_;
+        if(edit->session_ != session_ || next.size() != states_.size()
             || !r::equal(next, states_, {}, &State::id, &State::id))
             return false;
         for(auto&& [state, newer]: v::zip(states_, next)) state.after = newer.after;
+        // Вернули то, что было, -- шага нет, стек его уберёт.
+        setObsolete(r::all_of(states_, [](const State& state) { return state.before == state.after; }));
         return true;
     }
     void undo() override { apply(&State::before); }
@@ -71,6 +78,7 @@ struct UndoEdit final : QUndoCommand {
 private:
     std::vector<State> states_;
     int mergeKey_;
+    int session_;
     bool first_{true};
 
     void apply(std::string State::* json) {
@@ -79,14 +87,15 @@ private:
         for(const State& state: states_) {
             auto* shape = App::project().shape(state.id); // могли удалить
             if(!shape) continue;
-            // Видимость и редактируемость -- не правка: снимок их хранит, но
-            // отмена геометрии их не трогает.
-            const bool visible = shape->isVisible(), editable = shape->isEditable();
+            // Видимость, редактируемость и выделение -- не правка, отмена их
+            // не трогает. Выделение -- последним: его ставит setEditable().
+            const bool visible = shape->isVisible(), editable = shape->isEditable(), selected = shape->isSelected();
             shape->curHandle = {};
             shape->deserialize(state.*json);
             shape->setVisible(visible);
             shape->setEditable(editable);
-            shape->snapshot_ = state.*json;
+            shape->setSelected(selected);
+            App::fileModel().updateNode(shape); // имя надписи и скрипта
             touched[shape->plugin] = shape;
         }
         notifyEditors(touched);
@@ -101,7 +110,8 @@ struct UndoLife final : QUndoCommand {
         , id_{shape->id()}
         , type_{shape->type()}
         , json_{shape->toJson()}
-        , created_{created} { }
+        , created_{created}
+        , selected_{shape->isSelected()} { }
 
     void undo() override { created_ ? remove() : restore(); }
     void redo() override {
@@ -113,12 +123,14 @@ private:
     uint32_t type_;
     std::string json_;
     bool created_;
+    bool selected_;
     bool first_{true};
 
     void remove() {
         const Applying guard;
         if(auto* shape = App::project().shape(id_)) {
             json_ = shape->toJson(); // правки после создания тоже вернутся
+            selected_ = shape->isSelected();
             App::fileModel().removeNode(shape);
         }
     }
@@ -129,6 +141,7 @@ private:
         auto* shape = plugin->createShape({std::nan(""), std::nan("")});
         shape->deserialize(json_); // postLoad ставит id, видимость, снимок
         App::project().insertShape(shape);
+        shape->setSelected(selected_); // иначе редактор правил бы её вместе с выделенными
         notifyEditors({{plugin, shape}});
     }
 };
@@ -145,6 +158,21 @@ std::string AbstractShape::toJson() const {
     return std::string{view};
 }
 
+// Видимость и редактируемость -- не правка: снимок от них не зависит. Внутри
+// строк JSON кавычки экранированы, так что поля с чужим текстом не спутать.
+std::string AbstractShape::makeSnapshot() const {
+    std::string json = toJson();
+    for(auto&& [off, on]: {std::pair{R"("visible":false)"sv, R"("visible":true)"sv}, {R"("editable":false)"sv, R"("editable":true)"sv}})
+        if(const auto pos = json.find(off); pos != json.npos) json.replace(pos, off.size(), on);
+    return json;
+}
+
+void AbstractShape::syncSnapshot() {
+    if(!snapshot_.empty()) snapshot_ = makeSnapshot();
+}
+
+void AbstractShape::newEditSession() { ++editSession; }
+
 void AbstractShape::commitEdit(int mergeKey) {
     AbstractShape* const self = this;
     commitEdits(std::span{&self, 1}, mergeKey);
@@ -154,20 +182,24 @@ void AbstractShape::commitEdits(std::span<AbstractShape* const> shapes, int merg
     if(applying || !App::undoStackPtr()) return;
     std::vector<UndoEdit::State> states;
     for(AbstractShape* shape: shapes) {
-        std::string now = shape->toJson();
+        if(shape->isDrawing()) continue; // войдёт в шаг «создана»
+        std::string now = shape->makeSnapshot();
         if(now == shape->snapshot_) continue;
         states.push_back({shape->id(), std::exchange(shape->snapshot_, now), std::move(now)});
+        App::fileModel().updateNode(shape); // имя надписи и скрипта
     }
-    if(!states.empty()) App::undoStack().push(new UndoEdit{std::move(states), mergeKey});
+    if(states.empty()) return;
+    App::undoStack().push(new UndoEdit{std::move(states), mergeKey});
+    App::project().setChanged();
 }
 
 void AbstractShape::pushCreated() {
-    snapshot_ = toJson();
+    snapshot_ = makeSnapshot();
     if(!applying && App::undoStackPtr()) App::undoStack().push(new UndoLife{this, true});
 }
 
 void AbstractShape::beforeRemove() {
-    if(!applying && App::undoStackPtr()) App::undoStack().push(new UndoLife{this, false});
+    if(!applying && !isDrawing() && App::undoStackPtr()) App::undoStack().push(new UndoLife{this, false});
 }
 
 } // namespace Shapes

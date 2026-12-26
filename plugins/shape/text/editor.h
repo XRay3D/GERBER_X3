@@ -69,13 +69,8 @@ public:
 
     void add(Shapes::AbstractShape* shape) override;
     void remove(Shapes::AbstractShape* shape) override;
-    void updateData() override { reset(); }
-    // Координат здесь нет, а reset() сдвинул бы точку отмены правок.
-    void geometryChanged() override { }
-
-    void reset();
-    // Поля -- по выбранному тексту; точка отмены прежняя.
-    void load();
+    void updateData() override { load(); }
+    void load(); // поля -- по выбранной надписи
 
     ~Editor() override = default;
     // Model* model;
@@ -83,7 +78,6 @@ public:
 
     // QWidget interface
 protected:
-    void hideEvent(QHideEvent* event) override;
     void showEvent(QShowEvent* event) override;
 };
 

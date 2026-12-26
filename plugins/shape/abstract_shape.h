@@ -62,9 +62,12 @@ struct Handle final : QPointF {
 };
 
 // Ключи слияния правок для commitEdits: подряд идущие с одним ключом --
-// один шаг отмены. Свои у каждого поля, что меняется по цифре или букве.
+// один шаг отмены, пока не начат новый сеанс (newEditSession). Свои у каждого
+// поля, что меняется по цифре или букве.
 enum MergeKey : int {
-    MergeHandleCoord = 1000, // поле координат ручки (контекстное меню)
+    MergeHandleX = 1000, // окошко координат ручки (контекстное меню)
+    MergeHandleY,
+    MergeCell,           // ячейка таблицы: каждое её открытие -- новый сеанс
     MergeTextEdit,           // текст фигуры «Текст»
     MergeTextAngle,
     MergeTextHeight,
@@ -126,10 +129,19 @@ public:
     void commitEdit(int mergeKey = -1);
     static void commitEdits(std::span<AbstractShape* const> shapes, int mergeKey = -1);
     void pushCreated(); // шаг отмены «фигура создана», снимок -- текущий
+    // Взялись за другое поле или другую фигуру: следующая правка -- новый шаг
+    // отмены, даже если её ключ слияния прежний.
+    static void newEditSession();
+    // Фигуру изменило не действие пользователя (перечитан файл скрипта): снимок
+    // догоняет её без шага отмены.
+    void syncSnapshot();
 
 protected:
     double scale() const; // 1 / масштаб вида: мировой размер экранного пикселя
     bool inHandle(const QPointF& point);
+
+    bool isDrawing() const; // ещё рисуется мышью: в истории отмены её пока нет
+    std::string makeSnapshot() const;
 
     virtual void rebuild() = 0;
     // Двойной клик по ручке; true — обработано, иначе откроется док-редактор.
@@ -178,7 +190,7 @@ public:
         setToolTip(name() % QString::number(serialId_));
         setZValue(serialId_);
         redraw();
-        snapshot_ = toJson();
+        snapshot_ = makeSnapshot();
     }
 
 protected:

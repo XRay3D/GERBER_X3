@@ -117,7 +117,7 @@ bool Model::setData(const QModelIndex& index, const QVariant& value, int role) {
         else
             emit dataChanged(createIndex(0, 0), createIndex(rowCount() - 1, columnCount() - 1));
 
-        Shapes::commitEdits(sh);
+        Shapes::commitEdits(sh, Shapes::MergeCell);
         App::project().setChanged();
         return true;
     }

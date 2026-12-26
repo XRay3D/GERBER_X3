@@ -125,10 +125,7 @@ void Editor::setupUi() {
     formLayout->addRow(pushButton);
     connect(pushButton, &QPushButton::clicked, plugin, &Shapes::Plugin::finalizeShape);
     connect(pushButton, &QPushButton::clicked, this, [this] {
-        for(auto* shape: shapes | filter) {
-            shape->iDataCopy = shape->txtData;
-            shape->ok();
-        }
+        for(auto* shape: shapes | filter) shape->saveData(); // с ними создаются новые надписи
     });
 
     // Add New
@@ -263,18 +260,12 @@ Editor::Editor(Shapes::Plugin* plugin)
 
 void Editor::add(Shapes::AbstractShape* shape) {
     shapes.emplace_back(static_cast<Shape*>(shape));
-    reset();
+    load();
 }
 
 void Editor::remove(Shapes::AbstractShape* shape) {
     std::erase(shapes, static_cast<Shape*>(shape));
     // view->reset();
-}
-
-void Editor::reset() {
-    if(!isVisible() || shapes.empty()) return;
-    for(auto* shape: shapes) shape->save();
-    load();
 }
 
 void Editor::load() {
@@ -289,10 +280,7 @@ void Editor::load() {
 
     auto filtered = shapes | filter;
     Shape* const shape = filtered.empty() ? shapes.front() : filtered.front();
-    auto& first = shape->txtData;
-
-    if(qFuzzyIsNull(first.height)) first.height = 10.0;
-    if(qFuzzyIsNull(first.xy)) first.xy = 100.0;
+    const auto& first = shape->txtData;
 
     {
         // Только семейство и начертание: размер у txtData.font служебный (100 px).
@@ -306,7 +294,8 @@ void Editor::load() {
     }
 
     cbxSide->setCurrentIndex(static_cast<int>(first.side));
-    plainTextEdit->setPlainText(first.text);
+    // Тот же текст не заменяем: курсор ушёл бы в начало.
+    if(plainTextEdit->toPlainText() != first.text) plainTextEdit->setPlainText(first.text);
     dsbxAngle->setValue(first.angle);
     dsbxHeight->setValue(first.height);
     dsbxXY->setValue(first.xy);
@@ -329,17 +318,9 @@ void Editor::load() {
     resetFl = false;
 }
 
-// Закрыли без «Применить» -- правка отменяется. Свёрнутое окно программы редактор
-// не закрывает.
-void Editor::hideEvent(QHideEvent* event) {
-    if(event->spontaneous()) return QWidget::hideEvent(event);
-    for(auto* shape: shapes | filter) shape->restore();
-    QWidget::hideEvent(event);
-}
-
 void Editor::showEvent(QShowEvent* event) {
     QWidget::showEvent(event);
-    if(!event->spontaneous()) reset();
+    if(!event->spontaneous()) load();
 }
 
 } // namespace ShTxt

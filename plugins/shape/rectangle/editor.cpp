@@ -119,7 +119,7 @@ bool Model::setData(const QModelIndex& index, const QVariant& value, int role) {
         // Правка одной строки двигает и производные (радиус <-> диаметр, точки):
         // перечитать всю таблицу.
         emit dataChanged(createIndex(0, 0), createIndex(rowCount() - 1, columnCount() - 1));
-        Shapes::commitEdits(sh);
+        Shapes::commitEdits(sh, Shapes::MergeCell);
         App::project().setChanged();
         return true;
     }
@@ -293,8 +293,9 @@ int Editor::anchor() const {
 void Editor::updateAnchor() {
     if(resetFl) return;
     const int a = anchor();
-    for(auto* shape: model->shapes)
-        if(shape->isSelected()) shape->anchor = a;
+    auto sh = model->shapes | v::filter(&Shape::isSelected);
+    for(auto* shape: sh) shape->anchor = a;
+    Shapes::commitEdits(sh);
 }
 
 void Editor::updateData() {

@@ -82,7 +82,6 @@ protected:
 
 private:
     ShapeData txtData;
-    [[= Serial::skip]] ShapeData iDataCopy;
 
     // Построение контуров текста (addText + fromPath + булев union) дорого,
     // а зависит только от данных текста — не от позиции указателя. Кэшируем
@@ -97,11 +96,7 @@ private:
     void saveData();
     ShapeData loadData();
 
-    // Правка из дерева окончательна: закрытие редактора её не отменяет.
-    void editedInTree();
-    void save();
-    void restore();
-    void ok();
+    void editedInTree(); // шаг отмены и поля открытого редактора
 };
 
 class Plugin : public Shapes::Plugin {
