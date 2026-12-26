@@ -119,6 +119,10 @@ void Editor::setupUi() {
     connect(chbxItalic, &QCheckBox::toggled,             this, &Editor::updateFont);
     // clang-format on
 
+    // Отмена -- общая с фигурой: своей истории у поля нет.
+    plainTextEdit->setUndoRedoEnabled(false);
+    r::for_each(findChildren<QWidget*>(), Shapes::watchField);
+
     // Apply
     auto pushButton = new QPushButton{tr("Apply"), this};
     pushButton->setIcon(QIcon::fromTheme(u"dialog-ok-apply"_s));

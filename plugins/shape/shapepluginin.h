@@ -19,6 +19,10 @@
 namespace Shapes {
 class Node;
 
+// Поле редактора: Ctrl+Z и «Повторить» отменяют правки фигур, а не набор в
+// самом поле, а взятый полем фокус начинает новый сеанс правки.
+GGCORE_EXPORT void watchField(QWidget* field);
+
 struct Editor : QWidget {
     virtual void add(class AbstractShape* shape) = 0;
     virtual void remove(class AbstractShape* shape) = 0;

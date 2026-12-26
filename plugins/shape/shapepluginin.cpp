@@ -2,7 +2,30 @@
 #include "app.h"
 #include "project.h"
 
+#include <QKeyEvent>
+
 namespace Shapes {
+
+void watchField(QWidget* field) {
+    struct Filter final : QObject {
+        using QObject::QObject;
+        bool eventFilter(QObject*, QEvent* event) override {
+            switch(event->type()) {
+            case QEvent::FocusIn: AbstractShape::newEditSession(); return false;
+            // Поле не забирает сочетание -- его получает действие окна. Без
+            // шагов оно выключено, и нажатие вернулось бы сюда.
+            case QEvent::ShortcutOverride:
+            case QEvent::KeyPress        : {
+                auto* key = static_cast<QKeyEvent*>(event);
+                return key->matches(QKeySequence::Undo) || key->matches(QKeySequence::Redo);
+            }
+            default: return false;
+            }
+        }
+    };
+    static auto* filter = new Filter{qApp};
+    field->installEventFilter(filter);
+}
 
 void Plugin::addPoint(const QPointF& point) {
     if(item == nullptr) {
