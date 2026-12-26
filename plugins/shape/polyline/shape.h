@@ -34,6 +34,9 @@ public:
     bool addPt(const QPointF& pt) override;
     bool undoPt() override;
 
+    // Ломаная по готовому контуру (первому из списка): дуги остаются дугами.
+    void setCurves(Geo::Polylines curves, int param = {}) override;
+
     bool isClosed() const;
     void setClosed(bool fl);
 
