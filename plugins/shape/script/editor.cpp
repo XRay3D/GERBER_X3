@@ -128,7 +128,7 @@ bool Model::setData(const QModelIndex& index, const QVariant& value, int role) {
     // Правка одной строки двигает и производные (радиус <-> диаметр, точки):
     // перечитать всю таблицу.
     emit dataChanged(createIndex(0, 0), createIndex(rowCount() - 1, columnCount() - 1));
-    Shapes::commitEdits(sh);
+    Shapes::commitEdits(sh, Shapes::MergeCell);
     App::project().setChanged();
     return true;
 }
@@ -236,7 +236,7 @@ Editor::Editor(Shapes::Plugin* plugin, ScriptRegistry& registry)
     connect(&registry_, &ScriptRegistry::scriptsChanged, this, &Editor::refreshScripts);
     connect(&registry_, &ScriptRegistry::scriptReloaded, this, [this](const QString& name) {
         for(auto* shape: model->shapes)
-            if(shape->script() == name) shape->setScript(name); // перемердж параметров + redraw
+            if(shape->script() == name) shape->setScript(name), shape->syncSnapshot(); // перемердж параметров + redraw
         refresh();
     });
 }

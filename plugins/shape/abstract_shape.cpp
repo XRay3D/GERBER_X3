@@ -76,7 +76,7 @@ AbstractShape::~AbstractShape() {
     if(App::projectPtr()) App::project().deleteShape(id_);
     // Удалили посреди рисования (Undo, закрытие проекта) -- плагин не должен
     // держать её как «рисуемую».
-    if(plugin->item == this) plugin->item = nullptr;
+    if(isDrawing()) plugin->item = nullptr;
     plugin->editor()->remove(this);
 }
 
@@ -321,6 +321,8 @@ bool AbstractShape::inHandle(const QPointF& point) {
     return false;
 }
 
+bool AbstractShape::isDrawing() const { return plugin->item == this; }
+
 void AbstractShape::updateHandleShape() {
     handleScale_ = scale();
     const auto hs = HandleSize * 0.5 * handleScale_;
@@ -400,6 +402,7 @@ QVariant AbstractShape::itemChange(GraphicsItemChange change, const QVariant& va
         // boundingRect()/shape() зависят от isSelected() (объединение с ручками)
         prepareGeometryChange();
         updateHandleShape();
+        newEditSession();
         if(value.toBool()) plugin->editor()->updateData();
     }
     return value_;
@@ -418,13 +421,13 @@ void AbstractShape::contextMenuEvent(QGraphicsSceneContextMenuEvent* event) {
             move(screenPos);
             setWindowFlags(Qt::Popup);
             setModal(false);
-            auto dsbx = [this](auto get, auto set) {
+            auto dsbx = [this](auto get, auto set, MergeKey key) {
                 auto ds = new DoubleSpinBox{this};
                 ds->setDecimals(3);
                 ds->setRange(-1000, +1000);
                 ds->setSuffix(QObject::tr(" mm"));
                 ds->setValue((as->handles[idx].*get)());
-                connect(ds, &QDoubleSpinBox::valueChanged, [this, set](auto val) {
+                connect(ds, &QDoubleSpinBox::valueChanged, [this, set, key](auto val) {
                     if(idx >= as->handles.size()) return;
                     (as->handles[idx].*set)(val);
                     as->curHandle = as->handles.data() + idx;
@@ -433,15 +436,15 @@ void AbstractShape::contextMenuEvent(QGraphicsSceneContextMenuEvent* event) {
                     // новый угол: прежний номер -- у новой средней ручки, и
                     // каждая следующая цифра добавляла бы ещё по углу.
                     if(as->curHandle) idx = as->curHandle - as->handles.data();
-                    as->commitEdit(MergeHandleCoord); // цифры одного поля -- один шаг
+                    as->commitEdit(key); // цифры одного поля -- один шаг
                     as->notifyEditor();
                     App::project().setChanged();
                 });
                 return ds;
             };
             auto gl = new QFormLayout{this};
-            gl->addRow(new QLabel{u"X:"_s, this}, dsbx(&Handle::x, &Handle::setX));
-            gl->addRow(new QLabel{u"Y:"_s, this}, dsbx(&Handle::y, &Handle::setY));
+            gl->addRow(new QLabel{u"X:"_s, this}, dsbx(&Handle::x, &Handle::setX, MergeHandleX));
+            gl->addRow(new QLabel{u"Y:"_s, this}, dsbx(&Handle::y, &Handle::setY, MergeHandleY));
             gl->setContentsMargins(6, 6, 6, 6);
         }
         ~Dialog() override = default;
@@ -451,6 +454,7 @@ void AbstractShape::contextMenuEvent(QGraphicsSceneContextMenuEvent* event) {
     };
 
     if(isEditable() && inHandle(event->pos())) {
+        newEditSession();
         Dialog{this, event->screenPos()}.exec();
     } else {
         QMenu menu;

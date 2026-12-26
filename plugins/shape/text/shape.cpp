@@ -159,7 +159,6 @@ bool Shape::setData(const QModelIndex& index, const QVariant& value, int role) {
             return true;
         case Qt::EditRole:
             setText(value.toString());
-            iDataCopy.text = txtData.text;
             editedInTree();
             return true;
         }
@@ -167,7 +166,6 @@ bool Shape::setData(const QModelIndex& index, const QVariant& value, int role) {
     case FileTree::Column::Side:
         if(role == Qt::EditRole) {
             setSide(static_cast<Side>(value.toBool()));
-            iDataCopy.side = txtData.side;
             editedInTree();
             return true;
         }
@@ -230,16 +228,10 @@ Shape::ShapeData Shape::loadData() {
     return txtData;
 }
 
-void Shape::editedInTree() { static_cast<Plugin*>(plugin)->editor()->load(); }
-
-void Shape::save() { iDataCopy = txtData; }
-
-void Shape::restore() {
-    txtData = iDataCopy;
-    redraw();
+void Shape::editedInTree() {
+    commitEdit();
+    static_cast<Plugin*>(plugin)->editor()->load();
 }
-
-void Shape::ok() { saveData(); }
 
 QString Shape::name() const { return QObject::tr("Text"); }
 
