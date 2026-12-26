@@ -3,5 +3,5 @@
     "title": "Фигуры: общее",
     "group": "Фигуры",
     "order": 300,
-    "pages": ["index.md", "editing.md"]
+    "pages": ["index.md", "editing.md", "operations.md"]
 }

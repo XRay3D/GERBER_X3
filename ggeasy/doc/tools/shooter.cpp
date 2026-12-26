@@ -468,6 +468,9 @@ void boardSteps() {
             m->popup(bar->mapToGlobal(bar->actionGeometry(m->menuAction()).bottomLeft()));
         }),
         once([] { save(u"ggeasy-menu-file"_s, mw(), {popupTop(u"Файл"_s)}); closeMenus(); }),
+        // Кнопки панелей на обычной ширине окна не помещаются все.
+        once([] { mw()->resize(1760, 860); }),
+        pause(1),
         once([] {
             QWidget* lowest{};
             for(auto tb: mw()->findChildren<QToolBar*>())
@@ -476,6 +479,8 @@ void boardSteps() {
                     lowest = tb;
             save(u"ggeasy-toolbars"_s, mw(), {}, upTo(lowest));
         }),
+        once([] { layout(); }),
+        pause(1),
 
         // Линейка: от угла платы к противоположному
         once([] { trigger(u"Линейка"_s); }),
@@ -756,8 +761,12 @@ void boardSteps() {
         once([] {
             saveDock(u"shcircle-editor"_s);
             saveDock(u"shape-editor-dock"_s);
-            for(auto tb: mw()->findChildren<QToolBar*>(u"GraphicsItemsToolBar"_s)) save(u"shape-toolbar"_s, tb);
         }),
+        once([] { mw()->resize(1760, 860); }),
+        pause(1),
+        once([] { for(auto tb: mw()->findChildren<QToolBar*>(u"GraphicsItemsToolBar"_s)) save(u"shape-toolbar"_s, tb); }),
+        once([] { layout(); }),
+        pause(1),
         // Меню окружности: внутри неё, мимо ручек -- на ручке вместо меню поле координат.
         once([shapes] { fit(shapes()); }),
         pause(1),
@@ -811,6 +820,17 @@ void boardSteps() {
         once([] { saveDock(u"shscript-editor"_s); }),
         once([] { click(dockForm()->findChild<QAbstractButton*>(u"pbClose"_s)); }),
         once([] { saveTree(u"shape-tree"_s); }),
+        once([] {
+            view()->scene()->clearSelection();
+            tree()->clearSelection();
+            for(const QString& name: {u"Прямоугольник"_s, u"Окружность"_s})
+                tree()->selectionModel()->select(row(name), QItemSelectionModel::Select | QItemSelectionModel::Rows);
+        }),
+        pause(1),
+        once([] { trigger(u"Сгруппировать"_s); }),
+        pause(1),
+        once([] { saveTree(u"shape-group"_s); }),
+        once([] { trigger(u"Разгруппировать"_s); }),
 
         // Окно справки: страница с содержанием, затем поиск
         once([] { trigger(u"Справка GGEasy"_s); }),
