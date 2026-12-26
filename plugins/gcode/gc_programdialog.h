@@ -18,6 +18,7 @@ class QTextBrowser;
 
 namespace GCode {
 
+class File;
 class Viewer3d;
 
 // Просмотр УП: слева текст с подсветкой синтаксиса, справа 3D-вид траектории.
@@ -32,8 +33,9 @@ public:
     // обновлять и закрывать его надо из File::regenerate и из деструктора узла,
     // и обоим неоткуда узнать про чужую статическую карту.
     static Dialog* showFor(int32_t fileId, const QString& text, const QString& windowTitle, QWidget* parent);
-    // Текст УП пересобран -- показать новый, сохранив позицию курсора.
-    static void programChanged(int32_t fileId, const QString& text, const QString& windowTitle);
+    // Текст УП пересобран (зовёт File::regenerate) -- показать новый, сохранив
+    // место в тексте и камеру. Окна для файла нет -- ничего не делает.
+    static void programChanged(const File& file);
     // Файл удалён -- смотреть больше нечего.
     static void programClosed(int32_t fileId);
 
@@ -41,6 +43,7 @@ public:
 
 private:
     int32_t fileId_{-1};
+    QString text_;
     QTextEdit* tbLine;
     QTextBrowser* tbCode;
     Viewer3d* viewer{};     // nullptr, если OpenGL недоступен

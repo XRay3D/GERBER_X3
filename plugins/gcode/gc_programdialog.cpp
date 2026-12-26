@@ -9,6 +9,7 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  ********************************************************************************/
 #include "gc_programdialog.h"
+#include "gc_file.h"
 #include "gc_viewer3d.h"
 
 #include "app.h"
@@ -100,10 +101,10 @@ Dialog* Dialog::showFor(int32_t fileId, const QString& text, const QString& wind
     return dialog;
 }
 
-void Dialog::programChanged(int32_t fileId, const QString& text, const QString& windowTitle) {
+void Dialog::programChanged(const File& file) {
     auto& dialogs = openDialogs();
-    if(auto it = dialogs.find(fileId); it != dialogs.end())
-        it->second->setProgram(text, windowTitle);
+    if(auto it = dialogs.find(file.id()); it != dialogs.end())
+        it->second->setProgram(file.lines2(), file.name());
 }
 
 void Dialog::programClosed(int32_t fileId) {
@@ -131,13 +132,18 @@ Dialog::~Dialog() {
 void Dialog::setProgram(const QString& text, const QString& windowTitle) {
     setWindowTitle(windowTitle);
 
-    // Позиция курсора сохраняется: при перегенерации текст обычно тот же по
-    // смыслу, и терять место, на которое человек смотрел, незачем.
-    const int cursorPos = tbCode->textCursor().position();
+    if(text == text_) return; // сохранение тоже пересобирает текст
+    text_ = text;
 
-    // Новая программа -- камера вписывается в её габариты, и уводить её на
-    // строку с курсором незачем: слежение включаем только после первой
-    // синхронизации. Снять его надо до замены текста -- та сама двигает курсор.
+    // Место в тексте сохраняется строкой: при перегенерации текст обычно тот же
+    // по смыслу, и терять то, на что человек смотрел, незачем.
+    const int cursorLine = tbCode->textCursor().blockNumber();
+    const int cursorColumn = tbCode->textCursor().positionInBlock();
+    const int scroll = tbCode->verticalScrollBar()->value();
+
+    // Уводить камеру на строку с курсором незачем: слежение включаем только
+    // после первой синхронизации. Снять его надо до замены текста -- та сама
+    // двигает курсор.
     centeringArmed_ = false;
     tbCode->setPlainText(text);
 
@@ -148,9 +154,18 @@ void Dialog::setProgram(const QString& text, const QString& windowTitle) {
         | r::to<QString>());
     tbLine->setFixedWidth(QFontMetrics{tbLine->font()}.boundingRect(QString::number(lineCount * 10)).width());
 
-    if(QTextCursor cursor = tbCode->textCursor(); cursorPos > 0) {
-        cursor.setPosition(std::min(cursorPos, tbCode->document()->characterCount() - 1));
-        tbCode->setTextCursor(cursor);
+    const QTextDocument* doc = tbCode->document();
+    const QTextBlock block = doc->findBlockByNumber(std::min(cursorLine, doc->blockCount() - 1));
+    QTextCursor cursor{block};
+    cursor.setPosition(block.position() + std::min(cursorColumn, block.length() - 1));
+    tbCode->setTextCursor(cursor);
+
+    // Раскладка текста ленивая: пока конец не разложен, полоса прокрутки короче.
+    for(QTextEdit* edit: {tbLine, static_cast<QTextEdit*>(tbCode)}) {
+        QTextCursor end{edit->document()};
+        end.movePosition(QTextCursor::End);
+        edit->cursorRect(end);
+        edit->verticalScrollBar()->setValue(scroll);
     }
 
     if(viewer) viewer->setProgramText(text);

@@ -14,6 +14,7 @@
 
 #include <QMouseEvent>
 #include <QOpenGLContext>
+#include <QPolygonF>
 #include <QPropertyAnimation>
 #include <QSurfaceFormat>
 #include <QWheelEvent>
@@ -476,7 +477,24 @@ void Viewer3d::setProgramText(const QString& text) {
     }
 
     hlFirstLine_ = hlLastLine_ = -1;
-    fitToView(); // задаёт center_/sceneRadius_, от них зависит вспомогательная геометрия
+
+    // Вписываем первую траекторию и ту, что целиком уехала с прежнего места
+    // (зеркало нижней стороны); ракурс при этом остаётся. Судим по рабочим
+    // ходам: холостые у любой УП начинаются из нуля. Рабочих нет -- ошибка
+    // скрипта, и камера следующей ещё пригодится.
+    sceneRadius_ = std::max((bbMax_ - bbMin_).length() * 0.5f, 1.f); // от него зависит вспомогательная геометрия
+    QPolygonF cuts;
+    for(auto&& seg: segments_)
+        if(!seg.rapid) cuts << seg.from.toPointF() << seg.to.toPointF();
+    if(!cuts.empty()) {
+        const QRectF plan = cuts.boundingRect().adjusted(-1.0, -1.0, +1.0, +1.0);
+        // По центрам: у платы от угла координат зеркало перекрывает прежнее
+        // место на радиус фрезы.
+        const bool moved = framed_.isNull()
+            || (!framed_.contains(plan.center()) && !plan.contains(framed_.center()));
+        framed_ = plan;
+        if(moved) fitToView();
+    }
     buildPathVertices();
     buildAuxVertices();
     buildHighlightVertices();
