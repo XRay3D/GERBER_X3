@@ -67,12 +67,14 @@ AbstractShape::AbstractShape(Plugin* plugin)
     AbstractShape::updateColors(); // в конструкторе -- без update(): сцены ещё нет
     setFlag(ItemIsSelectable);
     setFlag(ItemIsMovable, false);
+    setFlag(ItemSendsGeometryChanges); // перетаскивание двигает и закраску группы
     setAcceptHoverEvents(true);
     setVisible(true);
     // setZValue(std::numeric_limits<double>::max());
 }
 
 AbstractShape::~AbstractShape() {
+    groupChanged();
     if(App::projectPtr()) App::project().deleteShape(id_);
     // Удалили посреди рисования (Undo, закрытие проекта) -- плагин не должен
     // держать её как «рисуемую».
@@ -92,6 +94,14 @@ namespace {
 
 int selectCounter{};
 
+QColor stateColor(int state) {
+    const bool hovered = state & 1, selected = state & 2; // Gi::Item::ColorState
+    if(selected) return {255, 0, 0, hovered ? 150 : 100};
+    QColor color = App::settings().guiColor(GuiColors::Background).rgb() ^ 0xFFFFFF;
+    color.setAlpha(hovered ? 100 : 50);
+    return color;
+}
+
 // Фигуры той же группы на поле, кроме неё самой.
 auto groupMates(const AbstractShape* shape) {
     std::vector<AbstractShape*> mates;
@@ -101,7 +111,81 @@ auto groupMates(const AbstractShape* shape) {
     return mates;
 }
 
+// Закраска группы под фигурой, которая ею ведает. Отдельным элементом: войди
+// она в boundingRect() фигуры, рамка не взяла бы ту без всей группы. Мышь её
+// не видит -- щелчки ловят сами фигуры.
+class GroupFill final : public QGraphicsItem {
+    AbstractShape* const owner_;
+    QPainterPath path_;
+
+public:
+    explicit GroupFill(AbstractShape* owner)
+        : QGraphicsItem{owner}
+        , owner_{owner} {
+        setFlag(ItemStacksBehindParent);
+        setAcceptedMouseButtons(Qt::NoButton);
+    }
+    void setPath(QPainterPath path) {
+        prepareGeometryChange();
+        path_ = std::move(path);
+        update();
+    }
+    QRectF boundingRect() const override { return path_.boundingRect(); }
+    QPainterPath shape() const override { return {}; }
+    void paint(QPainter* painter, const QStyleOptionGraphicsItem*, QWidget*) override {
+        if(owner_->QGraphicsItem::flags().testFlag(ItemIsSelectable)) painter->fillPath(path_, stateColor(owner_->groupState()));
+    }
+};
+
+// Группы, чья закраска устарела. Перестраиваются разом, событием: правка
+// задевает фигуры группы одну за другой.
+std::set<int32_t> staleGroups;
+
 } // namespace
+
+void AbstractShape::groupChanged() {
+    if(!(group_ || fillGroup_) || !qApp) return;
+    if(staleGroups.empty()) QMetaObject::invokeMethod(qApp, &AbstractShape::rebuildGroupFills, Qt::QueuedConnection);
+    for(int32_t group: {group_, fillGroup_})
+        if(group) staleGroups.insert(group);
+}
+
+void AbstractShape::rebuildGroupFills() {
+    const auto stale = std::exchange(staleGroups, {});
+    if(!App::projectPtr()) return;
+    std::map<int32_t, std::vector<AbstractShape*>> groups;
+    for(AbstractShape* shape: App::project().shapes()) {
+        if(!stale.contains(shape->group_) && !stale.contains(shape->fillGroup_)) continue;
+        shape->fillGroup_ = shape->group_;
+        if(shape->group_ && shape->isVisible()) groups[shape->group_].push_back(shape);
+        else shape->groupFill_.reset(), shape->update();
+    }
+    for(const auto& [group, shapes]: groups) {
+        AbstractShape* const bottom = r::min(shapes, {}, &QGraphicsItem::zValue);
+        QPainterPath path;
+        path.setFillRule(Qt::OddEvenFill);
+        for(const AbstractShape* shape: shapes) path.addPath(shape->closedPath().translated(shape->pos() - bottom->pos()));
+        for(AbstractShape* shape: shapes) {
+            if(shape != bottom) shape->groupFill_.reset();
+            shape->update();
+        }
+        if(!bottom->groupFill_) bottom->groupFill_ = std::make_unique<GroupFill>(bottom);
+        static_cast<GroupFill*>(bottom->groupFill_.get())->setPath(std::move(path));
+    }
+}
+
+// Группа выделена, когда выделены все её фигуры, а наведена -- когда любая.
+int AbstractShape::groupState() const {
+    int selected = colorState & Selected, hovered = colorState & Hovered;
+    for(const AbstractShape* shape: groupMates(this)) selected &= shape->colorState, hovered |= shape->colorState & Hovered;
+    return selected | hovered;
+}
+
+bool AbstractShape::inGroupFill(const QPointF& point) const {
+    if(!closedPath().contains(point)) return false;
+    const auto covers = [&](const AbstractShape* shape) { return shape->closedPath().contains(point + pos() - shape->pos()); };
+    return r::count_if(groupMates(this), covers) % 2 == 0;
+}
 
 void AbstractShape::syncGroup() {
     for(AbstractShape* shape: groupMates(this)) shape->setSelected(isSelected());
@@ -136,7 +220,9 @@ void AbstractShape::paint(QPainter* painter, const QStyleOptionGraphicsItem* /*o
         ? QBrush{brushColor_}
         : QBrush{Qt::NoBrush};
     painter->setPen(pen_);
-    if(hasOpen_) {
+    if(fillGroup_) { // закрашивает GroupFill
+        painter->setBrush(Qt::NoBrush);
+    } else if(hasOpen_) {
         painter->fillPath(fill_, brush);
         painter->setBrush(Qt::NoBrush);
     } else {
@@ -244,6 +330,17 @@ QPainterPath AbstractShape::linePath() const {
     return path;
 }
 
+bool AbstractShape::contains(const QPointF& point) const {
+    if(!group_) return Gi::Item::contains(point);
+    return (isSelected() && isEditable() && pPathHandle.contains(point)) || inGroupFill(point) || linePath().contains(point);
+}
+
+bool AbstractShape::collidesWithPath(const QPainterPath& path, Qt::ItemSelectionMode mode) const {
+    if(!group_ || mode != Qt::IntersectsItemShape) return Gi::Item::collidesWithPath(path, mode);
+    // Рамка либо пересекает линию, либо вся лежит по одну сторону от неё.
+    return (isSelected() && isEditable() && pPathHandle.intersects(path)) || inGroupFill(path.boundingRect().center()) || linePath().intersects(path);
+}
+
 QPainterPath AbstractShape::shape() const {
     if(isSelected() && isEditable()) [[unlikely]]
         return pPathHandle | hitPath();
@@ -253,15 +350,11 @@ QPainterPath AbstractShape::shape() const {
 // Paths AbstractShape::paths(int) const { return paths_; }
 
 void AbstractShape::updateColors() {
-    // animation.setStartValue(bodyColor_);
-    switch(colorState) {
-    case Default           : (brushColor_ = App::settings().guiColor(GuiColors::Background).rgb() ^ 0xFFFFFF).setAlpha(50); break;
-    case Hovered           : (brushColor_ = App::settings().guiColor(GuiColors::Background).rgb() ^ 0xFFFFFF).setAlpha(100); break;
-    case Selected          : brushColor_ = QColor{255, 0x0, 0x0, 100}; break;
-    case Hovered | Selected: brushColor_ = QColor{255, 0x0, 0x0, 150}; break;
-    }
-    // animation.setEndValue(bodyColor_);
-    // animation.start();
+    brushColor_ = stateColor(colorState);
+    if(!fillGroup_) return;
+    if(groupFill_) return groupFill_->update();
+    for(AbstractShape* shape: groupMates(this)) // цвет закраски -- общий на группу
+        if(shape->groupFill_) shape->groupFill_->update();
 }
 
 void AbstractShape::redraw() {
@@ -274,6 +367,7 @@ void AbstractShape::redraw() {
     if(!pos().isNull()) setPos({});
     updateHandleShape();
     grabMargin_ = hasOpen_ ? HandleSize * 0.25 * scale() : 0.0;
+    groupChanged();
     update();
 }
 
@@ -476,7 +570,8 @@ QVariant AbstractShape::itemChange(GraphicsItemChange change, const QVariant& va
         const auto* view = App::grViewPtr();
         selectOrder_ = value.toBool() && view && view->rubberBandRect().isNull() ? ++selectCounter : 0;
         if(value.toBool()) plugin->editor()->updateData();
-    }
+    } else if(change == ItemPositionHasChanged || change == ItemVisibleHasChanged || change == ItemZValueHasChanged || change == ItemSceneHasChanged)
+        groupChanged();
     return value_;
 }
 
