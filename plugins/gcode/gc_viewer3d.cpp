@@ -285,7 +285,12 @@ void main() {
     gl_Position = uMvp * vec4(aPos, 1.0);
 })";
 
+// В OpenGL ES (сессия Wayland) у float фрагментного шейдера нет точности по
+// умолчанию, и без неё он не собирается.
 constexpr auto gcvFragmentShader110 = R"(
+#ifdef GL_ES
+precision mediump float;
+#endif
 varying vec4 vColor;
 void main() { gl_FragColor = vColor; })";
 
