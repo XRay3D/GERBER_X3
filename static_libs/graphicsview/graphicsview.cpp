@@ -420,6 +420,7 @@ QRectF GraphicsView::getSelectedBoundingRect() const {
 
 void GraphicsView::onTransformChanged() {
     App::viewScaleFactor() = 1.0 / std::abs(transform().m11());
+    emit scaleChanged();
     // Экранное положение перекрестья задано точкой СЦЕНЫ -- после смены
     // трансформации его надо пересчитать, иначе крест останется на старом
     // месте вьюпорта.

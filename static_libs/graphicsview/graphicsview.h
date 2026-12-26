@@ -128,6 +128,7 @@ signals:
     void mouseClickL(const QPointF&);
     void mouseClickR(const QPointF&);
     void mouseMove(const QPointF&);
+    void scaleChanged(); // масштаб сменился, анимация закончена
 
 private:
     template <auto Ptr, typename T, typename FilterInt, typename... Args>

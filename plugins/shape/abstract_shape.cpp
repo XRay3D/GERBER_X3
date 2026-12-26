@@ -165,22 +165,47 @@ void AbstractShape::paint(QPainter* painter, const QStyleOptionGraphicsItem* /*o
 #endif
 }
 
-QRectF AbstractShape::boundingRect() const {
+QRectF AbstractShape::ownRect() const {
     if(isSelected()) [[unlikely]]
         return pPathHandle.boundingRect().united(shape_.boundingRect());
     return shape_.boundingRect();
+}
+
+// Без запаса сцена отсеивала открытую линию раньше, чем доходило до полосы
+// linePath(): горизонтальная ловилась только точно по пикселю.
+QRectF AbstractShape::boundingRect() const {
+    return ownRect().adjusted(-grabMargin_, -grabMargin_, grabMargin_, grabMargin_);
+}
+
+// Странице печати и «показать выделенное» запас под мышь ни к чему.
+QRectF AbstractShape::contentRect() const { return mapRectToScene(ownRect()); }
+
+void AbstractShape::updateGrabMargins() {
+    if(!App::projectPtr() || !App::grViewPtr()) return;
+    for(AbstractShape* shape: App::project().shapes()) {
+        if(!shape->hasOpen_) continue;
+        shape->prepareGeometryChange();
+        shape->grabMargin_ = HandleSize * 0.25 * shape->scale();
+    }
 }
 
 // Открытый контур ловится полосой вдоль линии в полручки шириной на
 // экране, замкнутый -- как прежде, всей площадью.
 QPainterPath AbstractShape::hitPath() const {
     if(!hasOpen_) return shape_;
+    QPainterPath path = linePath();
+    path.addPath(fill_);
+    path.setFillRule(Qt::WindingFill);
+    return path;
+}
+
+QPainterPath AbstractShape::linePath() const {
     QPainterPathStroker stroker;
     stroker.setWidth(HandleSize * 0.5 * scale());
     stroker.setCapStyle(Qt::RoundCap);
     stroker.setJoinStyle(Qt::RoundJoin);
+    stroker.setCurveThreshold(stroker.width() * 0.1); // по умолчанию 0.25 -- это четверть миллиметра
     QPainterPath path = stroker.createStroke(shape_);
-    path.addPath(fill_);
     path.setFillRule(Qt::WindingFill);
     return path;
 }
@@ -214,6 +239,7 @@ void AbstractShape::redraw() {
     // этот сдвиг в ручки -- сам pos() надо обнулить, иначе сдвиг удвоится.
     if(!pos().isNull()) setPos({});
     updateHandleShape();
+    grabMargin_ = hasOpen_ ? HandleSize * 0.25 * scale() : 0.0;
     update();
 }
 
