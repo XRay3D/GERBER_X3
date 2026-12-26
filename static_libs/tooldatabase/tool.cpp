@@ -9,6 +9,7 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  ********************************************************************************/
 #include "tool.h"
+#include "paths.h"
 #include "reflection.h"
 #include "settings.h"
 #include <QApplication>
@@ -220,7 +221,7 @@ QString ToolHolder::filePath() { return App::settingsPath() + u"/tools.json"_s; 
 
 ToolHolder::File ToolHolder::loadFile() {
     const QString userPath = filePath();
-    const std::array paths{userPath, QString{qApp->applicationDirPath() + u"/tools.json"_s}};
+    const std::array paths{userPath, QString{Paths::resources() + u"/tools.json"_s}};
     for(const QString& path: paths) {
         QFile file{path};
         if(!file.exists())

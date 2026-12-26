@@ -47,8 +47,9 @@ int main(int argc, char* argv[]) {
     OpenGlCheck::selectMode(argc, argv);
 
     QApplication app{argc, argv};
-#ifndef Q_OS_WIN
-    // Значок окон и панели задач. В Windows он берётся из ресурса exe, в Linux
+#if !defined(Q_OS_WIN) && !defined(Q_OS_MACOS)
+    // Значок окон и панели задач. В Windows он берётся из ресурса exe, в macOS
+    // из GGEasy.app (там setWindowIcon подменил бы значок в Dock), в Linux
     // его задают сами; имя .desktop-файла -- для Wayland и панелей, которые
     // ищут значок по нему (packaging/linux/ggeasy.desktop).
     QApplication::setWindowIcon(QIcon{u":/256.png"_s});
@@ -160,12 +161,10 @@ Example:
     HP-UX           .sl, .so (HP-UXi)
     macOS and iOS .dylib, .bundle, .so
     */
-#ifdef Q_OS_UNIX
-    #ifdef QT_DEBUG
-    const QString suffix{u"*.so"_s};
-    #else
-    const QString suffix{u"*.so"_s};
-    #endif
+#ifdef Q_OS_MACOS
+    const auto suffix = u"*.dylib"_s;
+#elif defined(Q_OS_UNIX)
+    const auto suffix = u"*.so"_s;
 #elif defined(Q_OS_WIN)
     const auto suffix = u"*.dll"_s;
 #else
@@ -173,7 +172,7 @@ Example:
 #endif
 
     // load plugins
-    QDir dir(QApplication::applicationDirPath() + u"/plugins"_s);
+    QDir dir(Paths::plugins());
     if(dir.exists()) { // Поиск всех файлов в папке u"plugins"_s
         QStringList listFiles(dir.entryList(QStringList(suffix), QDir::Files));
         auto text = QObject::tr("Load plugin %1\n\n\n");

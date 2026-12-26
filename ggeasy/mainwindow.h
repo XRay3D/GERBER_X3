@@ -11,6 +11,7 @@
 #pragma once
 
 #include "app.h"
+#include "paths.h"
 #include "recent.h"
 #include "settingsdialog.h"
 
@@ -57,7 +58,7 @@ public:
     static void translate(const QString& locale) {
         static std::vector<std::unique_ptr<QTranslator>> translators;
         translators.clear();
-        QDir dir(qApp->applicationDirPath() + u"/translations"_s);
+        QDir dir(Paths::resources() + u"/translations"_s);
         const QStringList files = dir.entryList(QStringList{u"*"_s + locale + u".qm"_s}, QDir::Files);
         for(auto&& str: files) {
             translators.emplace_back(std::make_unique<QTranslator>());
