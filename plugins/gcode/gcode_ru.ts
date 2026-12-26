@@ -4,12 +4,12 @@
 <context>
     <name>GCode::Creator</name>
     <message>
-        <location filename="gc_creator.cpp" line="203"/>
+        <location filename="gc_creator.cpp" line="208"/>
         <source>createGc</source>
         <translation>Построение УП</translation>
     </message>
     <message>
-        <location filename="gc_creator.cpp" line="358"/>
+        <location filename="gc_creator.cpp" line="527"/>
         <source>Check milling for errors</source>
         <translation>Проверка фрезеровки на ошибки</translation>
     </message>
@@ -64,106 +64,153 @@
 <context>
     <name>GCode::Form</name>
     <message>
-        <location filename="gc_form.cpp" line="179"/>
+        <location filename="gc_form.cpp" line="181"/>
         <source>Close</source>
         <translation>Закрыть</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="183"/>
-        <location filename="gc_form.cpp" line="433"/>
-        <location filename="gc_form.cpp" line="841"/>
+        <location filename="gc_form.cpp" line="185"/>
+        <location filename="gc_form.cpp" line="540"/>
+        <location filename="gc_form.cpp" line="954"/>
         <source>Create</source>
         <translation>Создать</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="224"/>
+        <location filename="gc_form.cpp" line="231"/>
         <source>Name:</source>
         <translation>Имя:</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="241"/>
+        <location filename="gc_form.cpp" line="248"/>
         <source>Continue</source>
         <translation>Продолжить</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="242"/>
+        <location filename="gc_form.cpp" line="249"/>
         <source>Break</source>
         <translation>Прервать</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="363"/>
+        <location filename="gc_form.cpp" line="461"/>
         <source>The tool doesn`t fit in the Working items!</source>
         <translation>Инструмент не вмещается в рабочую область!</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="333"/>
-        <location filename="gc_form.cpp" line="577"/>
+        <location filename="gc_form.cpp" line="431"/>
+        <location filename="gc_form.cpp" line="684"/>
         <source>Warning</source>
         <translation>Предупреждение</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="433"/>
-        <location filename="gc_form.cpp" line="841"/>
+        <location filename="gc_form.cpp" line="283"/>
+        <source>Finishing pass</source>
+        <translation>Чистовой проход</translation>
+    </message>
+    <message>
+        <location filename="gc_form.cpp" line="287"/>
+        <source>Roughing leaves an allowance at the walls, and one more pass takes it off.</source>
+        <translation>Черновой проход оставляет припуск у стенок, а ещё один проход его снимает.</translation>
+    </message>
+    <message>
+        <location filename="gc_form.cpp" line="297"/>
+        <source> mm</source>
+        <translation> мм</translation>
+    </message>
+    <message>
+        <location filename="gc_form.cpp" line="298"/>
+        <source>Stock left by the roughing pass for the finishing pass.</source>
+        <translation>Слой, который черновой проход оставляет чистовому.</translation>
+    </message>
+    <message>
+        <location filename="gc_form.cpp" line="303"/>
+        <source>Full cutting edge</source>
+        <translation>На всю режущую кромку</translation>
+    </message>
+    <message>
+        <location filename="gc_form.cpp" line="303"/>
+        <source>By depth steps</source>
+        <translation>Шагами</translation>
+    </message>
+    <message>
+        <location filename="gc_form.cpp" line="304"/>
+        <source>Full cutting edge: one lap per cutting edge length (the &quot;Length&quot; of the tool).
+By depth steps: a lap per roughing step.</source>
+        <translation>На всю режущую кромку: один круг на каждую длину кромки (поле «Длина» инструмента).
+Шагами: круг на каждый шаг чернового прохода.</translation>
+    </message>
+    <message>
+        <location filename="gc_form.cpp" line="308"/>
+        <source>Allowance:</source>
+        <translation>Припуск:</translation>
+    </message>
+    <message>
+        <location filename="gc_form.cpp" line="309"/>
+        <source>Pass:</source>
+        <translation>Проход:</translation>
+    </message>
+    <message>
+        <location filename="gc_form.cpp" line="540"/>
+        <location filename="gc_form.cpp" line="954"/>
         <source>Update</source>
         <translation>Обновить</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="577"/>
+        <location filename="gc_form.cpp" line="684"/>
         <source>No data for working...</source>
         <translation>Нет данных для работы...</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="657"/>
+        <location filename="gc_form.cpp" line="764"/>
         <source>Toolpath name</source>
         <translation>Имя УП</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="682"/>
+        <location filename="gc_form.cpp" line="789"/>
         <source>Toolpath &quot;%1&quot; is open for editing, but the name has been changed to &quot;%2&quot;.</source>
         <translation>УП «%1» открыта для правки, но имя изменено на «%2».</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="684"/>
+        <location filename="gc_form.cpp" line="791"/>
         <source>Rename</source>
         <translation>Переименовать</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="684"/>
+        <location filename="gc_form.cpp" line="791"/>
         <source>Save as New</source>
         <translation>Сохранить как новую</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="699"/>
+        <location filename="gc_form.cpp" line="806"/>
         <source>Toolpath &quot;%1&quot; already exists in the project.</source>
         <translation>УП «%1» уже есть в проекте.</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="700"/>
+        <location filename="gc_form.cpp" line="807"/>
         <source>Replace</source>
         <translation>Заменить</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="700"/>
+        <location filename="gc_form.cpp" line="807"/>
         <source>Add Number</source>
         <translation>Добавить номер</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="839"/>
+        <location filename="gc_form.cpp" line="952"/>
         <source>Cancel</source>
         <translation>Отмена</translation>
     </message>
     <message>
-        <location filename="gc_form.h" line="124"/>
+        <location filename="gc_form.h" line="143"/>
         <source>Outside</source>
         <translation>Снаружи</translation>
     </message>
     <message>
-        <location filename="gc_form.h" line="125"/>
+        <location filename="gc_form.h" line="144"/>
         <source>Depth:</source>
         <translation>Глубина:</translation>
     </message>
     <message>
-        <location filename="gc_form.h" line="126"/>
+        <location filename="gc_form.h" line="145"/>
         <source>Tool:</source>
         <translation>Инструмент:</translation>
     </message>
@@ -317,68 +364,73 @@
 <context>
     <name>GCodeSettings</name>
     <message>
-        <location filename="gc_settings.cpp" line="68"/>
+        <location filename="gc_settings.cpp" line="71"/>
         <source>G-code generation script:</source>
         <translation>Скрипт построения G-кода:</translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="87"/>
+        <location filename="gc_settings.cpp" line="90"/>
         <source>Default</source>
         <translation>По умолчанию</translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="135"/>
+        <location filename="gc_settings.cpp" line="138"/>
         <source>Common Settings</source>
         <translation>Общие настройки</translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="141"/>
+        <location filename="gc_settings.cpp" line="144"/>
         <source>Postprocessor (CNC controller dialect):</source>
         <translation>Постпроцессор (диалект контроллера ЧПУ):</translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="147"/>
+        <location filename="gc_settings.cpp" line="150"/>
         <source>Open scripts folder</source>
         <translation>Открыть папку скриптов</translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="163"/>
+        <location filename="gc_settings.cpp" line="166"/>
         <source>Save the G-Code to the project folder.</source>
         <translation>Сохранять G-код в папку проекта.</translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="169"/>
+        <location filename="gc_settings.cpp" line="172"/>
         <source>Add a comment with the parameters G-Code</source>
         <translation>Добавлять комментарий с параметрами УП</translation>
     </message>
     <message>
+        <location filename="gc_settings.cpp" line="176"/>
         <source>Offset calculation:</source>
         <translation>Расчёт офсетов:</translation>
     </message>
     <message>
+        <location filename="gc_settings.cpp" line="179"/>
         <source>Standard (recommended)</source>
         <translation>Обычный (рекомендуется)</translation>
     </message>
     <message>
+        <location filename="gc_settings.cpp" line="180"/>
         <source>Fast (experimental)</source>
         <translation>Быстрый (экспериментальный)</translation>
     </message>
     <message>
+        <location filename="gc_settings.cpp" line="182"/>
         <source>Experimental calculation: toolpaths may contain errors. Check every program before milling.</source>
         <translation>Экспериментальный расчёт: в траекториях возможны ошибки. Проверяйте каждую УП перед фрезерованием.</translation>
     </message>
     <message>
+        <location filename="gc_settings.cpp" line="198"/>
         <source>Use it anyway?</source>
         <translation>Всё равно включить?</translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="199"/>
-        <location filename="gc_settings.cpp" line="200"/>
+        <location filename="gc_settings.cpp" line="231"/>
+        <location filename="gc_settings.cpp" line="232"/>
         <source>File extension: .%1</source>
         <translation>Расширение файла: .%1</translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="76"/>
+        <location filename="gc_settings.cpp" line="79"/>
         <source>Browse...</source>
         <translation>Обзор...</translation>
     </message>
@@ -386,7 +438,7 @@
 <context>
     <name>QObject</name>
     <message>
-        <location filename="gc_file.cpp" line="232"/>
+        <location filename="gc_file.cpp" line="240"/>
         <source>Error in the post-processor script:</source>
         <translation>Ошибка в скрипте постпроцессора:</translation>
     </message>
@@ -421,82 +473,82 @@
         <translation>&amp;Удалить траекторию</translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="80"/>
+        <location filename="gc_settings.cpp" line="83"/>
         <source>Select Script</source>
         <translation>Выбрать скрипт</translation>
     </message>
     <message>
-        <location filename="gc_settings.cpp" line="82"/>
+        <location filename="gc_settings.cpp" line="85"/>
         <source>JavaScript (*.js);;All files (*)</source>
         <translation>JavaScript (*.js);;Все файлы (*)</translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="230"/>
+        <location filename="gc_file.cpp" line="238"/>
         <source>Error in the G-code script:</source>
         <translation>Ошибка в скрипте G-кода:</translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="345"/>
+        <location filename="gc_file.cpp" line="353"/>
         <source>	         Source: %1 [%2]</source>
         <translation>	       Источник: %1 [%2]</translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="346"/>
+        <location filename="gc_file.cpp" line="354"/>
         <source>#%1 (deleted)</source>
         <translation>#%1 (удалён)</translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="352"/>
+        <location filename="gc_file.cpp" line="360"/>
         <source>Top|Bottom</source>
         <translation>Верх|Низ</translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="354"/>
+        <location filename="gc_file.cpp" line="362"/>
         <source>	           Name: %1</source>
         <translation>	       Название: %1</translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="356"/>
+        <location filename="gc_file.cpp" line="364"/>
         <source>	        Program: %1</source>
         <translation>	      Программа: %1</translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="358"/>
+        <location filename="gc_file.cpp" line="366"/>
         <source>	           Tool: %1</source>
         <translation>	     Инструмент: %1</translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="359"/>
+        <location filename="gc_file.cpp" line="367"/>
         <source>	  Tool Stepover: %1</source>
         <translation>	Шаг инструмента: %1</translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="360"/>
+        <location filename="gc_file.cpp" line="368"/>
         <source>	 Feed Rate mm/s: %1</source>
         <translation>	    Подача мм/с: %1</translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="361"/>
+        <location filename="gc_file.cpp" line="369"/>
         <source>	Tool Pass Depth: %1</source>
         <translation>	Глубина прохода: %1</translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="362"/>
+        <location filename="gc_file.cpp" line="370"/>
         <source>	          Depth: %1</source>
         <translation>	        Глубина: %1</translation>
     </message>
     <message>
-        <location filename="gc_file.cpp" line="363"/>
+        <location filename="gc_file.cpp" line="371"/>
         <source>	           Side: %1</source>
         <translation>	        Сторона: %1</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="110"/>
+        <location filename="gc_form.cpp" line="112"/>
         <source>Position</source>
         <translation>Позиция</translation>
     </message>
     <message>
-        <location filename="gc_form.cpp" line="112"/>
+        <location filename="gc_form.cpp" line="114"/>
         <source>Area mm²</source>
         <translation>Площадь мм²</translation>
     </message>

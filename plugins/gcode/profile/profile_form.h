@@ -13,6 +13,9 @@
 #include "gc_form.h"
 #include "gc_plugin.h"
 #include "profile.h"
+#include <QGraphicsObject>
+#include <QPointer>
+#include <QTimer>
 #include <QToolBar>
 #include <array>
 
@@ -40,9 +43,11 @@ private:
     void updateBridges();
     void updatePixmap();
     void rb_clicked();
-    // Припуск зависит от инструмента и глубины: потолок -- половина радиуса,
-    // разумная величина -- его десятая.
-    void updateAllowanceLimits();
+    // Ход открытых линий и сторона, с которой пойдёт фреза: стрелки на сцене у
+    // выделенного, пока панель открыта.
+    void updateSideMarks();
+    QPointer<QGraphicsObject> sideMarks_; // сцену чистят и без нас
+    QTimer marksTimer_;
 
     Ui::ProfileForm* ui;
     // Gi::Bridge* brItem = nullptr;
@@ -84,6 +89,7 @@ protected:
     // FormsUtil interface
     void computePaths() override;
     void updateName() override;
+    double finishDiameter() const override;
 
 public:
     void editFile(GCode::File* file) override;

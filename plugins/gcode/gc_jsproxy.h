@@ -65,6 +65,10 @@ class GcFileProxy : public QObject {
     // Новое поле шапки проекта появляется здесь само.
     Q_PROPERTY(QJSValue properties READ properties CONSTANT FINAL)
 
+    // Номер первой чистовой группы в getToolPaths(): дальше идут пути чистового
+    // прохода (Params::FinishFrom). Чистового нет -- число всех групп.
+    Q_PROPERTY(int finishFrom READ finishFrom CONSTANT FINAL)
+
     // Не раскладывать по тайлам, даже если раскладка включена (Params::NotTile).
     Q_PROPERTY(bool notTile READ notTile CONSTANT FINAL)
     Q_PROPERTY(QString name READ name CONSTANT FINAL)
@@ -99,6 +103,7 @@ public:
     bool chamfer() const;
     int starts() const;
     QJSValue properties() const;
+    int finishFrom() const;
     bool notTile() const;
     QString name() const;
     QString programName() const;
@@ -112,6 +117,8 @@ public:
 
     // Return array of cut depths (negative values, deepest last).
     Q_INVOKABLE QJSValue getDepths() const;
+    // The same for the finishing pass: by the cutting edge length or by steps.
+    Q_INVOKABLE QJSValue getFinishDepths() const;
 
     // Emit G0 rapid to (x, y), plunge, and touch Z0 surface (updates file z_).
     Q_INVOKABLE void startPath(double x, double y);

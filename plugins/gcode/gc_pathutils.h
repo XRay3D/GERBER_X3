@@ -21,14 +21,17 @@
 // Координаты -- обычные миллиметры. Целочисленного uScale, в котором жил
 // прежний слой на Clipper2, здесь нет вовсе, и все допуски заданы в мм.
 
+#include "geo/path.h"
 #include "geo/polyline.h"
 
 #include <QPointF>
 #include <cstddef>
-#include <limits>
 #include <vector>
 
 namespace GCode {
+
+using Geo::ClosestPoint;
+using Geo::closestPoint;
 
 // Габаритная рамка вокруг прямоугольника (обычно boundingRect контуров),
 // раздутая на `margin`. Заменяет прежний boundOfPaths: рамка нужна там, где
@@ -67,17 +70,6 @@ void sortByProximity(std::vector<Geo::Polylines>& groups, QPointF start);
 // ближайшей к `point`. Врезаться в деталь дешевле там, где инструмент уже
 // оказался.
 void rotateToNearest(Geo::Polyline& polyline, QPointF point);
-
-// Ближайшая к `point` ТОЧКА КОНТУРА -- не вершина, а точка на сегменте, дуги
-// включительно: у офсетной петли из двух дуг вершины могут стоять где угодно,
-// а ближе всего к соседу почти всегда середина дуги.
-struct ClosestPoint {
-    std::size_t segment{}; // индекс начальной вершины сегмента
-    double t{};            // параметр на сегменте: 0 -- начало, 1 -- конец
-    QPointF point;
-    double distance{std::numeric_limits<double>::max()};
-};
-ClosestPoint closestPoint(const Geo::Polyline& polyline, QPointF point);
 
 // То же, что rotateToNearest, но начало ставится в ближайшую ТОЧКУ контура:
 // сегмент режется по ней, в разрез встаёт вершина, и обход поворачивается на

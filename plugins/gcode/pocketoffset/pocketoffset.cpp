@@ -9,6 +9,7 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  *******************************************************************************/
 #include "pocketoffset.h"
+#include "gi_point.h"
 #include "project.h"
 
 #include <geo/parallel.h>
@@ -32,6 +33,11 @@ void Creator::create() {
 
     const auto it = gcp.params.find(OffsetSteps);
     const int steps = it == gcp.params.end() ? 0 : std::max(0, static_cast<int>(it->second.toInt()));
+
+    // Припуск у стенок оставляют все фрезы, а снимает его последняя, самая
+    // тонкая: стенка выходит одной поверхностью, вместе с углами.
+    if(takeAllowance(gcp.tools.back(), depth)) leaveAllowance();
+
     if(gcp.tools.size() > 1)
         createMultiTool(gcp.tools, depth, steps);
     else if(steps)
@@ -136,19 +142,6 @@ bool isDeadEnd(const Geo::Polygon& place, const Geo::Polylines& forbidden) {
     for(size_t i{}; i < edges.size(); ++i)
         runs += edges[i] && !edges[i ? i - 1 : edges.size() - 1];
     return runs == 1;
-}
-
-// Полоса, которую фреза сняла вдоль петель. Замкнутый контур для Inflate --
-// залитая фигура, а при счётных витках середина остаётся нетронутой: петли
-// размыкаются, повторив первую вершину в конце.
-// shift -- вытянутость пятна лазера, у фрезы ноль.
-Geo::Polygons sweptAlong(Geo::Polylines loops, double diameter, QPointF shift) {
-    for(Geo::Polyline& loop: loops)
-        if(loop.closed) {
-            loop.push_back(Geo::Vertex{loop.front()});
-            loop.closed = false;
-        }
-    return Geo::InflateSpot(loops, diameter, shift);
 }
 
 } // namespace
@@ -285,11 +278,18 @@ Geo::Polygons Creator::fillRegion(const std::vector<Geo::Polygon>& bodies, const
 // самой траектории на диаметр.
 void Creator::finishPocket(const Tool& tool, Geo::Polygons&& cutArea) {
     stacking(returnPs);
+    if(allowance_ > 0.0) finishPockets(cutArea);
     if(returnPss.empty()) return; // пустой файл отправит createGc
     gcp.toolPathss = std::move(returnPss);
     gcp.setPocketAreaCurves(std::move(cutArea));
     file_ = new File{std::move(gcp)};
     file_->setFileName(tool.nameEnc());
+}
+
+void Creator::finishPockets(Geo::Polygons& cutArea) {
+    Geo::Polylines walls = wallContours();
+    GCode::sortByProximity(walls, App::home().pos() + App::zero().pos());
+    cutArea |= finishWalls(std::move(walls), cutArea);
 }
 
 // Витки внутрь тела, от стенки. Отступ на радиус -- это base серии: офсеты
@@ -359,8 +359,10 @@ void Creator::createFixedSteps(const Tool& tool, const double depth, int steps) 
     setCurrent();
     returnPs = fixedStepLoops(bodies, steps);
 
-    if(returnPs.empty()) return; // пустой файл отправит createGc
-    finishPocket(tool, stepBand(tool, depth, steps));
+    if(returnPs.empty() && allowance_ == 0.0) return; // пустой файл отправит createGc
+    // Полоса считается по стенкам, а не по виткам, и включает места, куда фреза
+    // не вошла: чистовому нужно выбранное на самом деле.
+    finishPocket(tool, allowance_ > 0.0 ? sweptAlong(returnPs, toolDiameter) : stepBand(tool, depth, steps));
 }
 
 void Creator::createStdFull(const Tool& tool, const double depth) {
@@ -416,7 +418,7 @@ void Creator::createStdFull(const Tool& tool, const double depth) {
 
     // dbgPaths(returnPs, {});
 
-    if(returnPs.empty()) return; // пустой файл отправит createGc
+    if(returnPs.empty() && allowance_ == 0.0) return; // пустой файл отправит createGc
     finishPocket(tool, std::move(cutArea));
 }
 
@@ -436,7 +438,9 @@ void Creator::createMultiTool(const std::vector<Tool>& tools, double depth, int 
     setCurrent();
 
     const auto skip = gcp.params.find(SkipShort);
-    const double skipShort = skip != gcp.params.end() ? skip->second.toDouble() : 0.0;
+    // Чистовой проходит стенку целиком, и пропущенный угол резал бы полной
+    // фрезой: с ним выбирается всё.
+    const double skipShort = skip != gcp.params.end() && allowance_ == 0.0 ? skip->second.toDouble() : 0.0;
 
     // Выбранное предыдущими, более крупными фрезами: инструменты приходят
     // отсортированными по убыванию диаметра, и каждый следующий дорабатывает
@@ -500,8 +504,15 @@ void Creator::createMultiTool(const std::vector<Tool>& tools, double depth, int 
             returnPs.append_range(std::move(fill));
         }
 
-        if(!returnPs.empty()) {
+        const bool finishing = allowance_ > 0.0 && tIdx + 1 == size;
+        if(!returnPs.empty() || finishing) {
             stacking(returnPs);
+            if(finishing) {
+                cleared |= cutArea;
+                Geo::Polygons finished = cleared;
+                finishPockets(finished);
+                cutArea |= finished - cleared;
+            }
             if(!returnPss.empty()) {
                 cleared |= cutArea;
                 // Параметры КОПИРУЮТСЯ, а не переносятся: прежний код делал

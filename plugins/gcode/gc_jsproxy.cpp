@@ -57,6 +57,7 @@ bool GcFileProxy::circle() const { return file_->gcp.circle(); }
 bool GcFileProxy::chamfer() const { return file_->gcp.chamfer(); }
 int GcFileProxy::starts() const { return file_->gcp.starts(); }
 QJSValue GcFileProxy::properties() const { return propertiesValue(*engine_); }
+int GcFileProxy::finishFrom() const { return static_cast<int>(file_->gcp.finishFrom()); }
 bool GcFileProxy::notTile() const { return file_->gcp.params.contains(Params::NotTile); }
 QString GcFileProxy::name() const { return file_->shortName(); }
 QString GcFileProxy::programName() const { return file_->programName_; }
@@ -150,13 +151,15 @@ QJSValue GcFileProxy::getToolPaths(double ox, double oy) {
     return outerArr;
 }
 
-QJSValue GcFileProxy::getDepths() const {
-    auto depths = file_->getDepths();
-    QJSValue arr = engine_->newArray(static_cast<uint>(depths.size()));
-    for(uint i{}; i < depths.size(); ++i)
-        arr.setProperty(i, depths[i]);
+static QJSValue toArray(QJSEngine& engine, const std::vector<double>& values) {
+    QJSValue arr = engine.newArray(static_cast<uint>(values.size()));
+    for(uint i{}; i < values.size(); ++i)
+        arr.setProperty(i, values[i]);
     return arr;
 }
+
+QJSValue GcFileProxy::getDepths() const { return toArray(*engine_, file_->getDepths()); }
+QJSValue GcFileProxy::getFinishDepths() const { return toArray(*engine_, file_->getFinishDepths()); }
 
 void GcFileProxy::startPath(double x, double y) {
     file_->startPath({x, y});
