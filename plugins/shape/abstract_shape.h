@@ -91,10 +91,12 @@ public:
     ~AbstractShape() override;
 
     std::vector<AbstractShape*> static shapes();
+    static void updateGrabMargins(); // сменился масштаб вида
 
     // QGraphicsItem interface
     void paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* /*widget*/) override;
     QRectF boundingRect() const override;
+    QRectF contentRect() const override;
     QPainterPath shape() const override;
 
     // Gi::Item interface
@@ -210,6 +212,11 @@ protected:
     [[= Serial::skip]] QPainterPath fill_;
     [[= Serial::skip]] bool hasOpen_{};
     QPainterPath hitPath() const;
+    // Насколько полоса открытой линии выходит за контур. Хранится, а не
+    // считается на месте: boundingRect() нельзя менять, не предупредив сцену.
+    [[= Serial::skip]] double grabMargin_{};
+    QRectF ownRect() const;        // фигура и ручки выделенной
+    QPainterPath linePath() const; // полоса вдоль линии, за которую её ловит мышь
 };
 
 // commitEdits по любому диапазону фигур (вид с фильтром выделенных и т.п.).

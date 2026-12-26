@@ -1097,6 +1097,8 @@ void MainWindow::createActionsShape() {
     //     Paths p{CirclePath(100 * uScale, {100 * uScale, 100 * uScale})};
     //     App::project().addItem(new Gi::DataPath{p, nullptr});
     // });
+
+    connect(ui.grView, &GraphicsView::scaleChanged, this, &Shapes::AbstractShape::updateGrabMargins);
 }
 
 void MainWindow::customContextMenuForToolBar(const QPoint& pos) {
