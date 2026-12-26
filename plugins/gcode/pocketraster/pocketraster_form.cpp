@@ -40,8 +40,10 @@ Form::Form(GCode::Plugin* plugin)
     settings.getValue(ui->rbOutside);
     settings.getValue(ui->chbxOneWay);
     settings.getValue(ui->chbxSpotScan);
+    readFinishing(settings);
     settings.endGroup();
 
+    showFinishing(true);
     rb_clicked();
 
     connect(ui->rbClimb, &QRadioButton::clicked, this, &Form::rb_clicked);
@@ -74,6 +76,7 @@ Form::~Form() {
     settings.setValue(ui->rbOutside);
     settings.setValue(ui->chbxOneWay);
     settings.setValue(ui->chbxSpotScan);
+    writeFinishing(settings);
     settings.endGroup();
     delete ui;
 }
@@ -106,6 +109,8 @@ void Form::computePaths() {
         gcp.params[Creator::AccDistance] = (tool.feedRate_mmPerSec() * tool.feedRate_mmPerSec()) / (2 * ui->dsbxAcc->value());
     }
 
+    setFinishing(gcp);
+
     fileCount = 1;
     emit createToolpath(&gcp);
 }
@@ -118,6 +123,12 @@ void Form::updateName() {
     updateSpotScan();
 
     setDefaultName(names[side]);
+    updateFinishing(); // сюда же приходит и смена инструмента
+}
+
+double Form::finishDiameter() const {
+    const Tool& tool = ui->toolHolder1->tool();
+    return tool.type() == Tool::Laser ? 0.0 : tool.getDiameter(dsbxDepth->value());
 }
 
 void Form::updateSpotScan() {

@@ -91,6 +91,7 @@ private:
 protected:
     // FormsUtil interface
     void computePaths() override;
+    double finishDiameter() const override;
     void updateName() override;
     // Файлы, созданные чужим Creator'ом (Profile/PocketOffset), тоже должны
     // унести с собой строки таблицы -- поэтому обработчик расширяется.

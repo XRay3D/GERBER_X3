@@ -50,10 +50,18 @@ void Creator::create() {
 
 uint32_t Creator::type() { return POCKET_RASTER; }
 
-void Creator::createRaster(const Tool& tool, const double depth, const double angle, const int prPass) {
+void Creator::createRaster(const Tool& tool, const double depth, const double angle, int prPass) {
     toolDiameter = tool.getDiameter(depth);
     dOffset = toolDiameter / 2;
     stepOver = tool.stepover();
+
+    // Чистовому нужна ровная стенка с одним припуском, а не гребешки от строк:
+    // черновой обход по контуру при нём есть всегда.
+    const bool finishing = takeAllowance(tool, depth);
+    if(finishing) {
+        leaveAllowance();
+        if(prPass == NoProfilePass) prPass = Last;
+    }
 
     switch(gcp.side()) {
     case GCode::Outer: groupedPaths(GCode::Grouping::Cutoff, toolDiameter + 1.0); break;
@@ -62,6 +70,7 @@ void Creator::createRaster(const Tool& tool, const double depth, const double an
     }
 
     Geo::Polylines profilePaths;
+    std::vector<Geo::Polygon> pockets; // выбранное, для чистового
 
     for(const Geo::Polygon& group: groupedPss) {
         // Карман -- группа, сжатая на радиус (delta у Inflate -- полная ширина).
@@ -69,6 +78,8 @@ void Creator::createRaster(const Tool& tool, const double depth, const double an
         if(pocket.empty()) continue;
 
         if(prPass) profilePaths.append_range(pocket.contours());
+
+        if(finishing) pockets.append_range(pocket.all());
 
         returnPs.append_range(Geo::zigzagFill(pocket, stepOver, angle));
     }
@@ -90,6 +101,12 @@ void Creator::createRaster(const Tool& tool, const double depth, const double an
     for(auto&& paths: returnPss)
         std::erase_if(paths, [](auto&& path) { return path.size() < 2; });
     std::erase_if(returnPss, [](auto&& paths) { return paths.empty(); });
+
+    if(finishing) {
+        Geo::Polylines walls = wallContours();
+        GCode::sortByProximity(walls, App::home().pos() + App::zero().pos());
+        finishWalls(std::move(walls), pockets.empty() ? Geo::Polygons{} : Geo::Inflate(Geo::Polygons{std::span<const Geo::Polygon>{pockets}}, toolDiameter));
+    }
 
     if(returnPss.size()) {
         gcp.toolPathss = std::move(returnPss);
