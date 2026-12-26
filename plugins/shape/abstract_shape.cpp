@@ -389,7 +389,7 @@ void AbstractShape::mouseMoveEvent(QGraphicsSceneMouseEvent* event) {
 }
 
 void AbstractShape::hoverEnterEvent(QGraphicsSceneHoverEvent* event) {
-    QGraphicsItem::hoverEnterEvent(event);
+    Gi::Item::hoverEnterEvent(event); // подсветка
     if(scale() == handleScale_) return;
     prepareGeometryChange(); // ручки входят в boundingRect()
     updateHandleShape();
