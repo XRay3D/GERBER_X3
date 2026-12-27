@@ -41,8 +41,10 @@ license from GeometryFactory. All other components are compatible with GPL versi
 | GCC runtime (libstdc++, libgcc) | GPL-3.0-or-later with the GCC Runtime Library Exception |
 
 The remaining shared libraries are unmodified packages of
-[MSYS2](https://packages.msys2.org/) (Windows) and [conda-forge](https://conda-forge.org/packages/)
-(Linux), pulled in by the ones above. Their licenses and sources are available there.
+[MSYS2](https://packages.msys2.org/) (Windows), [conda-forge](https://conda-forge.org/packages/)
+(Linux) and [Homebrew](https://formulae.brew.sh/) (macOS), pulled in by the ones above. Their
+licenses and sources are available there. Qt for macOS is built from the official sources by
+`packaging/macos/make-qt.sh`.
 
 ## In the repository, but not part of the program
 
