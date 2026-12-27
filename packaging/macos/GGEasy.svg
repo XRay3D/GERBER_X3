@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Значок программы для macOS по сетке Apple: квадрат 824 с радиусом 185,4 на
+       поле 1024. Рисунок тот же, что в ggeasy/res/256.png, в его координатах.
+       Рядом GGEasy.icns, отрисованный отсюда; изменив рисунок, собрать заново:
+         inkscape GGEasy.svg -o icon.png -w 1024
+         python3 -c "from PIL import Image; Image.open('icon.png').save('GGEasy.icns')" -->
+  <defs>
+    <linearGradient id="board" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#433915"/>
+      <stop offset="1" stop-color="#231d08"/>
+    </linearGradient>
+    <linearGradient id="copper" gradientUnits="userSpaceOnUse" x1="0" y1="40" x2="0" y2="440">
+      <stop offset="0" stop-color="#dc820f"/>
+      <stop offset="1" stop-color="#bd6a04"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".35"/>
+      <stop offset=".5" stop-color="#fff" stop-opacity=".06"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".03"/>
+    </linearGradient>
+    <radialGradient id="ring" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="34.5">
+      <stop offset=".5" stop-color="#a89a4c"/>
+      <stop offset=".62" stop-color="#d8c970"/>
+      <stop offset=".78" stop-color="#f1e6a4"/>
+      <stop offset=".9" stop-color="#dccd76"/>
+      <stop offset="1" stop-color="#b3a453"/>
+    </radialGradient>
+    <filter id="drop" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="10"/>
+    </filter>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="2.5"/>
+    </filter>
+    <g id="pad">
+      <circle r="34.5" cy="3" fill="#000" fill-opacity=".45" filter="url(#soft)"/>
+      <circle r="34.5" fill="url(#ring)"/>
+      <circle r="17.5" fill="#060502"/>
+    </g>
+    <g id="tracks" fill="none" stroke-width="39" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M369,201 C366,115 312,60.5 240,60.5 C168,60.5 111.5,117 111.5,190 V305 C111.5,370 168,416.5 240,416.5 C300,416.5 357,378 357,329 C357,312 349,297 335,286"/>
+      <path d="M175.5,188 C180,150 206,125 240,125 C277,125 305.5,154 305.5,190 C305.5,213 296,229 280,243 L176,329.5 H291"/>
+    </g>
+  </defs>
+  <rect x="100" y="112" width="824" height="824" rx="185.4" fill="#000" fill-opacity=".3" filter="url(#drop)"/>
+  <rect x="100" y="100" width="824" height="824" rx="185.4" fill="url(#board)"/>
+  <rect x="102" y="102" width="820" height="820" rx="183.4" fill="none" stroke="url(#edge)" stroke-width="4"/>
+  <g transform="translate(512 512) scale(1.78) translate(-240 -238.5)">
+    <use href="#tracks" y="3" stroke="#000" stroke-opacity=".5" filter="url(#soft)"/>
+    <use href="#tracks" stroke="url(#copper)"/>
+    <use href="#pad" x="175.5" y="188"/>
+    <use href="#pad" x="369" y="201"/>
+    <use href="#pad" x="291.5" y="330"/>
+  </g>
+</svg>
