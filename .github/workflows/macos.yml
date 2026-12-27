@@ -1,0 +1,203 @@
+name: macOS
+
+# Сборка GGEasy для macOS и проверка образа. Вызывается из release.yml.
+#
+# Программа собирается GCC 16 из Homebrew: другого компилятора с рефлексией
+# C++26 нет. Qt под него приходится собирать самим -- почему, сказано в
+# packaging/macos/make-qt.sh. Это долго, поэтому готовый Qt лежит в служебном
+# предварительном выпуске qt-macos-<версия>, и заново он собирается только
+# после правки этого скрипта. Кэш Actions для этого не годится: сборки идут по
+# тегам, а кэш одного тега другому не виден. Он выручает, когда прервалась сама
+# сборка Qt или следующий за ней шаг.
+#
+# Библиотеки Homebrew собраны под ту систему, на которой стоят, отсюда нижняя
+# граница: macOS 15 и процессор Apple (для Intel готового GCC 16 там нет).
+
+on:
+  workflow_call:
+    inputs:
+      name:
+        description: Версия в имени образа и в окне «О программе»
+        type: string
+        default: ${{ github.ref_name }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    # Чтобы положить собранный Qt в служебный выпуск.
+    permissions:
+      contents: write
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "15.0"
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          submodules: "true"
+
+      - name: Install toolchain
+        run: |
+          brew install gcc ninja cmake cgal boost gmp mpfr tbb icu4c ccache
+          brew list --versions gcc cgal boost gmp mpfr tbb icu4c
+
+      - name: Ready Qt
+        id: ready
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^version=//p' packaging/macos/make-qt.sh)
+          file=qt-$version-macos-arm64-$(shasum -a 256 packaging/macos/make-qt.sh | cut -c1-12).tar.gz
+          echo "tag=qt-macos-$version" >> "$GITHUB_OUTPUT"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+          if gh release download "qt-macos-$version" --pattern "$file"; then
+            tar -xzf "$file" -C "$HOME"
+            rm "$file"
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Cached Qt
+        id: qt
+        if: steps.ready.outputs.found != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/qt
+          key: qt-macos-${{ hashFiles('packaging/macos/make-qt.sh') }}
+
+      # Недостроенный Qt прошлого запуска: готовые модули и ccache.
+      - name: Unfinished Qt
+        if: steps.ready.outputs.found != 'true' && steps.qt.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/qt
+            ~/qt-ccache
+          key: qt-macos-unfinished-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: qt-macos-unfinished-
+
+      - name: Build Qt
+        id: build-qt
+        if: steps.ready.outputs.found != 'true' && steps.qt.outputs.cache-hit != 'true'
+        env:
+          WORK: /Users/runner/qt-build
+          CCACHE_DIR: /Users/runner/qt-ccache
+          CCACHE_MAXSIZE: 2G
+        run: |
+          set -o pipefail
+          packaging/macos/make-qt.sh "$HOME/qt" 2>&1 | tee qt.log \
+            | { grep -vE '^.[0-9]+/[0-9]+. (Building|Automatic|Generating|Running)|^-- (Installing|Up-to-date)' || true; }
+
+      # Сразу, а не в конце задания: иначе ошибка в нашем коде стоила бы
+      # повторной сборки Qt.
+      - name: Save Qt
+        if: steps.ready.outputs.found != 'true' && steps.qt.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/qt
+          key: ${{ steps.qt.outputs.cache-primary-key }}
+
+      - name: Save unfinished Qt
+        if: always() && (steps.build-qt.outcome == 'failure' || steps.build-qt.outcome == 'cancelled')
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/qt
+            ~/qt-ccache
+          key: qt-macos-unfinished-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Configure
+        run: |
+          gcc=$(brew --prefix gcc)/bin
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER="$gcc/gcc-16" \
+            -DCMAKE_CXX_COMPILER="$gcc/g++-16" \
+            -DCMAKE_PREFIX_PATH="$HOME/qt;$(brew --prefix)" \
+            -DICU_ROOT="$(brew --prefix icu4c)" \
+            -DGERBER_NATIVE_MARCH=OFF \
+            -DGEO_BUILD_TESTS=ON \
+            -DGIT_REF_NAME=${{ inputs.name }} \
+            -DGIT_SHA=${{ github.sha }}
+
+      - name: Build
+        # -k 0: все ошибки за один прогон, а не только первая.
+        run: cmake --build build -- -k 0
+
+      # Точная геометрия на другом процессоре и с другой математической
+      # библиотекой -- это стоит проверить отдельно.
+      - name: Test
+        run: QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure -j"$(sysctl -n hw.ncpu)"
+
+      - name: Download help PDF
+        uses: actions/download-artifact@v4
+        with:
+          name: help-pdf
+
+      - name: Package
+        run: |
+          bin=$(dirname "$(find bin -maxdepth 3 -type d -name plugins)")
+          name=$(echo '${{ inputs.name }}' | tr '/' '-')
+          version=$(sed -nE 's/^project\(GERBER_X3 VERSION ([0-9.]+)\).*/\1/p' CMakeLists.txt)
+          packaging/macos/bundle.sh "$bin" "$HOME/qt" "$version" GGEasy-help.pdf "GGEasy-$name-macos-arm64.dmg"
+
+      # После сборки, тестов и упаковки: этот Qt точно годится.
+      - name: Keep Qt
+        if: steps.ready.outputs.found != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.ready.outputs.tag }}
+          FILE: ${{ steps.ready.outputs.file }}
+        run: |
+          tar -czf "$FILE" -C "$HOME" qt
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease --latest=false \
+            --target master --title "Qt для сборки под macOS (служебное)" \
+            --notes "Служебный файл: Qt, собранный packaging/macos/make-qt.sh, чтобы не собирать его заново для каждого выпуска. Это не GGEasy, программа -- в выпусках с номером версии."
+          gh release upload "$TAG" "$FILE" --clobber
+          # Прежние сборки Qt больше никому не нужны.
+          gh release view "$TAG" --json assets --jq '.assets[].name' | while read -r old; do
+            [[ $old == "$FILE" ]] || gh release delete-asset "$TAG" "$old" --yes
+          done
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GGEasy-macos-dmg
+          path: GGEasy-*-macos-arm64.dmg
+          if-no-files-found: error
+
+  # Готовый образ на чистых системах, от самой старой до самой новой.
+  check:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Download image
+        uses: actions/download-artifact@v4
+        with:
+          name: GGEasy-macos-dmg
+
+      - name: Check
+        run: packaging/macos/check.sh GGEasy-*-macos-arm64.dmg check
+
+      # Имя без "GGEasy-": в релиз уходят только архивы с этим началом.
+      - name: Upload screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-${{ matrix.os }}
+          path: |
+            check/window.png
+            check/log.txt
+            check/gcode
+          if-no-files-found: ignore

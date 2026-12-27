@@ -1,9 +1,10 @@
 name: Build & Release
 
-# Собирает GGEasy для Windows (MSYS2 UCRT64) и Linux (conda-forge) при пуше тега
-# версии и публикует архивы в GitHub Releases. Пуш в master ничего не собирает:
-# иначе каждый выпуск строился бы дважды. Проверить сборку до тега можно ручным
-# запуском (Actions -> Build & Release -> Run workflow), он ничего не публикует.
+# Собирает GGEasy для Windows (MSYS2 UCRT64), Linux (conda-forge) и macOS
+# (macos.yml) при пуше тега версии и публикует архивы в GitHub Releases. Пуш в
+# master ничего не собирает: иначе каждый выпуск строился бы дважды. Проверить
+# сборку до тега можно ручным запуском (Actions -> Build & Release -> Run
+# workflow), он ничего не публикует.
 #
 # Архив для Windows самодостаточен: рядом с бинарниками кладутся Qt-плагины (windeployqt)
 # и весь рантайм MSYS2/UCRT64 (libgcc, libstdc++, libwinpthread, Boost, ICU
@@ -24,7 +25,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  # Справка одной книгой (doc/ модулей) -- один PDF на оба архива. Печатает
+  # Справка одной книгой (doc/ модулей) -- один PDF на все архивы. Печатает
   # Chrome, который уже стоит на раннере; шрифты с кириллицей ставим сами.
   help-pdf:
     runs-on: ubuntu-latest
@@ -322,6 +323,12 @@ jobs:
             check/gcode
           if-no-files-found: ignore
 
+  macos:
+    needs: help-pdf
+    permissions:
+      contents: write
+    uses: ./.github/workflows/macos.yml
+
   release:
     needs: [build-windows, build-linux, check-linux]
     if: github.event_name == 'push'
@@ -338,7 +345,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           path: dist
-          pattern: GGEasy-*
+          pattern: GGEasy-{windows,linux}-*
           merge-multiple: true
 
       - name: Build changelog
@@ -369,3 +376,24 @@ jobs:
           body: ${{ steps.changelog.outputs.log }}
           prerelease: false
           files: dist/**
+
+  # Образ для macOS добавляется к уже опубликованному выпуску. Раннеры Apple
+  # бывают заняты настолько, что GitHub снимает задание, не начав его; из-за
+  # этого не должны ждать остальные. Не вышло -- достаточно перезапустить
+  # упавшие задания, выпуск при этом не пересобирается.
+  release-macos:
+    needs: [release, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download image
+        uses: actions/download-artifact@v4
+        with:
+          name: GGEasy-macos-dmg
+
+      - name: Add to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release upload "${{ github.ref_name }}" GGEasy-*-macos-arm64.dmg --clobber
