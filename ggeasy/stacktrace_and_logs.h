@@ -6,6 +6,7 @@
 #include <app.h>
 #include <csignal>
 #include <cstdio>
+#include <cstdlib>
 #include <cxxabi.h>
 #include <fstream>
 #include <stacktrace>
@@ -43,6 +44,24 @@ inline void death_timeout(int) {
     std::raise(signum);
 }
 #endif
+
+// Стек словами. В libstdc++ для macOS нет std::stacktrace -- там стек отдаёт
+// сама система: без номеров строк, но с именами функций.
+inline std::string currentStack() {
+#ifdef __cpp_lib_stacktrace
+    return std::to_string(std::stacktrace::current());
+#else
+    std::string str;
+    void* frames[128];
+    const int count = ::backtrace(frames, int(std::size(frames)));
+    if(char** symbols = ::backtrace_symbols(frames, count)) {
+        for(int i{}; i < count; ++i)
+            (str += symbols[i]) += '\n';
+        std::free(symbols);
+    }
+    return str;
+#endif
+}
 
 inline void death_signal(int signum) {
     static volatile std::sig_atomic_t inHandler = 0;
@@ -89,7 +108,7 @@ inline void death_signal(int signum) {
 #endif
 
     // Дальше -- по возможности: аллокации и libbacktrace.
-    const std::string str{std::to_string(std::stacktrace::current())};
+    const std::string str{currentStack()};
     say(str), say("\n"sv);
     {
         std::ofstream stacktrace{std::format("stacktrace {}.log", std::chrono::system_clock::now().time_since_epoch().count())};

@@ -31,8 +31,9 @@ namespace md5 {
 using Digest = std::array<unsigned char, 16>;
 
 namespace details {
-constexpr uint32_t CBLOCK = 64;
-constexpr uint32_t LBLOCK = CBLOCK / 4;
+// Не CBLOCK: это макрос из sys/param.h в macOS.
+constexpr uint32_t BlockBytes = 64;
+constexpr uint32_t BlockWords = BlockBytes / 4;
 
 constexpr size_t const_strlen(const char* str) {
     return (*str == 0) ? 0 : const_strlen(str + 1) + 1;
@@ -68,13 +69,13 @@ constexpr uint32_t i(uint32_t b, uint32_t c, uint32_t d) noexcept {
 
 constexpr Fn F[4]{f, g, h, i};
 
-constexpr uint32_t G[CBLOCK]{
+constexpr uint32_t G[BlockBytes]{
     0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
     1, 6, 11, 0, 5, 10, 15, 4, 9, 14, 3, 8, 13, 2, 7, 12,
     5, 8, 11, 14, 1, 4, 7, 10, 13, 0, 3, 6, 9, 12, 15, 2,
     0, 7, 14, 5, 12, 3, 10, 1, 8, 15, 6, 13, 4, 11, 2, 9};
 
-constexpr uint32_t K[CBLOCK]{
+constexpr uint32_t K[BlockBytes]{
     0xD76AA478, 0xE8C7B756, 0x242070DB, 0xC1BDCEEE,
     0xF57C0FAF, 0x4787C62A, 0xA8304613, 0xFD469501,
     0x698098D8, 0x8B44F7AF, 0xFFFF5BB1, 0x895CD7BE,
@@ -92,13 +93,13 @@ constexpr uint32_t K[CBLOCK]{
     0x6FA87E4F, 0xFE2CE6E0, 0xA3014314, 0x4E0811A1,
     0xF7537E82, 0xBD3AF235, 0x2AD7D2BB, 0xEB86D391};
 
-constexpr uint32_t S[LBLOCK]{
+constexpr uint32_t S[BlockWords]{
     7, 12, 17, 22,
     5, 9, 14, 20,
     4, 11, 16, 23,
     6, 10, 15, 21};
 
-constexpr char PADDING[CBLOCK]{
+constexpr char PADDING[BlockBytes]{
     -128, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // 0x80 = -128
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -121,7 +122,7 @@ constexpr uint32_t to_uint32(const unsigned char* data) noexcept {
 }
 
 struct Context {
-    std::array<unsigned char, CBLOCK> buffer;
+    std::array<unsigned char, BlockBytes> buffer;
     std::array<uint32_t, 4> state;
     uint32_t nl, nh;
 
@@ -132,7 +133,7 @@ struct Context {
         , nh(0) { }
 
     constexpr void append(const char* data, size_t len) noexcept {
-        std::array<uint32_t, LBLOCK> input{};
+        std::array<uint32_t, BlockWords> input{};
         auto k = (nl >> 3) & 0x3f;
         auto length = static_cast<uint32_t>(len);
         nl += length << 3;
@@ -143,7 +144,7 @@ struct Context {
             buffer[k++] = static_cast<unsigned char>(static_cast<int16_t>(*ptr) + UCHAR_MAX + 1);
             if(k == 0x40) {
                 uint32_t j{};
-                for(uint32_t i{}; i < LBLOCK; ++i) {
+                for(uint32_t i{}; i < BlockWords; ++i) {
                     input[i] = to_uint32(&buffer[j]);
                     j += 4;
                 }
@@ -153,12 +154,12 @@ struct Context {
         }
     }
 
-    constexpr void transform(const std::array<uint32_t, LBLOCK>& input) noexcept {
+    constexpr void transform(const std::array<uint32_t, BlockWords>& input) noexcept {
         auto a = state[0], b = state[1], c = state[2], d = state[3];
         for(uint32_t r{}; r < 4; ++r) {
-            const auto g = G + r * LBLOCK;
+            const auto g = G + r * BlockWords;
             const auto s = S + r * 4;
-            const auto k = K + r * LBLOCK;
+            const auto k = K + r * BlockWords;
 
             for(size_t i{}; i < input.size(); ++i) {
                 const auto new_b = t(F[r], a, b, c, d, input[g[i]], s[i % 4], k[i]);
@@ -176,7 +177,7 @@ struct Context {
 
     constexpr Digest final() noexcept {
 
-        std::array<uint32_t, LBLOCK> input{};
+        std::array<uint32_t, BlockWords> input{};
         const auto k = ((nl >> 3) & 0x3f);
         input[14] = nl;
         input[15] = nh;

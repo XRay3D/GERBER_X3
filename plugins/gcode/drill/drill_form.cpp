@@ -16,7 +16,6 @@
 #include "gi_point.h"
 #include "tool_database.h"
 #include "ui_drillform.h"
-#include <boost/graph/bellman_ford_shortest_paths.hpp>
 
 // #include "file.h"
 // #include "gi_point.h"

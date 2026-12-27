@@ -61,7 +61,8 @@ endif()
 # старые версии символов, которые нужны Qt.
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     execute_process(
-        COMMAND ${CMAKE_CXX_COMPILER} -print-file-name=libstdc++.so
+        COMMAND ${CMAKE_CXX_COMPILER}
+                -print-file-name=libstdc++${CMAKE_SHARED_LIBRARY_SUFFIX}
         OUTPUT_VARIABLE CXX_RUNTIME_LIB
         OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
     if(CXX_RUNTIME_LIB AND IS_ABSOLUTE "${CXX_RUNTIME_LIB}")
@@ -84,9 +85,17 @@ endif()
 if(CMAKE_SYSTEM_NAME STREQUAL Linux)
     list(APPEND CMAKE_BUILD_RPATH "$ORIGIN" "$ORIGIN/..")
     list(APPEND CMAKE_INSTALL_RPATH "$ORIGIN" "$ORIGIN/..")
+elseif(APPLE)
+    list(APPEND CMAKE_BUILD_RPATH "@loader_path" "@loader_path/..")
+    list(APPEND CMAKE_INSTALL_RPATH "@loader_path" "@loader_path/..")
+    # Место в заголовке файла: packaging/macos/bundle.sh меняет в нём пути.
+    add_link_options(LINKER:-headerpad_max_install_names)
 endif()
 
-set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
+# В macOS линкует ld из Xcode, а он промежуточный код GCC не понимает.
+if(NOT APPLE)
+    set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
+endif()
 
 # ##############################################################################
 include(FetchContent)

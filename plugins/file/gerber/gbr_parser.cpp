@@ -28,7 +28,9 @@
 #include <atomic>
 #include <ctre.hpp>
 // #include <st acktrace>
-#include <boost/stacktrace.hpp>
+#ifndef Q_OS_MACOS
+    #include <boost/stacktrace.hpp>
+#endif
 
 /*
 .WHL Aperture Wheel File.PLC Silk Screen Component side
@@ -206,11 +208,13 @@ void Parser::parseLines(const QString& gerberLines, const QString& fileName) {
         emit afp->fileError({}, file->shortName() + u'\n' + QString::fromUtf8(errStr));
         delete file;
     } catch(const std::exception& e) {
+#ifndef Q_OS_MACOS // там Boost стек исключения не отдаёт
         std::stringstream ss;
         auto trace = boost::stacktrace::stacktrace::from_current_exception();
         ss << trace;
         // ss << std::stacktrace::current();
         qWarning() << ss.str().c_str();
+#endif
         qWarning() << u"exeption E:"_s << e.what();
         emit afp->fileError({}, file->shortName() + u'\n' + QString::fromUtf8(e.what()));
         delete file;

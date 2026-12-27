@@ -17,7 +17,6 @@
 #include "thr_model.h"
 #include "tool_database.h"
 #include "ui_thrform.h"
-#include <boost/graph/bellman_ford_shortest_paths.hpp>
 
 // #include "file.h"
 // #include "gi_point.h"

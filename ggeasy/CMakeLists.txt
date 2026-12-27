@@ -127,11 +127,9 @@ endif()
 
 set_target_properties(
     ${PROJECT_NAME}
-    PROPERTIES MACOSX_BUNDLE_GUI_IDENTIFIER xr.ggeasy.com
-               MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
-               MACOSX_BUNDLE_SHORT_VERSION_STRING
-               ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
-               MACOSX_BUNDLE TRUE
+    PROPERTIES # .app собирает packaging/macos/bundle.sh, а сборка и в macOS
+               # кладёт программу рядом с plugins/, scripts/ и translations/.
+               MACOSX_BUNDLE FALSE
                WIN32_EXECUTABLE TRUE)
 
 install(
@@ -167,7 +165,7 @@ if(WIN32) # windeployqt
             "${WINDEPLOYQT_EXECUTABLE}" --verbose 1
             \"$<TARGET_FILE:${PROJECT_NAME}>\"
         COMMENT "Deploying Qt...")
-elseif(UNIX) # LINUX
+elseif(UNIX AND NOT APPLE) # LINUX
     # Голый бинарь, НЕ обёртка CQtDeployer.sh: обёртка экспортирует QTDIR и
     # QT_PLUGIN_PATH на каталоги самого CQtDeployer, и анализ Qt деплоящегося
     # приложения ломается ("Major version: 0" — в дистрибутив не попадает ни
