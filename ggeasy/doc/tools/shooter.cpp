@@ -57,6 +57,13 @@ namespace {
 
 constexpr int MaxTries = 60; // тиков на шаг: 60 * 500 мс = 30 с
 
+// Язык снимков (SHOT_LANG): подписи, по которым ищутся кнопки и строки дерева,
+// и имена УП, которые вписывает сценарий.
+QString tr(const QString& ru, const QString& en) {
+    static const bool english = qEnvironmentVariable("SHOT_LANG") == u"en"_s;
+    return english ? en : ru;
+}
+
 void log(const QString& text) { fprintf(stderr, "SHOT %s\n", qPrintable(text)); }
 
 QMainWindow* mw() {
@@ -396,7 +403,7 @@ void setName(const QString& name) {
 }
 // Первая УП в дереве (папка «G-код»).
 QModelIndex firstToolpath() {
-    const QModelIndex folder = row(u"G-код"_s);
+    const QModelIndex folder = row(tr(u"G-код"_s, u"GCode"_s));
     auto model = tree()->model();
     QModelIndex i = folder;
     while(i.isValid() && model->rowCount(i)) i = model->index(0, 0, i);
@@ -463,11 +470,11 @@ void boardSteps() {
 
         // Меню и панели
         once([] {
-            auto m = popupTop(u"Файл"_s);
+            auto m = popupTop(tr(u"Файл"_s, u"File"_s));
             auto bar = mw()->menuBar();
             m->popup(bar->mapToGlobal(bar->actionGeometry(m->menuAction()).bottomLeft()));
         }),
-        once([] { save(u"ggeasy-menu-file"_s, mw(), {popupTop(u"Файл"_s)}); closeMenus(); }),
+        once([] { save(u"ggeasy-menu-file"_s, mw(), {popupTop(tr(u"Файл"_s, u"File"_s))}); closeMenus(); }),
         // Кнопки панелей на обычной ширине окна не помещаются все.
         once([] { mw()->resize(1760, 860); }),
         pause(1),
@@ -483,19 +490,19 @@ void boardSteps() {
         pause(1),
 
         // Линейка: от угла платы к противоположному
-        once([] { trigger(u"Линейка"_s); }),
+        once([] { trigger(tr(u"Линейка"_s, u"Ruler"_s)); }),
         once([] {
             const QRectF b = board();
             clickAt(b.bottomLeft());
             moveTo(b.topRight());
         }),
         pause(1),
-        once([] { save(u"ggeasy-ruler"_s, view()); clickAt(board().topRight()); trigger(u"Линейка"_s); }),
+        once([] { save(u"ggeasy-ruler"_s, view()); clickAt(board().topRight()); trigger(tr(u"Линейка"_s, u"Ruler"_s)); }),
 
         // Профиль по контуру платы, с мостиками
         once([outline] { select(outline); }),
         openForm(u"Profile"_s, "Profile::Form"),
-        once([] { check(u"rbOutside"_s); check(u"rbClimb"_s); setName(u"Вырезка платы"_s); }),
+        once([] { check(u"rbOutside"_s); check(u"rbClimb"_s); setName(tr(u"Вырезка платы"_s, u"Board cutout"_s)); }),
         once([] { click(child<QAbstractButton>(dockForm(), u"pbAddBridge"_s)); }),
         pause(2),
         once([] { saveDock(u"profile-form"_s); saveDock(u"gcode-form"_s); }),
@@ -584,9 +591,9 @@ void boardSteps() {
         once([outline] { fitBoard(); select(outline); }),
         openForm(u"Crosshatch"_s, "CrossHatch::Form"),
         pause(1),
-        once([] { setName(u"Штриховка"_s); saveDock(u"gchatching-form"_s); }),
+        once([] { setName(tr(u"Штриховка"_s, u"Crosshatch"_s)); saveDock(u"gchatching-form"_s); }),
         create(),
-        once([] { view()->scene()->clearSelection(); showOnly(u"Штриховка"_s); }),
+        once([] { view()->scene()->clearSelection(); showOnly(tr(u"Штриховка"_s, u"Crosshatch"_s)); }),
         pause(1),
         once([] { saveFit(u"gchatching-result"_s, board()); showOnly({}); }),
 
@@ -594,9 +601,9 @@ void boardSteps() {
         once([top] { select(top); }),
         openForm(u"Voronoi"_s, "Voronoi::Form"),
         pause(1),
-        once([] { setName(u"Вороной"_s); saveDock(u"gcvoroni-form"_s); }),
+        once([] { setName(tr(u"Вороной"_s, u"Voronoi"_s)); saveDock(u"gcvoroni-form"_s); }),
         create(),
-        once([] { view()->scene()->clearSelection(); showOnly(u"Вороной"_s); }),
+        once([] { view()->scene()->clearSelection(); showOnly(tr(u"Вороной"_s, u"Voronoi"_s)); }),
         pause(1),
         once([] { saveFit(u"gcvoroni-result"_s, board()); showOnly({}); }),
 
@@ -607,12 +614,12 @@ void boardSteps() {
         once([] { saveDock(u"gcthread-form"_s); }),
 
         // Свойства G-кода
-        once([] { trigger(u"Параметры G-кода"_s); }),
+        once([] { trigger(tr(u"Параметры G-кода"_s, u"G-Code Properties"_s)); }),
         pause(2),
         once([] { saveDock(u"gcode-properties"_s); }),
 
         // Настройки: вкладки программы и плагинов
-        once([] { trigger(u"Параметры"_s); }),
+        once([] { trigger(tr(u"Параметры"_s, u"Settings"_s)); }),
         {[] { return modal() != nullptr; }},
         once([] { if(modal()) modal()->adjustSize(); }),
     });
@@ -641,7 +648,7 @@ void boardSteps() {
         once(reject),
 
         // База инструментов: выбрана концевая фреза
-        once([] { trigger(u"База инструментов"_s); }),
+        once([] { trigger(tr(u"База инструментов"_s, u"Tool Base"_s)); }),
         {[] { return modal() != nullptr; }},
         once([] {
             if(!modal()) return;
@@ -669,7 +676,7 @@ void boardSteps() {
             auto form = modal() ? modal()->findChild<QWidget*>(u"toolEdit"_s) : nullptr;
             if(!form) return;
             auto type = form->findChild<QComboBox*>(u"cbxToolType"_s);
-            type->setCurrentIndex(type->findText(u"Лазер"_s));
+            type->setCurrentIndex(type->findText(tr(u"Лазер"_s, u"Laser"_s)));
             for(auto [name, value]: {std::pair{"dsbxDiameter", 0.1}, {"dsbxSpotHeight", 0.3}, {"dsbxSpotAngle", 30.}})
                 form->findChild<QDoubleSpinBox*>(QString::fromLatin1(name))->setValue(value);
         }),
@@ -786,7 +793,7 @@ void boardSteps() {
         once([] { saveDock(u"shpolyline-editor"_s); }),
         // Ручки видны у редактируемой выделенной фигуры.
         once([] {
-            const QModelIndex i = row(u"Ломаная"_s);
+            const QModelIndex i = row(tr(u"Ломаная"_s, u"Line"_s));
             tree()->model()->setData(i.siblingAtColumn(2), Qt::Checked, Qt::CheckStateRole);
             tree()->setCurrentIndex(i);
         }),
@@ -823,17 +830,17 @@ void boardSteps() {
         once([] {
             view()->scene()->clearSelection();
             tree()->clearSelection();
-            for(const QString& name: {u"Прямоугольник"_s, u"Окружность"_s})
+            for(const QString& name: {tr(u"Прямоугольник"_s, u"Rectangle"_s), tr(u"Окружность"_s, u"Circle"_s)})
                 tree()->selectionModel()->select(row(name), QItemSelectionModel::Select | QItemSelectionModel::Rows);
         }),
         pause(1),
-        once([] { trigger(u"Сгруппировать"_s); }),
+        once([] { trigger(tr(u"Сгруппировать"_s, u"Group"_s)); }),
         pause(1),
         once([] { saveTree(u"shape-group"_s); }),
-        once([] { trigger(u"Разгруппировать"_s); }),
+        once([] { trigger(tr(u"Разгруппировать"_s, u"Ungroup"_s)); }),
 
         // Окно справки: страница с содержанием, затем поиск
-        once([] { trigger(u"Справка GGEasy"_s); }),
+        once([] { trigger(tr(u"Справка GGEasy"_s, u"GGEasy Help"_s)); }),
         {[] { return helpWindow() && helpWindow()->isVisible(); }},
         once([] {
             auto help = helpWindow();
@@ -842,14 +849,14 @@ void boardSteps() {
         }),
         pause(1),
         once([] { save(u"ggeasy-help"_s, helpWindow()); }),
-        once([] { static_cast<Help::Window*>(helpWindow())->search(u"мостик"_s); }), // первый результат откроется сам
+        once([] { static_cast<Help::Window*>(helpWindow())->search(tr(u"мостик"_s, u"bridge"_s)); }), // первый результат откроется сам
         pause(1),
         once([] { save(u"ggeasy-help-search"_s, helpWindow()); helpWindow()->close(); }),
 
         // О программе, плагины
-        once([] { trigger(u"О программе"_s); }),
+        once([] { trigger(tr(u"О программе"_s, u"About"_s)); }),
         {[] { return shotModal(u"ggeasy-about"_s); }},
-        once([] { trigger(u"О плагинах…"_s); }),
+        once([] { trigger(tr(u"О плагинах…"_s, u"About Plugins…"_s)); }),
         {[] { if(modal()) modal()->resize(800, 600); return shotModal(u"ggeasy-plugins"_s); }},
     });
 }

@@ -1,7 +1,7 @@
 {
     "id": "gcthread",
-    "title": "Резьба",
-    "group": "Обработки",
+    "title": {"ru": "Резьба", "en": "Thread"},
+    "group": {"ru": "Обработки", "en": "Operations"},
     "order": 280,
     "pages": ["index.md"]
 }

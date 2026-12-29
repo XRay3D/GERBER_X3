@@ -1,6 +1,6 @@
 {
     "id": "tooldatabase",
-    "title": "База инструментов",
+    "title": {"ru": "База инструментов", "en": "Tool database"},
     "group": "GGEasy",
     "order": 5,
     "pages": ["index.md", "tool.md", "selector.md"]

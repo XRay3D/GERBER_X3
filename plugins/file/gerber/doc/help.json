@@ -1,7 +1,7 @@
 {
     "id": "file_gerber",
     "title": "Gerber",
-    "group": "Файлы",
+    "group": {"ru": "Файлы", "en": "Files"},
     "order": 100,
     "pages": ["index.md", "format.md", "components.md", "netlist.md"]
 }

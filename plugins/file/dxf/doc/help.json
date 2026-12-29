@@ -1,7 +1,7 @@
 {
     "id": "file_dxf",
     "title": "DXF",
-    "group": "Файлы",
+    "group": {"ru": "Файлы", "en": "Files"},
     "order": 120,
     "pages": ["index.md", "entities.md"]
 }

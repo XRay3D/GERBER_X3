@@ -1,7 +1,7 @@
 {
     "id": "gcthermal",
-    "title": "Термоизоляция",
-    "group": "Обработки",
+    "title": {"ru": "Термоизоляция", "en": "Thermal relief"},
+    "group": {"ru": "Обработки", "en": "Operations"},
     "order": 250,
     "pages": ["index.md"]
 }

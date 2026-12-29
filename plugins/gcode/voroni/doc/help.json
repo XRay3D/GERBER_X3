@@ -1,7 +1,7 @@
 {
     "id": "gcvoroni",
-    "title": "Вороной",
-    "group": "Обработки",
+    "title": {"ru": "Вороной", "en": "Voronoi"},
+    "group": {"ru": "Обработки", "en": "Operations"},
     "order": 270,
     "pages": ["index.md"]
 }

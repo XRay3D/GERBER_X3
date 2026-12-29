@@ -8,9 +8,10 @@
  * Use, modification & distribution is subject to Boost Software License Ver 1. *
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  ********************************************************************************/
-// Проверка справки модулей: каждая ссылка ведёт на существующую страницу и
+// Проверка справки модулей на всех её языках: каждая ссылка ведёт на существующую страницу и
 // раздел, каждая картинка на месте, каждая привязка help-widget называет
-// существующие класс и objectName.
+// существующие класс и objectName. У перевода страницы те же, что у русской, и
+// привязки на них те же.
 //
 //   help_check [--sources <корень исходников>] <каталог doc/ или дерево>...
 //
@@ -18,6 +19,7 @@
 #include "helpdoc.h"
 #include "helpregistry.h"
 
+#include <QDir>
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
@@ -83,59 +85,93 @@ int main(int argc, char* argv[]) {
     for(const QString& path: args) reg.addSearchPath(path);
     QStringList errors = reg.problems();
 
+    // Языки -- каталоги рядом с русским; модуль переводится целиком.
+    const QString russian = QString::fromLatin1(Help::Registry::FallbackLanguage);
+    QStringList languages{russian};
+    for(const auto& module: reg.modules())
+        for(const QString& lang: QDir{module->root}.entryList(QDir::Dirs | QDir::NoDotAndDotDot))
+            if(lang.size() == 2 && !languages.contains(lang)) languages += lang;
+    QStringList russianBindings;
+
     auto anchorExists = [&](const Help::Page* page, const QString& anchor) {
         return anchor.isEmpty() || std::ranges::any_of(page->sections, [&](auto& s) { return s.anchor == anchor; });
     };
 
-    const auto& pages = reg.pages();
-    errors += reg.problems(); // страницы из help.json, которых нет
-    for(const auto& module: reg.modules())
-        if(!std::ranges::any_of(pages, [&](auto& p) { return p.module == module.get() && p.name == "index.md"_L1; }))
-            errors += u"%1: no index.md"_s.arg(module->id);
-
-    for(const Help::Page& page: pages) {
-        const QString where = page.module->id + u'/' + page.name;
-        for(const Help::Link& link: Help::links(read(page.file))) {
-            const QString at = u"%1:%2: "_s.arg(where).arg(link.line);
-            const QUrl url{link.target};
-            if(url.scheme() == "http"_L1 || url.scheme() == "https"_L1 || url.scheme() == "mailto"_L1) continue;
-            if(url.scheme() == "help"_L1) {
-                const QUrl target = reg.url(link.target);
-                const Help::Page* to = target.isValid() ? reg.pageAt(target) : nullptr;
-                if(!to) errors += at + u"no page "_s + link.target;
-                else if(!anchorExists(to, target.fragment(QUrl::FullyDecoded))) errors += at + u"no section "_s + link.target;
-                continue;
+    qsizetype count{};
+    const Names names = sources.isEmpty() ? Names{} : collect(sources);
+    for(const QString& language: std::as_const(languages)) {
+        reg.setLanguage(language);
+        const auto& pages = reg.pages();
+        count += pages.size();
+        errors += reg.problems(); // страницы из help.json, которых нет
+        for(const auto& module: reg.modules())
+            if(!std::ranges::any_of(pages, [&](auto& p) { return p.module == module.get() && p.name == "index.md"_L1; }))
+                errors += u"%1: no index.md"_s.arg(module->id);
+        // Перевод: страница за страницей, с теми же привязками.
+        if(language != russian)
+            for(const Help::Page& page: pages) {
+                const QString& root = page.module->root;
+                if(!QFileInfo::exists(root + u'/' + language)) continue;
+                for(const QString& lang: {language, russian})
+                    if(!QFileInfo::exists(root + u'/' + lang + u'/' + page.name))
+                        errors += u"%1/%2: no page in \"%3\""_s.arg(page.module->id, page.name, lang);
             }
-            if(!url.isRelative() || url.path().startsWith(u'/')) {
-                errors += at + u"absolute link "_s + link.target + u" (help:<module>/<page> for other modules)"_s;
-                continue;
-            }
-            const QString file = url.path().isEmpty() ? page.file : QFileInfo{page.file}.dir().filePath(url.path());
-            if(!QFileInfo::exists(file)) {
-                errors += at + u"no file "_s + link.target;
-                continue;
-            }
-            if(link.image) continue;
-            if(!file.endsWith(".md"_L1)) continue;
-            const Help::Page* to = reg.pageAt(QUrl::fromLocalFile(QFileInfo{file}.absoluteFilePath()));
-            if(!to) errors += at + u"page is not in the module "_s + link.target;
-            else if(!anchorExists(to, url.fragment(QUrl::FullyDecoded))) errors += at + u"no section "_s + link.target;
+        QStringList keys = reg.bindings().keys();
+        keys.sort();
+        if(language == russian) russianBindings = keys;
+        else if(keys != russianBindings) {
+            for(const QString& key: russianBindings)
+                if(!keys.contains(key)) errors += u"%1: %2 is not bound"_s.arg(language, key);
+            for(const QString& key: keys)
+                if(!russianBindings.contains(key)) errors += u"%1: %2 is bound only here"_s.arg(language, key);
         }
-    }
 
-    if(!sources.isEmpty()) {
-        const Names names = collect(sources);
-        for(const auto& [key, topic]: reg.bindings().asKeyValueRange()) {
-            const QString cls = key.section(u'/', 0, 0).section(u"::"_s, -1);
-            const QString object = key.section(u'/', 1);
-            if(!names.classes.contains(cls) && !cls.startsWith(u'Q')) errors += u"%1: no class %2 in the sources"_s.arg(topic, key);
-            if(!object.isEmpty() && !names.objects.contains(object)) errors += u"%1: no object %2 in the sources"_s.arg(topic, key);
+        for(const Help::Page& page: pages) {
+            // Страница без перевода -- русская, она уже проверена.
+            if(language != russian && !page.file.startsWith(page.module->root + u'/' + language + u'/')) continue;
+            const QString where = u"%1/%2/%3"_s.arg(page.module->id, language, page.name);
+            for(const Help::Link& link: Help::links(read(page.file))) {
+                const QString at = u"%1:%2: "_s.arg(where).arg(link.line);
+                const QUrl url{link.target};
+                if(url.scheme() == "http"_L1 || url.scheme() == "https"_L1 || url.scheme() == "mailto"_L1) continue;
+                if(url.scheme() == "help"_L1) {
+                    const QUrl target = reg.url(link.target);
+                    const Help::Page* to = target.isValid() ? reg.pageAt(target) : nullptr;
+                    if(!to) errors += at + u"no page "_s + link.target;
+                    else if(!anchorExists(to, target.fragment(QUrl::FullyDecoded))) errors += at + u"no section "_s + link.target;
+                    continue;
+                }
+                if(!url.isRelative() || url.path().startsWith(u'/')) {
+                    errors += at + u"absolute link "_s + link.target + u" (help:<module>/<page> for other modules)"_s;
+                    continue;
+                }
+                const QString file = url.path().isEmpty() ? page.file : QFileInfo{page.file}.dir().filePath(url.path());
+                if(!QFileInfo::exists(file)) {
+                    errors += at + u"no file "_s + link.target;
+                    continue;
+                }
+                if(link.image) continue;
+                if(!file.endsWith(".md"_L1)) continue;
+                const Help::Page* to = reg.pageAt(QUrl::fromLocalFile(QFileInfo{file}.absoluteFilePath()));
+                if(!to) errors += at + u"page is not in the module "_s + link.target;
+                else if(!anchorExists(to, url.fragment(QUrl::FullyDecoded))) errors += at + u"no section "_s + link.target;
+            }
+        }
+
+        if(!sources.isEmpty()) {
+            for(const auto& [key, topic]: reg.bindings().asKeyValueRange()) {
+                const QString cls = key.section(u'/', 0, 0).section(u"::"_s, -1);
+                const QString object = key.section(u'/', 1);
+                if(!names.classes.contains(cls) && !cls.startsWith(u'Q')) errors += u"%1: no class %2 in the sources"_s.arg(topic, key);
+                if(!object.isEmpty() && !names.objects.contains(object)) errors += u"%1: no object %2 in the sources"_s.arg(topic, key);
+            }
         }
     }
 
     errors.removeDuplicates();
     for(const QString& e: errors) std::fprintf(stderr, "%s\n", qUtf8Printable(e));
-    std::fprintf(stderr, "help_check: %lld modules, %lld pages, %lld bindings, %lld problems\n",
-        qlonglong(reg.modules().size()), qlonglong(pages.size()), qlonglong(reg.bindings().size()), qlonglong(errors.size()));
+    std::fprintf(stderr, "help_check: %lld modules, languages: %s, %lld pages, %lld bindings, %lld problems\n",
+        qlonglong(reg.modules().size()), qUtf8Printable(languages.join(u' ')), qlonglong(count),
+        qlonglong(russianBindings.size()), qlonglong(errors.size()));
     return int(std::min<qsizetype>(errors.size(), 250));
 }

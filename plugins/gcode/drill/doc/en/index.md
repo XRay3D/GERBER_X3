@@ -1,0 +1,196 @@
+# Drilling
+<!-- help-widget: Drilling::Form -->
+
+The **Drill** operation creates toolpaths for holes and slots: it drills the holes, mills the slots, and can machine large holes as a pocket or a profile. It takes the holes from the whole file, so you do not need to select them on the canvas: the program lists them in a table by diameter, and you assign a tool to each row.
+
+To open the form, use **Toolpaths → Drill**, the **Drill** button on the **Toolpath** toolbar, or **Ctrl+Shift+D**.
+
+The fields common to all operations (**Depth**, **Name**, the **Create** and **Close** buttons) are described in [Operations](help:gcode/index.md). This page covers only what is specific to drilling.
+
+![Drilling form with an Excellon file open](images/gcdrill-form.png)
+
+## Workflow
+
+1. Select the file with the holes in the **File:** list.
+2. Check the tools in the table. The program picks them automatically; rows without a suitable tool keep the text **Select Tool**. Assign a tool by double-clicking the cell or from the context menu.
+3. Clear the check boxes of the rows you do not want to drill.
+4. Choose the **Work Type**.
+5. Set the **Depth** and click **Create**.
+
+The program creates one toolpath per tool.
+
+## File
+<!-- help-widget: Drilling::Form/cbxFile -->
+
+The **File:** list contains all project files in which holes were found and, if circles are drawn in the project, a **Circle** entry. Excellon files (`*.drl` and others) come first, then the other files in project order, and **Circle** comes last. When the form opens, the first entry is selected.
+
+| Source | What goes into the table | Diameter |
+|---|---|---|
+| Excellon | Holes and slots, by the tools in the file (`T1`, `T2`, …) | Tool diameter from the file |
+| Gerber | Aperture flashes (pads), by aperture (`D10`, `D11`, …) | The aperture hole if it is defined; otherwise the smallest dimension of the aperture |
+| DXF | Circles and other closed “stamp” objects on visible layers | The shorter side of the object's bounding box |
+| Circle | Circles drawn in the project (see [Circle](help:shcircle/index.md)); hidden ones are not included | Circle diameter |
+
+If the file is scaled, the diameter is recalculated with the scale. Mirroring does not change the size.
+
+Selecting another file rebuilds the table.
+
+## Hole table
+<!-- help-widget: Drilling::Form/toolTable -->
+
+Each table row is one group of identical holes: the same Excellon tool or the same Gerber aperture. Slots and holes of the same size go into separate rows.
+
+| Column | What it shows |
+|---|---|
+| Row header | The check box that includes the row in the calculation, and the group name: `T1`, `D10` |
+| **Aperture / Tool** | An icon with the hole shape, the description and the diameter, for example `C(Ø1.2): Ø0.8` |
+| **Tool** | The assigned tool, or **Select Tool** if there is none |
+
+Icon color in the first column:
+
+- normal — a hole with a tool;
+- red — a slot with a tool;
+- light red — a slot without a tool;
+- gray — a hole without a tool.
+
+### Selecting a tool
+
+Double-click a cell in the **Tool** column to open the tool database (see [Tool database](help:tooldatabase/index.md)). It shows only suitable tool types:
+
+| Row | Work type | Suitable tools |
+|---|---|---|
+| Slot | any | End mill |
+| Hole | **Only drilling** | Drill, end mill |
+| Hole | **Pocket**, **Profile** | Drill, end mill, engraver, laser |
+
+The tool appears on the canvas at once: a circle of its diameter and a crosshair at the center of each hole.
+
+If the tool is deleted from the database, the row goes back to having no tool.
+
+### Table context menu
+
+Right-click the selected cells:
+
+| Item | Action |
+|---|---|
+| **Select Tool** | Assigns one tool to the selected rows. Holes that already have a tool but whose check box is cleared are skipped |
+| **Remove Tool** | Removes the tool from the selected rows. The item is present if at least one of them has a tool |
+
+If the selection includes slots and the chosen tool is not an end mill, the slots do not get it; the program shows a separate message for each slot.
+
+Right-click the column header:
+
+| Item | Action |
+|---|---|
+| **Choose a Tool for everyone** | Selects all rows and assigns a tool to them |
+| **Remove Tool for everyone** | Removes the tools from all rows |
+
+### Row check boxes
+
+The check box in the row header includes the row in the calculation. You can select it only for a row that has a tool; assigning a tool selects it automatically.
+
+- Click the check box to include or exclude the row.
+- Drag with the right mouse button over the row headers to toggle every row the pointer passes over.
+- The check box in the top left corner of the table: if no row is checked, it checks all rows that have a tool; otherwise it clears all check boxes.
+
+The **Create** button is available while at least one row is checked. After the calculation, the check boxes of the processed rows are cleared, so that clicking the button again does not create the same toolpaths twice.
+
+## Pick Up Tools
+<!-- help-widget: Drilling::Form/pbPickUpTools -->
+
+The **Pick Up Tools** button assigns a tool to every row that has none. It does not touch tools you assigned by hand. The same happens automatically when you select a file.
+
+How tools are picked:
+
+- a hole gets a drill or an end mill, a slot only an end mill;
+- the tool diameter differs from the hole diameter by no more than 5%; the closest suitable tool is used;
+- if the difference is the same, a drill is preferred to an end mill.
+
+The tool diameter is taken at the given **Depth**: for a tapered tool it depends on the depth.
+
+## Work Type
+<!-- help-widget: Drilling::Form/groupBox -->
+
+| Option | What it does |
+|---|---|
+| **Only drilling** | Drills holes at the center, mills slots |
+| **Pocket** | Clears each hole from the inside as a pocket |
+| **Profile** | Follows the contour of each hole |
+
+### Only drilling
+
+The hole is drilled at the center with a drill or an end mill. The holes are visited in nearest-neighbor order, starting from the **Home** marker.
+
+Drilling is done in depth passes. The depth of one pass is the **Pass (Ap)** field of the tool in the database; if it is not set or is enough for the full depth, there is a single pass. If the drill has a point angle, the length of its point is added to the **Depth**, so that the hole goes through at full diameter. The total depth is divided into equal passes. What the drill does between passes is set in the settings, see [Retract between passes](#retract-between-passes).
+
+A slot is milled with an end mill:
+
+- if the slot is wider than the cutter, the cutter follows its contour, touching the edges;
+- if the slot is not wider than the cutter, the cutter moves back and forth along the slot axis, going deeper at each end.
+
+Following the contour does not clear the middle of a slot that is wider than two cutter diameters.
+
+### Pocket and Profile
+
+In these modes each hole is machined in the same way as in the [Pocket](help:gcpocketoffset/index.md) and [Profile](help:gcprofile/index.md) operations: by the contour of the hole (for Gerber, by the shape of the pad). Rows with a drill assigned are not calculated in these modes.
+
+Tools are calculated one at a time; each tool gives its own toolpath.
+
+### Finishing pass
+
+In the **Pocket** and **Profile** modes the form has a [**Finishing pass**](help:gcode/form.md#finishing-pass) group. Each cutter makes the finishing pass on its own holes and slots.
+
+- The allowance is common to all tools, so it is limited to a quarter of the diameter of the thinnest cutter in the table.
+- A hole slightly wider than the cutter is first milled in depth steps and then finished: it can be calculated even if it is wider than the cutter by less than two allowances.
+- In the **Profile** mode with **Align** set to **On**, the group is disabled.
+
+## Align
+<!-- help-widget: Drilling::Form/grbxSide -->
+
+Available only in the **Profile** mode. Sets where the cutter goes relative to the hole contour:
+
+| Option | Cutter path |
+|---|---|
+| **On** | Along the contour itself |
+| **In** | Inside the hole |
+| **Out** | Outside the hole |
+
+## Direction
+<!-- help-widget: Drilling::Form/grbxDirection -->
+
+Available in the **Pocket** and **Profile** modes: **Climb** or **Conventional** milling. For details, see the [Profile](help:gcprofile/index.md) help.
+
+## Holes on the canvas
+<!-- help-widget: Drilling::Form/chbxZoomToSelected -->
+
+While the form is open, all holes of the selected file are shown on the canvas on top of the board:
+
+- gray — the row has no tool or its check box is cleared;
+- red with the tool outline — the hole will be included in the calculation;
+- dark red with a gray outline — the hole was excluded by a double click.
+
+Selecting rows in the table highlights their holes on the canvas. If **Zoom To Selected** is checked, the view also zooms to them.
+
+Double-click a red hole on the canvas to exclude only that hole, not the whole row. Double-click it again to bring it back. The exclusions are reset when you select another file or close the form.
+
+![Canvas with holes](images/gcdrill-scene.png)
+
+## Result
+
+Each tool gives a separate toolpath. Its name is taken from the **Name** field (“Drilling”, “Hole Pocket” or “Hole Profile”, depending on the work type). In the **Only drilling** mode, the tool name and the table row numbers are added to it: `Drilling_D-D1MM_T1,2`; in the **Pocket** and **Profile** modes, the tool code is added, as in the other operations. Slots and round holes made with the same tool go into different toolpaths.
+
+If you check the rows again and click **Create** without closing the form, toolpaths for the same file and the same tool are replaced, not added once more. After you close and reopen the form, new toolpaths are added again. When you edit an existing toolpath, the first of the new ones takes its place.
+
+When you edit an existing drilling toolpath, the form restores its work type, source file and row tools. The other rows stay unchecked. For the general editing procedure, see the [Operations](help:gcode/index.md) help.
+
+## Retract between passes
+<!-- help-widget: AbstractFileSettings/cbxDrillRetract -->
+
+**Service → Settings**, the **Drilling** tab, the **Between drilling passes:** list:
+
+| Option | What the drill does after a pass |
+|---|---|
+| **Full retract above the board (chip removal)** | Rises to **Plunge Z**, then moves down rapidly almost to the bottom already drilled |
+| **Short retract in the hole (chip breaking)** | Rises a little inside the hole without leaving it |
+
+The gap above the bottom is four times the **Feed per Tooth (Fz)** of the tool, or 0.5 mm if it is not set. The setting takes effect when the text of the drilling program is generated.

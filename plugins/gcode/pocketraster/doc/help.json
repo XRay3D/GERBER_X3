@@ -1,7 +1,7 @@
 {
     "id": "gcpocketraster",
-    "title": "Карман растровый",
-    "group": "Обработки",
+    "title": {"ru": "Карман растровый", "en": "Raster pocket"},
+    "group": {"ru": "Обработки", "en": "Operations"},
     "order": 230,
     "pages": ["index.md"]
 }

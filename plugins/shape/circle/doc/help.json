@@ -1,7 +1,7 @@
 {
     "id": "shcircle",
-    "title": "Окружность",
-    "group": "Фигуры",
+    "title": {"ru": "Окружность", "en": "Circle"},
+    "group": {"ru": "Фигуры", "en": "Shapes"},
     "order": 310,
     "pages": ["index.md"]
 }

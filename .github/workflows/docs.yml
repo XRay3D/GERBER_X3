@@ -1,7 +1,7 @@
 name: Help (Pages & Wiki)
 
 # Справка программы (doc/ модулей) -- сайтом на GitHub Pages и страницами
-# Wiki. Источник один -- doc/ в репозитории: сайт и wiki пересобираются при
+# Wiki, по-русски и по-английски. Источник один -- doc/ в репозитории: сайт и wiki пересобираются при
 # пуше в master, если менялась справка или её инструменты, и вручную.
 #
 # Pages: в Settings -> Pages -> Build and deployment -> Source один раз
@@ -43,9 +43,8 @@ jobs:
 
       - name: Build site
         run: |
-          python3 static_libs/help/tools/make-site.py --book -o site \
-            --extra '<a href="https://github.com/${{ github.repository }}">GitHub</a> · <a href="https://github.com/${{ github.repository }}/releases">Выпуски</a> · <a href="https://github.com/${{ github.repository }}/wiki">Wiki</a> · <a href="../book.html">Одной страницей</a>' \
-            ggeasy plugins static_libs
+          python3 static_libs/help/tools/make-site.py --lang ru,en --book \
+            --repo "${{ github.repository }}" -o site ggeasy plugins static_libs
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
@@ -69,7 +68,7 @@ jobs:
 
       - name: Build wiki pages
         run: |
-          python3 static_libs/help/tools/make-wiki.py --repo "${{ github.repository }}" \
+          python3 static_libs/help/tools/make-wiki.py --lang ru,en --repo "${{ github.repository }}" \
             --site "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/" \
             -o wiki-out ggeasy plugins static_libs
 

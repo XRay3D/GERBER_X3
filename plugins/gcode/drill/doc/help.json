@@ -1,7 +1,7 @@
 {
     "id": "gcdrill",
-    "title": "Сверловка",
-    "group": "Обработки",
+    "title": {"ru": "Сверловка", "en": "Drilling"},
+    "group": {"ru": "Обработки", "en": "Operations"},
     "order": 240,
     "pages": ["index.md"]
 }

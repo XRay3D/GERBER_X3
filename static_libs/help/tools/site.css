@@ -8,6 +8,8 @@ a:hover { text-decoration: underline; }
         padding: 16px 14px 24px; background: #f4f6f9; border-right: 1px solid #d8dee8; font-size: 14px; }
 #side .site { margin: 0 0 12px; font-size: 17px; font-weight: 600; }
 #side .site a { color: #12407d; }
+#side .langs { margin: -6px 0 12px; font-size: 13px; }
+#side .langs a { display: inline; padding: 0; color: #1a5fb4; }
 #side ul { list-style: none; margin: 0; padding: 0; }
 #side .group > span { display: block; margin: 14px 0 4px; font-size: 12px; font-weight: 600; text-transform: uppercase;
                       letter-spacing: 0.04em; color: #5a6475; }
@@ -44,6 +46,7 @@ blockquote { margin: 12px 0; padding: 4px 14px; border-left: 4px solid #1a5fb4; 
   #side { background: #23262b; border-color: #363a41; }
   #side .site a, h1, h2, h3 { color: #9cc3f2; }
   #side a { color: #c8cdd4; }
+  #side .langs a { color: #78aeed; }
   #side a.current { background: #3584e4; color: #fff; }
   #side .group > span, #side .extra { color: #8d96a3; }
   #side .module ul, h2 { border-color: #363a41; }

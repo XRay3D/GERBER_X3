@@ -1,7 +1,7 @@
 {
     "id": "shcirclearc",
-    "title": "Дуга",
-    "group": "Фигуры",
+    "title": {"ru": "Дуга", "en": "Arc"},
+    "group": {"ru": "Фигуры", "en": "Shapes"},
     "order": 340,
     "pages": ["index.md"]
 }

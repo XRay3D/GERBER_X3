@@ -1,7 +1,7 @@
 {
     "id": "shape",
-    "title": "Фигуры: общее",
-    "group": "Фигуры",
+    "title": {"ru": "Фигуры: общее", "en": "Shapes: general"},
+    "group": {"ru": "Фигуры", "en": "Shapes"},
     "order": 300,
     "pages": ["index.md", "editing.md", "operations.md"]
 }

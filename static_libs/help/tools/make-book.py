@@ -23,6 +23,15 @@ import sys
 import tempfile
 
 FALLBACK = "ru"
+# Слова, которые в книгу и на сайт добавляют сами скрипты.
+WORDS = {
+    "ru": {"title": "Справка GGEasy", "contents": "Содержание", "releases": "Выпуски", "book": "Одной страницей", "name": "Русский"},
+    "en": {"title": "GGEasy Help", "contents": "Contents", "releases": "Releases", "book": "Single page", "name": "English"},
+}
+
+
+def words(lang):
+    return WORDS.get(lang, WORDS["en"])
 
 
 def heading_anchor(title):
@@ -209,10 +218,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("-o", "--output", required=True)
     ap.add_argument("--lang", default=FALLBACK)
-    ap.add_argument("--title", default="Справка")
+    ap.add_argument("--title", help="по умолчанию -- «Справка GGEasy» на языке книги")
     ap.add_argument("--keep", help="сохранить собранный markdown сюда")
     ap.add_argument("paths", nargs="+")
     args = ap.parse_args()
+    args.title = args.title or words(args.lang)["title"]
 
     modules = find_modules(args.paths)
     if not modules:
@@ -246,7 +256,7 @@ def main():
         subprocess.run(["pandoc", "-f", "gfm+attributes", md, "-t", "html5", "-o", html, "--standalone",
                         "--embed-resources", "--toc", "--toc-depth=3", "--lua-filter", lua,
                         "--css", os.path.join(HERE, "book.css"), "-M", f"title={args.title}",
-                        "-M", f"lang={args.lang}", "-M", "toc-title=Содержание"], check=True, cwd=tmp)
+                        "-M", f"lang={args.lang}", "-M", f"toc-title={words(args.lang)['contents']}"], check=True, cwd=tmp)
         if out.endswith(".pdf"):
             if chrome := chromium():
                 # Закладки PDF -- из заголовков, ссылки внутри книги работают.

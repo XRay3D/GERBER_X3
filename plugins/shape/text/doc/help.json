@@ -1,7 +1,7 @@
 {
     "id": "shtext",
-    "title": "Текст",
-    "group": "Фигуры",
+    "title": {"ru": "Текст", "en": "Text"},
+    "group": {"ru": "Фигуры", "en": "Shapes"},
     "order": 350,
     "pages": ["index.md"]
 }

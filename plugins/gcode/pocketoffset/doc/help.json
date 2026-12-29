@@ -1,7 +1,7 @@
 {
     "id": "gcpocketoffset",
-    "title": "Карман",
-    "group": "Обработки",
+    "title": {"ru": "Карман", "en": "Pocket"},
+    "group": {"ru": "Обработки", "en": "Operations"},
     "order": 220,
     "pages": ["index.md"]
 }

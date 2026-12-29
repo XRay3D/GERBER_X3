@@ -1,7 +1,7 @@
 {
     "id": "shpolyline",
-    "title": "Ломаная",
-    "group": "Фигуры",
+    "title": {"ru": "Ломаная", "en": "Polyline"},
+    "group": {"ru": "Фигуры", "en": "Shapes"},
     "order": 330,
     "pages": ["index.md"]
 }

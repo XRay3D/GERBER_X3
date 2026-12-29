@@ -1,7 +1,7 @@
 {
     "id": "shrectangle",
-    "title": "Прямоугольник",
-    "group": "Фигуры",
+    "title": {"ru": "Прямоугольник", "en": "Rectangle"},
+    "group": {"ru": "Фигуры", "en": "Shapes"},
     "order": 320,
     "pages": ["index.md"]
 }

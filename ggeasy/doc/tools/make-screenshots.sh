@@ -12,10 +12,12 @@
 # умолчанию рабочие ~/.local/share/XrSoft/GGEasy), настройки -- чистые, во
 # временном каталоге: рабочие настройки и списки последних файлов не меняются.
 #
-# Снимок кладётся в <модуль>/doc/ru/images/ того модуля, где на него ссылается
+# Снимок кладётся в <модуль>/doc/<язык>/images/ того модуля, где на него ссылается
 # страница (images/<имя>.png) или стоит метка <!-- снимок: <имя>.png -- ... -->;
 # метка заменяется ссылкой на снимок.
 #
+#   SHOT_LANG=ru|en     язык интерфейса и справки (по умолчанию ru); у базы
+#                       инструментов из SHOT_TOOLS имена должны быть на нём же;
 #   SHOT_ONLY=имя,имя   снять только эти;
 #   SHOT_RAW=<каталог>  копия всех снимков как есть;
 #   SHOT_DRY=1          не раскладывать по справке;
@@ -27,6 +29,7 @@ root=$(cd "$here/../../.." && pwd)
 [[ $# -ge 2 ]] || { echo "использование: $0 <каталог сборки> <каталог платы>" >&2; exit 1; }
 build=$(realpath "$1")
 board=$(realpath "$2")
+lang=${SHOT_LANG:-ru}
 tools=${SHOT_TOOLS:-$HOME/.local/share/XrSoft/GGEasy}
 
 cmake --build "$build" --target GGEasy ggeasy_shooter -j16 >/dev/null
@@ -37,7 +40,7 @@ exe=${GGEASY_EXE:-$(find "$root/bin" "$build" -name GGEasy -type f -perm -u+x 2>
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/cfg/XrSoft" "$tmp/data/XrSoft/GGEasy" "$tmp/out" "$tmp/board"
-printf '[MainWindow]\nlocale=ru\n\n[Viewer]\ncbxTheme=%s\n' "${SHOT_THEME:-0}" > "$tmp/cfg/XrSoft/GGEasy.conf"
+printf '[MainWindow]\nlocale=%s\n\n[Viewer]\ncbxTheme=%s\n' "$lang" "${SHOT_THEME:-0}" > "$tmp/cfg/XrSoft/GGEasy.conf"
 cp "$tools"/*.json "$tmp/data/XrSoft/GGEasy/" 2>/dev/null || true
 cp "$board"/* "$tmp/board/"
 files=()
@@ -53,7 +56,7 @@ shoot() {
   shift
   (cd "$tmp" &&
     XDG_CONFIG_HOME="$tmp/cfg" XDG_DATA_HOME="$tmp/data" SHOT_OUT="$tmp/out" SHOT_DATA="$tmp/board" \
-    SHOT_PHASE="$phase" SHOT_ONLY="${SHOT_ONLY:-}" GGEASY_UPDATE_URL="file://$tmp/release.json" \
+    SHOT_LANG="$lang" SHOT_PHASE="$phase" SHOT_ONLY="${SHOT_ONLY:-}" GGEASY_UPDATE_URL="file://$tmp/release.json" \
     QT_SCALE_FACTOR=2 QT_QPA_PLATFORM="offscreen:configfile=$here/screen.json" LD_PRELOAD="$shooter" \
     timeout 900 "$exe" "$@" 2>&1 | grep '^SHOT' || true)
 }
@@ -91,10 +94,10 @@ if [[ -n ${SHOT_RAW:-} ]]; then
 fi
 [[ -n ${SHOT_DRY:-} ]] && { echo "SHOT_DRY: в справку не разложены"; exit 0; }
 
-python3 - "$root" "$tmp/out" <<'EOF'
+python3 - "$root" "$tmp/out" "$lang" <<'EOF'
 import pathlib, re, shutil, sys
-root, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
-pages = [p for p in root.glob('**/doc/ru/*.md') if '/bin/' not in str(p) and 'third_party' not in str(p)]
+root, out, lang = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), sys.argv[3]
+pages = [p for p in root.glob(f'**/doc/{lang}/*.md') if '/bin/' not in str(p) and 'third_party' not in str(p)]
 placeholder = re.compile(r'<!-- снимок: ([\w.-]+\.png) — (.*?) -->')
 def caption(text):
     text = re.split(r'[:,;(]| — ', text)[0].strip()
@@ -123,4 +126,4 @@ for page in pages:
     for m in placeholder.finditer(page.read_text(encoding='utf-8')):
         print('нет снимка:', m.group(1), '--', page.relative_to(root))
 EOF
-echo "Снимки разложены по doc/ru/images модулей."
+echo "Снимки разложены по doc/$lang/images модулей."

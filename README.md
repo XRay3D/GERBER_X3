@@ -1,6 +1,8 @@
 # GGEasy
 V0.9.15
 
+📖 **[Справка на русском](https://xray3d.github.io/GERBER_X3/)** · **[Help in English](https://xray3d.github.io/GERBER_X3/en/)**
+
 Программа для подготовки Г-кода из файлов Gerber (RS-274X Revision 2020.09) для фрезеровки плат на ЧПУ.
 Частичная поддержка файлов DXF.
 

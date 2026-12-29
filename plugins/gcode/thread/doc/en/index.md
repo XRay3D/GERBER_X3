@@ -1,0 +1,93 @@
+# Thread
+<!-- help-widget: Threading::Form -->
+
+The **Thread** operation mills threads with a thread mill along a helix: internal threads in holes and external threads on rods. The holes are taken from a file in the same way as in [Drilling](help:gcdrill/index.md): the program collects them in a table, and you assign thread mills to the rows.
+
+To open the form, use **Toolpaths → Thread**, the **Thread** button on the toolbar or **Ctrl+Shift+H**.
+
+The fields common to all operations (**Depth**, the **Create** and **Close** buttons) are described in the [Operations](help:gcode/index.md) section. Here **Depth** is the length of the thread.
+
+![The thread form](images/gcthread-form.png)
+
+## How to use it
+
+1. Add a thread mill (type **Thread Mill**) to the tool database: the cutter diameter, **M** (the nominal thread diameter), **Thread Pitch** and **Feed per Tooth (Fz)**. See [Tool database](help:tooldatabase/index.md).
+2. Choose the file with the holes in the **File:** list.
+3. Check the tools and the **Ø hole** column in the table.
+4. Choose the thread: right-hand or left-hand, internal or external, and where to start.
+5. Set **Depth**, the length of the thread, and press **Create**.
+
+## File and table
+<!-- help-widget: Threading::Form/cbxFile Threading::Form/toolTable -->
+
+The **File:** list, the row check boxes, the context menus of the table, the **Zoom To Selected** check box and the holes on the canvas work in the same way as in drilling, see [Drilling](help:gcdrill/index.md#hole-table). The differences are:
+
+- one row holds all the holes with the same name (an Excellon tool or a Gerber aperture); slots and holes are not separated;
+- only a thread mill can be assigned: the tool database opens with a filter for this type;
+- the menu items are called **Select Tool**, **Remove Tool**, **Choose a Tool for everyone** and **Remove Tool for everyone**; **Select Tool** assigns the mill to all selected rows.
+
+| Column | What it sets | Units and limits |
+|---|---|---|
+| **Aperture** / **Tool** | The calculation check box, the icon and the hole diameter. The hole diameter is taken as the nominal thread diameter | — |
+| **Tool** | The thread mill for the row | — |
+| **Correction** | A correction to the nominal thread diameter: “+” makes the thread wider, “−” narrower. It is added to the hole diameter | mm, −1…+1, step 0.01 |
+| **Ø hole** | The diameter of the pre-drilled hole, which is the minor diameter of the thread | mm, 0…100 |
+
+**Ø hole** is filled in by itself when you assign a mill: the hole diameter minus 1.0825 × the thread pitch, which is the minor diameter of a metric thread. You can correct the value by hand.
+
+To edit **Correction** or **Ø hole**, double-click the cell or press F2.
+
+Slots cannot be threaded: they are skipped in the calculation.
+
+## Pick up tools
+<!-- help-widget: Threading::Form/pbPickUpTools -->
+
+**Pick Up Tools** assigns to each row without a tool a thread mill whose **M** matches the hole diameter (to within 0.001 mm). The same happens automatically when you choose a file.
+
+## Thread type
+<!-- help-widget: Threading::Form/groupBox_3 Threading::Form/groupBox_4 -->
+
+| Group | Option | Meaning |
+|---|---|---|
+| **Type** | **Right** | Right-hand thread |
+| | **Left** | Left-hand thread |
+| **Align** | **Inside** | Internal thread in a hole |
+| | **Outside** | External thread on a rod whose diameter equals the hole diameter from the file |
+
+For an external thread, **Ø hole** is the minor diameter down to which the rod is cut.
+
+## Where to start
+<!-- help-widget: Threading::Form/groupBox_2 -->
+
+**Start from**:
+
+- **Top**: the cutter enters at the surface and goes down along the helix;
+- **Bottom**: the cutter goes down to full depth first and then goes up along the helix.
+
+The program chooses the direction of the arcs (G2 or G3) from this setting and the thread type: a right-hand thread goes counterclockwise on the way up and clockwise on the way down; a left-hand thread is the opposite.
+
+## Options
+<!-- help-widget: Threading::Form/groupBox_5 -->
+
+**Options**:
+
+| Field | What it does |
+|---|---|
+| **Circle at bottom** | Adds a full circle without a rise at the bottom of the thread: before the helix when starting from the bottom, after it when starting from the top |
+| **Chamfer** | Cuts a chamfer with the same mill after the thread: circular passes at a depth of 0.45 of the thread pitch |
+| **Starts (N):** | The number of thread starts, 1…10. The starts are spaced at equal angles, and the lead of the helix is the pitch × the number of starts |
+
+## How the toolpath is built
+
+The thread is cut in several radial passes: from **Ø hole** to the nominal diameter for an internal thread, and from the nominal diameter to **Ø hole** for an external one. The number of passes is half the difference between the diameters divided by **Feed per Tooth (Fz)** of the mill and rounded up; if Fz is not set, a step of 0.1 mm is used.
+
+On every pass and for every start, the cutter does the following:
+
+- **Inside**: moves to the axis of the hole, goes down to **Plunge Z** and then to the starting depth, approaches the wall (the last part at 1/10 of the feed rate) and cuts the helix; after each start it returns to the axis;
+- **Outside**: rises to **Clearance Z**, approaches from outside until 1 mm remains between the cutter and the rod, goes down to the starting depth, cuts into the rod at 1/10 of the feed rate and cuts the helix; after each start it moves back outward.
+
+The number of turns is the thread length divided by the lead of the helix and rounded up; the turns divide the length equally.
+
+Each mill gives one toolpath. The program name is taken from the **Name** field (“Internal Thread” or “External Thread”, depending on **Align**), and the name of the mill and the numbers of the table rows are added to it. If you press **Create** again without closing the form, the toolpath for the same file and the same mill is replaced, not added once more. When you edit an existing toolpath, the new one takes its place and is not added next to it.
+
+When you edit an existing toolpath, the form restores **Type**, **Start from**, **Align** and **Options**. You have to choose the file and the table rows again.

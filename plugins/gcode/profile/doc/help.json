@@ -1,7 +1,7 @@
 {
     "id": "gcprofile",
-    "title": "Профиль",
-    "group": "Обработки",
+    "title": {"ru": "Профиль", "en": "Profile"},
+    "group": {"ru": "Обработки", "en": "Operations"},
     "order": 210,
     "pages": ["index.md", "bridges.md"]
 }

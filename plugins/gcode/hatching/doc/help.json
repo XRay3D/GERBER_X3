@@ -1,7 +1,7 @@
 {
     "id": "gchatching",
-    "title": "Штриховка",
-    "group": "Обработки",
+    "title": {"ru": "Штриховка", "en": "Crosshatch"},
+    "group": {"ru": "Обработки", "en": "Operations"},
     "order": 260,
     "pages": ["index.md"]
 }

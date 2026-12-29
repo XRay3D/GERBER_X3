@@ -1,6 +1,6 @@
 #!/bin/bash
 # Собирает GGEasy.app и образ .dmg для macOS.
-# bundle.sh <каталог с GGEasy> <каталог Qt из make-qt.sh> <версия> <справка.pdf> <образ.dmg>
+# bundle.sh <каталог с GGEasy> <каталог Qt из make-qt.sh> <версия> <образ.dmg> <справка.pdf>...
 #
 # Раскладка внутри .app -- по правилам Apple (static_libs/common/paths.cpp её
 # знает): библиотеки в Frameworks, плагины программы и Qt в PlugIns, остальное
@@ -9,8 +9,9 @@
 #
 # bash в macOS -- 3.2, поэтому без ассоциативных массивов и mapfile.
 set -euo pipefail
-[[ $# -eq 5 ]] || { echo "использование: $0 <каталог GGEasy> <каталог Qt> <версия> <справка.pdf> <образ.dmg>" >&2; exit 1; }
-bin=$1 qt=$2 version=$3 pdf=$4 dmg=$5
+[[ $# -ge 5 ]] || { echo "использование: $0 <каталог GGEasy> <каталог Qt> <версия> <образ.dmg> <справка.pdf>..." >&2; exit 1; }
+bin=$1 qt=$2 version=$3 dmg=$4
+shift 4
 root=$(cd "$(dirname "$0")/../.." && pwd)
 min_macos=${MACOSX_DEPLOYMENT_TARGET:-15.0}
 gcc_lib=$(dirname "$("$(brew --prefix gcc)/bin/g++-16" -print-file-name=libstdc++.dylib)")
@@ -121,7 +122,7 @@ while read -r file; do
 done < <(machos)
 
 ln -s /Applications "$stage/Applications"
-cp "$pdf" "$stage/"
+cp "$@" "$stage/"
 cp "$root/packaging/macos/README.txt" "$stage/"
 # hdiutil на раннерах изредка отвечает "Resource busy".
 for try in 1 2 3 4 5; do
