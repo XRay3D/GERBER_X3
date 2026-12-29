@@ -143,6 +143,11 @@ public:
     // Returns JS array of strings.
     Q_INVOKABLE QJSValue savePathLines(int pathssIdx, int pathIdx, bool reversed, double perimeter, double depth);
 
+    // May the tool go from (x1, y1) to (x2, y2) in a straight line without lifting?
+    // True when its whole track lies within what the paths of the group cut anyway.
+    // Points are those of getToolPaths().
+    Q_INVOKABLE bool linkIsFree(int pathssIdx, double x1, double y1, double x2, double y2) const;
+
     // Format a list of gcode tokens, suppressing unchanged values per format flags.
     // parts: JS array of strings such as [g0(), fmtX(1.0), fmtY(2.0)].
     Q_INVOKABLE QString formatted(const QJSValue& parts);

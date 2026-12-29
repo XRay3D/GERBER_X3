@@ -190,6 +190,33 @@ QJSValue GcFileProxy::savePathLines(int pi, int ci, bool rev, double perimeter, 
     return linesFor(rev ? orig.reversed() : orig, perimeter, depth, file_->isIdle(pi, ci));
 }
 
+bool GcFileProxy::linkIsFree(int pi, double x1, double y1, double x2, double y2) const {
+    if(pi < 0 || pi >= static_cast<int>(cachedPathss_.size())) return false;
+    const QPointF from{x1, y1}, along = QPointF{x2, y2} - from;
+    const double length = std::hypot(along.x(), along.y());
+    if(length <= Geo::exitWeldTolerance) return true;
+
+    const double radius = file_->params().getToolDiameter() * 0.5;
+    const double slack = radius * 0.01; // хорды и округление
+    const double reach = radius + slack;
+    const QPointF side = QPointF{-along.y(), along.x()} * ((radius - slack) / length);
+
+    // Дальше от переезда, чем на диаметр, пути группы ничего в нём не выбирают.
+    const QRectF track = QRectF{from, from + along}.normalized().adjusted(-2.0 * reach, -2.0 * reach, 2.0 * reach, 2.0 * reach);
+    std::vector<const Geo::Polyline*> near;
+    for(const Geo::Polyline& path: cachedPathss_[static_cast<size_t>(pi)])
+        if(path.boundingRect().adjusted(-reach, -reach, reach, reach).intersects(track)) near.push_back(&path);
+
+    auto cut = [&](QPointF point) {
+        return r::any_of(near, [&](const Geo::Polyline* path) { return Geo::closestPoint(*path, point).distance <= reach; });
+    };
+    const int steps = std::max(1, static_cast<int>(std::ceil(length / (radius * 0.25))));
+    for(int i{}; i <= steps; ++i)
+        for(const double across: {0.0, -1.0, 1.0, -0.5, 0.5})
+            if(!cut(from + along * (double(i) / steps) + side * across)) return false;
+    return true;
+}
+
 QJSValue GcFileProxy::linesFor(const Geo::Polyline& curve, double perimeter, double depth, bool idle) {
     auto lines = file_->savePath(curve, perimeter, depth, idle);
     QJSValue arr = engine_->newArray(static_cast<uint>(lines.size()));

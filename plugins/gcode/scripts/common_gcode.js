@@ -10,6 +10,7 @@
 //   file.laser, file.spiralRamp, file.notTile, file.toolDiameter, ...
 //   file.getDepths(), file.getToolPaths(ox, oy), file.savePathLines(...),
 //   file.finishFrom, file.getFinishDepths() - finishing pass: first group and levels
+//   file.linkIsFree(i, x1, y1, x2, y2) - a straight move at depth cuts nothing extra
 //   file.startPath(x, y), file.endPath(), file.addLine(s), file.formatted([...]),
 //   file.g0()..g3(), file.fmtX()..fmtF(), file.strFeed/strPlungeFeed/strSpindle,
 //   file.comment(text), file.spindleOn(), file.spindleOff(), file.laserOn(dyn), file.laserOff()
@@ -156,8 +157,10 @@ function millingProfileTile(file, pathss, depths) {
 }
 
 // Milling pocket (offset loops): consecutive loops of the SAME pocket (i
-// unchanged) are linked at depth, a jump longer than three tool diameters is
-// a break -- lift and re-enter. Crossing to a different pathss[i] always
+// unchanged) are linked at depth, but only when the move stays inside what these
+// loops cut (file.linkIsFree): with a limited number of steps a strip of stock is
+// left between them, and there may be an island. A jump longer than three tool
+// diameters is a break anyway -- lift and re-enter. Crossing to a different pathss[i] always
 // lifts, even when its start point lands close by: separate i's are
 // independently computed regions (e.g. two nearby drilled pads) with no
 // guarantee their boundaries actually touch -- dragging the tool through
@@ -180,7 +183,8 @@ function millingPocketTile(file, pathss, depths) {
                 var pt = back ? last : path[0];
                 var dx = pt.x - prevPt.x;
                 var dy = pt.y - prevPt.y;
-                if (i !== prevI || Math.sqrt(dx * dx + dy * dy) > toolDiameter * 3) {
+                if (i !== prevI || Math.sqrt(dx * dx + dy * dy) > toolDiameter * 3
+                    || !file.linkIsFree(i, prevPt.x, prevPt.y, pt.x, pt.y)) {
                     file.endPath();
                     file.startPath(pt.x, pt.y);
                 }
