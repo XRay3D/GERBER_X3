@@ -18,6 +18,7 @@
 #include "ft_model.h"
 #include "geo/boolean.h"
 #include "gi_error.h"
+#include "gi_group.h"
 #include "graphicsview.h"
 #include "project.h"
 #include "settings.h"
@@ -1084,8 +1085,14 @@ std::vector<Gi::Item*> Form::selectedItems() {
 }
 
 void Form::addUsedGi(Gi::Item* gi) {
-    if(auto file = gi->file(); file)
-        usedItems_[{file->id(), file->itemsType()}].push_back(gi->id());
+    auto* file = gi->file();
+    if(!file) return;
+    // Номера элементов у каждой группы свои, а у DXF групп по две на слой:
+    // общий на файл itemsType() возвращал при правке чужие элементы.
+    const auto& groups = file->itemGroups();
+    const auto group = r::find(groups, gi->group());
+    const int type = group == groups.end() ? file->itemsType() : static_cast<int>(group - groups.begin());
+    usedItems_[{file->id(), type}].push_back(gi->id());
 }
 
 // Отмена: кнопка «Cancel» на месте «Create» либо «Break» в таблице ошибок.

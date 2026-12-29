@@ -162,6 +162,7 @@ public:
     const T* typedFile() const { return dynamic_cast<const T* const>(file_); }
 
     int32_t id() const;
+    Group* group() const { return itemGroup; } // id() различимы только в ней
     void setId(int32_t id);
 
     // Пересчитать кэш цветов И ПОКАЗАТЬ результат. Невиртуальная обёртка
