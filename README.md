@@ -1,5 +1,5 @@
 # GGEasy
-V0.9.15
+V1.0.0
 
 📖 **[Справка на русском](https://xray3d.github.io/GERBER_X3/)** · **[Help in English](https://xray3d.github.io/GERBER_X3/en/)**
 
