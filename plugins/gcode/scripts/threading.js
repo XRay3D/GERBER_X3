@@ -34,8 +34,7 @@ function generate(file) {
     var depths = file.getDepths();
     var totalH = -depths[depths.length - 1]; // H
 
-    var turns    = Math.max(1, Math.ceil(totalH / lead));
-    var turnStep = totalH / turns;
+    var turns  = Math.max(1, Math.ceil(totalH / lead));
 
     forEachTile(file, function(file, pathss) {
         for (var pi = 0; pi < pathss.length; pi++) {
@@ -50,14 +49,19 @@ function generate(file) {
                     ? 2 * Math.hypot(curve[2].x - cx, curve[2].y - cy)        // m
                     : file.threadHoleDiam;
 
+                // The cutter goes down along the axis of the hole.
+                if (inside && holeD < 2 * toolR)
+                    throw new Error("The thread mill " + (2 * toolR).toFixed(3) + " mm does not fit into the hole "
+                        + holeD.toFixed(3) + " mm of the thread M" + nomD.toFixed(3) + ".");
+
                 var half     = Math.max(0, (nomD - holeD) / 2);
                 var steps    = Math.max(1, Math.ceil(half / stepMax));
                 var stepReal = half / steps;
 
                 if (inside)
-                    cutInternal(file, cx, cy, holeD, toolR, steps, stepReal, starts, turns, turnStep, totalH, ccw, pitch, fromTop);
+                    cutInternal(file, cx, cy, holeD, toolR, steps, stepReal, starts, turns, totalH, ccw, pitch, fromTop);
                 else
-                    cutExternal(file, cx, cy, nomD, toolR, steps, stepReal, starts, turns, turnStep, totalH, ccw, pitch, fromTop);
+                    cutExternal(file, cx, cy, nomD, toolR, approachRoom(curves, ci, toolR), steps, stepReal, starts, turns, totalH, ccw, pitch, fromTop);
             }
         }
     });
@@ -79,9 +83,23 @@ function emitCircle(file, g, cx, cy, r, a0, z) {
         file.fmtI(-r * Math.cos(a0)), file.fmtJ(-r * Math.sin(a0)), file.strFeed]);
 }
 
+// The thread itself: `turns` turns of the helix, from the current Z to z. In one
+// line when the controller takes the number of turns (post.helix = "turns").
+function emitHelix(file, g, cx, cy, r, a0, zFrom, z, turns) {
+    if (file.arcTurns && turns > 1) {
+        var line = file.formatted([g,
+            file.fmtX(cx + r * Math.cos(a0)), file.fmtY(cy + r * Math.sin(a0)), file.fmtZ(z),
+            file.fmtI(-r * Math.cos(a0)), file.fmtJ(-r * Math.sin(a0)), file.strFeed]);
+        file.addLine(line + "P" + turns);
+        return;
+    }
+    for (var j = 1; j <= turns; j++)
+        emitCircle(file, g, cx, cy, r, a0, zFrom + j * (z - zFrom) / turns);
+}
+
 // Bore already exists (pre-drilled to holeD), so it's always safe to travel
 // through the axis: rapid to center once, then step outward pass by pass.
-function cutInternal(file, cx, cy, holeD, toolR, steps, stepReal, starts, turns, turnStep, totalH, ccw, pitch, fromTop) {
+function cutInternal(file, cx, cy, holeD, toolR, steps, stepReal, starts, turns, totalH, ccw, pitch, fromTop) {
     var g      = ccw ? file.g3() : file.g2();
     var twoPiN = 2 * Math.PI / starts;
     var zStart = fromTop ? 0 : -totalH;
@@ -110,8 +128,7 @@ function cutInternal(file, cx, cy, holeD, toolR, steps, stepReal, starts, turns,
             if (file.circle && !fromTop)
                 emitCircle(file, g, cx, cy, r, a0, -totalH);
 
-            for (var j = 1; j <= turns; j++)
-                emitCircle(file, g, cx, cy, r, a0, fromTop ? -j * turnStep : -totalH + j * turnStep);
+            emitHelix(file, g, cx, cy, r, a0, zStart, fromTop ? -totalH : 0, turns);
 
             if (file.circle && fromTop)
                 emitCircle(file, g, cx, cy, r, a0, -totalH);
@@ -138,12 +155,28 @@ function cutInternal(file, cx, cy, holeD, toolR, steps, stepReal, starts, turns,
     file.endPath();
 }
 
+// How far from the rod the cutter comes down: 1 mm, or the middle of the gap when
+// the next rod is closer than that.
+function approachRoom(curves, index, toolR) {
+    var radius = function(curve) { return Math.hypot(curve[1].x - curve[0].x, curve[1].y - curve[0].y); };
+    var own  = curves[index];
+    var room = 1;
+    for (var i = 0; i < curves.length; i++) {
+        if (i === index || curves[i].length < 2) continue;
+        var gap = Math.hypot(curves[i][0].x - own[0].x, curves[i][0].y - own[0].y) - radius(own) - radius(curves[i]);
+        if (gap < 2 * toolR)
+            throw new Error("The thread mill does not fit between the rods at X" + own[0].x.toFixed(3) + " Y" + own[0].y.toFixed(3) + ".");
+        room = Math.min(room, gap / 2 - toolR);
+    }
+    return room;
+}
+
 // Stock is solid outside the thread, so every pass must retract clear of it
 // before descending and approach/retreat sideways rather than through center.
-function cutExternal(file, cx, cy, nomD, toolR, steps, stepReal, starts, turns, turnStep, totalH, ccw, pitch, fromTop) {
+function cutExternal(file, cx, cy, nomD, toolR, room, steps, stepReal, starts, turns, totalH, ccw, pitch, fromTop) {
     var g         = ccw ? file.g3() : file.g2(); // same helix geometry as internal
     var twoPiN    = 2 * Math.PI / starts;
-    var approachR = nomD / 2 + toolR + 1;
+    var approachR = nomD / 2 + toolR + room;
     var zStart    = fromTop ? 0 : -totalH;
 
     for (var i = 1; i <= steps; i++) {
@@ -162,8 +195,7 @@ function cutExternal(file, cx, cy, nomD, toolR, steps, stepReal, starts, turns, 
             if (file.circle && !fromTop)
                 emitCircle(file, g, cx, cy, r, a0, -totalH);
 
-            for (var j = 1; j <= turns; j++)
-                emitCircle(file, g, cx, cy, r, a0, fromTop ? -j * turnStep : -totalH + j * turnStep);
+            emitHelix(file, g, cx, cy, r, a0, zStart, fromTop ? -totalH : 0, turns);
 
             if (file.circle && fromTop)
                 emitCircle(file, g, cx, cy, r, a0, -totalH);
@@ -174,10 +206,10 @@ function cutExternal(file, cx, cy, nomD, toolR, steps, stepReal, starts, turns, 
     emit(file, [file.g0(), file.fmtZ(file.properties.clearence)]);
 
     if (file.chamfer) {
+        // Down beside the rod, like the thread passes: at the radius of the first
+        // pass the cutter would come down onto the crest.
         var zChamfer = -0.45 * pitch;
-        var r1       = nomD / 2 + toolR - stepReal;
-        emit(file, [file.g0(), file.fmtZ(file.properties.clearence)]);
-        emit(file, [file.g1(), file.fmtX(cx + r1), file.fmtY(cy), file.fmtF(file.feedRate / 10)]);
+        emit(file, [file.g0(), file.fmtX(cx + approachR), file.fmtY(cy)]);
         emit(file, [file.g1(), file.fmtZ(zChamfer), file.strPlungeFeed]);
         for (var i = 1; i <= steps; i++) {
             var r = nomD / 2 + toolR - i * stepReal;
