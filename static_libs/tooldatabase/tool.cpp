@@ -58,6 +58,19 @@ double Tool::getDiameter(double depth) const {
     return diameter();
 }
 
+// tg половины угла конуса; 0 -- конуса нет (угол 0 или развёрнутый).
+static double coneSlope(double angle) {
+    return angle > 0.0 && angle < 180.0 ? tan(qDegreesToRadians(angle * 0.5)) : 0.0;
+}
+
+double Tool::majorDiameter() const { return data.diameter + 2.0 * data.lenght * coneSlope(data.angle); }
+
+void Tool::setMajorDiameter(double val) {
+    const double slope = coneSlope(data.angle);
+    // Без конуса длину считать не из чего -- остаётся прежняя.
+    if(slope > 0.0) setLenght(std::max(0.0, (val - data.diameter) / (2.0 * slope)));
+}
+
 QPointF Tool::spotShift(bool mirrored) const {
     if(type() != Laser || !isSpotSide(diameter()) || !isSpotSide(spotHeight())) return {};
     const double half = std::abs(diameter() - spotHeight()) * 0.5;

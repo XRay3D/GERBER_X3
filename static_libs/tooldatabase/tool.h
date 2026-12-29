@@ -106,6 +106,11 @@ public:
     // lenght
     double lenght() const { return data.lenght; }
     void setLenght(double lenght) { hash_ = hash2_ = {}, data.lenght = lenght; }
+    // Гравёр: большой диаметр конуса (хвостовик). Хранится не он, а длина
+    // режущей кромки -- та, что нужна обработкам: одно из другого считается по
+    // диаметру кончика и углу.
+    double majorDiameter() const;
+    void setMajorDiameter(double val);
     // Thread Hole Diam
     double holeDiam() const { return data.angle; }
     void setHoleDiam(double val) { hash_ = hash2_ = {}, data.angle = val; }

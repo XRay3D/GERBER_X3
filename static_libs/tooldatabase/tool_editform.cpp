@@ -29,6 +29,7 @@ ToolEditForm::ToolEditForm(QWidget* parent)
         {ui->dsbxMDiam,          &ToolEditForm::updateDsbxHoleDiam         },
         {ui->dsbxFeedRate,          &ToolEditForm::updateDsbxFeedRate         },
         {ui->dsbxLenght,            &ToolEditForm::updateDsbxLenght           },
+        {ui->dsbxMajorDiam,         &ToolEditForm::updateDsbxMajorDiam        },
         {ui->dsbxOneTurnCut,        &ToolEditForm::updateDsbxOneTurnCut       },
         {ui->dsbxOneTurnCutPercent, &ToolEditForm::updateDsbxOneTurnCutPercent},
         {ui->dsbxPlungeRate,        &ToolEditForm::updateDsbxPlungeRate       },
@@ -65,6 +66,7 @@ ToolEditForm::ToolEditForm(QWidget* parent)
         std::pair{ui->dsbxDiameter,     &Tool::diameter    },
         std::pair{ui->dsbxFeedRate,     &Tool::feedRate    },
         std::pair{ui->dsbxLenght,       &Tool::lenght      },
+        std::pair{ui->dsbxMajorDiam,    &Tool::majorDiameter},
         std::pair{ui->dsbxOneTurnCut,   &Tool::oneTurnCut  },
         std::pair{ui->dsbxPass,         &Tool::passDepth   },
         std::pair{ui->dsbxPlungeRate,   &Tool::plungeRate  },
@@ -88,6 +90,8 @@ ToolEditForm::ToolEditForm(QWidget* parent)
         std::pair{ui->dsbxThreadPitch,  &Tool::setPassDepth   },
         std::pair{ui->dsbxSpotHeight,   &Tool::setSpotHeight  },
         std::pair{ui->dsbxSpotAngle,    &Tool::setAngle       },
+        // Последним: длина кромки гравёра считается из уже заданных угла и диаметра.
+        std::pair{ui->dsbxMajorDiam,    &Tool::setMajorDiameter},
     };
 
     connect(ui->cbxFeedSpeeds, &QComboBox::currentIndexChanged, this, [this](int index) {
@@ -182,6 +186,7 @@ void ToolEditForm::setTool(const Tool& tool) {
         ui->dsbxDepth,
         ui->dsbxFeedRate,
         ui->dsbxLenght,
+        ui->dsbxMajorDiam,
         ui->dsbxMDiam,
         ui->dsbxOneTurnCut,
         ui->dsbxPass,
@@ -208,6 +213,9 @@ void ToolEditForm::setTool(const Tool& tool) {
     // Угол и размер резьбы M лежат в инструменте в одном поле, так что чужое
     // значение при смене типа восстанавливать нельзя: M120 или сверло в 4°.
     (tool.type() == Tool::ThreadMill ? ui->dsbxAngle : ui->dsbxMDiam)->setProperty("lastVal", QVariant{});
+    // Большой диаметр гравёра посчитан из длины: у другого инструмента это не
+    // он, а у гравёра не восстанавливается сама длина.
+    (tool.type() == Tool::Engraver ? ui->dsbxLenght : ui->dsbxMajorDiam)->setProperty("lastVal", tool.type() == Tool::Engraver ? QVariant{Tool{}.lenght()} : QVariant{});
     // То же с пятном лазера: его высота лежит в длине, а поворот -- в угле.
     if(tool.type() == Tool::Laser) {
         ui->dsbxAngle->setProperty("lastVal", QVariant{});
@@ -276,6 +284,7 @@ void ToolEditForm::setupToolWidgets(int) {
         ui->dsbxPlungeRate,
         ui->dsbxStepover,
         ui->dsbxMDiam,
+        ui->dsbxMajorDiam,
         ui->dsbxSpotHeight,
         ui->dsbxSpotAngle,
     };
@@ -347,7 +356,9 @@ void ToolEditForm::setupToolWidgets(int) {
         show(ui->formCutParam, ui->dsbxDepth, 10.);
         show(ui->formGeometry, ui->dsbxAngle, 180., 90.);
         show(ui->formFeedSpeeds, ui->dsbxFeedRate, 100000.);
-        show(ui->formGeometry, ui->dsbxLenght, 100000.);
+        // Вместо длины кромки -- большой диаметр конуса: он написан на фрезе, а
+        // длина считается из него. По умолчанию -- хвостовик 3.175 мм.
+        show(ui->formGeometry, ui->dsbxMajorDiam, 100., 3.175);
         showPair(ui->formCutParam, ui->hlayOneTurnCut, ui->dsbxOneTurnCut, diameter);
         show(ui->formFeedSpeeds, ui->dsbxPlungeRate, 100000.);
         showPair(ui->formCutParam, ui->hlayStepover, ui->dsbxStepover, diameter);
@@ -451,6 +462,17 @@ void ToolEditForm::updateName() {
 void ToolEditForm::updateDsbxAngle(double val) {
     // qDebug() << __FUNCTION__ << val;
     tool_.setAngle(val);
+    keepMajorDiameter();
+}
+
+void ToolEditForm::updateDsbxMajorDiam(double val) {
+    if(tool_.type() == Tool::Engraver) tool_.setMajorDiameter(val);
+}
+
+// У гравёра человек задаёт большой диаметр, а хранится длина кромки: с другим
+// углом или кончиком она другая при том же большом диаметре.
+void ToolEditForm::keepMajorDiameter() {
+    if(tool_.type() == Tool::Engraver && ui->dsbxMajorDiam->isVisible()) tool_.setMajorDiameter(ui->dsbxMajorDiam->value());
 }
 
 void ToolEditForm::updateDsbxHoleDiam(double val) {
@@ -478,6 +500,7 @@ void ToolEditForm::updateDsbxDiameter(double val) {
     // qDebug() << __FUNCTION__ << val;
     const double oldWidth = tool_.diameter();
     tool_.setDiameter(val);
+    keepMajorDiameter();
     followSpotWidth(oldWidth, val);
     // Набор "0.5" проходит через 0: процентов от нуля нет, ждём продолжения.
     if(val <= 0.) return;

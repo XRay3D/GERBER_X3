@@ -682,8 +682,19 @@ void boardSteps() {
                 form->findChild<QDoubleSpinBox*>(QString::fromLatin1(name))->setValue(value);
         }),
         pause(1),
+        once([] { save(u"tooldatabase-form-laser"_s, modal() ? modal()->findChild<QWidget*>(u"toolEdit"_s) : nullptr); }),
+        // И у гравёра: вместо длины кромки -- большой диаметр конуса
         once([] {
-            save(u"tooldatabase-form-laser"_s, modal() ? modal()->findChild<QWidget*>(u"toolEdit"_s) : nullptr);
+            auto form = modal() ? modal()->findChild<QWidget*>(u"toolEdit"_s) : nullptr;
+            if(!form) return;
+            auto type = form->findChild<QComboBox*>(u"cbxToolType"_s);
+            type->setCurrentIndex(type->findText(tr(u"Гравёр"_s, u"Engraver"_s)));
+            for(auto [name, value]: {std::pair{"dsbxDiameter", 0.2}, {"dsbxAngle", 30.}, {"dsbxMajorDiam", 3.175}})
+                form->findChild<QDoubleSpinBox*>(QString::fromLatin1(name))->setValue(value);
+        }),
+        pause(1),
+        once([] {
+            save(u"tooldatabase-form-engraver"_s, modal() ? modal()->findChild<QWidget*>(u"toolEdit"_s) : nullptr);
             // «Отбросить изменения?» -- ответ до следующего шага, иначе окно закроет runSteps
             QTimer::singleShot(200, qApp, [] {
                 if(auto box = qobject_cast<QMessageBox*>(modal())) click(box->button(QMessageBox::Yes));

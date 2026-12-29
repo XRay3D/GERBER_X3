@@ -85,6 +85,8 @@ private:
     void updateDsbxSpindleSpeed(double val);
     void updateDsbxStepover(double val);
     void updateDsbxLenght(double val);
+    void updateDsbxMajorDiam(double val);
+    void keepMajorDiameter();
     void updateDsbxSpotHeight(double val);
     // Круглое пятно держится круглым: высота идёт за шириной.
     void followSpotWidth(double oldWidth, double width);
@@ -98,6 +100,6 @@ private:
     void updateDsbxStepoverPercent(double val);
 
     std::flat_map<QDoubleSpinBox*, decltype(&ToolEditForm::updateDsbxAngle)> updaters_;
-    std::array<std::pair<DoubleSpinBox*, decltype(&Tool::angle)>, 14> getters_;
-    std::array<std::pair<DoubleSpinBox*, decltype(&Tool::setAngle)>, 14> setters_;
+    std::array<std::pair<DoubleSpinBox*, decltype(&Tool::angle)>, 15> getters_;
+    std::array<std::pair<DoubleSpinBox*, decltype(&Tool::setAngle)>, 15> setters_;
 };

@@ -24,7 +24,7 @@ Press **Apply** (or `Enter`) to apply the changes. If any visible field is zero,
 |---|---|---|
 | End Mill | contours, pockets, slots | Diameter, Length, Depth (Ap), Stepover (Ae), Feed per Tooth, Vc and number of flutes, Spindle Speed, Feed Rate, Plunge Rate |
 | Drill | drilling | Diameter, Angle, Length, Pass (Ap), Feed per Tooth, Vc and number of flutes, Spindle Speed, Plunge Rate |
-| Engraver | V-shaped cutter: isolating tracks | Diameter, Angle, Length, Depth (Ap), Stepover (Ae), Feed per Tooth, Vc and number of flutes, Spindle Speed, Feed Rate, Plunge Rate |
+| Engraver | V-shaped cutter: isolating tracks | Diameter, Angle, Major diameter, Depth (Ap), Stepover (Ae), Feed per Tooth, Vc and number of flutes, Spindle Speed, Feed Rate, Plunge Rate |
 | Thread Mill | thread milling, see [Thread](help:gcthread/index.md) | Diameter, M, Length, Thread Pitch, Stepover (Ae), Feed per Tooth, Vc and number of flutes, Spindle Speed, Feed Rate, Plunge Rate |
 | Laser | burning and photoresist exposure, see [Laser spot](#laser-spot) | Width, Height, Angle, Stepover (Ae), Spindle Speed, Feed Rate |
 
@@ -40,7 +40,10 @@ When you change the type, the fields that the new type also has keep their value
 | Angle | For a drill, the point angle, 120° by default; for an engraver, the full angle of the cone, 90° by default | °, up to 180 |
 | M | For a thread mill, the nominal thread size it is made for (3 for M3). The [Thread](help:gcthread/index.md) operation uses it to match the mill to a hole | mm, up to 100 |
 | Width, Height, Angle | For a laser only: the size of the spot and its rotation on the machine, see [below](#laser-spot) | mm, less than 1; °, from 0 to 180 |
+| Major diameter | Engraver only: the diameter of the cone at its widest — usually the shank, 3.175 mm by default. Together with the tip diameter and the angle it gives the length of the cutting edge: (major diameter − tip diameter) / (2·tan(angle/2)). The length then serves as it does for the other cutters | mm, up to 100 |
 | Length: | For a cutter, the length of the cutting edge. The [finishing pass](help:gcode/form.md#finishing-pass) uses it to decide how many laps the wall needs: replace the default value of 1 mm with the real one. It is passed to the G-code scripts and to the postprocessor | mm |
+
+![An engraver in the tool editor](images/tooldatabase-form-engraver.png)
 
 **The cutting width of an engraver** grows with depth: at depth *h* it is the tip diameter plus 2·*h*·tan(angle/2). Operations use it to work out how much the engraver removes at the given depth.
 

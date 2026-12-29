@@ -338,6 +338,32 @@
            </property>
           </widget>
          </item>
+         <item row="7" column="0">
+          <widget class="QLabel" name="lblMajorDiam">
+           <property name="text">
+            <string>Major diameter</string>
+           </property>
+          </widget>
+         </item>
+         <item row="7" column="1">
+          <widget class="DoubleSpinBox" name="dsbxMajorDiam">
+           <property name="toolTip">
+            <string>Diameter of the cone at its wide end -- usually the shank. The length of the cutting edge is calculated from it, the tip diameter and the angle.</string>
+           </property>
+           <property name="suffix">
+            <string> mm</string>
+           </property>
+           <property name="decimals">
+            <number>3</number>
+           </property>
+           <property name="maximum">
+            <double>100.000000000000000</double>
+           </property>
+           <property name="singleStep">
+            <double>0.100000000000000</double>
+           </property>
+          </widget>
+         </item>
          <item row="5" column="1">
           <widget class="DoubleSpinBox" name="dsbxMDiam">
            <property name="suffix">
