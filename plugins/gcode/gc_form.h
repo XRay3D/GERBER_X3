@@ -50,6 +50,9 @@ public:
     // а незаданные -- в стандартные значения, что бы ни считали перед этим.
     const FormParams& commandParams();
     void runCommand(const Cli::Values& values);
+    // Кнопка «Create»: при глубине «Авто» -- по прогону на каждую глубину
+    // выделенного, иначе один.
+    void create();
     bool isBusy() const { return busy(); }
 
 signals:
@@ -62,6 +65,10 @@ protected:
             button->setIconSize({16, 16});
     }
     void addUsedGi(class ::Gi::Item* gi);
+    // Глубина элемента, мкм: столько знаков и у поля. Ноль -- глубины нет.
+    static int64_t depthOf(const class ::Gi::Item* gi);
+    // Глубина выделенного -- в поле «Глубина», пока выбрано «Авто».
+    void updateAutoDepth();
     // Выделенное на сцене в порядке файлов и элементов. Сцена отдаёт его как
     // придётся, а ход линии, сшитой из кусков, зависит от того, кто первый.
     static std::vector<class ::Gi::Item*> selectedItems();
@@ -142,7 +149,7 @@ protected:
     // Поля заполнены: довести форму до состояния, в котором жмут «Create».
     virtual void applyParams(const Cli::Values& /*values*/) { }
     // Идёт расчёт или за ним стоят ещё (очередь инструментов сверловки).
-    virtual bool busy() const { return computing_; }
+    virtual bool busy() const { return computing_ || !jobs_.empty(); }
     // Что сказать, если обрабатывать оказалось нечего.
     virtual QString emptyMessage() const;
 
@@ -195,7 +202,9 @@ private:
 
     class DoubleSpinBox* dsbxAllowance;
     QComboBox* cbxFinishMode;
-    double finishDiameter_{}; // для которого поле припуска уже подобрано
+    double finishDiameter_{};  // для которого поле припуска уже подобрано
+    bool finishStale_{true};   // инструмент меняли при «Авто» без глубины
+    void onDepthChanged();
 
     void createFinishing();
 
@@ -208,6 +217,24 @@ private:
     void createHook();
     void saveHookValues() const;
     void applyHook(Params& params);
+
+    // Очередь прогонов «Авто». Параметры всех глубин собраны сразу, в момент
+    // нажатия: выделение и поля формы за время счёта могут поменяться.
+    struct Job {
+        Params params;
+        int files;     // сколько файлов ждать (fileCount)
+        QString depth; // глубина текстом, если их несколько
+    };
+    std::vector<Job> jobs_;
+    bool collecting_{};   // computePaths зовут только за параметрами
+    int64_t onlyDepth_{}; // брать элементы этой глубины; ноль -- все
+    QString runDepth_;    // Job::depth текущего прогона
+    QStringList notes_;   // что сказать, когда очередь кончится
+    QTimer depthTimer_;
+
+    void nextJob();
+    void launch(Params&& params);
+    void showNotes();
 
     FormParams commandParams_;
     bool allowErrors_{};    // считать и там, куда инструмент не вошёл

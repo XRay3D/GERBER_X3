@@ -56,6 +56,7 @@ Form::Form(GCode::Plugin* plugin)
     : GCode::Form{plugin, new Creator}
     , ui(new Ui::DrillForm) {
     ui->setupUi(content);
+    dsbxDepth->setAutoAvailable(false); // обрабатывают таблицу, а не выделенное
     // Файлов в программе по одному на инструмент: имя файла -- по инструменту
     // и номерам строк таблицы.
     fileNameFormat_ = u"{name}_{tool}_T{rows}"_s;

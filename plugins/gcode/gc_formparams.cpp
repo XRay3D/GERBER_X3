@@ -34,11 +34,19 @@ void checkRange(const QString& name, double value, double min, double max) {
 namespace Field {
 
 FormParam depth(DepthForm* form, double min) {
+    // Кому глубину дают выделенные объекты, решает форма (setAutoAvailable).
+    const bool canAuto = form->isAutoAvailable();
     FormParam param{
-        {.name = u"depth"_s, .value = u"<mm>|copper|board"_s, .help = u"cutting depth; copper and board take the thickness from the project"_s, .required = true}
+        {.name = u"depth"_s,
+         .value = canAuto ? u"<mm>|copper|board|auto"_s : u"<mm>|copper|board"_s,
+         .help = canAuto
+             ? u"cutting depth; copper and board take the thickness from the project, auto - the depth of the selected items, a toolpath for each depth"_s
+             : u"cutting depth; copper and board take the thickness from the project"_s,
+         .required = true}
     };
-    param.set = [form, min](const QStringList& values) {
+    param.set = [form, min, canAuto](const QStringList& values) {
         const QString& value = values.last();
+        if(canAuto && value == u"auto") return form->setSource(DepthForm::Auto);
         if(value == u"copper") return form->setSource(DepthForm::Copper);
         if(value == u"board") return form->setSource(DepthForm::Board);
         const double depth = Cli::toNumber(u"depth"_s, value);

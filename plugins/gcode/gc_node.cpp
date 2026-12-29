@@ -61,7 +61,7 @@ bool Node::setData(const QModelIndex& index, const QVariant& value, int role) {
             const auto& params = gcFile->params();
             gcFile->setFileName(params.tools.empty()
                     ? gcFile->programName()
-                    : gcFile->programName() + u'_' + params.tool().nameEnc());
+                    : gcFile->programName() + params.depthTag() + u'_' + params.tool().nameEnc());
             return true;
         }
         default:;

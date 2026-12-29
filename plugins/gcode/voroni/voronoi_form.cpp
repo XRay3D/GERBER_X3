@@ -83,7 +83,10 @@ void Form::computePaths() {
     gcp.params[FrameOffset] = ui->dsbxOffset->value();
     gcp.params[Tolerance] = ui->dsbxPrecision->value();
     gcp.params[VoronoiType] = ui->cbxSolver->currentIndex();
-    gcp.params[Width] = ui->dsbxWidth->value() + 0.001;
+    // При «Авто» диаметр у каждой глубины свой, и поле под него не правят.
+    double width = ui->dsbxWidth->value();
+    if(dsbxDepth->isAuto() && width > 0.0) width = std::max(width, tool.getDiameter(dsbxDepth->value()) + 0.05);
+    gcp.params[Width] = width + 0.001;
     gcp.params[NarrowOnly] = ui->chbxNarrow->isChecked();
     gcp.params[NarrowGap] = ui->dsbxNarrowGap->value();
 
@@ -112,6 +115,7 @@ void Form::updateNarrow() {
 
 void Form::setWidth(double) {
     if(ui->chbxNarrow->isChecked()) return; // расширение не участвует
+    if(dsbxDepth->isAuto()) return;          // глубина идёт за выделением -- см. computePaths
     const auto tool{ui->toolHolder->tool()};
     const double d = tool.getDiameter(dsbxDepth->value());
     if(ui->dsbxWidth->value() > 0.0 && (qFuzzyCompare(ui->dsbxWidth->value(), d) || ui->dsbxWidth->value() < d)) {

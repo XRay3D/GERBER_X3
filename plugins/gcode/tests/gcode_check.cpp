@@ -616,6 +616,8 @@ std::vector<Job> load(const QString& project, const QString& dir, double skew, Q
         // за них по самому своему смыслу. Карман (PocketOffset) хранит вместо исходной
         // области выбранную -- ему границы даёт соседняя УП из того же (см. ниже).
         job.source = QJsonDocument{QJsonArray{params["GrItems"_L1]}}.toJson(QJsonDocument::Compact);
+        // «Авто»: выделенное у всех глубин одно, а стенки свои.
+        if(!params["DepthAuto"_L1].isUndefined()) job.source += QByteArray::number(number("Depth"_L1));
         const bool walled = job.type == u"Profile"_s || job.type == u"PocketRaster"_s || job.type == u"CrossHatch"_s;
         auto contours = [&gcp](std::vector<Points>& to) {
             for(const auto& body: gcp["closedCurves"_L1].toArray()) {

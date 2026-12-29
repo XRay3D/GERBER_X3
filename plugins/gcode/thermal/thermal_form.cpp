@@ -31,6 +31,7 @@ Form::Form(GCode::Plugin* plugin)
     : GCode::Form{plugin, new Creator}
     , ui(new Ui::ThermalForm) {
     ui->setupUi(content);
+    dsbxDepth->setAutoAvailable(false); // обрабатывают площадки из дерева
     ui->treeView->setIconSize(QSize(Size, Size));
 
     grid->setRowStretch(2, 1);

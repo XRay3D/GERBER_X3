@@ -14,6 +14,14 @@
 #include "project.h"
 #include "settings.h"
 #include <QtWidgets>
+#include <cmath>
+
+namespace {
+
+constexpr double MaxDepth = 100.0;
+constexpr double MaxAutoDepth = 10'000.0; // 3D-модель бывает и толще
+
+} // namespace
 
 DepthForm::DepthForm(QString&& groupName_, QWidget* parent)
     : QWidget{parent}
@@ -44,6 +52,16 @@ DepthForm::DepthForm(QString&& groupName_, QWidget* parent)
         }
     });
 
+    connect(rbAuto, &QRadioButton::toggled, [this](bool checked) {
+        // Прочерк вместо нуля и глубины больше обычного предела -- только здесь.
+        if(checked) dsbx->setEnabled(false);
+        dsbx->setSpecialValueText(checked ? u"\u2014"_s : QString{});
+        dsbx->setMaximum(checked ? MaxAutoDepth : MaxDepth);
+        if(!checked) return dsbx->setToolTip(toolTip());
+        showAutoDepth();
+        emit autoRequested();
+    });
+
     // Толщины правят и при открытой форме -- в свойствах проекта.
     connect(&App::project(), &Project::changed, this, &DepthForm::updateThickness);
 
@@ -53,6 +71,7 @@ DepthForm::DepthForm(QString&& groupName_, QWidget* parent)
     settings.getValue(rbBoard);
     settings.getValue(rbCopper);
     settings.getValue(rbCustom, true);
+    settings.getValue(rbAuto);
     settings.endGroup();
 }
 
@@ -63,6 +82,7 @@ DepthForm::~DepthForm() {
     settings.setValue(rbBoard);
     settings.setValue(rbCopper);
     settings.setValue(rbCustom);
+    settings.setValue(rbAuto);
     settings.endGroup();
 }
 
@@ -86,9 +106,32 @@ void DepthForm::setValue(double value) {
 }
 
 void DepthForm::setSource(Source source) {
+    if(source == Auto) {
+        if(!isAutoAvailable()) return;
+        // Повторный выбор глубину обновляет: выделение могли сменить.
+        return rbAuto->isChecked() ? emit autoRequested() : rbAuto->setChecked(true);
+    }
     (source == Copper ? rbCopper : rbBoard)->setChecked(true);
     updateThickness();
 }
+
+void DepthForm::setAutoAvailable(bool available) {
+    if(!available && rbAuto->isChecked()) rbCustom->setChecked(true);
+    rbAuto->setVisible(available);
+}
+
+bool DepthForm::isAutoAvailable() const { return !rbAuto->isHidden(); }
+
+bool DepthForm::isAuto() const { return rbAuto->isChecked(); }
+
+void DepthForm::setAutoDepth(double depth, const QString& toolTip) {
+    autoDepth_ = std::isnan(depth) ? 0.0 : depth;
+    if(!isAuto()) return;
+    dsbx->setToolTip(toolTip.isEmpty() ? this->toolTip() : toolTip);
+    showAutoDepth();
+}
+
+void DepthForm::showAutoDepth() { dsbx->setValue(autoDepth_); }
 
 void DepthForm::setupUi(QWidget* Form) {
     if(Form->objectName().isEmpty())
@@ -135,13 +178,19 @@ void DepthForm::setupUi(QWidget* Form) {
         sizePolicy.setHeightForWidth(rbCustom->sizePolicy().hasHeightForWidth());
         rbCustom->setSizePolicy(sizePolicy);
         horizontalLayout->addWidget(rbCustom);
+
+        rbAuto = new QRadioButton{Form};
+        rbAuto->setObjectName(u"rbAuto"_s);
+        sizePolicy.setHeightForWidth(rbAuto->sizePolicy().hasHeightForWidth());
+        rbAuto->setSizePolicy(sizePolicy);
+        horizontalLayout->addWidget(rbAuto);
     }
 
     {
         dsbx = new DoubleSpinBox{Form};
         dsbx->setObjectName(u"dsbx"_s);
         dsbx->setDecimals(3);
-        dsbx->setMaximum(100.0);
+        dsbx->setMaximum(MaxDepth);
         dsbx->setSingleStep(0.005);
         dsbx->setMinimumWidth(QFontMetrics(font()).boundingRect(u"10.000 mmm"_s).width());
         horizontalLayout->addWidget(dsbx);
@@ -169,6 +218,9 @@ void DepthForm::retranslateUi(QWidget* Form) {
 
     rbCustom->setText(QApplication::translate("DepthForm", "U", nullptr));
     rbCustom->setToolTip(QApplication::translate("DepthForm", "User", nullptr));
+
+    rbAuto->setText(QApplication::translate("DepthForm", "A", nullptr));
+    rbAuto->setToolTip(QApplication::translate("DepthForm", "Auto: depth of the selected objects", nullptr));
 }
 
 #include "moc_depthform.cpp"

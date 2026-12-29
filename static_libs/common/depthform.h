@@ -27,26 +27,39 @@ public:
     enum Source {
         Copper,
         Board,
+        Auto, // глубина выделенных объектов: её даёт форма обработки
     };
     void setSource(Source source); // толщина меди или платы из проекта
 
+    // «Авто» есть там, где обрабатывают выделенное; у остальных кнопка скрыта.
+    void setAutoAvailable(bool available);
+    bool isAutoAvailable() const;
+    bool isAuto() const;
+    // Глубина для «Авто» и пояснение к ней. NaN -- у выделенного глубины нет:
+    // в поле прочерк, value() -- ноль.
+    void setAutoDepth(double depth, const QString& toolTip = {});
+
 signals:
     void valueChanged(double);
+    void autoRequested(); // выбрано «Авто»: глубину пора дать
 
 protected:
     void showEvent(QShowEvent* event) override;
 
 private:
     double value_{};
+    double autoDepth_{};
 
     DoubleSpinBox* dsbx;
     QLabel* label;
+    QRadioButton* rbAuto;
     QRadioButton* rbBoard;
     QRadioButton* rbCopper;
     QRadioButton* rbCustom;
 
     const QString groupName;
 
+    void showAutoDepth();
     void updateThickness(); // глубина, взятая с платы или меди, -- за проектом
     void setupUi(QWidget* Form);
     void retranslateUi(QWidget* Form);

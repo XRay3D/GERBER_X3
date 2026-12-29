@@ -191,7 +191,7 @@ Form::Form(Plugin* plugin, Creator* tpc)
         // На время счёта эта же кнопка становится «Cancel»: место одно, а
         // состояния взаимоисключающие -- пока считаем, запускать нечего.
         connect(pbCreate, &QPushButton::clicked, this, [this] {
-            computing_ ? cancel() : computePaths();
+            computing_ ? cancel() : create();
         });
 
         // Прогресс лежит ПОВЕРХ кнопки «Close»: он её ребёнок, и растянут по
@@ -259,6 +259,14 @@ Form::Form(Plugin* plugin, Creator* tpc)
             &QAbstractButton::clicked, this, &Form::errBreak);
         errWidget->setVisible({});
     }
+
+    // Рамкой выделяют по одному элементу: поле глубины ждёт конца.
+    depthTimer_.setSingleShot(true);
+    depthTimer_.setInterval(50);
+    connect(&depthTimer_, &QTimer::timeout, this, [this] {
+        if(isVisible()) updateAutoDepth();
+    });
+    connect(dsbxDepth, &DepthForm::autoRequested, this, &Form::updateAutoDepth);
 
     // Связка «нажали Create -> считаем» от Creator'а не зависит и живёт
     // ровно столько, сколько форма. В setCreator ей не место: drill меняет
@@ -355,7 +363,7 @@ void Form::createFinishing() {
     };
     fold(false);
     connect(grbxFinish, &QGroupBox::toggled, this, fold);
-    connect(dsbxDepth, &DepthForm::valueChanged, this, &Form::updateFinishing);
+    connect(dsbxDepth, &DepthForm::valueChanged, this, &Form::onDepthChanged);
 }
 
 void Form::readFinishing(MySettings& settings) {
@@ -375,7 +383,9 @@ void Form::writeFinishing(MySettings& settings) const {
 void Form::updateFinishing() {
     const double diameter = finishDiameter();
     grbxFinish->setEnabled(diameter > 0.0);
-    if(diameter <= 0.0) return;
+    // «Авто», а глубины ещё нет: у гравёра от неё зависит и диаметр.
+    finishStale_ = dsbxDepth->isAuto() && dsbxDepth->value() <= 0.0;
+    if(diameter <= 0.0 || finishStale_) return;
 
     // Больше четверти диаметра за один проход не снять -- это уже не зачистка,
     // а второй черновой.
@@ -390,11 +400,20 @@ void Form::updateFinishing() {
     if(unset || (previous > 0.0 && dsbxAllowance->value() > sane)) dsbxAllowance->setValue(sane);
 }
 
+// Глубина «Авто» скачет вслед за выделением и по очереди прогонов: заданный
+// припуск она не трогает, лишнее срежет setFinishing.
+void Form::onDepthChanged() {
+    if(!dsbxDepth->isAuto() || finishStale_) return updateFinishing();
+    const double diameter = finishDiameter();
+    grbxFinish->setEnabled(diameter > 0.0);
+    dsbxAllowance->setMaximum(std::max(diameter * 0.25, dsbxAllowance->maximum()));
+}
+
 bool Form::finishing() const { return !grbxFinish->isHidden() && grbxFinish->isChecked() && finishDiameter() > 0.0; }
 
 void Form::setFinishing(Params& params) const {
     if(!finishing()) return;
-    params.params[Params::Allowance] = dsbxAllowance->value();
+    params.params[Params::Allowance] = std::min(dsbxAllowance->value(), std::max(finishDiameter() * 0.25, dsbxAllowance->minimum()));
     params.params[Params::FinishMode] = cbxFinishMode->currentIndex();
 }
 
@@ -497,21 +516,106 @@ void Form::applyHook(Params& params) {
     storeOptions(params, ScriptTaps::Key, hookOptions->values());
 }
 
+int64_t Form::depthOf(const Gi::Item* gi) {
+    return std::isnan(gi->depth()) ? 0 : std::max<int64_t>(std::llround(gi->depth() * 1000.0), 0);
+}
+
+void Form::updateAutoDepth() {
+    if(!dsbxDepth->isAuto() || collecting_) return;
+    std::set<int64_t> depths;
+    r::for_each(App::grView().selectedItems<Gi::Item>(), [&depths](const Gi::Item* gi) { depths.insert(depthOf(gi)); });
+    depths.erase(0);
+    if(depths.empty())
+        return dsbxDepth->setAutoDepth(std::numeric_limits<double>::quiet_NaN(), tr("No objects with a depth are selected"));
+    QStringList list;
+    for(int64_t depth: depths) list << QString::number(depth * 0.001);
+    dsbxDepth->setAutoDepth(*depths.rbegin() * 0.001,
+        depths.size() == 1 ? QString{} : tr("Depths of the selected objects, mm: %1.\nA toolpath is made for each.").arg(list.join(u", "_s)));
+}
+
+void Form::create() {
+    jobs_.clear();
+    notes_.clear();
+    runDepth_.clear();
+    if(!dsbxDepth->isAuto()) return computePaths();
+
+    std::set<int64_t> depths;
+    int flat{};
+    for(const auto* gi: selectedItems())
+        if(const int64_t depth = depthOf(gi); depth) depths.insert(depth);
+        else ++flat;
+    if(depths.empty()) {
+        const QString message = tr("No objects with a depth are selected: select them or set the depth yourself.");
+        return Cli::active() ? Cli::fail(message) : void(QMessageBox::warning(this, tr("Warning"), message));
+    }
+    if(flat) notes_ << tr("Skipped objects lying on the surface or without a depth: %1.").arg(flat);
+
+    // Плагин заполняет параметры так же, как при обычном запуске, -- по полю
+    // «Глубина» и элементам этой глубины. Считать начнём, когда собраны все.
+    collecting_ = true;
+    for(int64_t depth: depths) {
+        onlyDepth_ = depth;
+        dsbxDepth->setAutoDepth(depth * 0.001);
+        const size_t before = jobs_.size();
+        computePaths();
+        if(jobs_.size() == before) { // отказ: инструмент, имя -- сообщение уже было
+            jobs_.clear();
+            break;
+        }
+        jobs_.back().depth = QString::number(depth * 0.001);
+    }
+    collecting_ = false;
+    onlyDepth_ = 0;
+    updateAutoDepth();
+    if(jobs_.empty()) return;
+
+    if(jobs_.size() == 1) jobs_.front().depth.clear();
+    // Файлы разных глубин отличаются только ею: без неё в имени при сохранении
+    // они легли бы друг на друга.
+    for(Job& job: jobs_)
+        job.params.params[Params::DepthAuto] = job.depth.isEmpty() ? QString{} : u'_' + job.depth + u"mm"_s;
+    fileMade_ = false;
+    nextJob();
+}
+
+void Form::nextJob() {
+    if(jobs_.empty()) return;
+    Job job = std::move(jobs_.front());
+    jobs_.erase(jobs_.begin());
+    fileCount = job.files;
+    runDepth_ = std::move(job.depth);
+    launch(std::move(job.params));
+}
+
+void Form::showNotes() {
+    if(notes_.isEmpty()) return;
+    const QString text = std::exchange(notes_, {}).join(u'\n');
+    if(Cli::active())
+        Cli::print(u"note: "_s + text);
+    else
+        QMessageBox::information(this, tr("Warning"), text);
+}
+
 // Запуск расчёта: своё состояние потоку отдают ЦЕЛИКОМ (Params переезжают в
 // лямбду), так что делить с ним после старта нечего.
 void Form::startCompute(Params* newGcp) {
     if(creator_ == nullptr) return;
+    applyHook(*newGcp);
+    if(collecting_) return void(jobs_.emplace_back(std::move(*newGcp), fileCount, QString{}));
+    fileMade_ = false;
+    launch(std::move(*newGcp));
+}
+
+void Form::launch(Params&& params) {
     // Прошлый прогон мог ещё доживать свои мгновения после отмены. Ждать его
     // здесь -- единственное место, где GUI замирает, и ровно на то время,
     // которое отменённому счёту нужно, чтобы упереться в ближайшую точку.
     stopWorker();
 
     startProgress();
-    applyHook(*newGcp);
 
-    fileMade_ = false;
     const quint64 run = ++runId_;
-    worker = std::jthread{[this, run, gcp = std::move(*newGcp)](std::stop_token token) mutable {
+    worker = std::jthread{[this, run, gcp = std::move(params)](std::stop_token token) mutable {
         creator_->createGc(std::move(gcp), std::move(token), run);
     }};
 }
@@ -550,8 +654,14 @@ void Form::fileHandler(File* file) {
 
     // Файлы отменённых прогонов сюда не доходят: их отсеивает связка с
     // Creator::fileReady по номеру прогона (см. setCreator).
-    const bool last = --fileCount == 0;
+    const bool done = --fileCount == 0;
+    const QString error = !file && creator_ ? creator_->error() : QString{};
+    if(!error.isEmpty()) jobs_.clear(); // повторилась бы на каждой глубине
+    const bool last = done && jobs_.empty();
     if(last) stopProgress();
+    // Следующая глубина -- когда с этим файлом закончим; отмена её снимет.
+    if(done && !last)
+        QMetaObject::invokeMethod(this, [this, run = runId_] { if(run == runId_) nextJob(); }, Qt::QueuedConnection);
 
     if(file == nullptr) {
         // Последнему инструменту могло не остаться работы, но программу прогон
@@ -559,8 +669,13 @@ void Form::fileHandler(File* file) {
         // вышло ничего -- прежняя программа остаётся. Уборка -- до сообщения:
         // под ним крутится цикл событий.
         if(last && fileMade_) finishRun();
-        const QString error = creator_ ? creator_->error() : QString{};
         const QString message = error.isEmpty() ? emptyMessage() : error;
+        if(error.isEmpty() && !runDepth_.isEmpty()) { // одна глубина из многих: скажем в конце
+            notes_ << tr("Depth %1 mm: %2").arg(runDepth_, message);
+            if(last) showNotes();
+            return;
+        }
+        if(last && error.isEmpty()) showNotes();
         if(Cli::active()) // одной из фрез могло не остаться работы -- решит runCommand
             error.isEmpty() ? void(emptyRun_ = message) : Cli::fail(message);
         else if(App::isDebug())
@@ -573,7 +688,7 @@ void Form::fileHandler(File* file) {
     fileMade_ = true;
     file->setProgramName(fileName_);
     file->setVisibility(visibility_);
-    file->setFileName(fileName_ + u"_"_s + file->name());
+    file->setFileName(fileName_ + file->params().depthTag() + u"_"_s + file->name());
     // Сторону задаёт файл: её вычислило голосование по выделенным элементам в
     // getNewGcpWithGi и применил конструктор File, а при замене на месте её
     // перенесёт initFrom со старого файла. Форма сторону только отражает.
@@ -593,7 +708,9 @@ void Form::fileHandler(File* file) {
     if(file->canGenerate())
         file->regenerate();
 
-    if(last) finishRun();
+    if(!last) return;
+    finishRun();
+    showNotes();
 }
 
 QString Form::emptyMessage() const { return tr("The tool doesn`t fit in the Working items!"); }
@@ -631,8 +748,12 @@ void Form::editFile(File* file) {
     // Сторону задаёт файл, форма её только отражает.
     boardSide = file->side();
 
-    if(auto it = gcp.params.find(Params::Depth); it != gcp.params.end())
-        dsbxDepth->setValue(it->second.toDouble());
+    if(auto it = gcp.params.find(Params::Depth); it != gcp.params.end()) {
+        // «Авто» -- пока с глубиной этого файла, а выделение вернёт restoreContext.
+        const bool byItems = gcp.params.contains(Params::DepthAuto) && dsbxDepth->isAutoAvailable();
+        if(byItems) dsbxDepth->setSource(DepthForm::Auto);
+        byItems ? dsbxDepth->setAutoDepth(it->second.toDouble()) : dsbxDepth->setValue(it->second.toDouble());
+    }
 
     // После глубины: смена фрезы и глубины подбирает припуск заново. У УП из
     // прежних версий чистовой узнаётся по припуску, и шёл он шагами.
@@ -655,6 +776,7 @@ void Form::editFile(File* file) {
     autoName_.clear();
 
     restoreContext(file);
+    updateAutoDepth();
 }
 
 //------------------------------------------------------------------------------
@@ -752,7 +874,7 @@ void Form::runCommand(const Cli::Values& values) {
     std::set<int32_t> before;
     for(const auto* file: App::project().files<File>()) before.insert(file->id());
 
-    computePaths();
+    create();
     Cli::wait([this] { return !busy(); });
     Cli::check();
 
@@ -775,6 +897,8 @@ void Form::showEvent(QShowEvent* event) {
     // Прогон ещё идёт и помнит, какие УП ему заменить.
     if(computing_) return;
     refreshHook();
+    connect(App::grView().scene(), &QGraphicsScene::selectionChanged, &depthTimer_, qOverload<>(&QTimer::start), Qt::UniqueConnection);
+    updateAutoDepth();
     // Форма -- поле плагина и переживает закрытие дока вместе со всем своим
     // состоянием. Открытая с панели, она должна создавать новую УП, а не молча
     // переписывать ту, что правили в прошлый раз: режим правки включает только
@@ -882,6 +1006,8 @@ const Params& Form::getNewGcpWithGi() {
     std::vector<Geo::Polygon> closedParts;
     Geo::Polylines closedContours;
     for(auto* gi: selectedItems()) {
+        addUsedGi(gi);
+        if(onlyDepth_ && depthOf(gi) != onlyDepth_) continue;
         qDebug() << gi << gi->file();
         // switch(gi->type()) {
         // case Gi::Type::DataSolid:
@@ -925,7 +1051,6 @@ const Params& Form::getNewGcpWithGi() {
         // break;
         // default:  break;
         // }
-        addUsedGi(gi);
     }
     gcp.closedCurves = Geo::evenOdd(closedContours);
     if(!closedParts.empty())
@@ -939,6 +1064,9 @@ const Params& Form::getNewGcpWithGi() {
         QMessageBox::warning(this, tr("Warning"), tr("No data for working..."));
         return gcp;
     }
+
+    // Одно имя и одна картина на все глубины «Авто»: спросили при первой.
+    if(!jobs_.empty()) return gcp;
 
     // Видимость снимается со ВСЕГО проекта, а не только с использованных файлов:
     // вернуть надо ту картину, что была перед нажатием Create, вместе с тем, что
@@ -1107,6 +1235,8 @@ void Form::cancel() {
     // Счёт этого прогона больше никого не интересует, и файлов от него не
     // ждут: следующий запуск назначит своё число сам.
     fileCount = 0;
+    jobs_.clear();
+    notes_.clear();
     worker.request_stop(); // Geo свернёт счёт; ожидание ответа по ошибкам проснётся само
     // Флаг проверки держит прогресс от закрытия, пока идёт checkMilling. Для
     // отмены он не преграда: иначе кнопка так и осталась бы «Cancel».

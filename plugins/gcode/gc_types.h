@@ -204,6 +204,9 @@ public:
     // range to avoid collisions, and a serialized/dumped Params reads as text.
     static inline const QString Convent = u"Convent"_s;
     static inline const QString Depth = u"Depth"_s;
+    // Глубину дало «Авто»: в GrItems всё выделенное, и правка вернёт «Авто».
+    // Значение -- хвост имени файла («_2.5mm»), пустой у единственной глубины.
+    static inline const QString DepthAuto = u"DepthAuto"_s;
     static inline const QString GrItems = u"GrItems"_s;
     static inline const QString MultiToolIndex = u"MultiToolIndex"_s; // need for Pocket
     static inline const QString NotTile = u"NotTile"_s;               // не раскладывать если даже раскладка включена
@@ -317,6 +320,8 @@ public:
 
     void setSide(SideOfMilling val) { params[Side] = val; }
 
+    // Глубина в имени файла: у «Авто» их бывает несколько на программу.
+    QString depthTag() const { return params.contains(DepthAuto) ? params.at(DepthAuto).toString() : QString{}; }
     // Плата снизу: вывод зеркалит программу по X (File::mirrorAndOffsetCurves).
     bool mirrored() const { return params.contains(FileSide) && params.at(FileSide).toInt() == Bottom; }
     void setConvent(bool val) { params[Convent] = val; }
