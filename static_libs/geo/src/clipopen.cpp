@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <numeric>
 #include <optional>
 #include <ranges>
 #include <vector>
@@ -83,6 +84,14 @@ bool onSeg(const Seg& seg, double t) {
     return t > -slack && t < 1.0 + slack;
 }
 
+// Касание -- тоже разрез: в общей вершине двух дуг, которых прямая касается с
+// разных сторон, она переходит из региона наружу, не пересекая ни одну из них.
+// У точного касания подкоренное выражение -- ноль с шумом округления любого
+// знака (и разного в сборках с FMA и без), поэтому промах мимо окружности
+// меньше этого считается касанием. Лишний разрез безвреден: стороны кусков
+// определяются независимо.
+constexpr double tangentMiss = 1e-9; // мм
+
 // Корни |p + t*d - c|^2 = r^2 по t; касание даёт один корень.
 int lineCircleRoots(QPointF p, QPointF d, QPointF c, double r, double roots[2]) {
     const QPointF f = p - c;
@@ -90,7 +99,9 @@ int lineCircleRoots(QPointF p, QPointF d, QPointF c, double r, double roots[2]) 
     if(a <= 0.0) return 0;
     const double b = 2.0 * QPointF::dotProduct(f, d);
     const double q = QPointF::dotProduct(f, f) - r * r;
-    const double disc = b * b - 4.0 * a * q;
+    double disc = b * b - 4.0 * a * q;
+    // Расстояние от центра до прямой больше радиуса на -disc / (8 a r).
+    if(disc < 0.0 && -disc < 8.0 * a * r * tangentMiss) disc = 0.0;
     if(disc < 0.0) return 0;
     const double sq = std::sqrt(disc);
     roots[0] = (-b - sq) / (2.0 * a);
@@ -156,7 +167,8 @@ void cutSegSeg(std::vector<double>& ts, const Seg& s, const Seg& bs) {
     }
     if(d <= 0.0) return; // концентрические не пересекаются
     const double along = (sa.radius * sa.radius - ba.radius * ba.radius + d * d) / (2.0 * d);
-    const double h2 = sa.radius * sa.radius - along * along;
+    double h2 = sa.radius * sa.radius - along * along;
+    if(h2 < 0.0 && -h2 < 2.0 * sa.radius * tangentMiss) h2 = 0.0; // касание, см. tangentMiss
     if(h2 < 0.0) return;
     const double h = std::sqrt(h2);
     const QPointF u = cc / d;
@@ -213,6 +225,28 @@ public:
         , boundary_{boundary} { }
 
     bool inside(QPointF p) const {
+        const auto side = byRay(p);
+        return side ? *side : region_.contains(p); // сомнение -- к точному
+    }
+
+    // Сторона куска сегмента между разрезами: внутри него границы нет, и решает
+    // любая его точка -- кроме той, где кусок границы КАСАЕТСЯ. Строка штриховки
+    // касается дуги ровно посередине куска, если тот отрезан от неё же
+    // симметрично; точка касания принадлежит региону, и строка шла бы насквозь.
+    // Поэтому слово -- первой точке, о которой можно судить уверенно, и лишь у
+    // куска ВДОЛЬ границы, где таких нет, -- точному оракулу в середине.
+    bool inside(const Seg& s, double t0, double t1) const {
+        static constexpr double probes[]{0.5, 0.37, 0.64, 0.21, 0.83};
+        for(const double at: probes)
+            if(const auto side = byRay(s.pointAt(std::lerp(t0, t1, at)))) return *side;
+        for(const double at: probes)
+            if(const QPointF p = s.pointAt(std::lerp(t0, t1, at)); !nearBoundary(p)) return region_.contains(p);
+        return region_.contains(s.pointAt(std::midpoint(t0, t1)));
+    }
+
+private:
+    // Чёт/нечет луча; пусто -- луч не доказывает.
+    std::optional<bool> byRay(QPointF p) const {
         int crossings{};
         for(const BoundaryContour& contour: boundary_) {
             if(p.y() < contour.box.top() || p.y() > contour.box.bottom()
@@ -221,14 +255,28 @@ public:
                 if(p.y() < seg.box.top() || p.y() > seg.box.bottom()
                     || p.x() > seg.box.right()) continue;
                 const int n = seg.arc ? crossArc(*seg.arc, seg, p) : crossLine(seg, p);
-                if(n < 0) return region_.contains(p); // сомнение -- к точному
+                if(n < 0) return {};
                 crossings += n;
             }
         }
-        return crossings & 1;
+        return crossings % 2 != 0;
     }
 
-private:
+    bool nearBoundary(QPointF p) const {
+        auto near = [p](const Seg& s) {
+            if(!s.box.contains(p)) return false;
+            if(std::min(distance(p, s.a), distance(p, s.b)) <= xEps) return true;
+            if(s.arc) return std::abs(distance(p, s.arc->center) - s.arc->radius) <= xEps && onSeg(s, arcParam(*s.arc, p));
+            const QPointF d = s.b - s.a;
+            const double length = std::hypot(d.x(), d.y());
+            return length > 0.0 && std::abs(cross(d, p - s.a)) / length <= xEps
+                && onSeg(s, QPointF::dotProduct(p - s.a, d) / (length * length));
+        };
+        return std::ranges::any_of(boundary_, [&](const BoundaryContour& contour) {
+            return contour.box.contains(p) && std::ranges::any_of(contour.segs, near);
+        });
+    }
+
     // Вершина ближе этого к лучу -- не доказательство: у почти
     // горизонтального ребра деление ay / (ay - by) раздувает погрешность.
     static constexpr double vertexEps = 1e-6;
@@ -298,7 +346,7 @@ std::vector<Atom> atomsOf(const Polyline& path, const Side& side,
                 .start = Vertex{s.pointAt(prev), s.bulgeAt(prev, t)},
                 .end = s.pointAt(t),
                 .length = s.length * (t - prev),
-                .inside = side.inside(s.pointAt((prev + t) * 0.5)),
+                .inside = side.inside(s, prev, t),
             });
             prev = t;
         }

@@ -55,6 +55,7 @@ private slots:
     void roundedRegionKeepsBoundaryArcs();
     void convexRegionKeepsTool();
     void neverLeavesRegion();
+    void tangentRowStaysOutside();
 };
 
 void FillTest::emptyInputs() {
@@ -146,6 +147,30 @@ void FillTest::neverLeavesRegion() {
                         QVERIFY2(near < 1e-3, qPrintable(QString(u"угол %1, шаг %2: строка вышла за границу на %3 мм").arg(angle).arg(step).arg(near)));
                     }
                 }
+}
+
+// Дорожка дугой: строка касается внутреннего края зазора ровно посередине
+// между пересечениями с внешним. Точка касания принадлежит области, и строка
+// шла через саму дорожку.
+void FillTest::tangentRowStaysOutside() {
+    const Polyline track{Vertex(14, 8, 1.0), Vertex(14, 4)};
+    const Polygons field{Polylines{rect(0, 0, 30, 20)}};
+    const Polygons copper = Inflate(Polylines{track}, 0.4);
+    const Polygons pocket = Inflate(field - copper, -0.4);
+    // Строки ровно через касания: край зазора на 14 ± 1.6.
+    for(double x: {12.4, 15.6}) {
+        const Polylines rows = clipOpen(BooleanOp_::Intersection, {{Vertex(x, 0), Vertex(x, 20)}}, pocket);
+        for(const Polyline& row: rows)
+            for(const auto& [from, to]: segments(row))
+                for(double at = 0.05; at < 1.0; at += 0.05)
+                    QVERIFY(!copper.contains(from + (to - from) * at));
+    }
+    for(double angle: {0.0, 90.0})
+        for(double step = 0.1; step < 1.0; step += 0.05)
+            for(const Polyline& path: zigzagFill(pocket, step, angle))
+                for(const auto& [from, to]: segments(path))
+                    for(double at = 0.05; at < 1.0 && !from.isArc(); at += 0.05)
+                        QVERIFY2(!copper.contains(from + (to - from) * at), qPrintable(QString(u"угол %1, шаг %2").arg(angle).arg(step)));
 }
 
 void FillTest::angleRotatesRows() {
