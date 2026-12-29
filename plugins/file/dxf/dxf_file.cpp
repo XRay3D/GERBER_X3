@@ -65,6 +65,12 @@ int File::itemsType() const { return itemsType_; }
 void File::setLayerVisible(const QString& name, bool visible) {
     layers_.at(name)->setVisible(visible);
     layersVisible_[name] = visible;
+    // Вид 3D-модели прячут и показывают вместе с его площадками.
+    for(const auto& [child, layer]: layers_)
+        if(layer->parentName() == name && !layer->isEmpty()) {
+            layer->setVisible(visible);
+            layersVisible_[child] = visible;
+        }
     if(visible) visible_ = true; // слой показали у спрятанного файла
     layersChanged();
 }
@@ -80,8 +86,14 @@ void File::layersChanged() {
     auto& model = App::fileModel();
     const QModelIndex file = node_->index();
     emit model.dataChanged(file, file);
-    if(const int rows = model.rowCount(file))
-        emit model.dataChanged(model.index(0, 0, file), model.index(rows - 1, model.columnCount(file) - 1, file));
+    // Площадки 3D-модели лежат уровнем ниже, под строкой своего вида.
+    auto changed = [&model](this auto&& self, const QModelIndex& parent) -> void {
+        const int rows = model.rowCount(parent);
+        if(!rows) return;
+        emit model.dataChanged(model.index(0, 0, parent), model.index(rows - 1, model.columnCount(parent) - 1, parent));
+        for(int row{}; row < rows; ++row) self(model.index(row, 0, parent));
+    };
+    changed(file);
 }
 
 // Разбор вложенности вручную больше не нужен: Geo::Polygons и ЕСТЬ разобранный
@@ -174,6 +186,7 @@ void File::applyUnits() {
             if(auto* diameter = std::any_cast<double>(&go.raw)) *diameter *= k;
             go.z_ *= k;
         }
+    mesh_.scale(k);
 }
 
 namespace {
@@ -195,6 +208,10 @@ void File::assignDepths() {
         if(layer->isVisible())
             for(const DxfGo& go: layer->graphicObjects_)
                 if(!std::isnan(go.z_)) add(go.z_, go.z_);
+    if(!mesh_.empty()) {
+        const auto extent = mesh_.extent(View::Top);
+        add(extent.bottom, extent.top);
+    }
     zero_ = settings_.depthZero == SettingsData::ZeroDrawing ? 0.0 : top;
     if(!(bottom < zero_ - 1e-3)) return;
     for(auto& [name, layer]: layers_)
@@ -214,16 +231,43 @@ void File::createProjectionLayers() {
         Geo::Polygons silhouette = mesh_.project(view);
         if(silhouette.empty()) continue;
 
-        const QRectF rect = silhouette.boundingRect();
-        qInfo("Dxf: %s - %zu contours, %g x %g mm",
-            qPrintable(viewName(view)), silhouette.size(),
-            rect.width(), rect.height());
+        const auto extent = mesh_.extent(view);
+        // Ноль вида сверху общий с плоскими объектами; у прочих видов своих
+        // объектов нет, и считать остаётся от ближней точки модели.
+        const double zero = view == View::Top ? zero_ : extent.top;
+        auto depthOf = [zero](double height) {
+            const double depth = zero - height;
+            return depth < -1e-6 ? std::numeric_limits<double>::quiet_NaN() : roundDepth(std::max(depth, 0.0));
+        };
 
-        Layer* l = layer(viewName(view));
+        const QRectF rect = silhouette.boundingRect();
+        const QString name = viewName(view);
+        Layer* l = layer(name);
         l->setColor(viewColor(view));
-        // Только заливка: силуэт — это замкнутый контур с дырками, отдельных
-        // рёбер у него нет, поэтому path оставляем пустым.
+        // Силуэт -- то, что останется, если обойти модель насквозь, так что
+        // глубина его -- до самого низа.
+        l->groupedCurves_ = silhouette;
         l->addGraphicObject(DxfGo{-1, Geo::Polyline{}, std::move(silhouette)});
+        l->graphicObjects_.back().setDepth(depthOf(extent.bottom));
+
+        const auto levels = mesh_.levels(view);
+        qInfo("Dxf: %s - %zu contours, %g x %g x %g mm, %zu levels",
+            qPrintable(name), l->groupedCurves_.size(),
+            rect.width(), rect.height(), extent.height(), levels.size());
+
+        for(const Model3D::Level& level: levels) {
+            const double depth = depthOf(level.height);
+            Layer* floor = layer(u"%1 %2"_s.arg(name).arg(std::isnan(depth) ? level.height : depth, 0, 'f', 3));
+            floor->parent_ = name;
+            // Чем глубже, тем темнее.
+            const double share = extent.height() > 0 ? (extent.top - level.height) / extent.height() : 0.0;
+            floor->setColor(viewColor(view).lighter(int(140 - 80 * share)));
+            floor->groupedCurves_ |= level.region;
+            for(Geo::Polyline& contour: level.region.contours()) {
+                floor->addGraphicObject(DxfGo{-1, std::move(contour)});
+                floor->graphicObjects_.back().setDepth(depth);
+            }
+        }
     }
 
     mesh_.clear();
@@ -317,9 +361,9 @@ void File::createGi() {
                 itemGroups_.push_back(igPath = new Gi::Group);
             }
 
-            // Слой, пришедший из проекта, уже разобран; при разборе файла его
-            // заливку надо собрать из объектов -- и ВСЕМ слоем разом, а не
-            // пообъектно. Замкнутый контур объекта -- это ещё не тело: телом
+            // Слой, пришедший из проекта, уже разобран, проекция 3D-модели --
+            // тоже; при разборе файла заливку прочих надо собрать из объектов --
+            // и ВСЕМ слоем разом, а не пообъектно. Замкнутый контур объекта -- это ещё не тело: телом
             // или дыркой его делает ВЛОЖЕННОСТЬ в соседние контуры слоя
             // (even-odd, как у HATCH), и объединение готовых пообъектных тел
             // её теряло -- рамка платы проглатывала отверстия и внутреннюю

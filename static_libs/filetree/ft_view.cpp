@@ -52,7 +52,20 @@ View::~View() {
 }
 
 void View::updateTree() {
+    QModelIndexList collapsed;
+    auto collect = [&](this auto&& self, const QModelIndex& parent) -> void {
+        for(int row{}, count = model_->rowCount(parent); row < count; ++row) {
+            const QModelIndex index = model_->index(row, 0, parent);
+            if(!model_->rowCount(index)) continue;
+            if(static_cast<Node*>(index.internalPointer())->startsCollapsed() && !isExpanded(index)) collapsed << index;
+            self(index);
+        }
+    };
+    collect({});
     expandAll();
+    setAnimated(false);
+    r::for_each(collapsed, [this](const QModelIndex& index) { collapse(index); });
+    setAnimated(true);
 }
 
 void View::onSelectionChanged(const QItemSelection& selected, const QItemSelection& deselected) {

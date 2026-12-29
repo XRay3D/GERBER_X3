@@ -37,6 +37,7 @@ public:
     Type type() const override { return AbstractTable::LAYER; };
 
     QString name() const;
+    const QString& parentName() const { return parent_; }
     // Глубина заливки, когда она у слоя одна.
     double depth() const;
 
@@ -75,6 +76,8 @@ private:
     };
     std::vector<Level> levels_;
     void buildFill(); // groupedCurves_ и levels_ по объектам
+    // Слой вида, под которым этот стоит в дереве: площадка 3D-модели.
+    QString parent_;
 
     QColor colorNorm_{Qt::darkGreen};
     QColor colorPath_{Qt::darkRed};

@@ -163,9 +163,9 @@ AbstractFile* Plugin::parseFile(const QString& fileName, uint32_t type_) {
             // Проекционные слои строятся точной геометрией и на крупной сети
             // считаются долго -- отмена внутрь них уходит сама, областью
             // Geo::CancelScope, заведённой в AbstractFilePlugin::parseFileTask.
-            file_->createProjectionLayers();
             file_->applyUnits();
             file_->assignDepths();
+            file_->createProjectionLayers();
             emit fileReady(file_);
         }
     } catch(const Geo::Cancelled&) {
@@ -261,16 +261,25 @@ void Plugin::updateFileModel(AbstractFile* file) {
         fm->endRemoveRows();
     }
     Dxf::Layers layers;
+    std::map<QString, std::vector<std::pair<QString, Layer*>>> floors; // вид -> его площадки
 
     for(auto& [name, layer]: static_cast<File*>(file)->layers())
-        if(!layer->isEmpty()) layers[name] = layer;
+        if(layer->isEmpty()) continue;
+        else if(layer->parentName().isEmpty()) layers[name] = layer;
+        else floors[layer->parentName()].emplace_back(name, layer);
     // Пустой файл (секции есть, рисовать нечего) даёт size() - 1 == -1, и
     // beginInsertRows на таком диапазоне -- обращение к модели с мусором.
     if(layers.empty()) return;
     fm->beginInsertRows(fileIndex, 0, int(layers.size()) - 1);
 
-    for(auto& [name, layer]: layers)
-        item->addChild(new Dxf::NodeLayer{name, layer});
+    for(auto& [name, layer]: layers) {
+        auto* node = new Dxf::NodeLayer{name, layer};
+        // Сверху вниз, а не по имени: «10.000» по алфавиту раньше «2.000».
+        auto& children = floors[name];
+        r::stable_sort(children, {}, [](const auto& floor) { return floor.second->depth(); });
+        for(auto& [name, layer]: children) node->addChild(new Dxf::NodeLayer{name, layer});
+        item->addChild(node);
+    }
     fm->endInsertRows();
 }
 

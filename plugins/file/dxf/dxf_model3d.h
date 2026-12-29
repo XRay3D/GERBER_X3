@@ -49,8 +49,12 @@ QColor viewColor(View v);
 
 struct Model3D {
     std::vector<QVector3D> verts;
-    // Индексы в verts. Четвёртый < 0 — грань треугольная.
-    std::vector<std::array<int, 4>> faces;
+    struct Face {
+        std::array<int, 4> v; // индексы в verts; четвёртый < 0 -- грань треугольная
+        uint8_t hidden{};     // биты рёбер k -> k + 1, объявленных скрытыми
+        int size() const { return v[3] < 0 ? 3 : 4; }
+    };
+    std::vector<Face> faces;
 
     // POLYLINE с флагом 64 (многогранная сеть) или 16 (полигональная сеть).
     void addPolyLine(const PolyLine& pl);
@@ -59,10 +63,28 @@ struct Model3D {
 
     bool empty() const { return faces.empty(); }
     void clear() { verts.clear(), faces.clear(); }
+    void scale(double k);
+
+    // Высота самой близкой к зрителю и самой далёкой точек вида. Растёт к
+    // зрителю: у вида сверху это Z чертежа.
+    struct Extent {
+        double top, bottom;
+        double height() const { return top - bottom; }
+    };
+    Extent extent(View v) const;
 
     // Проекция всех граней на плоскость вида и объединение их в силуэт.
     // Возвращает регион с дырками (пустой -- если проецировать нечего).
     Geo::Polygons project(View v) const;
+
+    // Площадки, обращённые к зрителю: на каждой высоте -- то, что на ней лежит
+    // и ничем сверху не закрыто. Кармана в кармане в площадке нет, на его месте
+    // отверстие. От ближней к зрителю к дальней.
+    struct Level {
+        double height;
+        Geo::Polygons region;
+    };
+    std::vector<Level> levels(View v) const;
 };
 
 } // namespace Dxf

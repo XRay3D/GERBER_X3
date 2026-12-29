@@ -54,6 +54,7 @@ public:
     QVariant data(const QModelIndex& index, int role) const override;
     void menu(QMenu& menu, FileTree::View* tv) override;
     int32_t id() const override;
+    bool startsCollapsed() const override { return true; } // площадки 3D-вида
 };
 
 } // namespace Dxf

@@ -1392,7 +1392,7 @@ void MainWindow::showEvent(QShowEvent* event) {
     // toolpathActionList[G_CODE_PROPERTIES]->trigger();//////////////////////////////////////////////////////
     ///
     ui.treeView->reset();
-    ui.treeView->expandAll();
+    ui.treeView->updateTree();
     QMainWindow::showEvent(event);
 }
 

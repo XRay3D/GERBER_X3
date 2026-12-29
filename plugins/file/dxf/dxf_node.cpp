@@ -162,6 +162,7 @@ bool Node::setData(const QModelIndex& index, const QVariant& value, int role) {
     switch(role) {
     case Qt::CheckStateRole:
         file->setVisible(value.value<Qt::CheckState>() == Qt::Checked);
+        file->layersChanged(); // площадки видов -- не прямые дети
         // У файла без непустых слоёв строк-детей нет вовсе (см. Plugin::
         // updateFileModel), и front()/back() смотрели бы в пустой вектор.
         // Соседняя ветка ItemsType такую проверку уже делает.
@@ -177,6 +178,7 @@ bool Node::setData(const QModelIndex& index, const QVariant& value, int role) {
             return true;
         case FileTree::Column::ItemsType:
             file->setItemType(value.toInt());
+            file->layersChanged();
             if(childs.empty()) return {};
             emit App::fileModel().dataChanged(
                 childs.front() -> index(index.column()),
@@ -245,11 +247,17 @@ void Node::menu(QMenu& menu, FileTree::View* tv) {
     });
     menu.addSeparator();
     menu.addAction(QIcon::fromTheme(u"color-management"_s), DxfObj::tr("Colorize"), [this] {
-        const int count = childCount();
-        for(int row{}; row < count; ++row) {
-            const int k = static_cast<int>((count > 1) ? (200.0 / (count - 1)) * row : 0);
-            static_cast<NodeLayer*>(child(row))->layer->setColor(QColor::fromHsv(k, 255, 255));
+        // Вместе с площадками 3D-видов, вложенными в строку вида.
+        std::vector<Layer*> layers;
+        for(int row{}; row < childCount(); ++row) {
+            const auto* node = static_cast<NodeLayer*>(child(row));
+            layers.push_back(node->layer);
+            for(int floor{}; floor < node->childCount(); ++floor)
+                layers.push_back(static_cast<NodeLayer*>(node->child(floor))->layer);
         }
+        const auto count = layers.size();
+        for(size_t i{}; i < count; ++i)
+            layers[i]->setColor(QColor::fromHsv(count > 1 ? int(200.0 * i / (count - 1)) : 0, 255, 255));
     });
 
     menu.addSeparator();
@@ -296,7 +304,8 @@ bool NodeLayer::setData(const QModelIndex& index, const QVariant& value, int rol
 }
 
 Qt::ItemFlags NodeLayer::flags(const QModelIndex& index) const {
-    Qt::ItemFlags itemFlag = Qt::ItemIsEnabled | Qt::ItemNeverHasChildren; //| Qt::ItemIsSelectable;
+    Qt::ItemFlags itemFlag = Qt::ItemIsEnabled; //| Qt::ItemIsSelectable;
+    if(childs.empty()) itemFlag |= Qt::ItemNeverHasChildren;
     switch(FileTree::Column(index.column())) {
     case FileTree::Column::NameColorVisible: return itemFlag | Qt::ItemIsUserCheckable;
     case FileTree::Column::ItemsType       : return itemFlag | Qt::ItemIsEditable;
@@ -309,6 +318,8 @@ QVariant NodeLayer::data(const QModelIndex& index, int role) const {
     case FileTree::Column::NameColorVisible:
         switch(role) {
         case Qt::DisplayRole:
+            if(!layer->parentName().isEmpty() && !std::isnan(layer->depth())) return DxfObj::tr("Depth: %1 mm").arg(layer->depth(), 0, 'f', 3);
+            [[fallthrough]];
         case Qt::ToolTipRole   : return name;
         case Qt::CheckStateRole: return layer->isVisible() ? Qt::Checked : Qt::Unchecked;
         case Qt::DecorationRole: return decoration(layer->color());
