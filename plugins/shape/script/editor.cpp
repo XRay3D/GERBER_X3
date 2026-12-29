@@ -191,7 +191,7 @@ Editor::Editor(Shapes::Plugin* plugin, ScriptRegistry& registry)
             refreshScripts();
             for(const auto& name: registry_.scripts()) registry_.reload(name);
         });
-        toolButton(u"folder-open"_s, tr("Open scripts folder"), [] {
+        toolButton(u"folder"_s, tr("Open scripts folder"), [] {
             QDesktopServices::openUrl(QUrl::fromLocalFile(ScriptRegistry::dirPath()));
         });
         vLayout->addLayout(hLayout);
