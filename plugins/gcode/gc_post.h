@@ -10,6 +10,8 @@
  ********************************************************************************/
 #pragma once
 
+#include "gc_options.h"
+
 #include <QDateTime>
 #include <QElapsedTimer>
 #include <QJSEngine>
@@ -39,35 +41,9 @@ public:
         Linear, // хордами, G1
     };
 
-    // Параметр, объявленный самим постом (post.options): что у этого станка
-    // бывает включено или нет. Поля на вкладке настроек и параметры команды
-    // post строятся по этому описанию, значения приходят в функции поста как
-    // ctx.options.
-    struct Option {
-        enum Type {
-            Bool,
-            Number,
-            Choice,
-            Text,
-        };
-        QString name;  // coolant, drillCycles
-        QString label; // на языке программы
-        QString english;
-        QString tip; // подсказка, если пост её дал
-        // Группы, в которые пост положил параметр, от внешней к внутренней.
-        // Это только раскладка в окне: имя и значение от группы не зависят.
-        QStringList path;
-        QStringList pathEnglish;
-        Type type{};
-        QVariant byDefault;
-        QStringList values; // Choice
-        double min{}, max{}; // Number
-        double step{1.0};
-        int decimals{3};
-
-        // Значение из настроек либо из командной строки; негодное -- nullopt.
-        std::optional<QVariant> accept(const QVariant& value) const;
-    };
+    // Параметр, объявленный самим постом (post.options): значения приходят в
+    // функции поста как ctx.options. Описание общее со сценариями обработок.
+    using Option = GCode::Option;
 
     struct Info {
         QString id;   // имя файла без .js

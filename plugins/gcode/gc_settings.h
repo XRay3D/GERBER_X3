@@ -29,7 +29,7 @@ class QScrollArea;
 namespace GCode {
 
 class Plugin;
-class PostOptionsView;
+class OptionsView;
 
 // Вкладка одного gcode-плагина: его скрипт генерации (по умолчанию
 // scripts/<gcname>.js рядом с приложением) и, ниже, собственные настройки
@@ -77,7 +77,7 @@ class Tab : public AbstractFileSettings {
     // Набранное для других постов держится до «ОК» -- выбор в списке туда и
     // обратно его не стирает.
     QGroupBox* grbxPostOptions;
-    PostOptionsView* postOptions_;
+    OptionsView* postOptions_;
     QString shownPost_;
     std::map<QString, std::pair<std::vector<Post::Option>, QVariantMap>> editedOptions_;
     void showPostOptions(const Post& post);

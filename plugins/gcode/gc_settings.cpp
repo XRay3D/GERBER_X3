@@ -12,7 +12,7 @@
 #include "gc_file.h"
 #include "gc_plugin.h"
 #include "gc_post.h"
-#include "gc_postoptions.h"
+#include "gc_options.h"
 #include "gc_types.h"
 #include "paths.h"
 
@@ -179,7 +179,8 @@ Tab::Tab(QWidget* parent)
     grbxPostOptions = new QGroupBox{QApplication::translate("GCodeSettings", "Postprocessor options", nullptr), tabCommon};
     grbxPostOptions->setObjectName(u"grbxPostOptions"_s);
     grbxPostOptions->hide();
-    postOptions_ = new PostOptionsView{grbxPostOptions};
+    postOptions_ = new OptionsView{grbxPostOptions};
+    postOptions_->setObjectName(u"postOptions"_s);
     (new QVBoxLayout{grbxPostOptions})->addWidget(postOptions_);
     grbxPostOptions->layout()->setContentsMargins(6, 6, 6, 6);
     vLayout->addWidget(grbxPostOptions);
@@ -375,7 +376,7 @@ void Tab::showPostOptions(const Post& post) {
     shownPost_ = post.id();
     const auto& [options, values] = editedOptions_.try_emplace(shownPost_, post.options(), post.optionValues()).first->second;
     grbxPostOptions->setVisible(!options.empty());
-    postOptions_->setPost(options, values);
+    postOptions_->setOptions(options, values);
     // Вбок не прокручивается: вкладка не уже своих полей.
     scrollCommon->widget()->layout()->activate();
     scrollCommon->setMinimumWidth(scrollCommon->widget()->minimumSizeHint().width() + scrollCommon->verticalScrollBar()->sizeHint().width());

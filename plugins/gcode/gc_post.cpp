@@ -57,100 +57,7 @@ QString strOr(const QJSValue& obj, const QString& key, const QString& def) {
 
 QString optionsKey(const QString& id) { return u"GCode/PostOptions/"_s + id + u'/'; }
 
-// Подпись -- строка либо по языкам: {en: "...", ru: "..."}. Первой идёт на
-// языке программы, второй английская.
-std::pair<QString, QString> localized(const QJSValue& text, const QString& language, const QString& fallback) {
-    if(text.isString()) return {text.toString(), text.toString()};
-    const QString english = strOr(text, u"en"_s, fallback);
-    return {strOr(text, language, english), english};
-}
-
-// Список параметров поста. Элемент с `group` и своим `options` -- группа, и так
-// на любую глубину; наружу параметры идут одним списком в порядке объявления,
-// а группы остаются у каждого в path.
-void readOptions(const QJSValue& list, const QString& id, const QString& language,
-    const QStringList& path, const QStringList& pathEnglish, std::vector<Post::Option>& options) {
-    const int count = list.isArray() ? list.property(u"length"_s).toInt() : 0;
-    for(int i{}; i < count; ++i) {
-        const QJSValue obj = list.property(i);
-        if(obj.hasProperty(u"group"_s)) {
-            const auto [title, english] = localized(obj.property(u"group"_s), language, {});
-            if(title.isEmpty())
-                qWarning() << "GCode post" << id << "a group without a title, its options are shown outside";
-            readOptions(obj.property(u"options"_s), id, language,
-                title.isEmpty() ? path : path + QStringList{title},
-                title.isEmpty() ? pathEnglish : pathEnglish + QStringList{english}, options);
-            continue;
-        }
-        Post::Option option;
-        option.name = strOr(obj, u"name"_s, {});
-        option.path = path;
-        option.pathEnglish = pathEnglish;
-        const QString type = strOr(obj, u"type"_s, u"bool"_s);
-        const QJSValue values = obj.property(u"values"_s);
-        for(int k{}, n = values.isArray() ? values.property(u"length"_s).toInt() : 0; k < n; ++k)
-            option.values << values.property(k).toString();
-
-        std::tie(option.label, option.english) = localized(obj.property(u"label"_s), language, option.name);
-        option.tip = localized(obj.property(u"tip"_s), language, {}).first;
-
-        auto number = [&obj](const QString& name, double byDefault) {
-            const auto v = obj.property(name);
-            return v.isNumber() ? v.toNumber() : byDefault;
-        };
-        option.min = number(u"min"_s, 0.0);
-        option.max = number(u"max"_s, 1000000.0);
-        option.step = number(u"step"_s, 1.0);
-        option.decimals = std::clamp(int(number(u"decimals"_s, 3.0)), 0, 9);
-
-        static constexpr std::array names{u"bool"_sv, u"number"_sv, u"choice"_sv, u"text"_sv};
-        const auto at = r::find(names, QStringView{type});
-        option.type = Post::Option::Type(at - names.begin());
-        if(option.name.isEmpty() || at == names.end() || (option.type == Post::Option::Choice && option.values.isEmpty())) {
-            qWarning() << "GCode post" << id << "option" << (option.name.isEmpty() ? QString::number(i) : option.name)
-                       << "is described incorrectly and is skipped";
-            continue;
-        }
-        // Значение у параметра одно, в какой бы группе он ни лежал.
-        if(r::contains(options, option.name, &Post::Option::name)) {
-            qWarning() << "GCode post" << id << "option" << option.name << "is declared twice, the second one is skipped";
-            continue;
-        }
-        const QJSValue initial = obj.property(u"default"_s);
-        const QVariant fallback[]{false, option.min, option.values.value(0), QString{}};
-        option.byDefault = option.accept(initial.toVariant()).value_or(fallback[option.type]);
-        options.push_back(std::move(option));
-    }
-}
-
-std::vector<Post::Option> readOptions(const QJSValue& post, const QString& id) {
-    std::vector<Post::Option> options;
-    const QString language = QSettings{}.value(u"MainWindow/locale"_s, QLocale{}.name()).toString().left(2);
-    readOptions(post.property(u"options"_s), id, language, {}, {}, options);
-    return options;
-}
-
 } // namespace
-
-std::optional<QVariant> Post::Option::accept(const QVariant& value) const {
-    if(!value.isValid()) return {};
-    switch(type) {
-    case Bool:
-        return value.toBool();
-    case Number: {
-        bool ok{};
-        const double number = value.toDouble(&ok);
-        if(!ok || !(number >= min && number <= max)) return {};
-        return number;
-    }
-    case Choice:
-        if(!values.contains(value.toString())) return {};
-        return value.toString();
-    case Text:
-        return value.toString();
-    }
-    return {};
-}
 
 Post::Post()
     : engine_{std::make_unique<QJSEngine>()} {
@@ -173,7 +80,7 @@ std::vector<Post::Info> Post::available() {
         QString error; // неисправный пост в списке остаётся -- под своим id
         auto post = evalPost(engine, dir.filePath(fileName), error);
         info.name = strOr(post, u"name"_s, info.id);
-        info.options = readOptions(post, info.id);
+        info.options = readOptions(post.property(u"options"_s), u"post "_s + info.id);
         list.push_back(std::move(info));
     }
     // generic -- первым: он же дефолт.
@@ -266,7 +173,7 @@ void Post::readFields() {
     } else
         lineNumbers_.enabled = ln.toBool();
 
-    options_ = readOptions(post_, id_);
+    options_ = readOptions(post_.property(u"options"_s), u"post "_s + id_);
     readOptionValues();
     readHelix(); // и без параметров
 }
