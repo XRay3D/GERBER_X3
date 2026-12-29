@@ -311,14 +311,18 @@ void File::initSave() {
     parseFormat(post.formatLinear(laser), formatFlags[Linear]);
     parseFormat(post.formatArc(laser), formatFlags[Arc]);
 
-    for(QString& str: lastValues)
-        str.clear();
-    for(bool& written: lastWritten)
-        written = false;
+    forgetWritten();
     gCode_ = GNull;
 
     skew_ = App::gcSettings().skew(laser).toMachine();
     logical_ = {};
+}
+
+void File::forgetWritten() {
+    for(QString& str: lastValues)
+        str.clear();
+    for(bool& written: lastWritten)
+        written = false;
 }
 
 void File::writeHeader() {
@@ -402,6 +406,37 @@ void File::endPath() {
     } else {
         lines_.emplace_back(formated({g0(), z(App::project().clearence())}));
     }
+}
+
+bool File::drillCycle(const std::vector<QPointF>& points, const std::vector<double>& depths, bool fullRetract) {
+    if(points.empty() || depths.empty()) return false;
+    Post::Holes holes;
+    holes.points.reserve(points.size());
+    for(const QPointF& point: points) {
+        const QPointF at = skew_.map(point);
+        holes.points.emplace_back(format(at.x()), format(at.y()));
+    }
+    for(const double depth: depths) holes.depths << format(depth);
+    holes.retract = format(App::project().plunge());
+    holes.peck = format(std::abs(depths.front()));
+    holes.feed = formatValue(plungeRate());
+    holes.fullRetract = fullRetract;
+    const QStringList lines = App::gcSettings().post().drill(postContext(), holes);
+    if(lines.isEmpty()) return false;
+
+    // Высота, с которой начат цикл, -- та, на которой станок ходит между
+    // отверстиями: быстро к первому на безопасной и вниз до зазора.
+    lines_.emplace_back(boardLine({g0(), x(points.front().x()), y(points.front().y()), strSpindle()}));
+    lines_.emplace_back(formated({g0(), z(App::project().clearence())}));
+    lines_.append_range(lines);
+    logical_ = points.back();
+    forgetWritten();
+    return true;
+}
+
+bool File::arcTurns() const {
+    const Post& post = App::gcSettings().post();
+    return post.helix() == Post::Helix::Turns && post.arcs() == Post::Arcs::IJ && skew_.isIdentity();
 }
 
 std::vector<Geo::Polylines> File::mirrorAndOffsetCurves(const QPointF& offset) {
@@ -509,19 +544,21 @@ std::vector<QString> File::savePath(const Geo::Polyline& srcCurve, double perime
     // это начало. X и Y здесь не изменились, но formated их не подавляет: без
     // осей в кадре дугу не принимает GRBL.
     //
-    // На спуске по спирали (zk) круг остаётся двумя половинами: одной командой
-    // Z по дуге не набрать.
+    // На спуске по спирали (zk) круг остаётся двумя половинами, если только
+    // пост не скажет, что его станок берёт виток целиком (Post::helix).
     //
     // Одной командой окружность выражается только словами I/J: у R полный
     // оборот неоднозначен, а хордами он и так идёт по точкам, -- в этих
     // диалектах она остаётся двумя половинами.
-    if(!zk && curve.closed && curve.size() == 2
+    const bool wholeTurn = !zk || App::gcSettings().post().helix() != Post::Helix::Half;
+    if(wholeTurn && curve.closed && curve.size() == 2
         && App::gcSettings().post().arcs() == Post::Arcs::IJ
         && curve.front().bulge == curve.back().bulge
         && std::abs(std::abs(curve.front().bulge) - 1.0) < 1e-9) {
         const Geo::Vertex& start = curve.front();
         if(auto arc = Geo::arcOf(start, curve.back(), start.bulge)) {
             auto [I, J] = arc->center - static_cast<const QPointF&>(start);
+            if(zk) z_ = depth;
             lines.emplace_back(formated({g(start), x(start.x()), y(start.y()), z(z_), i(I), j(J), strFeed(), power}));
             return lines;
         }

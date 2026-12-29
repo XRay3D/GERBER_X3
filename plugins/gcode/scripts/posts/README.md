@@ -44,12 +44,64 @@ var post = {
     spindleOff: "M5",
     laserOn:    function(ctx, dynamic) { return dynamic ? "M4" : "M3"; },
     laserOff:   "M5",
+
+    // Optional, see below.
+    options:    [ … ],
+    helix:      "half",
+    drill:      function(ctx, holes) { … },
 };
 ```
 
-`ctx` is `{laser, name, programName, spindleSpeed, feedRate, plungeRate, tool, properties}`;
+`ctx` is `{laser, name, programName, spindleSpeed, feedRate, plungeRate, tool, properties, options}`;
 `tool` is the tool snapshot, `properties` -- the project properties (safeZ,
-clearence, plunge, workRect, tailing, home, zero, …).
+clearence, plunge, workRect, tailing, home, zero, …), `options` -- the values of
+the post options by name.
+
+## Options
+
+`options` lists what the user can set for this post in *Settings -> G-Code ->
+Postprocessor options* and with the `post` command of the command line:
+
+```js
+options: [
+    { name: "coolant", type: "choice", values: ["off", "M7", "M8"], default: "off",
+      label: { en: "Coolant", ru: "Охлаждение" } },
+    { group: { en: "Spindle", ru: "Шпиндель" }, options: [
+        { name: "spindlePause", type: "number", min: 0, max: 60, step: 0.5, decimals: 1, default: 0,
+          label: "Pause for the start, s", tip: "G4 after the spindle is turned on" },
+    ] },
+],
+```
+
+The settings show the options as a tree built from this list; the program has
+no row of its own for any post. An item with `group` (the title) and its own
+`options` is a group, and groups nest to any depth. A group is only the layout:
+a value comes as `ctx.options.<name>` whatever group it is in, so a name must
+not repeat anywhere in the list.
+
+`type` is `"bool"` (default), `"number"` (`min`, `max`, `step`, `decimals`),
+`"choice"` (`values`; `"off"` is shown as "no") or `"text"` (several lines).
+`label`, `tip` (the tooltip) and `group` are strings or `{en, ru}`. The values come to the functions as `ctx.options.<name>`; on the
+command line the name is written with hyphens (`spindle-pause`). Only the values
+that differ from `default` are stored in the settings. An option without a
+name, with a name already taken, with an unknown type or a choice without values
+is skipped with a warning.
+
+## Helix and drilling cycles
+
+`helix` tells how much of a helix goes into one G2/G3: `"half"` (default) -- a
+turn of a spiral plunge is two halves; `"turn"` -- one line per turn; `"turns"`
+-- also several turns of a thread in one line with the `P` word (only with
+`"ij"` arcs and without the axes skew correction). A string or `function(ctx)`.
+
+`drill(ctx, holes)` writes the holes of a drilling toolpath with the cycles of
+the controller. The core moves to the first hole and down to the clearance
+height, then appends the returned lines. `holes` is `{points: [{x, y}], depths,
+retract, peck, feed, fullRetract}` -- strings ready to be written, the skew
+correction already applied; `depths` are the Z of the passes (the last one is
+the bottom), `retract` is the plunge height (the R word), `peck` the step of a
+pass (Q). Return `null` to decline a case: the holes are then written with
+plain G0/G1. See `grblhal.js`.
 
 What the core always writes itself, regardless of the post: the rapid to the
 safe height right after the header, the coordinate moves of the tool path, and

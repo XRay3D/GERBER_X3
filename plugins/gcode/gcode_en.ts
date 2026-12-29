@@ -383,6 +383,26 @@ By depth steps: a lap per roughing step.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location filename="gc_settings.cpp" line="179"/>
+        <source>Postprocessor options</source>
+        <translation>Postprocessor options</translation>
+    </message>
+    <message>
+        <location filename="gc_postoptions.cpp" line="27"/>
+        <source>no</source>
+        <translation>no</translation>
+    </message>
+    <message>
+        <location filename="gc_postoptions.cpp" line="115"/>
+        <source>Option</source>
+        <translation>Option</translation>
+    </message>
+    <message>
+        <location filename="gc_postoptions.cpp" line="116"/>
+        <source>Value</source>
+        <translation>Value</translation>
+    </message>
+    <message>
         <location filename="gc_settings.cpp" line="153"/>
         <source>Open scripts folder</source>
         <translation type="unfinished"></translation>

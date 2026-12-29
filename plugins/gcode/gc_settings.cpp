@@ -12,6 +12,7 @@
 #include "gc_file.h"
 #include "gc_plugin.h"
 #include "gc_post.h"
+#include "gc_postoptions.h"
 #include "gc_types.h"
 #include "paths.h"
 
@@ -29,6 +30,8 @@
 #include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QUrl>
 
 namespace GCode {
@@ -140,8 +143,17 @@ Tab::Tab(QWidget* parent)
         vLayout->addWidget(tabWidget);
     }
 
-    auto tabCommon = new QWidget{tabWidget};
-    tabWidget->addTab(tabCommon, QApplication::translate("GCodeSettings", "Common Settings", nullptr));
+    // С прокруткой: параметров у поста бывает много, а экран -- невысокий.
+    scrollCommon = new QScrollArea{tabWidget};
+    scrollCommon->setFrameShape(QFrame::NoFrame);
+    scrollCommon->setWidgetResizable(true);
+    scrollCommon->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    auto tabCommon = new QWidget;
+    scrollCommon->setWidget(tabCommon);
+    // Фон -- вкладки, а не свой.
+    scrollCommon->viewport()->setAutoFillBackground(false);
+    tabCommon->setAutoFillBackground(false);
+    tabWidget->addTab(scrollCommon, QApplication::translate("GCodeSettings", "Common Settings", nullptr));
 
     auto vLayout = new QVBoxLayout{tabCommon};
     vLayout->setContentsMargins(6, 6, 6, 6);
@@ -164,6 +176,13 @@ Tab::Tab(QWidget* parent)
     lblPostDescription->setWordWrap(true);
     lblPostDescription->setTextInteractionFlags(Qt::TextSelectableByMouse);
     vLayout->addWidget(lblPostDescription);
+    grbxPostOptions = new QGroupBox{QApplication::translate("GCodeSettings", "Postprocessor options", nullptr), tabCommon};
+    grbxPostOptions->setObjectName(u"grbxPostOptions"_s);
+    grbxPostOptions->hide();
+    postOptions_ = new PostOptionsView{grbxPostOptions};
+    (new QVBoxLayout{grbxPostOptions})->addWidget(postOptions_);
+    grbxPostOptions->layout()->setContentsMargins(6, 6, 6, 6);
+    vLayout->addWidget(grbxPostOptions);
     QObject::connect(cbxPost, &QComboBox::currentIndexChanged, tabCommon, [this] { showPostDescription(); });
 
     // Папка
@@ -343,6 +362,23 @@ void Tab::showPostDescription() {
     lblPostDescription->setText(post.description().isEmpty()
             ? QApplication::translate("GCodeSettings", "File extension: .%1", nullptr).arg(post.extension())
             : post.description() + u"\n"_s + QApplication::translate("GCodeSettings", "File extension: .%1", nullptr).arg(post.extension()));
+    showPostOptions(post);
+}
+
+void Tab::collectPostOptions() {
+    if(auto it = editedOptions_.find(shownPost_); it != editedOptions_.end())
+        it->second.second = postOptions_->values();
+}
+
+void Tab::showPostOptions(const Post& post) {
+    collectPostOptions();
+    shownPost_ = post.id();
+    const auto& [options, values] = editedOptions_.try_emplace(shownPost_, post.options(), post.optionValues()).first->second;
+    grbxPostOptions->setVisible(!options.empty());
+    postOptions_->setPost(options, values);
+    // Вбок не прокручивается: вкладка не уже своих полей.
+    scrollCommon->widget()->layout()->activate();
+    scrollCommon->setMinimumWidth(scrollCommon->widget()->minimumSizeHint().width() + scrollCommon->verticalScrollBar()->sizeHint().width());
 }
 
 void Tab::readSettings(MySettings& settings) {
@@ -371,8 +407,9 @@ void Tab::readSettings(MySettings& settings) {
         cbxPost->setCurrentIndex(0);
         App::gcSettings().postId_ = cbxPost->currentData().toString();
     }
+    editedOptions_.clear();
     showPostDescription();
-    App::gcSettings().post();
+    App::gcSettings().post().readOptionValues();
 
     for(auto tab: pluginTabs_)
         tab->readSettings(settings);
@@ -386,23 +423,26 @@ void Tab::writeSettings(MySettings& settings) {
     App::gcSettings().sameFolder_ = settings.setValue(chbxSameGFolder);
     Geo::setOffsetMethod(Geo::OffsetMethod{settings.setValue(cbxOffsetMethod)});
 
-    App::gcSettings().postId_ = cbxPost->currentData().toString();
-    settings.QSettings::setValue(u"Post"_s, App::gcSettings().postId_);
-    App::gcSettings().post();
+    const QString postId = cbxPost->currentData().toString();
+    bool changed = std::exchange(App::gcSettings().postId_, postId) != postId;
+    settings.QSettings::setValue(u"Post"_s, postId);
+    collectPostOptions();
+    for(const auto& [id, edited]: editedOptions_) Post::saveOptions(id, edited.first, edited.second);
+    changed |= App::gcSettings().post().readOptionValues();
 
     for(auto tab: pluginTabs_)
         tab->writeSettings(settings);
 
     for(const SkewRow& row: skewRows_) row.write(settings);
     const Skew mill = skewRows_[MillRow].skew(), laser = skewRows_[LaserRow].skew();
-    const bool skewChanged = mill != App::gcSettings().millSkew_ || laser != App::gcSettings().laserSkew_;
+    changed |= mill != App::gcSettings().millSkew_ || laser != App::gcSettings().laserSkew_;
     App::gcSettings().millSkew_ = mill;
     App::gcSettings().laserSkew_ = laser;
 
     settings.endGroup();
 
-    // Готовые УП -- сразу с новой поправкой, а не после следующей записи.
-    if(skewChanged) regenerateGCodeFiles();
+    // Готовые УП -- сразу с новым постом и поправкой, а не после следующей записи.
+    if(changed) regenerateGCodeFiles();
 }
 
 } // namespace GCode

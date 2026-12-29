@@ -74,6 +74,10 @@ class GcFileProxy : public QObject {
     Q_PROPERTY(QString name READ name CONSTANT FINAL)
     Q_PROPERTY(QString programName READ programName CONSTANT FINAL)
 
+    // Несколько витков спирали одной строкой дуги: `P<витки>` в её конце. Станок
+    // это умеет не всякий (post.helix), и под поправкой перекоса дуг уже нет.
+    Q_PROPERTY(bool arcTurns READ arcTurns CONSTANT FINAL)
+
     // Current depth (updated by savePath spiral logic)
     Q_PROPERTY(double z READ zVal WRITE setZ FINAL)
 
@@ -107,6 +111,7 @@ public:
     bool notTile() const;
     QString name() const;
     QString programName() const;
+    bool arcTurns() const;
     double zVal() const;
     void setZ(double z);
 
@@ -147,6 +152,12 @@ public:
     // True when its whole track lies within what the paths of the group cut anyway.
     // Points are those of getToolPaths().
     Q_INVOKABLE bool linkIsFree(int pathssIdx, double x1, double y1, double x2, double y2) const;
+
+    // Drill the holes with the canned cycles of the controller: moves to the first
+    // of them, writes what the post says (post.drill) and leaves the drill at the
+    // clearance height. False - the post has no cycle for this case and nothing is
+    // written.
+    Q_INVOKABLE bool drillCycle(const QJSValue& points, const QJSValue& depths, bool fullRetract);
 
     // Format a list of gcode tokens, suppressing unchanged values per format flags.
     // parts: JS array of strings such as [g0(), fmtX(1.0), fmtY(2.0)].

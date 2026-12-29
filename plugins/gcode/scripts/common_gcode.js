@@ -11,6 +11,8 @@
 //   file.getDepths(), file.getToolPaths(ox, oy), file.savePathLines(...),
 //   file.finishFrom, file.getFinishDepths() - finishing pass: first group and levels
 //   file.linkIsFree(i, x1, y1, x2, y2) - a straight move at depth cuts nothing extra
+//   file.drillCycle(points, depths, fullRetract) - holes by the cycle of the post; false - it has none
+//   file.arcTurns - the post takes several turns of a helix in one G2/G3 with the P word
 //   file.startPath(x, y), file.endPath(), file.addLine(s), file.formatted([...]),
 //   file.g0()..g3(), file.fmtX()..fmtF(), file.strFeed/strPlungeFeed/strSpindle,
 //   file.comment(text), file.spindleOn(), file.spindleOff(), file.laserOn(dyn), file.laserOff()

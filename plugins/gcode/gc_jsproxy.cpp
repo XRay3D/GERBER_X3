@@ -113,6 +113,7 @@ QJSValue GcFileProxy::propertiesValue(QJSEngine& engine) {
     }
     return engine.toScriptValue(map);
 }
+bool GcFileProxy::arcTurns() const { return file_->arcTurns(); }
 double GcFileProxy::zVal() const { return file_->z_; }
 void GcFileProxy::setZ(double z) { file_->z_ = z; }
 
@@ -215,6 +216,20 @@ bool GcFileProxy::linkIsFree(int pi, double x1, double y1, double x2, double y2)
         for(const double across: {0.0, -1.0, 1.0, -0.5, 0.5})
             if(!cut(from + along * (double(i) / steps) + side * across)) return false;
     return true;
+}
+
+bool GcFileProxy::drillCycle(const QJSValue& points, const QJSValue& depths, bool fullRetract) {
+    std::vector<QPointF> holes;
+    const uint count = points.property(u"length"_s).toUInt();
+    holes.reserve(count);
+    for(uint i{}; i < count; ++i) {
+        const QJSValue point = points.property(i);
+        holes.emplace_back(point.property(u"x"_s).toNumber(), point.property(u"y"_s).toNumber());
+    }
+    std::vector<double> levels;
+    for(uint i{}; i < depths.property(u"length"_s).toUInt(); ++i)
+        levels.push_back(depths.property(i).toNumber());
+    return file_->drillCycle(holes, levels, fullRetract);
 }
 
 QJSValue GcFileProxy::linesFor(const Geo::Polyline& curve, double perimeter, double depth, bool idle) {

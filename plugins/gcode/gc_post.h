@@ -16,7 +16,9 @@
 #include <QJSValue>
 #include <QString>
 #include <QStringList>
+#include <QVariant>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace GCode {
@@ -31,15 +33,53 @@ namespace GCode {
 // какими словами.
 class Post {
 public:
-    struct Info {
-        QString id;   // имя файла без .js
-        QString name; // post.name
-    };
-
     enum class Arcs {
         IJ,     // G2/G3 X Y I J
         R,      // G2/G3 X Y R
         Linear, // хордами, G1
+    };
+
+    // Параметр, объявленный самим постом (post.options): что у этого станка
+    // бывает включено или нет. Поля на вкладке настроек и параметры команды
+    // post строятся по этому описанию, значения приходят в функции поста как
+    // ctx.options.
+    struct Option {
+        enum Type {
+            Bool,
+            Number,
+            Choice,
+            Text,
+        };
+        QString name;  // coolant, drillCycles
+        QString label; // на языке программы
+        QString english;
+        QString tip; // подсказка, если пост её дал
+        // Группы, в которые пост положил параметр, от внешней к внутренней.
+        // Это только раскладка в окне: имя и значение от группы не зависят.
+        QStringList path;
+        QStringList pathEnglish;
+        Type type{};
+        QVariant byDefault;
+        QStringList values; // Choice
+        double min{}, max{}; // Number
+        double step{1.0};
+        int decimals{3};
+
+        // Значение из настроек либо из командной строки; негодное -- nullopt.
+        std::optional<QVariant> accept(const QVariant& value) const;
+    };
+
+    struct Info {
+        QString id;   // имя файла без .js
+        QString name; // post.name
+        std::vector<Option> options;
+    };
+
+    // Сколько спирали пост берёт одной командой G2/G3 (post.helix).
+    enum class Helix {
+        Half,  // пол-оборота: по кускам, как сама геометрия
+        Turn,  // виток
+        Turns, // сколько угодно витков, их число -- словом P
     };
 
     struct LineNumbers {
@@ -81,6 +121,15 @@ public:
     const QString& formatLinear(bool laser) const { return laser ? laserLinear_ : millingLinear_; }
     const QString& formatArc(bool laser) const { return laser ? laserArc_ : millingArc_; }
     const LineNumbers& lineNumbers() const { return lineNumbers_; }
+    Helix helix() const { return helix_; }
+
+    const std::vector<Option>& options() const { return options_; }
+    const QVariantMap& optionValues() const { return optionValues_; }
+    // Записать в настройки значения параметров поста id. Совпавшее с умолчанием
+    // не пишется: сменит его пост -- сменится и у того, кто не выбирал своё.
+    static void saveOptions(const QString& id, const std::vector<Option>& options, const QVariantMap& values);
+    // Перечитать значения из настроек. true -- хоть одно стало другим.
+    bool readOptionValues();
 
     QString comment(const QString& text) const;
     // Является ли строка комментарием в этом диалекте.
@@ -97,6 +146,19 @@ public:
     QString laserOn(const Context& ctx, bool dynamic);
     QString laserOff(const Context& ctx);
 
+    // Отверстия одного прохода по плате -- числами, готовыми к записи.
+    struct Holes {
+        std::vector<std::pair<QString, QString>> points; // X, Y
+        QStringList depths;                              // Z проходов, последний -- дно
+        QString retract;                                 // R: до этой высоты -- быстро
+        QString peck;                                    // Q: шаг прохода
+        QString feed;
+        bool fullRetract{}; // между проходами сверло выходит из отверстия
+    };
+    // Они же циклами станка (post.drill). Пусто -- циклов у поста нет или этот
+    // случай они не берут: тогда сверловка пишется обычными G0 и G1.
+    QStringList drill(const Context& ctx, const Holes& holes);
+
     // Чем пост неисправен: не загрузился (работает встроенный generic) или его
     // функция упала и её строк в УП нет. Пусто -- всё в порядке. Ошибки функций
     // копятся с последнего clearCallError(), его зовёт начало каждой генерации.
@@ -109,6 +171,7 @@ public:
 private:
     void resetDefaults();
     void readFields();
+    void readHelix();
     QJSValue makeCtx(const Context& ctx);
     QStringList callLines(const QString& field, const QJSValue& ctx, const QJSValue& extra = {});
 
@@ -125,6 +188,9 @@ private:
     double arcTolerance_{0.01};
     QString millingLinear_, millingArc_, laserLinear_, laserArc_;
     LineNumbers lineNumbers_;
+    Helix helix_{Helix::Half};
+    std::vector<Option> options_;
+    QVariantMap optionValues_;
 };
 
 } // namespace GCode

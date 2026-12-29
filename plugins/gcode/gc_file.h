@@ -137,6 +137,9 @@ public:
 protected:
     void startPath(const QPointF& point);
     void endPath();
+    // Отверстия циклами станка; false -- пост их не пишет (Post::drill).
+    bool drillCycle(const std::vector<QPointF>& points, const std::vector<double>& depths, bool fullRetract);
+    bool arcTurns() const;
 
     std::vector<Geo::Polylines> mirrorAndOffsetCurves(const QPointF& offset);
     Geo::Polylines mirrorAndOffsetCurves(const QPointF& offset, Geo::Polylines paths_);
@@ -221,6 +224,9 @@ protected:
     std::vector<QString> savePath(const Geo::Polyline& srcCurve, double perimeter = {}, double depth = {}, bool idle = {});
 
     QString formated(const std::vector<Word>& data);
+    // Что написано раньше, станок после чужих строк (циклов) помнит не так, как
+    // мы: следующая строка пишется целиком.
+    void forgetWritten();
     // Готовые слова из JS-скрипта. Координатные разбираются обратно в число
     // и печатаются заново -- чтобы вывод скрипта шёл по той же сетке и с тем
     // же подавлением повторов, что и вывод C++.

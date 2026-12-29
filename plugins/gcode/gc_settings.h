@@ -12,20 +12,24 @@
 
 #include "abstract_fileplugin.h"
 
+#include "gc_post.h"
 #include "gc_skew.h"
 
 #include <QMap>
 #include <array>
+#include <map>
 #include <vector>
 
 class QComboBox;
 class QDoubleSpinBox;
 class QGroupBox;
 class QLabel;
+class QScrollArea;
 
 namespace GCode {
 
 class Plugin;
+class PostOptionsView;
 
 // Вкладка одного gcode-плагина: его скрипт генерации (по умолчанию
 // scripts/<gcname>.js рядом с приложением) и, ниже, собственные настройки
@@ -50,6 +54,7 @@ class Tab : public AbstractFileSettings {
     QLabel* lblOffsetWarning;
     QLabel* lblPostDescription;
     QTabWidget* tabWidget;
+    QScrollArea* scrollCommon;
     std::vector<PluginTab*> pluginTabs_;
 
     // Перекос осей станка: строка на фрезу и строка на лазер.
@@ -67,6 +72,16 @@ class Tab : public AbstractFileSettings {
 
     void fillPosts();
     void showPostDescription();
+
+    // Параметры выбранного поста (Post::options): дерево строится по его описанию.
+    // Набранное для других постов держится до «ОК» -- выбор в списке туда и
+    // обратно его не стирает.
+    QGroupBox* grbxPostOptions;
+    PostOptionsView* postOptions_;
+    QString shownPost_;
+    std::map<QString, std::pair<std::vector<Post::Option>, QVariantMap>> editedOptions_;
+    void showPostOptions(const Post& post);
+    void collectPostOptions();
 
 public:
     Tab(QWidget* parent);

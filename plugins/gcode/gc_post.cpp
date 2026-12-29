@@ -16,6 +16,8 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QLocale>
+#include <QSettings>
 
 namespace GCode {
 
@@ -53,7 +55,102 @@ QString strOr(const QJSValue& obj, const QString& key, const QString& def) {
     return v.isString() ? v.toString() : def;
 }
 
+QString optionsKey(const QString& id) { return u"GCode/PostOptions/"_s + id + u'/'; }
+
+// Подпись -- строка либо по языкам: {en: "...", ru: "..."}. Первой идёт на
+// языке программы, второй английская.
+std::pair<QString, QString> localized(const QJSValue& text, const QString& language, const QString& fallback) {
+    if(text.isString()) return {text.toString(), text.toString()};
+    const QString english = strOr(text, u"en"_s, fallback);
+    return {strOr(text, language, english), english};
+}
+
+// Список параметров поста. Элемент с `group` и своим `options` -- группа, и так
+// на любую глубину; наружу параметры идут одним списком в порядке объявления,
+// а группы остаются у каждого в path.
+void readOptions(const QJSValue& list, const QString& id, const QString& language,
+    const QStringList& path, const QStringList& pathEnglish, std::vector<Post::Option>& options) {
+    const int count = list.isArray() ? list.property(u"length"_s).toInt() : 0;
+    for(int i{}; i < count; ++i) {
+        const QJSValue obj = list.property(i);
+        if(obj.hasProperty(u"group"_s)) {
+            const auto [title, english] = localized(obj.property(u"group"_s), language, {});
+            if(title.isEmpty())
+                qWarning() << "GCode post" << id << "a group without a title, its options are shown outside";
+            readOptions(obj.property(u"options"_s), id, language,
+                title.isEmpty() ? path : path + QStringList{title},
+                title.isEmpty() ? pathEnglish : pathEnglish + QStringList{english}, options);
+            continue;
+        }
+        Post::Option option;
+        option.name = strOr(obj, u"name"_s, {});
+        option.path = path;
+        option.pathEnglish = pathEnglish;
+        const QString type = strOr(obj, u"type"_s, u"bool"_s);
+        const QJSValue values = obj.property(u"values"_s);
+        for(int k{}, n = values.isArray() ? values.property(u"length"_s).toInt() : 0; k < n; ++k)
+            option.values << values.property(k).toString();
+
+        std::tie(option.label, option.english) = localized(obj.property(u"label"_s), language, option.name);
+        option.tip = localized(obj.property(u"tip"_s), language, {}).first;
+
+        auto number = [&obj](const QString& name, double byDefault) {
+            const auto v = obj.property(name);
+            return v.isNumber() ? v.toNumber() : byDefault;
+        };
+        option.min = number(u"min"_s, 0.0);
+        option.max = number(u"max"_s, 1000000.0);
+        option.step = number(u"step"_s, 1.0);
+        option.decimals = std::clamp(int(number(u"decimals"_s, 3.0)), 0, 9);
+
+        static constexpr std::array names{u"bool"_sv, u"number"_sv, u"choice"_sv, u"text"_sv};
+        const auto at = r::find(names, QStringView{type});
+        option.type = Post::Option::Type(at - names.begin());
+        if(option.name.isEmpty() || at == names.end() || (option.type == Post::Option::Choice && option.values.isEmpty())) {
+            qWarning() << "GCode post" << id << "option" << (option.name.isEmpty() ? QString::number(i) : option.name)
+                       << "is described incorrectly and is skipped";
+            continue;
+        }
+        // Значение у параметра одно, в какой бы группе он ни лежал.
+        if(r::contains(options, option.name, &Post::Option::name)) {
+            qWarning() << "GCode post" << id << "option" << option.name << "is declared twice, the second one is skipped";
+            continue;
+        }
+        const QJSValue initial = obj.property(u"default"_s);
+        const QVariant fallback[]{false, option.min, option.values.value(0), QString{}};
+        option.byDefault = option.accept(initial.toVariant()).value_or(fallback[option.type]);
+        options.push_back(std::move(option));
+    }
+}
+
+std::vector<Post::Option> readOptions(const QJSValue& post, const QString& id) {
+    std::vector<Post::Option> options;
+    const QString language = QSettings{}.value(u"MainWindow/locale"_s, QLocale{}.name()).toString().left(2);
+    readOptions(post.property(u"options"_s), id, language, {}, {}, options);
+    return options;
+}
+
 } // namespace
+
+std::optional<QVariant> Post::Option::accept(const QVariant& value) const {
+    if(!value.isValid()) return {};
+    switch(type) {
+    case Bool:
+        return value.toBool();
+    case Number: {
+        bool ok{};
+        const double number = value.toDouble(&ok);
+        if(!ok || !(number >= min && number <= max)) return {};
+        return number;
+    }
+    case Choice:
+        if(!values.contains(value.toString())) return {};
+        return value.toString();
+    case Text:
+        return value.toString();
+    }
+    return {};
+}
 
 Post::Post()
     : engine_{std::make_unique<QJSEngine>()} {
@@ -71,11 +168,12 @@ std::vector<Post::Info> Post::available() {
     std::vector<Info> list;
     QDir dir{postsDir()};
     for(const QString& fileName: dir.entryList({u"*.js"_s}, QDir::Files, QDir::Name)) {
-        Info info{QFileInfo{fileName}.completeBaseName(), {}};
+        Info info{QFileInfo{fileName}.completeBaseName(), {}, {}};
         QJSEngine engine;
         QString error; // неисправный пост в списке остаётся -- под своим id
         auto post = evalPost(engine, dir.filePath(fileName), error);
         info.name = strOr(post, u"name"_s, info.id);
+        info.options = readOptions(post, info.id);
         list.push_back(std::move(info));
     }
     // generic -- первым: он же дефолт.
@@ -97,6 +195,9 @@ void Post::resetDefaults() {
     laserLinear_ = millingLinear_;
     laserArc_ = millingArc_;
     lineNumbers_ = {};
+    helix_ = Helix::Half;
+    options_.clear();
+    optionValues_.clear();
     post_ = QJSValue{};
 }
 
@@ -164,6 +265,46 @@ void Post::readFields() {
         if(auto v = ln.property(u"step"_s); v.isNumber()) lineNumbers_.step = std::max(1, v.toInt());
     } else
         lineNumbers_.enabled = ln.toBool();
+
+    options_ = readOptions(post_, id_);
+    readOptionValues();
+    readHelix(); // и без параметров
+}
+
+bool Post::readOptionValues() {
+    const QSettings settings;
+    QVariantMap values;
+    for(const Option& option: options_)
+        values[option.name] = option.accept(settings.value(optionsKey(id_) + option.name)).value_or(option.byDefault);
+    if(values == optionValues_) return false;
+    optionValues_ = std::move(values);
+    readHelix();
+    return true;
+}
+
+void Post::saveOptions(const QString& id, const std::vector<Option>& options, const QVariantMap& values) {
+    QSettings settings;
+    for(const Option& option: options) {
+        if(!values.contains(option.name)) continue;
+        const auto value = option.accept(values[option.name]);
+        if(!value || *value == option.byDefault)
+            settings.remove(optionsKey(id) + option.name);
+        else
+            settings.setValue(optionsKey(id) + option.name, *value);
+    }
+}
+
+void Post::readHelix() {
+    QJSValue value = post_.property(u"helix"_s);
+    if(value.isCallable()) {
+        QJSValue ctx = engine_->newObject();
+        ctx.setProperty(u"options"_s, engine_->toScriptValue(optionValues_));
+        value = value.call({ctx});
+        if(value.isError()) qWarning() << "GCode post" << id_ << "helix():" << value.toString();
+    }
+    const QString text = value.isString() ? value.toString() : QString{};
+    helix_ = text == u"turns" ? Helix::Turns : text == u"turn" ? Helix::Turn
+                                                               : Helix::Half;
 }
 
 QString Post::comment(const QString& text) const {
@@ -189,6 +330,7 @@ QJSValue Post::makeCtx(const Context& ctx) {
     obj.setProperty(u"plungeRate"_s, ctx.plungeRate);
     obj.setProperty(u"tool"_s, ctx.tool);
     obj.setProperty(u"properties"_s, ctx.properties);
+    obj.setProperty(u"options"_s, engine_->toScriptValue(optionValues_));
     return obj;
 }
 
@@ -251,6 +393,28 @@ QString Post::laserOn(const Context& ctx, bool dynamic) {
 QString Post::laserOff(const Context& ctx) {
     if(!post_.isObject()) return u"M5"_s;
     return callLines(u"laserOff"_s, makeCtx(ctx)).join(u'\n');
+}
+
+QStringList Post::drill(const Context& ctx, const Holes& holes) {
+    if(!post_.isObject() || !post_.property(u"drill"_s).isCallable()) return {};
+    auto array = [this](const auto& items, auto value) {
+        QJSValue list = engine_->newArray(uint(items.size()));
+        for(uint i{}; const auto& item: items) list.setProperty(i++, value(item));
+        return list;
+    };
+    QJSValue obj = engine_->newObject();
+    obj.setProperty(u"points"_s, array(holes.points, [this](const auto& point) {
+        QJSValue p = engine_->newObject();
+        p.setProperty(u"x"_s, point.first);
+        p.setProperty(u"y"_s, point.second);
+        return p;
+    }));
+    obj.setProperty(u"depths"_s, array(holes.depths, [](const QString& depth) { return QJSValue{depth}; }));
+    obj.setProperty(u"retract"_s, holes.retract);
+    obj.setProperty(u"peck"_s, holes.peck);
+    obj.setProperty(u"feed"_s, holes.feed);
+    obj.setProperty(u"fullRetract"_s, holes.fullRetract);
+    return callLines(u"drill"_s, makeCtx(ctx), obj);
 }
 
 QString Post::renderText(const std::vector<QString>& lines) const {

@@ -384,6 +384,26 @@ By depth steps: a lap per roughing step.</source>
         <translation>Постпроцессор (диалект контроллера ЧПУ):</translation>
     </message>
     <message>
+        <location filename="gc_settings.cpp" line="179"/>
+        <source>Postprocessor options</source>
+        <translation>Параметры постпроцессора</translation>
+    </message>
+    <message>
+        <location filename="gc_postoptions.cpp" line="27"/>
+        <source>no</source>
+        <translation>нет</translation>
+    </message>
+    <message>
+        <location filename="gc_postoptions.cpp" line="115"/>
+        <source>Option</source>
+        <translation>Параметр</translation>
+    </message>
+    <message>
+        <location filename="gc_postoptions.cpp" line="116"/>
+        <source>Value</source>
+        <translation>Значение</translation>
+    </message>
+    <message>
         <location filename="gc_settings.cpp" line="153"/>
         <source>Open scripts folder</source>
         <translation>Открыть папку скриптов</translation>

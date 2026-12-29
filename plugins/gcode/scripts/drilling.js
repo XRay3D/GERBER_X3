@@ -33,6 +33,8 @@ function generate(file) {
             return;
         }
         var path = pathss[0][0]; // drill points are in the first Geo::Polyline of the first Geo::Polygons
+        if (file.drillCycle(path, depths, fullRetract)) // canned cycles, if the post has them
+            return;
         for (var k = 0; k < path.length; k++) {
             var pt = path[k];
             file.startPath(pt.x, pt.y);

@@ -69,6 +69,8 @@ enum GcvWord {
     GcvJ,
     GcvK,
     GcvR,
+    GcvP, // витки дуги
+    GcvQ, // шаг цикла сверления
     GcvWordCount
 };
 
@@ -95,7 +97,7 @@ QVector3D gcvArcPoint(const PathMove& move, double t) {
 // нужно аппаратной тесселяции: уровень разбиения патча ограничен сверху, и на
 // четверти окружности его с запасом хватает на любое увеличение.
 void gcvAppendArc(std::vector<PathMove>& out, const QVector3D& from, const QVector3D& to,
-    const QVector3D& center, int planeIdx, bool ccw, int lineNo) {
+    const QVector3D& center, int planeIdx, bool ccw, int turns, int lineNo) {
     const auto& pl = gcvArcPlanes[planeIdx];
     const double c0 = center[pl.a0];
     const double c1 = center[pl.a1];
@@ -110,6 +112,7 @@ void gcvAppendArc(std::vector<PathMove>& out, const QVector3D& from, const QVect
         while(sweep <= 0.0) sweep += 2.0 * gcvPi;
     else
         while(sweep >= 0.0) sweep -= 2.0 * gcvPi;
+    sweep += (ccw ? 2.0 : -2.0) * gcvPi * (turns - 1);
 
     const int parts = std::max(1, int(std::ceil(std::abs(sweep) / (gcvPi / 2))));
     PathMove move{
@@ -142,14 +145,17 @@ void gcvAppendArc(std::vector<PathMove>& out, const QVector3D& from, const QVect
     }
 }
 
-// Разбор текста УП. Поддерживаются G0..G3, G17..G19, G20/G21, G90/G91 и
-// G90.1/G91.1; строки без слов перемещения отрезков не дают.
+// Разбор текста УП. Поддерживаются G0..G3, циклы сверления G73, G81..G83 с
+// G98/G99, G17..G19, G20/G21, G90/G91 и G90.1/G91.1; строки без слов перемещения отрезков не дают.
 std::vector<PathMove> gcvParseProgram(const QString& text) {
     static constexpr ctll::fixed_string wordPattern{R"(([A-Za-z])[ \t]*([\+\-]?(?:\d+\.?\d*|\.\d+)))"};
 
     std::vector<PathMove> result;
     QVector3D pos{};
-    int motion{-1}; // модальный код перемещения: 0..3, -1 — ещё не задан
+    int motion{-1}; // модальный код перемещения: 0..3, 73, 81..83, -1 — не задан
+    // Цикл сверления: слова держатся до G80, высота начала -- с первой строки.
+    double cycleR{}, cycleZ{}, cycleQ{}, cycleTop{};
+    bool cycleToTop{true};
     int plane{};
     bool absolute{true};
     bool absoluteArcCenter{};
@@ -184,6 +190,16 @@ std::vector<PathMove> gcvParseProgram(const QString& text) {
                 case 10:
                 case 20:
                 case 30 : motion = qRound(value); break;
+                case 730:
+                case 810:
+                case 820:
+                case 830:
+                    if(motion < 73) cycleTop = pos.z(), cycleQ = 0.0;
+                    motion = qRound(value);
+                    break;
+                case 800: motion = -1; break;
+                case 980: cycleToTop = true; break;
+                case 990: cycleToTop = false; break;
                 case 170: plane = 0; break;
                 case 180: plane = 1; break;
                 case 190: plane = 2; break;
@@ -203,6 +219,8 @@ std::vector<PathMove> gcvParseProgram(const QString& text) {
             case u'J': set(GcvJ); break;
             case u'K': set(GcvK); break;
             case u'R': set(GcvR); break;
+            case u'P': word[GcvP] = value; break;
+            case u'Q': word[GcvQ] = value; break;
             default  : break; // F, S, M, N, T — на геометрию не влияют
             }
         }
@@ -225,6 +243,30 @@ std::vector<PathMove> gcvParseProgram(const QString& text) {
                     .rapid{motion == 0},
                 });
             pos = target;
+            continue;
+        }
+
+        if(motion >= 73) { // цикл сверления
+            const double base = absolute ? 0.0 : pos.z();
+            if(word[GcvR]) cycleR = base + *word[GcvR] * unit;
+            if(word[GcvZ]) cycleZ = (absolute ? 0.0 : cycleR) + *word[GcvZ] * unit;
+            if(word[GcvQ]) cycleQ = std::abs(*word[GcvQ] * unit);
+            auto go = [&](QVector3D to, bool rapid) {
+                if(to != pos) result.push_back(PathMove{.from{pos}, .to{to}, .lineNo{lineNo}, .rapid{rapid}});
+                pos = to;
+            };
+            auto atHeight = [&](double z) { return QVector3D{target.x(), target.y(), float(z)}; };
+            go(atHeight(std::max<double>(pos.z(), cycleR)), true);
+            go(atHeight(cycleR), true);
+            // Подъёмы между проходами: ломка стружки почти на месте, G83 -- до R.
+            // Сотни проходов в отверстии бывают только у опечатки.
+            const bool pecks = motion != 81 && motion != 82 && cycleQ > 0.0 && (cycleR - cycleZ) / cycleQ < 1000.0;
+            for(double z = cycleR - cycleQ; pecks && z > cycleZ; z -= cycleQ) {
+                go(atHeight(z), false);
+                go(atHeight(motion == 83 ? cycleR : z + 0.1), true);
+            }
+            go(atHeight(cycleZ), false);
+            go(atHeight(cycleToTop ? std::max(cycleTop, cycleR) : cycleR), true);
             continue;
         }
 
@@ -256,7 +298,7 @@ std::vector<PathMove> gcvParseProgram(const QString& text) {
         }
 
         if(hasCenter)
-            gcvAppendArc(result, pos, target, center, plane, motion == 3, lineNo);
+            gcvAppendArc(result, pos, target, center, plane, motion == 3, std::clamp(int(word[GcvP].value_or(1.0)), 1, 1000), lineNo);
         else if(target != pos) // дуга без центра — рисуем хордой
             result.push_back(PathMove{.from{pos}, .to{target}, .lineNo{lineNo}});
         pos = target;
