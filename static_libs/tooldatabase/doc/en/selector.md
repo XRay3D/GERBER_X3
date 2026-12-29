@@ -7,6 +7,8 @@ In operation forms (pocket, crosshatch and others) you choose the tool in the **
 
 The row shows the type icon and the name of the chosen tool. The tooltip of the row shows its **Note**.
 
+A red **Tool:** label means that the tool is not in the database: it was deleted from it or never selected. You can still use it for a calculation, because the form keeps its own copy of the parameters.
+
 | Button | Action |
 |---|---|
 | Select | Opens the **Tool Database** window to choose a tool. End mills, engravers and lasers are suitable. Select a tool and press **OK**, or double-click it, see [Tool database](index.md) |

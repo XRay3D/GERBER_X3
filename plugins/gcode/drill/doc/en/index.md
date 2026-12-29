@@ -186,7 +186,7 @@ When you edit an existing drilling toolpath, the form restores its work type, so
 ## Retract between passes
 <!-- help-widget: AbstractFileSettings/cbxDrillRetract -->
 
-**Service → Settings**, the **Drilling** tab, the **Between drilling passes:** list:
+**Service → Settings**, the **G-Code** → **Drilling** tab, the **Between drilling passes:** list:
 
 | Option | What the drill does after a pass |
 |---|---|

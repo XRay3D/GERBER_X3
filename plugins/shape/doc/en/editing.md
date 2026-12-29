@@ -4,7 +4,7 @@ There are two ways to edit a finished shape: with numbers in the [editor panel](
 
 ## Editable shapes
 
-You can edit a shape with the mouse only when it is **editable**. A shape that is not editable can be selected and changed with numbers in the editor, but it has no handles and the mouse does not move it. New shapes are editable if the **New shapes are editable** check box is on in the settings (it is on by default). To turn mouse editing on or off for a shape, use:
+You can edit a shape with the mouse only when it is **editable**. A shape that is not editable can be selected and changed with numbers in the editor, but it has no handles and the mouse does not move it. New shapes are editable if the **New shapes are editable** check box is on in the [settings](help:ggeasy/settings.md#viewer) (it is on by default). To turn mouse editing on or off for a shape, use:
 
 - the **Editable** check box in the shape row in the project tree;
 - or the **Editable "…"** item in the context menu of the shape.

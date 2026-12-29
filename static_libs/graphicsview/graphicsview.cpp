@@ -301,7 +301,7 @@ void GraphicsView::setOpenGL(bool useOpenGL) {
     // последнее слово за проверкой драйвера: без неё QOpenGLWidget уронил бы
     // приложение прямо здесь, ещё до появления окна.
     if(useOpenGL && !OpenGlCheck::available()) {
-        qWarning().noquote() << "GraphicsView: OpenGL отключён --" << OpenGlCheck::report();
+        qWarning().noquote() << "GraphicsView: OpenGL is off --" << OpenGlCheck::report();
         useOpenGL = false;
     }
     // do {

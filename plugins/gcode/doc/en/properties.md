@@ -15,7 +15,7 @@ All dimensions are in millimeters. The Z axis is measured from the top surface o
 - **Ok** confirms the values, rebuilds the G-code text of all toolpaths in the project and closes the panel. The thicknesses, heights and glue are remembered and become the initial values for new projects.
 - If you close the panel without **Ok** (for example, by opening an operation), the values return to what they were when you opened the panel. Markers that you dragged with the mouse on the canvas stay in their new place.
 
-**Ok** does not work if the board thickness, the copper thickness, **Clearance Z** or **Safe Z** is zero: the zero fields blink.
+**Ok** does not work if the board thickness, the copper thickness or **Clearance Z** is zero: the zero fields blink.
 
 ## Material
 <!-- help-widget: GCode::PropertiesForm/groupBox_4 -->

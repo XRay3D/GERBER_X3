@@ -23,6 +23,7 @@
 #include <QStandardPaths>
 #include <QStringList>
 #include <optional>
+#include <ranges>
 #include <string_view>
 
 using namespace Qt::Literals;
@@ -37,16 +38,24 @@ constexpr auto markerName = "opengl-startup.lock";
 // Свойства QCoreApplication -- единственное состояние, общее для exe и плагинов.
 constexpr auto propMode = "ggeasy_opengl_mode";
 constexpr auto propAvailable = "ggeasy_opengl_available";
-constexpr auto propReport = "ggeasy_opengl_report";
-constexpr auto propHint = "ggeasy_opengl_hint";
+constexpr auto propProbed = "ggeasy_opengl_probed";
+constexpr auto propDriver = "ggeasy_opengl_driver";
+constexpr auto propReason = "ggeasy_opengl_reason";
 
 Mode mode_{Mode::Auto};
 bool available_{};
 bool probed_{};
 QString markerPath_;
 QString driverInfo_;
-QString reason_;
+// Исходная строка (QT_TRANSLATE_NOOP) и её аргументы. Режим выбирается ещё до
+// QApplication и переводчиков, а язык меняют на ходу, поэтому причина
+// переводится, только когда её показывают.
+QStringList reason_;
 QString unknownMode_; // что просили в --opengl / GGEASY_OPENGL, если режима такого нет
+
+void setReason(const char* source, const QStringList& args = {}) {
+    reason_ = QStringList{QString::fromLatin1(source)} + args;
+}
 
 QString toString(Mode m) {
     switch(m) {
@@ -123,7 +132,7 @@ void selectMode(int argc, char** argv) {
         // вариант не приходилось указывать при каждом запуске, а --opengl=auto
         // сбрасывал накопленную деградацию.
         m = *forced;
-        reason_ = u"задан явно (GGEASY_OPENGL / --opengl)"_s;
+        setReason(QT_TRANSLATE_NOOP("OpenGlCheck", "set explicitly (GGEASY_OPENGL / --opengl)"));
         settings.setValue(QString::fromLatin1(settingsKey), toString(m));
     } else if(QFile marker{markerPath_}; marker.exists()) {
         Mode attempted = m;
@@ -133,11 +142,11 @@ void selectMode(int argc, char** argv) {
             marker.close();
         }
         m = degrade(attempted);
-        reason_ = u"прошлый запуск не пережил инициализацию графики (режим %1), понижено до %2"_s
-                      .arg(toString(attempted), toString(m));
+        setReason(QT_TRANSLATE_NOOP("OpenGlCheck", "the previous start failed while initializing the graphics (mode %1), lowered to %2"),
+            {toString(attempted), toString(m)});
         settings.setValue(QString::fromLatin1(settingsKey), toString(m));
     } else if(m != Mode::Auto) {
-        reason_ = u"сохранён с прошлых запусков"_s;
+        setReason(QT_TRANSLATE_NOOP("OpenGlCheck", "saved from previous starts"));
     }
 
     mode_ = m;
@@ -171,7 +180,7 @@ static void probeImpl() {
 
     if(mode_ == Mode::Off) {
         available_ = false;
-        if(reason_.isEmpty()) reason_ = u"выключен режимом off"_s;
+        if(reason_.isEmpty()) setReason(QT_TRANSLATE_NOOP("OpenGlCheck", "turned off by the off mode"));
         return;
     }
 
@@ -180,14 +189,14 @@ static void probeImpl() {
     if(const auto platform = QGuiApplication::platformName();
         platform == u"offscreen"_s || platform == u"minimal"_s) {
         available_ = false;
-        reason_ = u"платформа %1 не поддерживает QOpenGLWidget"_s.arg(platform);
+        setReason(QT_TRANSLATE_NOOP("OpenGlCheck", "the %1 platform does not support QOpenGLWidget"), {platform});
         return;
     }
 
     QOpenGLContext ctx;
     if(!ctx.create()) {
         available_ = false;
-        reason_ = u"драйвер не создал контекст OpenGL"_s;
+        setReason(QT_TRANSLATE_NOOP("OpenGlCheck", "the driver did not create an OpenGL context"));
         return;
     }
 
@@ -196,7 +205,7 @@ static void probeImpl() {
     surface.create();
     if(!surface.isValid() || !ctx.makeCurrent(&surface)) {
         available_ = false;
-        reason_ = u"контекст OpenGL не удалось сделать текущим"_s;
+        setReason(QT_TRANSLATE_NOOP("OpenGlCheck", "the OpenGL context could not be made current"));
         return;
     }
 
@@ -215,31 +224,12 @@ static void probeImpl() {
     // QOpenGLWidget как viewport для QGraphicsView требует хотя бы GL 2.0.
     if(version.first < 2) {
         available_ = false;
-        reason_ = u"драйвер отдаёт OpenGL %1.%2, нужно не ниже 2.0"_s.arg(version.first).arg(version.second);
+        setReason(QT_TRANSLATE_NOOP("OpenGlCheck", "the driver provides OpenGL %1.%2, at least 2.0 is required"),
+            {QString::number(version.first), QString::number(version.second)});
         return;
     }
 
     available_ = true;
-}
-
-static QString composeReport() {
-    QStringList parts{u"режим: "_s + toString(mode_)};
-    if(!driverInfo_.isEmpty()) parts << driverInfo_;
-    if(!available_) parts << (probed_ ? u"аппаратное ускорение выключено"_s : u"проверка не выполнялась"_s);
-    if(!reason_.isEmpty()) parts << reason_;
-    return parts.join(u"; "_s);
-}
-
-static QString composeHint() {
-    // Software -- это тоже "ускорения нет": картинку считает процессор.
-    if(available_ && mode_ != Mode::Software) return {};
-    return u"Аппаратное ускорение 3D не используется (%1).\n"
-           "Включить: запустить с ключом --opengl=desktop или с переменной "
-           "окружения GGEASY_OPENGL=desktop.\n"
-           "Режим запоминается между запусками, --opengl=auto возвращает "
-           "автоопределение. Если с ускорением приложение не запустится, "
-           "режим понизится сам."_s
-               .arg(composeReport());
 }
 
 // Итог проверки кладём в свойства QCoreApplication, а читаем только оттуда.
@@ -255,8 +245,9 @@ static void publish() {
     if(!app) return;
     app->setProperty(propMode, toString(mode_));
     app->setProperty(propAvailable, available_);
-    app->setProperty(propReport, composeReport());
-    app->setProperty(propHint, composeHint());
+    app->setProperty(propProbed, probed_);
+    app->setProperty(propDriver, driverInfo_);
+    app->setProperty(propReason, reason_);
 }
 
 void probe() {
@@ -264,9 +255,9 @@ void probe() {
     publish();
     // Один отчёт на всю проверку: подробности из веток probeImpl уже в reason_.
     if(available_)
-        qInfo().noquote() << "OpenGL:" << composeReport();
+        qInfo().noquote() << "OpenGL:" << report();
     else
-        qWarning().noquote() << "OpenGL:" << composeReport();
+        qWarning().noquote() << "OpenGL:" << report();
 }
 
 bool available() {
@@ -282,17 +273,35 @@ Mode mode() {
 
 QString report() {
     auto* app = QCoreApplication::instance();
-    return app ? app->property(propReport).toString() : composeReport();
+    const auto value = [app](const char* name) { return app ? app->property(name) : QVariant{}; };
+
+    QStringList parts{QCoreApplication::translate("OpenGlCheck", "mode: %1").arg(toString(mode()))};
+    if(const QString driver = value(propDriver).toString(); !driver.isEmpty()) parts << driver;
+    if(!available())
+        parts << (value(propProbed).toBool() ? QCoreApplication::translate("OpenGlCheck", "hardware acceleration is off")
+                                             : QCoreApplication::translate("OpenGlCheck", "not checked yet"));
+    if(const auto reason = value(propReason).toStringList(); !reason.isEmpty()) {
+        QString text = QCoreApplication::translate("OpenGlCheck", reason.front().toUtf8().constData());
+        for(const QString& arg: reason | std::views::drop(1)) text = text.arg(arg);
+        parts << text;
+    }
+    return parts.join(u"; "_s);
 }
 
 QString howToEnable() {
-    auto* app = QCoreApplication::instance();
-    return app ? app->property(propHint).toString() : composeHint();
+    // Software -- это тоже "ускорения нет": картинку считает процессор.
+    if(available() && mode() != Mode::Software) return {};
+    return QCoreApplication::translate("OpenGlCheck",
+        "Hardware 3D acceleration is not used (%1).\n"
+        "To turn it on, start the program with --opengl=desktop or with the environment variable GGEASY_OPENGL=desktop.\n"
+        "The mode is remembered between starts; --opengl=auto brings back automatic detection. "
+        "If the program does not start with acceleration, it lowers the mode by itself.")
+        .arg(report());
 }
 
 void logStatus() {
     if(!unknownMode_.isEmpty())
-        qWarning().noquote() << u"OpenGL: неизвестный режим «%1», допустимы auto, desktop, software, off"_s.arg(unknownMode_);
+        qWarning().noquote() << "OpenGL:" << QCoreApplication::translate("OpenGlCheck", "unknown mode \"%1\", use auto, desktop, software or off").arg(unknownMode_);
     if(const auto hint = howToEnable(); !hint.isEmpty())
         qWarning().noquote() << hint;
     else

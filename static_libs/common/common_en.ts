@@ -65,6 +65,78 @@
     </message>
 </context>
 <context>
+    <name>OpenGlCheck</name>
+    <message>
+        <location filename="openglcheck.cpp" line="135"/>
+        <source>set explicitly (GGEASY_OPENGL / --opengl)</source>
+        <translation>set explicitly (GGEASY_OPENGL / --opengl)</translation>
+    </message>
+    <message>
+        <location filename="openglcheck.cpp" line="145"/>
+        <source>the previous start failed while initializing the graphics (mode %1), lowered to %2</source>
+        <translation>the previous start failed while initializing the graphics (mode %1), lowered to %2</translation>
+    </message>
+    <message>
+        <location filename="openglcheck.cpp" line="149"/>
+        <source>saved from previous starts</source>
+        <translation>saved from previous starts</translation>
+    </message>
+    <message>
+        <location filename="openglcheck.cpp" line="183"/>
+        <source>turned off by the off mode</source>
+        <translation>turned off by the off mode</translation>
+    </message>
+    <message>
+        <location filename="openglcheck.cpp" line="192"/>
+        <source>the %1 platform does not support QOpenGLWidget</source>
+        <translation>the %1 platform does not support QOpenGLWidget</translation>
+    </message>
+    <message>
+        <location filename="openglcheck.cpp" line="199"/>
+        <source>the driver did not create an OpenGL context</source>
+        <translation>the driver did not create an OpenGL context</translation>
+    </message>
+    <message>
+        <location filename="openglcheck.cpp" line="208"/>
+        <source>the OpenGL context could not be made current</source>
+        <translation>the OpenGL context could not be made current</translation>
+    </message>
+    <message>
+        <location filename="openglcheck.cpp" line="227"/>
+        <source>the driver provides OpenGL %1.%2, at least 2.0 is required</source>
+        <translation>the driver provides OpenGL %1.%2, at least 2.0 is required</translation>
+    </message>
+    <message>
+        <location filename="openglcheck.cpp" line="278"/>
+        <source>mode: %1</source>
+        <translation>mode: %1</translation>
+    </message>
+    <message>
+        <location filename="openglcheck.cpp" line="281"/>
+        <source>hardware acceleration is off</source>
+        <translation>hardware acceleration is off</translation>
+    </message>
+    <message>
+        <location filename="openglcheck.cpp" line="282"/>
+        <source>not checked yet</source>
+        <translation>not checked yet</translation>
+    </message>
+    <message>
+        <location filename="openglcheck.cpp" line="294"/>
+        <source>Hardware 3D acceleration is not used (%1).
+To turn it on, start the program with --opengl=desktop or with the environment variable GGEASY_OPENGL=desktop.
+The mode is remembered between starts; --opengl=auto brings back automatic detection. If the program does not start with acceleration, it lowers the mode by itself.</source>
+        <translation>Hardware 3D acceleration is not used (%1).
+To turn it on, start the program with --opengl=desktop or with the environment variable GGEASY_OPENGL=desktop.
+The mode is remembered between starts; --opengl=auto brings back automatic detection. If the program does not start with acceleration, it lowers the mode by itself.</translation>
+    </message>
+    <message>
+        <location filename="openglcheck.cpp" line="304"/>
+        <source>unknown mode &quot;%1&quot;, use auto, desktop, software or off</source>
+        <translation>unknown mode &quot;%1&quot;, use auto, desktop, software or off</translation>
+    </message>
+</context>
+<context>
     <name>PluginData</name>
     <message>
         <location filename="plugindata.cpp" line="20"/>
@@ -220,12 +292,12 @@ or is corrupted.</translation>
 <context>
     <name>QObject</name>
     <message>
-        <location filename="project.cpp" line="688"/>
+        <location filename="project.cpp" line="694"/>
         <source>Untitled</source>
         <translation>Untitled</translation>
     </message>
     <message>
-        <location filename="project.cpp" line="703"/>
+        <location filename="project.cpp" line="709"/>
         <source>Board dimensions may have changed.
 It is advisable to perform automatic placement of the pins
 by selecting the necessary work items.

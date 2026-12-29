@@ -410,7 +410,8 @@ QModelIndex firstToolpath() {
     return i == folder ? QModelIndex{} : i;
 }
 void check(const QString& name) {
-    if(auto b = child<QAbstractButton>(dockForm(), name)) b->setChecked(true);
+    // click(), а не setChecked(): формы меняют имя УП и рисунок по clicked.
+    if(auto b = child<QAbstractButton>(dockForm(), name); b && !b->isChecked()) b->click();
 }
 // Правая панель с формой -- по высоте формы, без пустоты под ней.
 void saveDock(const QString& name) {

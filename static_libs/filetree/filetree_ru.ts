@@ -42,7 +42,7 @@
     <message>
         <location filename="ft_view.cpp" line="144"/>
         <source>Delete Selected</source>
-        <translation>Удалить (закрыть) выбраннное</translation>
+        <translation>Удалить (закрыть) выбранное</translation>
     </message>
     <message>
         <location filename="ft_view.cpp" line="150"/>
