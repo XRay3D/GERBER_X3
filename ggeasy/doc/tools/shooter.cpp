@@ -608,6 +608,25 @@ void boardSteps() {
         pause(1),
         once([] { saveFit(u"gcvoroni-result"_s, board()); showOnly({}); }),
 
+        // По сценарию: форма с параметрами фаски, результат -- изоляция вокруг меди
+        once([top] { select(top); }),
+        openForm(u"Scripted"_s, "Toolpath::Form"),
+        pause(1),
+        once([] {
+            if(auto box = child<QComboBox>(dockForm(), u"cbxScript"_s)) box->setCurrentText(u"chamfer.js"_s);
+        }),
+        pause(1),
+        once([] { saveDock(u"gctoolpath-form"_s); }),
+        once([] {
+            if(auto box = child<QComboBox>(dockForm(), u"cbxScript"_s)) box->setCurrentText(u"isolation.js"_s);
+        }),
+        pause(1),
+        once([] { setName(u"Isolation"_s); }),
+        create(),
+        once([] { view()->scene()->clearSelection(); showOnly(u"Isolation"_s); }),
+        pause(1),
+        once([] { saveFit(u"gctoolpath-result"_s, board()); showOnly({}); }),
+
         openForm(u"Thread"_s, "Threading::Form"),
         pause(2),
         once([drills] { pickFile(drills); }),

@@ -122,8 +122,11 @@ Every operation gives its command. Its parameters are the fields of the form of 
 | `thermal` | [Thermal relief](help:gcthermal/index.md) |
 | `drilling` | [Drilling](help:gcdrill/index.md) |
 | `threading` | [Thread](help:gcthread/index.md) |
+| `toolpath` | [Scripted](help:gctoolpath/index.md#from-the-command-line): `script=<file>` and the options declared by the toolpath script |
 
-All of them have `depth` (a number in millimetres, `copper` or `board` — the thickness from the project), `tool`, `name` (the toolpath name) and `allow-errors`. Profile, the pockets and the crosshatch work with the selected items; drilling, thread and thermal relief work with the file named in `file`.
+All of them have `depth` (a number in millimetres, `copper` or `board` — the thickness from the project), `tool`, `name` (the toolpath name) and `allow-errors`. Profile, the pockets, the crosshatch and the scripted toolpath work with the selected items; drilling, thread and thermal relief work with the file named in `file`.
+
+If an operation has a [hook script](help:gcode/hooks.md), the command applies it. `hooks=no` switches it off, `hook-<option>=<value>` sets its option.
 
 Files have their own commands too:
 

@@ -69,6 +69,7 @@
         <file>icons/ggeasy-dark/actions/22/configure-shortcuts.svg</file>
         <file>icons/ggeasy-dark/actions/22/crosshairs.svg</file>
         <file>icons/ggeasy-dark/actions/22/crosshatch-path.svg</file>
+        <file>icons/ggeasy-dark/actions/22/script-path.svg</file>
         <file>icons/ggeasy-dark/actions/22/document-close.svg</file>
         <file>icons/ggeasy-dark/actions/22/document-edit.svg</file>
         <file>icons/ggeasy-dark/actions/22/document-export.svg</file>
@@ -125,6 +126,7 @@
         <file>icons/ggeasy-dark/actions/24/color-management.svg</file>
         <file>icons/ggeasy-dark/actions/24/configure-shortcuts.svg</file>
         <file>icons/ggeasy-dark/actions/24/crosshatch-path.svg</file>
+        <file>icons/ggeasy-dark/actions/24/script-path.svg</file>
         <file>icons/ggeasy-dark/actions/24/document-close.svg</file>
         <file>icons/ggeasy-dark/actions/24/document-edit.svg</file>
         <file>icons/ggeasy-dark/actions/24/document-export.svg</file>
@@ -250,6 +252,7 @@
         <file>icons/ggeasy-light/actions/22/configure-shortcuts.svg</file>
         <file>icons/ggeasy-light/actions/22/crosshairs.svg</file>
         <file>icons/ggeasy-light/actions/22/crosshatch-path.svg</file>
+        <file>icons/ggeasy-light/actions/22/script-path.svg</file>
         <file>icons/ggeasy-light/actions/22/document-close.svg</file>
         <file>icons/ggeasy-light/actions/22/document-edit.svg</file>
         <file>icons/ggeasy-light/actions/22/document-export.svg</file>
@@ -306,6 +309,7 @@
         <file>icons/ggeasy-light/actions/24/color-management.svg</file>
         <file>icons/ggeasy-light/actions/24/configure-shortcuts.svg</file>
         <file>icons/ggeasy-light/actions/24/crosshatch-path.svg</file>
+        <file>icons/ggeasy-light/actions/24/script-path.svg</file>
         <file>icons/ggeasy-light/actions/24/document-close.svg</file>
         <file>icons/ggeasy-light/actions/24/document-edit.svg</file>
         <file>icons/ggeasy-light/actions/24/document-export.svg</file>

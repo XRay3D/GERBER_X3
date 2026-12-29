@@ -25,6 +25,7 @@ class MySettings;
 namespace GCode {
 
 class File;
+class OptionsView;
 
 class GGCORE_EXPORT Form : public QWidget {
     Q_OBJECT
@@ -80,6 +81,13 @@ protected:
     void setFinishing(Params& params) const;
     QWidget* widget() const { return ctrWidget; }
 
+    // Вставки сценария в цепочку этой обработки: scripts/hooks/<обработка>.js
+    // (см. gc_steps_js.h). Плагину делать ничего не надо: база показывает строку
+    // с именем файла и дерево объявленных им параметров, помнит их значения и
+    // кладёт в параметры УП. Нет файла -- нет и строки.
+    QString hookFile() const;
+    void refreshHook();
+
     // Уже существующая в проекте УП с таким именем программы, кроме exceptId.
     File* findProgram(const QString& programName, int32_t exceptId = -1) const;
     // Все УП с таким именем программы. Их может быть несколько: многоинструментные
@@ -127,6 +135,9 @@ protected:
     // инструмент раньше полей, чьи пределы от него зависят. Глубину и имя
     // добавляет база.
     virtual FormParams ownParams() = 0;
+    // Наименьшая глубина в команде. Ноль -- там, где глубина не рез, а уровень:
+    // сценарий сам решает, как её понимать (фаска на кромке у поверхности платы).
+    virtual double minDepth() const { return 0.001; }
     FormParams finishParams(); // чистовой проход: finish, allowance, finish-mode
     // Поля заполнены: довести форму до состояния, в котором жмут «Create».
     virtual void applyParams(const Cli::Values& /*values*/) { }
@@ -187,6 +198,16 @@ private:
     double finishDiameter_{}; // для которого поле припуска уже подобрано
 
     void createFinishing();
+
+    QWidget* hookBox;
+    QLabel* lblHook;
+    OptionsView* hookOptions;
+    QFileSystemWatcher* hookWatcher_{}; // до aboutToQuit: форма переживает программу
+    QString hookShown_; // файл, чьи параметры сейчас в дереве
+    bool hooksOff_{};   // команда сценария просила считать без вставок
+    void createHook();
+    void saveHookValues() const;
+    void applyHook(Params& params);
 
     FormParams commandParams_;
     bool allowErrors_{};    // считать и там, куда инструмент не вошёл

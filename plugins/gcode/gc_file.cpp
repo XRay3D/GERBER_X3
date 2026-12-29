@@ -11,6 +11,7 @@
 #include "gc_file.h"
 
 #include <meta>
+#include "gc_steps_js.h"
 #include "gc_jsproxy.h"
 #include "gc_node.h"
 #include "gc_plugin.h"
@@ -147,6 +148,11 @@ void File::ensureDefaultScripts() {
     const QString scriptsDirPath = Paths::scripts();
     Paths::extractScripts(u":/gcode/scripts"_s, scriptsDirPath);
     Paths::extractScripts(u":/gcode/scripts/posts"_s, Post::postsDir());
+    // Вставки в расчёт путей: описание и примеры. Сами вставки кладёт пользователь.
+    Paths::extractScripts(u":/gcode/scripts/hooks"_s, hooksDir());
+    Paths::extractScripts(u":/gcode/scripts/hooks/examples"_s, hooksDir() + u"/examples"_s);
+    // Сценарии программной обработки: описание и примеры.
+    Paths::extractScripts(u":/gcode/scripts/toolpaths"_s, toolpathsDir());
 
     // Set default script path for plugins that have no configured script
     for(auto& [type, ptr]: App::gCodePlugins()) {

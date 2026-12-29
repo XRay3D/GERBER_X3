@@ -9,6 +9,8 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  ********************************************************************************/
 #include "gc_form.h"
+#include "gc_options.h"
+#include "gc_steps_js.h"
 
 #include "abstract_file.h"
 #include "app.h"
@@ -220,6 +222,8 @@ Form::Form(Plugin* plugin, Creator* tpc)
         auto body = new QVBoxLayout;
         body->addWidget(content, 1);
         body->addWidget(grbxFinish);
+        createHook();
+        body->addWidget(hookBox);
 
         int row{};
         constexpr int rowSpan{1}, columnSpan{2};
@@ -393,6 +397,105 @@ void Form::setFinishing(Params& params) const {
     params.params[Params::FinishMode] = cbxFinishMode->currentIndex();
 }
 
+namespace {
+
+QString hookSettings(const QString& file) { return u"GCode/Hooks/"_s + file; }
+
+} // namespace
+
+QString Form::hookFile() const { return plugin->gcName().toLower() + u".js"_s; }
+
+void Form::createHook() {
+    hookBox = new QWidget{ctrWidget};
+    hookBox->setObjectName(u"hookBox"_s);
+    hookBox->hide();
+
+    lblHook = new QLabel{hookBox};
+    lblHook->setObjectName(u"lblHook"_s);
+    lblHook->setWordWrap(true);
+    lblHook->setTextInteractionFlags(Qt::TextSelectableByMouse);
+
+    auto pbFolder = new QToolButton{hookBox};
+    pbFolder->setObjectName(u"pbHookFolder"_s);
+    pbFolder->setIcon(QIcon::fromTheme(u"folder"_s));
+    pbFolder->setToolTip(tr("Open the folder of hook scripts"));
+    connect(pbFolder, &QToolButton::clicked, this, [] { QDesktopServices::openUrl(QUrl::fromLocalFile(hooksDir())); });
+
+    hookOptions = new OptionsView{hookBox};
+    hookOptions->setObjectName(u"hookOptions"_s);
+
+    auto top = new QHBoxLayout;
+    top->addWidget(lblHook, 1);
+    top->addWidget(pbFolder);
+    auto layout = new QVBoxLayout{hookBox};
+    layout->setContentsMargins({});
+    layout->addLayout(top);
+    layout->addWidget(hookOptions);
+
+    // Файл появился, пропал или его поправили -- строка и параметры идут следом.
+    QDir{}.mkpath(hooksDir());
+    hookWatcher_ = new QFileSystemWatcher{this};
+    hookWatcher_->addPath(hooksDir());
+    auto later = [this] { QTimer::singleShot(150, this, &Form::refreshHook); }; // запись файла редко атомарна
+    connect(hookWatcher_, &QFileSystemWatcher::directoryChanged, this, later);
+    connect(hookWatcher_, &QFileSystemWatcher::fileChanged, this, later);
+    // Настройки и слежение -- пока программа жива: ~Form срабатывает после main.
+    connect(qApp, &QCoreApplication::aboutToQuit, this, [this] {
+        if(!Cli::active()) saveHookValues();
+        delete std::exchange(hookWatcher_, nullptr);
+    });
+}
+
+void Form::saveHookValues() const {
+    if(hookShown_.isEmpty()) return;
+    QSettings settings;
+    settings.beginGroup(hookSettings(hookShown_));
+    settings.remove(QString{});
+    const QVariantMap values = hookOptions->values();
+    for(const Option& option: hookOptions->options())
+        if(const QVariant value = values.value(option.name); value != option.byDefault) settings.setValue(option.name, value);
+}
+
+void Form::refreshHook() {
+    const QString file = hookFile();
+    const QString path = hooksDir() + u'/' + file;
+    if(!Cli::active()) saveHookValues();
+    hookShown_.clear();
+    const bool present = QFile::exists(path);
+    hookBox->setVisible(present);
+    if(!present) return;
+    if(hookWatcher_ && !hookWatcher_->files().contains(path)) hookWatcher_->addPath(path);
+
+    const ScriptInfo info = ScriptInfo::read(path);
+    lblHook->setText(info.ok() ? tr("Hook script: %1").arg(file) : info.error);
+    lblHook->setToolTip(info.ok() ? tr("Functions: %1").arg(info.functions.join(u", "_s)) : QString{});
+    QPalette palette;
+    if(!info.ok()) palette.setColor(QPalette::WindowText, Qt::red);
+    lblHook->setPalette(palette);
+
+    // Значения прошлых запусков сценарий команды не читает: у него умолчания.
+    QVariantMap stored;
+    if(!Cli::active()) {
+        QSettings settings;
+        settings.beginGroup(hookSettings(file));
+        for(const QString& key: settings.childKeys()) stored[key] = settings.value(key);
+    }
+    hookOptions->setOptions(info.options, optionValues(info.options, stored));
+    hookOptions->setVisible(!info.options.empty());
+    hookShown_ = file;
+}
+
+// Вставка уходит в параметры УП: по ним её найдёт расчёт, а правка УП вернёт
+// значения в дерево.
+void Form::applyHook(Params& params) {
+    std::erase_if(params.params, [](const auto& item) { return item.first.startsWith(ScriptTaps::Key); });
+    const QString file = hookFile();
+    if(hooksOff_ || !QFile::exists(hooksDir() + u'/' + file)) return;
+    if(hookShown_ != file) refreshHook();
+    params.params[ScriptTaps::Key] = file;
+    storeOptions(params, ScriptTaps::Key, hookOptions->values());
+}
+
 // Запуск расчёта: своё состояние потоку отдают ЦЕЛИКОМ (Params переезжают в
 // лямбду), так что делить с ним после старта нечего.
 void Form::startCompute(Params* newGcp) {
@@ -403,6 +506,7 @@ void Form::startCompute(Params* newGcp) {
     stopWorker();
 
     startProgress();
+    applyHook(*newGcp);
 
     fileMade_ = false;
     const quint64 run = ++runId_;
@@ -538,6 +642,11 @@ void Form::editFile(File* file) {
         cbxFinishMode->setCurrentIndex(gcp.finishPass());
     }
 
+    // Параметры вставки -- те, с которыми УП считали.
+    refreshHook();
+    if(!hookShown_.isEmpty() && gcp.params.contains(ScriptTaps::Key))
+        for(const auto& [name, value]: loadOptions(gcp, ScriptTaps::Key).asKeyValueRange()) hookOptions->setValue(name, value);
+
     // Имя ставится последним: у плагинов rb_clicked() дёргает updateName(), и
     // тот перебил бы его именем по умолчанию для выбранной стороны.
     fileName_ = file->programName();
@@ -575,7 +684,7 @@ FormParams Form::finishParams() {
 // прошлых запусков форма сценария не читает, -- они и становятся умолчаниями.
 const FormParams& Form::commandParams() {
     if(!commandParams_.empty()) return commandParams_;
-    commandParams_.push_back(Field::depth(dsbxDepth));
+    commandParams_.push_back(Field::depth(dsbxDepth, minDepth()));
     commandParams_.append_range(ownParams());
 
     FormParam errors{
@@ -584,6 +693,17 @@ const FormParams& Form::commandParams() {
     errors.set = [this](const QStringList& values) { allowErrors_ = Cli::toBool(u"allow-errors"_s, values.last()); };
     errors.reset = [this] { allowErrors_ = false; };
     commandParams_.push_back(std::move(errors));
+
+    FormParam hooks{
+        {.name = u"hooks"_s, .value = u"yes|no"_s, .help = u"apply the hook script scripts/hooks/%1, if there is one"_s.arg(hookFile()), .byDefault = u"yes"_s}
+    };
+    hooks.set = [this](const QStringList& values) { hooksOff_ = !Cli::toBool(u"hooks"_s, values.last()); };
+    hooks.reset = [this] { hooksOff_ = false; };
+    commandParams_.push_back(std::move(hooks));
+    // Свои параметры вставки -- какие объявил её файл; значения разбирает runCommand.
+    commandParams_.push_back({
+        {.name = u"hook-<option>"_s, .value = u"<value>"_s, .help = u"an option declared by the hook script"_s}
+    });
 
     FormParam name{
         {.name = u"name"_s, .value = u"<text>"_s, .help = u"name of the toolpath"_s, .byDefault = u"by the settings"_s}
@@ -596,6 +716,7 @@ const FormParams& Form::commandParams() {
 
 void Form::runCommand(const Cli::Values& values) {
     const FormParams& params = commandParams();
+    refreshHook(); // параметры вставки -- в умолчания её файла
     // Сначала всё в стандартное: от прошлой команды остались её значения, и
     // пока поля меняются по одному, они могут не сойтись с новыми.
     for(const FormParam& param: params)
@@ -609,6 +730,14 @@ void Form::runCommand(const Cli::Values& values) {
             param.set(given);
         else if(param.reset)
             param.reset();
+    for(const auto& [name, text]: values.items) {
+        if(!name.startsWith(u"hook-")) continue;
+        const auto& options = hookOptions->options();
+        const auto option = r::find(options, name.sliced(5), [](const Option& option) { return kebab(option.name); });
+        if(hookShown_.isEmpty() || option == options.end())
+            throw Cli::UsageError{u"the hook script %1 has no option %2"_s.arg(hookFile(), name.sliced(5))};
+        hookOptions->setValue(option->name, optionValue(*option, name, text));
+    }
     applyParams(values);
     // Ещё раз: таблицы отверстий и форма меняют имя вслед за своими полями.
     if(values.has(u"name"_s)) leName->setText(values.value(u"name"_s));
@@ -644,6 +773,7 @@ void Form::showEvent(QShowEvent* event) {
     if(event->spontaneous()) return;
     // Прогон ещё идёт и помнит, какие УП ему заменить.
     if(computing_) return;
+    refreshHook();
     // Форма -- поле плагина и переживает закрытие дока вместе со всем своим
     // состоянием. Открытая с панели, она должна создавать новую УП, а не молча
     // переписывать ту, что правили в прошлый раз: режим правки включает только

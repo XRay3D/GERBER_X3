@@ -66,6 +66,12 @@ function plungeTo(file, depth) {
 // ---------------------------------------------------------------------------
 // Shared tile strategies.
 
+// The depth passes of group i. A strategy takes either one list for all the groups
+// or a function that gives the list of a group -- for groups of different depths.
+function depthsOf(depths, i) {
+    return typeof depths === "function" ? depths(i) : depths;
+}
+
 // Laser: every curve is one pass, no depth. Power comes with the curve: idle ones
 // (run-up, hole skip, row change of a fast raster) are written with S0.
 // Curves that continue each other are not split by a rapid: the head must not
@@ -107,9 +113,10 @@ function finishingTile(file, pathss, from) {
 
 // Milling profile: closed contour -> spiral ramp (or plunge per level),
 // open contour -> zigzag alternating direction, several segments -> step-down.
-function millingProfileTile(file, pathss, depths) {
+function millingProfileTile(file, pathss, levels) {
     for (var i = 0; i < pathss.length; i++) {
         var paths = pathss[i];
+        var depths = depthsOf(levels, i);
         if (paths.length === 1) {
             var path  = paths[0];
             var perim = path.perimeter;
@@ -169,7 +176,7 @@ function millingProfileTile(file, pathss, depths) {
 // whatever solid stock sits between them at full depth breaks it.
 // An open path (Voronoi bridges) is cut back and forth on alternate depth
 // passes: returning to its start in a straight line would cut across the copper.
-function millingPocketTile(file, pathss, depths) {
+function millingPocketTile(file, pathss, levels) {
     var toolDiameter = file.toolDiameter;
     var prevPt = pathss[0][0][0];
     var prevI = 0;
@@ -177,6 +184,7 @@ function millingPocketTile(file, pathss, depths) {
 
     for (var i = 0; i < pathss.length; i++) {
         var paths = pathss[i];
+        var depths = depthsOf(levels, i);
         for (var d = 0; d < depths.length; d++) {
             for (var j = 0; j < paths.length; j++) {
                 var path = paths[j];
@@ -202,9 +210,10 @@ function millingPocketTile(file, pathss, depths) {
 }
 
 // Milling raster: every stroke is its own pass at every depth.
-function millingRasterTile(file, pathss, depths) {
+function millingRasterTile(file, pathss, levels) {
     for (var i = 0; i < pathss.length; i++) {
         var paths = pathss[i];
+        var depths = depthsOf(levels, i);
         for (var d = 0; d < depths.length; d++) {
             for (var j = 0; j < paths.length; j++) {
                 file.startPath(paths[j][0].x, paths[j][0].y);

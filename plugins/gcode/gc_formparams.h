@@ -42,7 +42,8 @@ using FormParams = std::vector<FormParam>;
 
 namespace Field {
 
-GGCORE_EXPORT FormParam depth(DepthForm* form);
+// min -- наименьшая глубина: нулевая нужна только там, где глубина -- уровень, а не рез.
+GGCORE_EXPORT FormParam depth(DepthForm* form, double min = 0.001);
 GGCORE_EXPORT FormParam number(const QString& name, const QString& help, QDoubleSpinBox* box);
 GGCORE_EXPORT FormParam number(const QString& name, const QString& help, QSpinBox* box);
 GGCORE_EXPORT FormParam flag(const QString& name, const QString& help, QAbstractButton* button);

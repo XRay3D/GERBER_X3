@@ -602,6 +602,9 @@ std::vector<Job> load(const QString& project, const QString& dir, double skew, Q
         // или карман, и проверяются как они.
         if(const int milling = int(number("HoleMilling"_L1)); job.type == u"Drilling"_s && milling)
             job.type = milling == 2 ? u"PocketOffset"_s : u"Profile"_s;
+        // Программная обработка хранит областью то, что сценарий назвал снятым;
+        // стенки ей, как и карману, даёт соседняя УП из того же выделенного.
+        if(job.type == u"Toolpath"_s) job.type = u"PocketOffset"_s;
         job.trimming = number("TrimmingCorners"_L1) != 0.0;
 
         for(const auto& group: gcp["toolPathss"_L1].toArray())

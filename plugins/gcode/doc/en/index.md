@@ -18,6 +18,7 @@ Start an operation from the **Toolpaths** menu or with a button on the **Toolpat
 | **Crosshatch** | Ctrl+Shift+C | Crosshatching | [Crosshatch](help:gchatching/index.md) |
 | **Voronoi** | Ctrl+Shift+V | Isolation based on a Voronoi diagram | [Voronoi diagram](help:gcvoroni/index.md) |
 | **Thread** | Ctrl+Shift+H | Thread milling | [Thread](help:gcthread/index.md) |
+| **Scripted** | Ctrl+Shift+J | A toolpath built by a JavaScript script: isolation in several passes, a chamfer, a fill of your own | [Scripted](help:gctoolpath/index.md) |
 
 The operation buttons and the **G-Code Properties** button work as toggles: a pressed button opens its panel to the right of the canvas, and the previous panel closes.
 

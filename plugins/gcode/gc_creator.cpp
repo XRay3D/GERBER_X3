@@ -9,6 +9,7 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  ********************************************************************************/
 #include "gc_creator.h"
+#include "gc_steps_js.h"
 
 #include "geo/boolean.h"
 #include "geo/parallel.h"
@@ -130,6 +131,10 @@ void Creator::createGc(Params&& gcp, std::stop_token token, quint64 run) {
 
         Job job{*this, std::move(gcp), std::move(closed), std::move(open)};
 
+        // Вставки сценария в точках цепочки -- если форма их назначила. Движок
+        // их живёт до конца расчёта и умирает в этом же потоке.
+        const std::unique_ptr<ScriptTaps> taps = ScriptTaps::create(job);
+        job.setTaps(taps.get());
         job.tapSource();
 
         // Габарит проверяется ПЕРВЫМ делом: координаты УП пишутся целыми (см.

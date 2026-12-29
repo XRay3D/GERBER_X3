@@ -12,54 +12,54 @@
 <context>
     <name>DepthForm</name>
     <message>
-        <location filename="depthform.cpp" line="104"/>
-        <location filename="depthform.cpp" line="157"/>
+        <location filename="depthform.cpp" line="109"/>
+        <location filename="depthform.cpp" line="162"/>
         <source>Depth:</source>
         <translation>Depth:</translation>
     </message>
     <message>
-        <location filename="depthform.cpp" line="151"/>
+        <location filename="depthform.cpp" line="156"/>
         <source>Form</source>
         <translation>Form</translation>
     </message>
     <message>
-        <location filename="depthform.cpp" line="152"/>
-        <location filename="depthform.cpp" line="155"/>
+        <location filename="depthform.cpp" line="157"/>
+        <location filename="depthform.cpp" line="160"/>
         <source>Cutting depth</source>
         <translation>Cutting depth</translation>
     </message>
     <message>
-        <location filename="depthform.cpp" line="154"/>
+        <location filename="depthform.cpp" line="159"/>
         <source> mm</source>
         <translation> mm</translation>
     </message>
     <message>
-        <location filename="depthform.cpp" line="159"/>
+        <location filename="depthform.cpp" line="164"/>
         <source>B</source>
         <translation>B</translation>
     </message>
     <message>
-        <location filename="depthform.cpp" line="160"/>
+        <location filename="depthform.cpp" line="165"/>
         <source>Board</source>
         <translation>Board</translation>
     </message>
     <message>
-        <location filename="depthform.cpp" line="162"/>
+        <location filename="depthform.cpp" line="167"/>
         <source>C</source>
         <translation>C</translation>
     </message>
     <message>
-        <location filename="depthform.cpp" line="163"/>
+        <location filename="depthform.cpp" line="168"/>
         <source>Copper</source>
         <translation>Copper</translation>
     </message>
     <message>
-        <location filename="depthform.cpp" line="165"/>
+        <location filename="depthform.cpp" line="170"/>
         <source>U</source>
         <translation>U</translation>
     </message>
     <message>
-        <location filename="depthform.cpp" line="166"/>
+        <location filename="depthform.cpp" line="171"/>
         <source>User</source>
         <translation>User</translation>
     </message>
@@ -209,37 +209,42 @@ The mode is remembered between starts; --opengl=auto brings back automatic detec
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="plugindata.cpp" line="36"/>
-        <source>Circle</source>
+        <location filename="plugindata.cpp" line="35"/>
+        <source>Scripted</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="plugindata.cpp" line="37"/>
-        <source>Circle Arc</source>
+        <source>Circle</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="plugindata.cpp" line="38"/>
-        <source>Poly Line</source>
+        <source>Circle Arc</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="plugindata.cpp" line="39"/>
-        <source>Rectangle</source>
+        <source>Poly Line</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="plugindata.cpp" line="40"/>
-        <source>Text</source>
+        <source>Rectangle</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="plugindata.cpp" line="41"/>
-        <source>Script Shape</source>
+        <source>Text</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="plugindata.cpp" line="42"/>
+        <source>Script Shape</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="plugindata.cpp" line="43"/>
         <source>Shape built by a JavaScript script</source>
         <translation type="unfinished"></translation>
     </message>
@@ -310,112 +315,112 @@ by selecting the necessary work items.
 Continue saving?</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="43"/>
+        <location filename="settingsdialog.cpp" line="28"/>
         <source>Background</source>
         <translation>Background</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="44"/>
+        <location filename="settingsdialog.cpp" line="29"/>
         <source>Pin</source>
         <translation>Pin</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="45"/>
+        <location filename="settingsdialog.cpp" line="30"/>
         <source>CutArea</source>
         <translation>CutArea</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="46"/>
+        <location filename="settingsdialog.cpp" line="31"/>
         <source>Grid 0.1</source>
         <translation>Grid 0.1</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="47"/>
+        <location filename="settingsdialog.cpp" line="32"/>
         <source>Grid 0.5</source>
         <translation>Grid 0.5</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="48"/>
+        <location filename="settingsdialog.cpp" line="33"/>
         <source>Grid 1.0</source>
         <translation>Grid 1.0</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="49"/>
+        <location filename="settingsdialog.cpp" line="34"/>
         <source>Hole</source>
         <translation>Hole</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="50"/>
+        <location filename="settingsdialog.cpp" line="35"/>
         <source>Home</source>
         <translation>Home</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="51"/>
+        <location filename="settingsdialog.cpp" line="36"/>
         <source>ToolPath</source>
         <translation>ToolPath</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="52"/>
+        <location filename="settingsdialog.cpp" line="37"/>
         <source>Zero</source>
         <translation>Zero</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="53"/>
+        <location filename="settingsdialog.cpp" line="38"/>
         <source>G0</source>
         <translation>G0</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp"/>
+        <location filename="settingsdialog.cpp" line="39"/>
         <source>G codes</source>
         <translation>G codes</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp"/>
+        <location filename="settingsdialog.cpp" line="40"/>
         <source>M codes</source>
         <translation>M codes</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp"/>
+        <location filename="settingsdialog.cpp" line="41"/>
         <source>Tools, apertures (T, D)</source>
         <translation>Tools, apertures (T, D)</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp"/>
+        <location filename="settingsdialog.cpp" line="42"/>
         <source>X axis</source>
         <translation>X axis</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp"/>
+        <location filename="settingsdialog.cpp" line="43"/>
         <source>Y axis</source>
         <translation>Y axis</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp"/>
+        <location filename="settingsdialog.cpp" line="44"/>
         <source>Z axis</source>
         <translation>Z axis</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp"/>
+        <location filename="settingsdialog.cpp" line="45"/>
         <source>Arcs (I, J, K, R)</source>
         <translation>Arcs (I, J, K, R)</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp"/>
+        <location filename="settingsdialog.cpp" line="46"/>
         <source>Feed, speed and other words</source>
         <translation>Feed, speed and other words</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp"/>
+        <location filename="settingsdialog.cpp" line="47"/>
         <source>Numbers</source>
         <translation>Numbers</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp"/>
+        <location filename="settingsdialog.cpp" line="48"/>
         <source>Extended Gerber commands (%)</source>
         <translation>Extended Gerber commands (%)</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp"/>
+        <location filename="settingsdialog.cpp" line="49"/>
         <source>Comments</source>
         <translation>Comments</translation>
     </message>
@@ -461,201 +466,201 @@ Continue saving?</translation>
 <context>
     <name>SettingsDialog</name>
     <message>
-        <location filename="settingsdialog.cpp" line="138"/>
+        <location filename="settingsdialog.cpp" line="135"/>
         <source>Open Settings Folder</source>
         <translation>Open Settings Folder</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="333"/>
+        <location filename="settingsdialog.cpp" line="331"/>
         <source>The complete translation of the application will take
 effect after restarting the application.</source>
         <translation>The complete translation of the application will take
 effect after restarting the application.</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="654"/>
+        <location filename="settingsdialog.cpp" line="671"/>
         <source>Settings[*]</source>
         <translation>Settings[*]</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="655"/>
-        <location filename="settingsdialog.cpp" line="673"/>
+        <location filename="settingsdialog.cpp" line="672"/>
+        <location filename="settingsdialog.cpp" line="690"/>
         <source>UI</source>
         <translation>UI</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="656"/>
+        <location filename="settingsdialog.cpp" line="673"/>
         <source>Language:</source>
         <translation>Language:</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="657"/>
+        <location filename="settingsdialog.cpp" line="674"/>
         <source>Font Size:</source>
         <translation>Font Size:</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="660"/>
+        <location filename="settingsdialog.cpp" line="677"/>
         <source>System</source>
         <translation>System</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="661"/>
+        <location filename="settingsdialog.cpp" line="678"/>
         <source>Light</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="662"/>
+        <location filename="settingsdialog.cpp" line="679"/>
         <source>Dark</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="664"/>
+        <location filename="settingsdialog.cpp" line="681"/>
         <source>Theme:</source>
         <translation>Theme:</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="665"/>
+        <location filename="settingsdialog.cpp" line="682"/>
         <source>Accent color:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="666"/>
+        <location filename="settingsdialog.cpp" line="683"/>
         <source>Viewer</source>
         <translation>Viewer</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="667"/>
+        <location filename="settingsdialog.cpp" line="684"/>
         <source>Open GL</source>
         <translation>Open GL</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="668"/>
+        <location filename="settingsdialog.cpp" line="685"/>
         <source>Anti aliasing</source>
         <translation>Anti aliasing</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="669"/>
+        <location filename="settingsdialog.cpp" line="686"/>
         <source>Smooth scaling / shearing</source>
         <translation>Smooth scaling / shearing</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="670"/>
+        <location filename="settingsdialog.cpp" line="687"/>
         <source>Animated selection for paths</source>
         <translation>Animated selection for paths</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="671"/>
+        <location filename="settingsdialog.cpp" line="688"/>
         <source>New shapes are editable</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="672"/>
+        <location filename="settingsdialog.cpp" line="689"/>
         <source>Colors</source>
         <translation>Colors</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="674"/>
+        <location filename="settingsdialog.cpp" line="691"/>
         <source>Auto-placement for pins and markers</source>
         <translation>Auto-placement for pins and markers</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="675"/>
+        <location filename="settingsdialog.cpp" line="692"/>
         <source>X offset</source>
         <translation>X offset</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="676"/>
+        <location filename="settingsdialog.cpp" line="693"/>
         <source>Y offset</source>
         <translation>Y offset</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="677"/>
+        <location filename="settingsdialog.cpp" line="694"/>
         <source>Place</source>
         <translation>Place</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="678"/>
+        <location filename="settingsdialog.cpp" line="695"/>
         <source>Zero:</source>
         <translation>Zero:</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="680"/>
-        <location filename="settingsdialog.cpp" line="682"/>
         <location filename="settingsdialog.cpp" line="697"/>
         <location filename="settingsdialog.cpp" line="699"/>
-        <location filename="settingsdialog.cpp" line="704"/>
-        <location filename="settingsdialog.cpp" line="706"/>
-        <location filename="settingsdialog.cpp" line="713"/>
+        <location filename="settingsdialog.cpp" line="714"/>
+        <location filename="settingsdialog.cpp" line="716"/>
+        <location filename="settingsdialog.cpp" line="721"/>
+        <location filename="settingsdialog.cpp" line="723"/>
+        <location filename="settingsdialog.cpp" line="730"/>
         <source> mm</source>
         <translation> mm</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="685"/>
+        <location filename="settingsdialog.cpp" line="702"/>
         <source>Top Left</source>
         <translation>Top Left</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="686"/>
+        <location filename="settingsdialog.cpp" line="703"/>
         <source>Top Right</source>
         <translation>Top Right</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="687"/>
+        <location filename="settingsdialog.cpp" line="704"/>
         <source>Bottom Left</source>
         <translation>Bottom Left</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="688"/>
+        <location filename="settingsdialog.cpp" line="705"/>
         <source>Bottom Right</source>
         <translation>Bottom Right</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="689"/>
+        <location filename="settingsdialog.cpp" line="706"/>
         <source>Center</source>
         <translation>Center</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="690"/>
+        <location filename="settingsdialog.cpp" line="707"/>
         <source>Always Zero</source>
         <translation>Always Zero</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="695"/>
+        <location filename="settingsdialog.cpp" line="712"/>
         <source>Home:</source>
         <translation>Home:</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="702"/>
+        <location filename="settingsdialog.cpp" line="719"/>
         <source>Pins:</source>
         <translation>Pins:</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="708"/>
+        <location filename="settingsdialog.cpp" line="725"/>
         <source>Scale Home/Zero Markers</source>
         <translation>Scale Home/Zero Markers</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="709"/>
+        <location filename="settingsdialog.cpp" line="726"/>
         <source>Scale Pin Markers</source>
         <translation>Scale Pin Markers</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="710"/>
+        <location filename="settingsdialog.cpp" line="727"/>
         <source>Clipper2Lib arcs aprox</source>
         <translation>Clipper2Lib arcs approx</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="711"/>
+        <location filename="settingsdialog.cpp" line="728"/>
         <source>Minimum points of circle aproximation:</source>
         <translation>Minimum points of circle approximation:</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="712"/>
+        <location filename="settingsdialog.cpp" line="729"/>
         <source>The minimum length of circle aproximation:</source>
         <translation>The minimum length of circle approximation:</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="714"/>
+        <location filename="settingsdialog.cpp" line="731"/>
         <source>Utils</source>
         <translation>Utils</translation>
     </message>
@@ -663,7 +668,7 @@ effect after restarting the application.</translation>
 <context>
     <name>ToolSelectorForm</name>
     <message>
-        <location filename="depthform.cpp" line="103"/>
+        <location filename="depthform.cpp" line="108"/>
         <source>Tool:</source>
         <translation>Tool:</translation>
     </message>

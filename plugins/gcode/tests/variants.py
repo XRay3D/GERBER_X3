@@ -140,6 +140,16 @@ say("select close.gbr")
 for v in every(width=(0, 0.8), tool=("V 60", "mill 0.4")):
     make("voronoi", depth=0.1, **v)
 
+# Программная обработка: сценарии scripts/toolpaths. В конце, чтобы номера
+# остальных вариантов не съехали.
+say(f"select {copper}")
+for v in every(tool=("V 60", "mill 0.4"), passes=(1, 3), direction=turns):
+    make("toolpath", script="isolation", depth=0.1, **v)
+for v in every(tool=("mill 0.4", "mill 1"), side=("inside", "outside"), direction=turns):
+    make("toolpath", script="pocket", depth=0.4, **v)
+for v in every(tool=("mill 0.4", "laser 0.1"), side=("inside", "outside"), angle=(0, 37), walls=("off", "first", "last")):
+    make("toolpath", script="hatch", depth=0.1, **v)
+
 say(f'save-project "{out}/all.g2g"')
 say(f'save-gcode "{out}/grbl" post=grbl')
 # С коротким отскоком сверла: проходы через полный выход циклом не пишутся.

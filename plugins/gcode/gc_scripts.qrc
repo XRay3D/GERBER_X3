@@ -8,7 +8,22 @@
         <file alias="profile.js">scripts/profile.js</file>
         <file alias="thermal.js">scripts/thermal.js</file>
         <file alias="threading.js">scripts/threading.js</file>
+        <file alias="toolpath.js">scripts/toolpath.js</file>
         <file alias="voronoi.js">scripts/voronoi.js</file>
+    </qresource>
+    <qresource prefix="/gcode/scripts/hooks">
+        <file alias="README.md">scripts/hooks/README.md</file>
+    </qresource>
+    <qresource prefix="/gcode/scripts/hooks/examples">
+        <file alias="profile.js">scripts/hooks/examples/profile.js</file>
+    </qresource>
+    <qresource prefix="/gcode/scripts/toolpaths">
+        <file alias="README.md">scripts/toolpaths/README.md</file>
+        <file alias="chamfer.js">scripts/toolpaths/chamfer.js</file>
+        <file alias="hatch.js">scripts/toolpaths/hatch.js</file>
+        <file alias="isolation.js">scripts/toolpaths/isolation.js</file>
+        <file alias="pocket.js">scripts/toolpaths/pocket.js</file>
+        <file alias="profile.js">scripts/toolpaths/profile.js</file>
     </qresource>
     <qresource prefix="/gcode/scripts/posts">
         <file alias="README.md">scripts/posts/README.md</file>

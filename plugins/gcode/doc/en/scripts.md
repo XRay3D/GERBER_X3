@@ -19,6 +19,14 @@ The scripts are in the `scripts` folder next to the program. On macOS the folder
 | `crosshatch.js` | Crosshatch |
 | `voronoi.js` | Voronoi diagram |
 | `threading.js` | Thread |
+| `toolpath.js` | Scripted |
+
+Two more folders next to them hold scripts of another kind — they change not the text but the paths themselves:
+
+| Folder | What is in it |
+|---|---|
+| `toolpaths` | [Toolpath scripts](help:gctoolpath/scripting.md): a toolpath built entirely by a script |
+| `hooks` | [Hook scripts](hooks.md): changing the data inside a built-in operation |
 
 The built-in scripts are unpacked into the folder when GGEasy starts, if they are not there yet. A new version of GGEasy updates them too, but only the files you have not changed: your edits are not lost. To restore an original script, delete the file and restart GGEasy.
 

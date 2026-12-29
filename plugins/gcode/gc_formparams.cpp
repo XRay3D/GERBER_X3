@@ -33,16 +33,16 @@ void checkRange(const QString& name, double value, double min, double max) {
 
 namespace Field {
 
-FormParam depth(DepthForm* form) {
+FormParam depth(DepthForm* form, double min) {
     FormParam param{
         {.name = u"depth"_s, .value = u"<mm>|copper|board"_s, .help = u"cutting depth; copper and board take the thickness from the project"_s, .required = true}
     };
-    param.set = [form](const QStringList& values) {
+    param.set = [form, min](const QStringList& values) {
         const QString& value = values.last();
         if(value == u"copper") return form->setSource(DepthForm::Copper);
         if(value == u"board") return form->setSource(DepthForm::Board);
         const double depth = Cli::toNumber(u"depth"_s, value);
-        checkRange(u"depth"_s, depth, 0.001, 100.0);
+        checkRange(u"depth"_s, depth, min, 100.0);
         form->setValue(depth);
     };
     param.widget = form;

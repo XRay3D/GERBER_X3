@@ -32,6 +32,7 @@
     QT_TRANSLATE_NOOP("PluginData", "Crosshatch"),
     QT_TRANSLATE_NOOP("PluginData", "Voronoi"),
     QT_TRANSLATE_NOOP("PluginData", "Thread"),
+    QT_TRANSLATE_NOOP("PluginData", "Scripted"),
     // Фигуры
     QT_TRANSLATE_NOOP("PluginData", "Circle"),
     QT_TRANSLATE_NOOP("PluginData", "Circle Arc"),
