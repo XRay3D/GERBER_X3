@@ -15,7 +15,10 @@
 #include "gi_point.h"
 #include "project.h"
 #include "settings.h"
+#include <QHBoxLayout>
+#include <QLabel>
 #include <QMessageBox>
+#include <QPushButton>
 
 namespace GCode {
 
@@ -72,6 +75,14 @@ PropertiesForm::PropertiesForm(QWidget* parent)
             ui->dsbxPlunge->setValue(value);
     });
 
+    // Проект сообщает об изменении под своим мьютексом: список файлов у него
+    // можно спрашивать только потом.
+    stockTimer_.setSingleShot(true);
+    connect(&stockTimer_, &QTimer::timeout, this, &PropertiesForm::updateStockRows);
+    connect(App::projectPtr(), &Project::changed, this, [this] {
+        if(isVisible()) stockTimer_.start(0);
+    });
+
     load();
 
     connect(ui->pbOk, &QPushButton::clicked, [this, parent] {
@@ -110,6 +121,8 @@ void PropertiesForm::showEvent(QShowEvent* event) {
     if(event->spontaneous()) return; // окно развернули из панели задач
     sync();
     snapshot_ = takeSnapshot();
+    stockFiles_.clear(); // файл задания могли поменять, пока панель была закрыта
+    updateStockRows();
 }
 
 void PropertiesForm::hideEvent(QHideEvent* event) {
@@ -191,6 +204,59 @@ void PropertiesForm::sync() {
     setSilently(ui->dsbxCopperThickness, project.copperThickness());
     setSilently(ui->dsbxGlue, project.glue());
     if(App::homePtr() && App::zeroPtr()) updatePosDsbxs();
+}
+
+void PropertiesForm::updateStockRows() {
+    if(!App::projectPtr()) return;
+    const auto files = App::project().files();
+    auto ids = files | v::transform(&AbstractFile::id) | r::to<std::vector>();
+    if(ids == stockFiles_ && !ids.empty()) return showStockRows(); // поменялось не это
+    stockFiles_ = std::move(ids);
+
+    auto* form = static_cast<QFormLayout*>(ui->groupBox_4->layout());
+    for(const StockRow& row: stockRows_) form->removeRow(row.widget);
+    stockRows_.clear();
+
+    for(const AbstractFile* file: files) {
+        auto stock = file->stock();
+        // То, что в поле не войдёт, не толщина: сборка или модель на боку.
+        if(stock.board < 0.001 || stock.board > ui->dsbxThickness->maximum()) stock.board = 0;
+        if(stock.copper < 0.001 || stock.copper > ui->dsbxCopperThickness->maximum()) stock.copper = 0;
+        if(!stock.board && !stock.copper) continue;
+        if(r::any_of(stockRows_, [&stock](const StockRow& row) {
+               return row.stock.board == stock.board && row.stock.copper == stock.copper;
+           })) continue; // слои одной платы
+
+        QStringList parts;
+        if(stock.board) parts << tr("%1 mm").arg(stock.board, 0, 'f', 3);
+        if(stock.copper) parts << tr("copper %1 mm").arg(stock.copper, 0, 'f', 3);
+
+        auto* widget = new QWidget{ui->groupBox_4};
+        auto* layout = new QHBoxLayout{widget};
+        layout->setContentsMargins({});
+        auto* label = new QLabel{widget};
+        label->setTextFormat(Qt::PlainText);
+        label->setText(parts.join(u", "_s) + u'\n' + label->fontMetrics().elidedText(stock.source, Qt::ElideMiddle, 180));
+        label->setToolTip(tr("Thickness according to the file %1").arg(stock.source));
+        auto* button = new QPushButton{tr("Take"), widget};
+        button->setToolTip(tr("Put this thickness into the fields above"));
+        layout->addWidget(label, 1);
+        layout->addWidget(button);
+        connect(button, &QPushButton::clicked, this, [this, stock] {
+            if(stock.board) ui->dsbxThickness->setValue(stock.board);
+            if(stock.copper) ui->dsbxCopperThickness->setValue(stock.copper);
+        });
+        form->addRow(widget);
+        stockRows_.emplace_back(std::move(stock), widget);
+    }
+    showStockRows();
+}
+
+void PropertiesForm::showStockRows() {
+    auto same = [](double value, const QDoubleSpinBox* field) { return !value || std::abs(value - field->value()) < 6e-4; };
+    auto* form = static_cast<QFormLayout*>(ui->groupBox_4->layout());
+    for(const auto& [stock, widget]: stockRows_)
+        form->setRowVisible(widget, !same(stock.board, ui->dsbxThickness) || !same(stock.copper, ui->dsbxCopperThickness));
 }
 
 void PropertiesForm::load() {

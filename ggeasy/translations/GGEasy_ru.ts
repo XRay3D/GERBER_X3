@@ -952,6 +952,11 @@ Public License instead of this License.  But first, please read
     </message>
     <message>
         <location filename="../mainwindow.cpp"/>
+        <source>%1: board thickness %2 mm. You can take it in the G-code properties</source>
+        <translation>%1: толщина платы %2 мм. Её можно взять в параметрах G-кода</translation>
+    </message>
+    <message>
+        <location filename="../mainwindow.cpp"/>
         <source>Opening the project was canceled</source>
         <translation>Открытие проекта отменено</translation>
     </message>

@@ -9,6 +9,8 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  ********************************************************************************/
 #pragma once
+#include "abstract_file.h"
+#include <QTimer>
 #include <QWidget>
 
 namespace Ui {
@@ -62,6 +64,19 @@ private:
     void applySnapshot(const Snapshot& s);
     // Показать значения открытого проекта, ничего в него не записывая.
     void sync();
+    // Толщины, которые называют открытые файлы, -- строками с кнопкой «Взять»
+    // под полями материала. Сами они в проект не идут: заготовка может быть
+    // другой. Строка, совпавшая с полями, прячется.
+    struct StockRow {
+        AbstractFile::Stock stock;
+        QWidget* widget;
+    };
+    std::vector<StockRow> stockRows_;
+    std::vector<int32_t> stockFiles_; // по каким файлам строки построены
+    QTimer stockTimer_;
+    void updateStockRows();
+    void showStockRows();
+
     void save(); // запомнить принятые значения для следующих проектов
 };
 

@@ -16,7 +16,11 @@
 #include "gi_datapath.h"
 #include "gi_datasolid.h"
 #include "graphicsview.h"
+#include <QDir>
 #include <QElapsedTimer>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <algorithm>
 #include <cassert>
 #include <forward_list>
@@ -387,6 +391,36 @@ QString File::netsToolTip(std::span<const int32_t> nets) const {
     names.sort();
     if(names.size() > 1) names.prepend(u"⚠ "_s + GbrObj::tr("Short circuit:"));
     return names.join(u'\n');
+}
+
+AbstractFile::Stock File::stock() const {
+    const QFileInfo own{name()};
+    const auto jobs = own.dir().entryInfoList({u"*.gbrjob"_s}, QDir::Files | QDir::Readable, QDir::Name);
+    for(const QFileInfo& info: jobs) {
+        QFile file{info.filePath()};
+        if(!file.open(QIODevice::ReadOnly)) continue;
+        QByteArray text = file.readAll();
+        if(text.startsWith("\xEF\xBB\xBF")) text.remove(0, 3);
+        const QJsonObject job = QJsonDocument::fromJson(text).object();
+
+        // В каталоге могут лежать задания разных плат: своё -- то, где слой
+        // назван. Заданию без списка файлов верим, если оно одно.
+        const QJsonArray files = job[u"FilesAttributes"_s].toArray();
+        const bool listed = r::any_of(files, [&own](const QJsonValue& val) {
+            const QString path = val[u"Path"_s].toString();
+            return QFileInfo{path}.fileName().compare(own.fileName(), Qt::CaseInsensitive) == 0;
+        });
+        if(!listed && (!files.isEmpty() || jobs.size() > 1)) continue;
+
+        Stock stock{.board = job[u"GeneralSpecs"_s][u"BoardThickness"_s].toDouble(), .source = info.fileName()};
+        // Слои перечислены сверху вниз; внутренняя медь может быть тоньше.
+        std::vector<double> copper;
+        for(const QJsonValue& layer: job[u"MaterialStackup"_s].toArray())
+            if(layer[u"Type"_s].toString() == u"Copper") copper.push_back(layer[u"Thickness"_s].toDouble());
+        if(!copper.empty()) stock.copper = side() == Bottom ? copper.back() : copper.front();
+        return stock;
+    }
+    return {};
 }
 
 void File::createGi() {

@@ -427,6 +427,10 @@ void MainWindow::addFileToPro(AbstractFile* file) {
     }
     project_->addFile(file);
     recentFiles.prependToRecentFiles(file->name());
+    // Толщину проекта не трогаем: заготовка на столе может быть другой.
+    if(const auto stock = file->stock(); stock.board >= 0.001 && std::abs(stock.board - project_->boardThickness()) > 6e-4)
+        statusBar()->showMessage(tr("%1: board thickness %2 mm. You can take it in the G-code properties")
+                                     .arg(stock.source).arg(stock.board, 0, 'f', 3), 15000);
     // ui.grView->zoomFit();
 }
 

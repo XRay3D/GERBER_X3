@@ -53,6 +53,13 @@ The **Side** column (**Top** / **Bottom**) is set when the file is opened:
 
 You can change the side by hand by clicking the **Side** cell.
 
+### Board thickness
+
+If there is a `.gbrjob` job file next to the layer (KiCad, for example, writes
+one), the program reads the board and copper thickness from it and suggests it in
+the [G-code properties](help:gcode/properties.md#thickness-from-the-open-files).
+You do not need to open the job file itself.
+
 ### Parsing errors
 
 If the plugin does not understand a line, it skips the line and continues. It

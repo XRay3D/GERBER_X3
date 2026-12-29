@@ -94,6 +94,7 @@ private:
     // Высота, от которой считается глубина плоских объектов и вида сверху.
     [[= Serial::skip]] double zero_{};
 
+    double modelHeight_{}; // высота 3D-модели, мм; 0 -- модели в чертеже нет
     HeaderData header_;
     Layers layers_;
     EntitiesUP entities_;
@@ -124,6 +125,7 @@ public:
     bool isVisible() const override;
     void setVisible(bool visible) override;
     std::vector<Geo::Polygon> keepOut(bool ignoreCopper) const override;
+    Stock stock() const override;
     std::vector<GraphicObject> getDataForGC(std::span<Criteria> criterias, GCType gcType, bool test = {}) const override;
     QIcon icon() const override { return QIcon::fromTheme(u"crosshairs"_s); }
 

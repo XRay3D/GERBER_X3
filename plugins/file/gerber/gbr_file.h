@@ -58,6 +58,8 @@ public:
 
     std::vector<const ::GraphicObject*> graphicObjects() const override;
     std::vector<Geo::Polygon> keepOut(bool ignoreCopper) const override;
+    // Из файла задания (Gerber Job, .gbrjob), лежащего рядом.
+    Stock stock() const override;
     const auto& graphicObjects2() const { return graphicObjects_; };
 
 protected:

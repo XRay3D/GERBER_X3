@@ -139,6 +139,10 @@ FileTree::Node* File::node() {
     return node_ ? node_ : node_ = new Node{this};
 }
 
+AbstractFile::Stock File::stock() const {
+    return {.board = modelHeight_, .source = shortName()};
+}
+
 Layer* File::layer(const QString& name) {
     if(auto it = layers_.find(name); it != layers_.end())
         return it->second;
@@ -221,6 +225,7 @@ void File::assignDepths() {
 
 void File::createProjectionLayers() {
     if(mesh_.empty()) return;
+    modelHeight_ = roundDepth(mesh_.extent(View::Top).height());
 
     Timer t{__FUNCTION__};
 

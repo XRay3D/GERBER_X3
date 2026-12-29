@@ -106,6 +106,9 @@ when the file is opened.
 
 ![A DXF file with a 3D mesh](images/dxf-projections.png)
 
+The program suggests the height of the model as the thickness of the workpiece in
+the [G-code properties](help:gcode/properties.md#thickness-from-the-open-files).
+
 ### Flat areas
 
 The flat areas of the model that face the viewer are separate layers under the

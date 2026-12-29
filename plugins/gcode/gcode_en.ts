@@ -434,6 +434,34 @@ A toolpath is made for each.</translation>
     </message>
 </context>
 <context>
+    <name>GCode::PropertiesForm</name>
+    <message>
+        <location filename="gc_propertiesform.cpp"/>
+        <source>%1 mm</source>
+        <translation>%1 mm</translation>
+    </message>
+    <message>
+        <location filename="gc_propertiesform.cpp"/>
+        <source>copper %1 mm</source>
+        <translation>copper %1 mm</translation>
+    </message>
+    <message>
+        <location filename="gc_propertiesform.cpp"/>
+        <source>Thickness according to the file %1</source>
+        <translation>Thickness according to the file %1</translation>
+    </message>
+    <message>
+        <location filename="gc_propertiesform.cpp"/>
+        <source>Take</source>
+        <translation>Take</translation>
+    </message>
+    <message>
+        <location filename="gc_propertiesform.cpp"/>
+        <source>Put this thickness into the fields above</source>
+        <translation>Put this thickness into the fields above</translation>
+    </message>
+</context>
+<context>
     <name>GCode::Plugin</name>
     <message>
         <location filename="gc_plugin.h" line="52"/>
