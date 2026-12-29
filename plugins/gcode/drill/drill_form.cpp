@@ -499,6 +499,7 @@ void Form::zoomToSelected() {
 // (setCreator -> stopWorker), так что запускать их в цикле подряд нельзя --
 // результат дал бы только последний.
 void Form::startNextJob() {
+    jobQueued_ = false;
     if(jobs_.empty()) return;
     Job job = std::move(jobs_.front());
     jobs_.pop_front();
@@ -699,8 +700,78 @@ void Form::fileHandler(GCode::File* file_) {
     GCode::Form::fileHandler(file_);
     // Следующий инструмент -- после возврата из обработчика сигнала текущего
     // Creator'а: setCreator его удалит.
-    if(!jobs_.empty())
+    if(jobQueued_ = !jobs_.empty(); jobQueued_)
         QTimer::singleShot(0, this, &Form::startNextJob);
+}
+
+GCode::FormParams Form::ownParams() {
+    using namespace GCode::Field;
+    GCode::FormParams params{
+        choice(u"operation"_s, u"drill, or mill the holes"_s, {{u"drill"_s, ui->rb_drilling}, {u"pocket"_s, ui->rb_pocket}, {u"profile"_s, ui->rb_profile}}),
+        choice(u"side"_s, u"operation=profile: side of the hole edge"_s, {{u"inside"_s, ui->rb_in}, {u"outside"_s, ui->rb_out}, {u"on"_s, ui->rb_on}}),
+        choice(u"direction"_s, u"milling direction"_s, {{u"climb"_s, ui->rbClimb}, {u"conventional"_s, ui->rbConventional}}),
+        GCode::sourceFileParam(ui->cbxFile, u"file with the holes; circles - the drawn circles"_s),
+        {{.name = u"holes"_s, .value = u"<diameters>"_s, .help = u"only the holes of these diameters: 0.8,1.0"_s, .byDefault = u"all"_s}},
+        {{.name = u"tool"_s, .value = u"<name|id>"_s, .help = u"one tool for all the holes"_s, .byDefault = u"by the diameter, within 5 %"_s}},
+        {{.name = u"tool.<diameter>"_s, .value = u"<name|id>"_s, .help = u"tool for the round holes of this diameter: tool.0.8=5"_s, .many = true}},
+        {{.name = u"slot.<diameter>"_s, .value = u"<name|id>"_s, .help = u"end mill for the slots of this width"_s, .many = true}},
+        {{.name = u"missing"_s, .value = u"error|skip"_s, .help = u"holes no tool is found for"_s, .byDefault = u"error"_s}},
+    };
+    params.append_range(finishParams());
+    return params;
+}
+
+void Form::applyParams(const Cli::Values& values) {
+    updateState();
+    on_cbxFileCurrentIndexChanged(); // подбор по диаметру зависит от глубины: гравёр, фреза с конусом
+    if(!model || !model->rowCount()) throw Cli::Error{u"there are no holes"_s};
+
+    const auto& rows = model->data();
+    QStringList all; // какие отверстия есть -- для сообщений
+    for(const Row& row: rows) all << (row.isSlot ? u"slot."_s : QString{}) + Cli::number(std::round(row.diameter * 1000) / 1000);
+    auto exists = [&](const QString& name, double diameter, std::optional<bool> slot) {
+        if(r::none_of(rows, [&](const Row& row) { return GCode::sameDiameter(row.diameter, diameter) && row.isSlot == slot.value_or(row.isSlot); }))
+            throw Cli::UsageError{u"%1: there are no such holes; there are: %2"_s.arg(name, all.join(u", "_s))};
+    };
+
+    std::vector<double> only;
+    if(values.has(u"holes"_s)) {
+        only = GCode::toDiameters(u"holes"_s, values.value(u"holes"_s));
+        for(double diameter: only) exists(u"holes=%1"_s.arg(Cli::number(diameter)), diameter, {});
+    }
+    // Инструмент строки: свой для диаметра, иначе общий, иначе подобранный.
+    std::map<std::pair<bool, int>, const Tool*> own;
+    for(const auto& [name, value]: values.items)
+        for(const bool slot: {false, true}) {
+            const QString prefix = slot ? u"slot."_s : u"tool."_s;
+            if(!name.startsWith(prefix)) continue;
+            const double diameter = Cli::toNumber(name, name.sliced(prefix.size()));
+            exists(name, diameter, slot);
+            const Tool& tool = GCode::findTool(name, value);
+            for(int i{}; const Row& row: rows) {
+                if(row.isSlot == slot && GCode::sameDiameter(row.diameter, diameter)) own[{slot, i}] = &tool;
+                ++i;
+            }
+        }
+    const Tool* common = values.has(u"tool"_s) ? &GCode::findTool(u"tool"_s, values.value(u"tool"_s)) : nullptr;
+
+    QStringList missing;
+    for(int i{}; i < model->rowCount(); ++i) {
+        const bool slot = model->isSlot(i);
+        const bool taken = only.empty() || r::any_of(only, [&](double d) { return GCode::sameDiameter(d, rows[i].diameter); });
+        const auto it = own.find({slot, i});
+        if(const Tool* tool = it != own.end() ? it->second : common; tool && taken) {
+            if(!r::contains(suitableTools(slot), tool->type()))
+                throw Cli::UsageError{u"%1 is not suitable for %2"_s.arg(tool->name(), all[i])};
+            model->setToolId(i, tool->id());
+        }
+        if(taken && model->toolId(i) <= Tool::ID::Null) missing << all[i];
+        model->setCreate(i, taken);
+    }
+    header->onChecked();
+    const bool skip = Cli::toChoice(u"missing"_s, values.value(u"missing"_s, u"error"_s), {u"error"_s, u"skip"_s}) == 1;
+    if(!missing.isEmpty() && !skip)
+        throw Cli::Error{u"no tool for the holes %1; name it (tool.<diameter>=, slot.<diameter>=) or use missing=skip"_s.arg(missing.join(u", "_s))};
 }
 
 void Form::editFile(GCode::File* file_) {

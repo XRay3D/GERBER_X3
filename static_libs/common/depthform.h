@@ -24,6 +24,11 @@ public:
     ~DepthForm() override;
     double value() const;
     void setValue(double value);
+    enum Source {
+        Copper,
+        Board,
+    };
+    void setSource(Source source); // толщина меди или платы из проекта
 
 signals:
     void valueChanged(double);

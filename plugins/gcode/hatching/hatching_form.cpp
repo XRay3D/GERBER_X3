@@ -147,6 +147,27 @@ void Form::showEvent(QShowEvent* event) {
     GCode::Form::showEvent(event);
 }
 
+GCode::FormParams Form::ownParams() {
+    using namespace GCode::Field;
+    // Меньше диаметра фрезы шаг не бывает, и умолчания у него нет: он и есть
+    // смысл обработки.
+    GCode::FormParam step = number(u"step"_s, u"distance between the lines, mm; at least the tool diameter"_s, ui->dsbxHathStep);
+    step.value = u"<mm>"_s;
+    step.byDefault.clear();
+    step.required = true;
+    step.reset = nullptr;
+    GCode::FormParams params{
+        tool(ui->toolHolder),
+        choice(u"side"_s, u"clear outside or inside of the selected contours"_s, {{u"outside"_s, ui->rbOutside}, {u"inside"_s, ui->rbInside}}),
+        choice(u"direction"_s, u"milling direction"_s, {{u"climb"_s, ui->rbClimb}, {u"conventional"_s, ui->rbConventional}}),
+        std::move(step),
+        number(u"angle"_s, u"angle of the lines, degrees"_s, ui->dsbxAngle),
+        choice(u"profile"_s, u"profile pass along the walls"_s, ui->cbxPass, {u"none"_s, u"first"_s, u"last"_s}),
+    };
+    params.append_range(finishParams());
+    return params;
+}
+
 
 void Form::editFile(GCode::File* file) {
     const GCode::Params& gcp = file->params();

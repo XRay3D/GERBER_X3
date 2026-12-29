@@ -37,6 +37,9 @@ public:
     [[nodiscard]] virtual bool canToShow() const { return true; }
     [[nodiscard]] virtual QAction* addAction(QMenu* menu, QToolBar* toolbar);
 
+    // Команда сценария: форма этой обработки, заполненная из командной строки.
+    std::vector<Cli::Command> commands() override;
+
     // Показать форму плагина и заполнить её параметрами уже созданной УП.
     // Метод, а не сигнал: setDockWidget снаружи класса не испустить.
     void editFile(File* file);

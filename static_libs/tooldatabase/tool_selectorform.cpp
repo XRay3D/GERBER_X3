@@ -9,6 +9,7 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  ********************************************************************************/
 #include "tool_selectorform.h"
+#include "commandline.h"
 #include "settings.h"
 #include "tool_database.h"
 #include "tool_editdialog.h"
@@ -26,11 +27,13 @@ ToolSelectorForm::ToolSelectorForm(QWidget* parent)
     , counter{static_cast<int>(parent->findChildren<ToolSelectorForm*>().count())}
     , toolFileName_{App::settingsPath() + u'/' + parent->objectName() + QString::number(counter) + u".json"_s} {
     setupUi(this);
-    readTool();
+    // Сценарий инструмент называет сам: последний выбранный человеком ему не
+    // нужен, а своим он бы его затёр.
+    if(!Cli::active()) readTool();
 }
 
 ToolSelectorForm::~ToolSelectorForm() {
-    writeTool();
+    if(!Cli::active()) writeTool();
 }
 
 void ToolSelectorForm::setTool(const Tool& tool) {

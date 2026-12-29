@@ -56,6 +56,7 @@ protected:
 protected:
     void computePaths() override;
     void updateName() override;
+    GCode::FormParams ownParams() override;
     double finishDiameter() const override;
 
 public:

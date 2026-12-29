@@ -534,7 +534,7 @@ void Creator::createMultiTool(const std::vector<Tool>& tools, double depth, int 
 
         // Последний файл -- хоть готовый, хоть пустой -- отправит сам
         // Creator::createGc.
-        if(++tIdx < size) emit fileReady(file_, run_);
+        if(++tIdx < size) emit fileReady(file_, run_, false);
     }
 }
 

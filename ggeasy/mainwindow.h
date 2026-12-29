@@ -40,6 +40,7 @@ void setLanguage(const QString& language); // help.h: заголовок нуж�
 class MainWindow : public QMainWindow {
     Q_OBJECT
     // friend void FileTree::View::on_doubleClicked(const QModelIndex&);
+    friend class CommandLine;
     friend class Recent;
     friend class Project;
     friend int main(int, char*[]);
@@ -354,6 +355,7 @@ private:
     // Спросить GitHub о новом выпуске; о найденном -- сообщение, один раз на выпуск.
     void checkForUpdates();
     bool closeProject();
+    void dropProject(); // закрыть, не спрашивая
 
     void initWidgets();
 
@@ -417,9 +419,6 @@ private:
 private:
     bool saveFile(const QString& fileName);
     void setCurrentFile(const QString& fileName);
-    // Сценарий из командной строки. true -- была хоть одна команда (прогон
-    // без участия человека: проверку обновлений не делаем).
-    bool cli(std::span<std::string_view> commands = {});
 
     // QWidget interface
 protected:

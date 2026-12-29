@@ -427,11 +427,12 @@ void Form::setCreator(Creator* newCreator) {
         // рабочего потока, и Qt доставит их сюда очередью -- как раз потому,
         // что живёт эта форма здесь.
         connect(creator_, &Creator::errorOccurred, this, &Form::errorHandler);
-        connect(creator_, &Creator::fileReady, this, [this](File* file, quint64 run) {
+        connect(creator_, &Creator::fileReady, this, [this](File* file, quint64 run, bool last) {
             if(run != runId_) { // отменённый или прошлый прогон -- не наш
                 delete file;
                 return;
             }
+            if(last) fileCount = 1; // оборвался раньше: остальных файлов не будет
             fileHandler(file);
         });
     } else if(creator_ && !newCreator) {
@@ -453,8 +454,11 @@ void Form::fileHandler(File* file) {
         // вышло ничего -- прежняя программа остаётся. Уборка -- до сообщения:
         // под ним крутится цикл событий.
         if(last && fileMade_) finishRun();
-        const QString message = emptyMessage();
-        if(App::isDebug())
+        const QString error = creator_ ? creator_->error() : QString{};
+        const QString message = error.isEmpty() ? emptyMessage() : error;
+        if(Cli::active()) // одной из фрез могло не остаться работы -- решит runCommand
+            error.isEmpty() ? void(emptyRun_ = message) : Cli::fail(message);
+        else if(App::isDebug())
             qDebug() << __FUNCTION__ << message;
         else
             QMessageBox::information(this, tr("Warning"), message);
@@ -541,6 +545,97 @@ void Form::editFile(File* file) {
     autoName_.clear();
 
     restoreContext(file);
+}
+
+//------------------------------------------------------------------------------
+// Сценарий
+
+FormParams Form::finishParams() {
+    FormParam finish{
+        {.name = u"finish"_s, .value = u"yes|no"_s, .help = u"finishing pass along the walls"_s, .byDefault = u"no"_s}
+    };
+    finish.set = [this](const QStringList& values) { grbxFinish->setChecked(Cli::toBool(u"finish"_s, values.last())); };
+    finish.reset = [this] { grbxFinish->setChecked(false); };
+    finish.widget = grbxFinish;
+
+    FormParam allowance = Field::number(u"allowance"_s, u"stock left for the finishing pass, mm; up to a quarter of the tool diameter"_s, dsbxAllowance);
+    allowance.value = u"<mm>"_s;
+    allowance.byDefault = u"1/20 of the tool diameter"_s;
+    allowance.reset = [this] {
+        dsbxAllowance->setValue(dsbxAllowance->minimum());
+        finishDiameter_ = 0.0;
+        updateFinishing();
+    };
+
+    FormParam mode = Field::choice(u"finish-mode"_s, u"finishing pass by the full cutting edge or by the depth steps"_s, cbxFinishMode, {u"edge"_s, u"steps"_s});
+    return {finish, allowance, mode};
+}
+
+// Строится при первом обращении: поля ещё в стандартных значениях -- настроек
+// прошлых запусков форма сценария не читает, -- они и становятся умолчаниями.
+const FormParams& Form::commandParams() {
+    if(!commandParams_.empty()) return commandParams_;
+    commandParams_.push_back(Field::depth(dsbxDepth));
+    commandParams_.append_range(ownParams());
+
+    FormParam errors{
+        {.name = u"allow-errors"_s, .value = u"yes|no"_s, .help = u"go on when the tool does not fit in some places"_s, .byDefault = u"no"_s}
+    };
+    errors.set = [this](const QStringList& values) { allowErrors_ = Cli::toBool(u"allow-errors"_s, values.last()); };
+    errors.reset = [this] { allowErrors_ = false; };
+    commandParams_.push_back(std::move(errors));
+
+    FormParam name{
+        {.name = u"name"_s, .value = u"<text>"_s, .help = u"name of the toolpath"_s, .byDefault = u"by the settings"_s}
+    };
+    name.set = [this](const QStringList& values) { leName->setText(values.last()); };
+    name.reset = [this] { leName->setText(defaultName_); };
+    commandParams_.push_back(std::move(name)); // последним: имя меняют и другие поля
+    return commandParams_;
+}
+
+void Form::runCommand(const Cli::Values& values) {
+    const FormParams& params = commandParams();
+    // Сначала всё в стандартное: от прошлой команды остались её значения, и
+    // пока поля меняются по одному, они могут не сойтись с новыми.
+    for(const FormParam& param: params)
+        if(param.reset && !values.has(param.name)) param.reset();
+    try {
+        Cli::check();
+    } catch(const Cli::Error&) { }
+
+    for(const FormParam& param: params)
+        if(const QStringList given = values.all(param.name); !given.isEmpty() && param.set)
+            param.set(given);
+        else if(param.reset)
+            param.reset();
+    applyParams(values);
+    // Ещё раз: таблицы отверстий и форма меняют имя вслед за своими полями.
+    if(values.has(u"name"_s)) leName->setText(values.value(u"name"_s));
+    Cli::check();
+    for(const FormParam& param: params)
+        if(param.widget && values.has(param.name) && !(param.widget->isEnabledTo(this) && param.widget->isVisibleTo(this)))
+            throw Cli::UsageError{u"%1 has no effect with these settings"_s.arg(param.name)};
+    if(!pbCreate->isEnabled()) throw Cli::Error{u"nothing to process"_s};
+
+    emptyRun_.clear();
+    std::set<int32_t> before;
+    for(const auto* file: App::project().files<File>()) before.insert(file->id());
+
+    computePaths();
+    Cli::wait([this] { return !busy(); });
+    Cli::check();
+
+    int created{};
+    for(const auto* file: App::project().files<File>()) {
+        if(before.contains(file->id())) continue;
+        ++created;
+        if(const QString error = file->generationError(); !error.isEmpty())
+            throw Cli::Error{file->shortName() + u": "_s + error};
+        Cli::print(u"created: "_s + file->shortName());
+    }
+    if(!created) throw Cli::Error{emptyRun_.isEmpty() ? emptyMessage() : emptyRun_};
+    if(!emptyRun_.isEmpty()) Cli::print(u"note: one of the tools had nothing left to do"_s);
 }
 
 void Form::showEvent(QShowEvent* event) {
@@ -889,6 +984,20 @@ void Form::errorHandler(int) {
     auto errors = creator_->takeErrors();
     if(errors.empty())
         return;
+
+    if(Cli::active()) {
+        const QPointF first = errors.front()->boundingRect().center();
+        const QString text = u"the tool does not fit in %1 place(s), the first one is at X%2 Y%3"_s
+                                 .arg(errors.size())
+                                 .arg(Cli::number(std::round(first.x() * 1000) / 1000), Cli::number(std::round(first.y() * 1000) / 1000));
+        qDeleteAll(errors);
+        if(allowErrors_) {
+            Cli::print(u"note: "_s + text);
+            return creator_->continueCalc();
+        }
+        Cli::fail(text + u"; allow-errors=yes skips them"_s);
+        return cancel();
+    }
 
     creator_->checkMillingFl = false;
     stopProgress();

@@ -519,6 +519,76 @@ void Form::hideEvent(QHideEvent* event) { // NOTE clean and hide pr gi
     event->accept();
 }
 
+GCode::FormParams Form::ownParams() {
+    using namespace GCode::Field;
+    return {
+        choice(u"side"_s, u"thread in a hole or on a rod"_s, {{u"inside"_s, ui->rbInside}, {u"outside"_s, ui->rbOutside}}),
+        choice(u"hand"_s, u"right-hand or left-hand thread"_s, {{u"right"_s, ui->rbRight}, {u"left"_s, ui->rbLeft}}),
+        choice(u"start"_s, u"cut from the top down or from the bottom up"_s, {{u"top"_s, ui->rbTop}, {u"bottom"_s, ui->rbBottom}}),
+        number(u"starts"_s, u"number of thread starts"_s, ui->sbxStarts),
+        flag(u"circle"_s, u"full circle at the bottom"_s, ui->chbxCircle),
+        flag(u"chamfer"_s, u"chamfer at the top"_s, ui->chbxChamfer),
+        GCode::sourceFileParam(ui->cbxFile, u"file with the holes; circles - the drawn circles"_s),
+        {{.name = u"holes"_s, .value = u"<diameters>"_s, .help = u"only the threads of these diameters: 3,4"_s, .byDefault = u"all that have a tool"_s}},
+        {{.name = u"tool"_s, .value = u"<name|id>"_s, .help = u"thread mill for all of them"_s, .byDefault = u"by the thread diameter"_s}},
+        {{.name = u"tool.<diameter>"_s, .value = u"<name|id>"_s, .help = u"thread mill for this diameter: tool.3=12"_s, .many = true}},
+        {{.name = u"correction"_s, .value = u"<-1...1>"_s, .help = u"correction of the thread diameter, mm"_s, .byDefault = u"0"_s}},
+        {{.name = u"hole"_s, .value = u"<mm>"_s, .help = u"diameter of the hole or of the rod"_s, .byDefault = u"by the thread pitch"_s}},
+    };
+}
+
+void Form::applyParams(const Cli::Values& values) {
+    updateState();
+    on_cbxFileCurrentIndexChanged();
+    if(!model || !model->rowCount()) throw Cli::Error{u"there are no holes"_s};
+
+    const auto& rows = model->data();
+    QStringList all;
+    for(const Row& row: rows) all << Cli::number(std::round(row.diameter * 1000) / 1000);
+    auto exists = [&](const QString& name, double diameter) {
+        if(r::none_of(rows, [&](const Row& row) { return GCode::sameDiameter(row.diameter, diameter); }))
+            throw Cli::UsageError{u"%1: there are no such holes; there are: %2"_s.arg(name, all.join(u", "_s))};
+    };
+    auto threadMill = [](const QString& name, const QString& value) {
+        const Tool& tool = GCode::findTool(name, value);
+        if(tool.type() != Tool::ThreadMill) throw Cli::UsageError{u"%1: %2 is not a thread mill"_s.arg(name, tool.name())};
+        return tool.id();
+    };
+
+    std::vector<double> only;
+    if(values.has(u"holes"_s)) {
+        only = GCode::toDiameters(u"holes"_s, values.value(u"holes"_s));
+        for(double diameter: only) exists(u"holes=%1"_s.arg(Cli::number(diameter)), diameter);
+    }
+    std::vector<std::pair<double, Tool::ID>> own;
+    for(const auto& [name, value]: values.items)
+        if(static const QString prefix = u"tool."_s; name.startsWith(prefix)) {
+            own.emplace_back(Cli::toNumber(name, name.sliced(prefix.size())), threadMill(name, value));
+            exists(name, own.back().first);
+        }
+    const auto common = values.has(u"tool"_s) ? threadMill(u"tool"_s, values.value(u"tool"_s)) : Tool::ID::Null;
+    auto limited = [&values](const QString& name, double min, double max) {
+        const double value = Cli::toNumber(name, values.value(name));
+        if(value < min || value > max) throw Cli::UsageError{u"%1: %2 is out of range %3 ... %4"_s.arg(name, values.value(name), Cli::number(min), Cli::number(max))};
+        return value;
+    };
+
+    QStringList missing;
+    for(int i{}; i < model->rowCount(); ++i) {
+        auto here = [&](double diameter) { return GCode::sameDiameter(diameter, rows[i].diameter); };
+        const bool taken = only.empty() || r::any_of(only, here);
+        const auto it = r::find_if(own, here, &std::pair<double, Tool::ID>::first);
+        if(const auto id = it != own.end() ? it->second : common; id != Tool::ID::Null && taken) model->setToolId(i, id);
+        if(taken && !only.empty() && model->toolId(i) <= Tool::ID::Null) missing << all[i];
+        model->setCreate(i, taken);
+        if(values.has(u"correction"_s)) model->setCorrection(i, limited(u"correction"_s, -1.0, 1.0));
+        if(values.has(u"hole"_s)) model->setHoleDiameter(i, limited(u"hole"_s, 0.0, 100.0));
+    }
+    header->onChecked();
+    if(!missing.isEmpty()) throw Cli::Error{u"no thread mill for %1; name it: tool.<diameter>="_s.arg(missing.join(u", "_s))};
+    if(!pbCreate->isEnabled()) throw Cli::Error{u"no thread mill for any of the holes: %1; name it: tool="_s.arg(all.join(u", "_s))};
+}
+
 void Form::editFile(GCode::File* file) {
     // Строки таблицы и инструменты по ним форма строит из исходного файла
     // заново; из УП восстанавливаем общие настройки резьбы.

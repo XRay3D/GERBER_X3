@@ -324,6 +324,72 @@ void Form::onDsbxDepthValueChanged(double arg1) {
     redraw();
 }
 
+GCode::FormParams Form::ownParams() {
+    using namespace GCode::Field;
+    auto plain = [](const QString& name, const QString& value, const QString& help, const QString& byDefault) {
+        return GCode::FormParam{
+            {.name = name, .value = value, .help = help, .byDefault = byDefault}
+        };
+    };
+    const ThParam standard;
+    GCode::FormParam names = plain(u"names"_s, u"<name>"_s, u"only the pads with this aperture name, * and ? are allowed; can be repeated"_s, u"all"_s);
+    names.many = true;
+    return {
+        GCode::Field::tool(ui->toolHolder),
+        GCode::sourceFileParam(ui->cbxFile, u"Gerber file with the pads"_s),
+        flag(u"aperture"_s, u"take flashed apertures"_s, ui->chbxAperture),
+        flag(u"path"_s, u"take lines"_s, ui->chbxPath),
+        flag(u"pour"_s, u"take copper pours"_s, ui->chbxPour),
+        number(u"area-min"_s, u"smallest line or pour to take, mm²"_s, ui->dsbxAreaMin),
+        number(u"area-max"_s, u"largest line or pour to take, mm²"_s, ui->dsbxAreaMax),
+        flag(u"ignore-copper"_s, u"do not keep away from the other copper of the file"_s, ui->chbxIgnoreCopper),
+        std::move(names),
+        plain(u"angle"_s, u"<0...360>"_s, u"angle of the spokes, degrees"_s, Cli::number(standard.angle)),
+        plain(u"thickness"_s, u"<0...10>"_s, u"width of a spoke, mm"_s, Cli::number(standard.tickness)),
+        plain(u"count"_s, u"<0...16>"_s, u"number of the spokes"_s, QString::number(standard.count)),
+    };
+}
+
+void Form::applyParams(const Cli::Values& values) {
+    if(!sourceFile()) throw Cli::Error{u"there are no files with suitable pads"_s};
+    // Пределы -- как у полей таблицы (Delegate::createEditor).
+    auto limited = [&values](const QString& name, double max, double byDefault) {
+        if(!values.has(name)) return byDefault;
+        const double value = Cli::toNumber(name, values.value(name));
+        if(value < 0.0 || value > max) throw Cli::UsageError{u"%1: %2 is out of range 0 ... %3"_s.arg(name, values.value(name), Cli::number(max))};
+        return value;
+    };
+    const ThParam standard;
+    ThParam param{
+        .angle = limited(u"angle"_s, 360.0, standard.angle),
+        .tickness = limited(u"thickness"_s, 10.0, standard.tickness),
+        .count = standard.count,
+    };
+    if(values.has(u"count"_s)) param.count = Cli::toInt(u"count"_s, values.value(u"count"_s));
+    limited(u"count"_s, 16.0, 0.0);
+
+    setTreeModel(nullptr); // она вернула бы в par свою строку «Все»
+    par = param;
+    lastMin = ui->dsbxAreaMin->value();
+    lastMax = ui->dsbxAreaMax->value();
+    updateThermalGi();
+    if(!model) return;
+
+    const QStringList names = values.all(u"names"_s);
+    if(names.isEmpty()) return;
+    QStringList all;
+    int taken{};
+    for(int row = 1; row < model->rowCount({}); ++row) { // нулевая -- «Все»
+        const QModelIndex index = model->index(row, 0, {});
+        const QString name = index.data().toString();
+        all << name;
+        const bool fits = r::any_of(names, [&name](const QString& mask) { return Cli::fits(mask, name); });
+        taken += fits;
+        if(!fits) model->setData(index, Qt::Unchecked, Qt::CheckStateRole);
+    }
+    if(!taken) throw Cli::UsageError{u"names: nothing fits; there are: %1"_s.arg(all.join(u", "_s))};
+}
+
 void Form::editFile(GCode::File* file) {
     const GCode::Params& gcp = file->params();
     // Инструмент -- копия, снятая при расчёте: в базе его могло уже не остаться.

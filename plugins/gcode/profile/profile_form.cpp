@@ -481,6 +481,42 @@ void Form::updateBridgePos(QPointF pos) {
         Gi::Bridge::moveBrPtr()->setPos(pos);
 }
 
+GCode::FormParams Form::ownParams() {
+    using namespace GCode::Field;
+    static const QStringList placement{u"horizontal"_s, u"vertical"_s, u"both"_s, u"distance"_s, u"count"_s, u"split"_s};
+    GCode::FormParams params{
+        tool(ui->toolHolder),
+        choice(u"side"_s, u"side of the contour the tool goes along"_s, {{u"outside"_s, ui->rbOutside}, {u"inside"_s, ui->rbInside}, {u"on"_s, ui->rbOn}}),
+        choice(u"direction"_s, u"milling direction"_s, {{u"climb"_s, ui->rbClimb}, {u"conventional"_s, ui->rbConventional}}),
+        flag(u"trimming"_s, u"trim the corners, or the open lines with side=on"_s, ui->cbxTrimming),
+        choice(u"open-side"_s, u"open lines: go around or along one side"_s, ui->cbxOpenSide, {u"around"_s, u"right"_s, u"left"_s}),
+        flag(u"spiral"_s, u"go down along the contour instead of plunging"_s, ui->cbxSpiral),
+        number(u"bridge-length"_s, u"length of a bridge, mm"_s, ui->dsbxBridgeLenght),
+        number(u"bridge-height"_s, u"thickness of a bridge, mm"_s, ui->dsbxBridgeHeight),
+        {{.name = u"bridges"_s, .value = u"<number>"_s, .help = u"put bridges on the selected contours; the number is read according to bridge-placement"_s, .byDefault = u"no bridges"_s}},
+        {{.name = u"bridge-placement"_s, .value = placement.join(u'|'),
+            .help = u"count: this many along the perimeter; distance: one every so many mm; horizontal, vertical, both: this many lines across the contour; split: in the middle of a single straight line"_s,
+            .byDefault = u"count"_s}},
+    };
+    params.append_range(finishParams());
+    return params;
+}
+
+void Form::applyParams(const Cli::Values& values) {
+    // Мостики -- предметы сцены: от прошлой команды они остались на ней.
+    ui->pbClearBridges->click();
+    if(values.has(u"bridge-placement"_s) && !values.has(u"bridges"_s)) throw Cli::UsageError{u"bridge-placement needs bridges"_s};
+    if(!values.has(u"bridges"_s)) return;
+
+    // Порядок -- как у слов в ownParams.
+    static constexpr BridgeAlign aligns[]{Horizontally, Vertically, HorizontallyVertically, ThroughTheDistance, EvenlyDround, Split};
+    static const QStringList placement{u"horizontal"_s, u"vertical"_s, u"both"_s, u"distance"_s, u"count"_s, u"split"_s};
+    ui->cbxBridgeAlignType->setCurrentIndex(aligns[Cli::toChoice(u"bridge-placement"_s, values.value(u"bridge-placement"_s, u"count"_s), placement)]);
+    GCode::Field::number(u"bridges"_s, {}, ui->dsbxBridgeValue).set({values.value(u"bridges"_s)});
+    ui->pbAddBridge->click();
+    if(App::grView().items<Gi::Bridge>().empty()) throw Cli::Error{u"bridges: there is no room for them on the selected contours"_s};
+}
+
 
 void Form::editFile(GCode::File* file) {
     const GCode::Params& gcp = file->params();

@@ -11,6 +11,7 @@
 #include "abstract_fileplugin.h"
 
 #include "geo/cancel.h"
+#include "project.h"
 
 #include <QDebug>
 
@@ -34,6 +35,18 @@ void AbstractFilePlugin::beginTask(const QString& fileName) {
     std::lock_guard lock{tasksMutex_};
     if(auto it = tasks_.find(fileName); it != tasks_.end() && it->second.stop_requested())
         tasks_.erase(it);
+}
+
+AbstractFile* AbstractFilePlugin::findFile(const QString& name) const {
+    const auto files = App::project().files(type());
+    if(name.isEmpty() && files.size() == 1) return files.front();
+    QStringList names;
+    for(AbstractFile* file: files) {
+        if(file->shortName() == name) return file;
+        names << file->shortName();
+    }
+    if(files.empty()) throw Cli::Error{u"there are no such files in the project"_s};
+    throw Cli::UsageError{u"file: name one of %1"_s.arg(names.join(u", "_s))};
 }
 
 void AbstractFilePlugin::parseFileTask(const QString& fileName, uint32_t type_) {

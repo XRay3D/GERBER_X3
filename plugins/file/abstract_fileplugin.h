@@ -12,6 +12,7 @@
 
 #include "ggcore_export.h"
 
+#include "commandline.h"
 #include "ft_view.h"
 #include "plugindata.h"
 // #include "settings.h"
@@ -75,6 +76,10 @@ public:
 
     virtual void updateFileModel(AbstractFile* /*file*/) { };
 
+    // Команды сценария, которые добавляет плагин. Зовётся и исполняется в
+    // GUI-потоке.
+    [[nodiscard]] virtual std::vector<Cli::Command> commands() { return {}; }
+
     // Запросить отмену разбора. Зовётся из GUI-потока, разбор идёт в
     // parserThread -- отсюда мьютекс. Файл, ещё не дошедший до parseFileTask,
     // тоже отменяется: токен кладётся в реестр заранее и слот, добравшись до
@@ -90,6 +95,10 @@ public:
     // формы плагины УП). Зовётся из GUI-потока, хоть сам плагин и живёт в
     // parserThread: прямое соединение выбирается по потоку испускания.
     void showDockWidget(QWidget* widget) { emit setDockWidget(widget); }
+
+protected:
+    // Файл этого плагина по имени из команды; имя можно не писать, если он один.
+    AbstractFile* findFile(const QString& name) const;
 
 signals:
     void setDockWidget(QWidget* widget);

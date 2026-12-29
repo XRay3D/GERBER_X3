@@ -9,6 +9,7 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  ********************************************************************************/
 #include "abstract_fileplugin.h"
+#include "cli.h"
 #include "gc_plugin.h"
 #include "gc_types.h"
 #include "mainwindow.h"
@@ -23,10 +24,26 @@
 #include <QDir>
 #include <QPluginLoader>
 #include <QStandardPaths>
+#include <QTemporaryDir>
 #include <QTimer>
 
+#ifdef Q_OS_WIN
+    #include <windows.h>
+#endif
+
 int main(int argc, char* argv[]) {
+    const auto options = CommandLine::options(argc, argv);
+    quietLog = options.scripted && !options.verbose;
     stacktraceAndOutput();
+
+#ifdef Q_OS_WIN
+    // Программа оконная, и своей консоли у неё нет: пишет в ту, из которой
+    // запущена. Перенаправленный вывод остаётся там, куда его направили.
+    if(options.scripted && AttachConsole(ATTACH_PARENT_PROCESS)) {
+        if(!GetStdHandle(STD_OUTPUT_HANDLE) || _fileno(stdout) < 0) std::freopen("CONOUT$", "w", stdout);
+        if(!GetStdHandle(STD_ERROR_HANDLE) || _fileno(stderr) < 0) std::freopen("CONOUT$", "w", stderr);
+    }
+#endif
 
     QApplication::setAttribute(Qt::AA_Use96Dpi);
 
@@ -43,8 +60,12 @@ int main(int argc, char* argv[]) {
     QApplication::setApplicationVersion(VER_PRODUCTVERSION_STR);
 
     // Выбор режима OpenGL. Только до QApplication: атрибуты Qt::AA_Use*OpenGL
-    // и QT_OPENGL читаются при её конструировании.
-    OpenGlCheck::selectMode(argc, argv);
+    // и QT_OPENGL читаются при её конструировании. Прогону без окна графика не
+    // нужна, а его падение не должно понижать режим у окна.
+    if(options.batch)
+        qputenv("QT_QPA_PLATFORM", "offscreen"_ba);
+    else
+        OpenGlCheck::selectMode(argc, argv);
 
     QApplication app{argc, argv};
 #if !defined(Q_OS_WIN) && !defined(Q_OS_MACOS)
@@ -62,20 +83,20 @@ int main(int argc, char* argv[]) {
     QCommandLineParser parser;
     parser.setApplicationDescription(uR"(Gerber, Excellon and DXF to G-code converter.
 
-Script commands (for automated runs, written after the files, without dashes;
-run one after another about 15 s apart):
-  OpenProject=<path>  open a .g2g project
-  Post=<name>         use this postprocessor for the run (grbl, linuxcnc, ...)
-  SaveGCode=<dir>     write all toolpaths of the project into the directory
-  SaveProject=<path>  save the project
-  Quit                close the program
-
-Example:
-  GGEasy OpenProject=board.g2g Post=grbl SaveGCode=out Quit)"_s);
+Making toolpaths from the command line: every command starts when the previous
+one is done, the first error stops the run (see --keep-going). The exit code
+is 0 - done, 1 - a command failed, 2 - a command is written incorrectly.
+  GGEasy --batch board-F_Cu.gbr board.drl -c "select board-F_Cu.gbr"
+    -c "profile side=outside tool='V 60' depth=copper"
+    -c "drilling file=board.drl depth=board"
+    -c "save-gcode out post=grblhal"
+  GGEasy --batch --script board.txt   the same commands, one per line
+  GGEasy --help commands              list of the commands
+  GGEasy --help <command>             parameters of a command)"_s);
     parser.addHelpOption();
     parser.addVersionOption();
     parser.addPositionalArgument(u"files"_s, u"Gerber, Excellon or DXF files, or a .g2g project, to open."_s, u"[files...]"_s);
-    parser.addPositionalArgument(u"commands"_s, u"Script commands, see above."_s, u"[commands...]"_s);
+    CommandLine::declare(parser);
     // Значение читает OpenGlCheck::selectMode ещё до QApplication; здесь ключ
     // объявлен, чтобы process() не отверг его как неизвестный и чтобы он попал
     // в --help.
@@ -85,7 +106,14 @@ Example:
     // снять, иначе следующий запуск понизит режим OpenGL.
     if(!parser.parse(app.arguments()) || parser.isSet(u"help"_s) || parser.isSet(u"help-all"_s) || parser.isSet(u"version"_s))
         OpenGlCheck::markStartupSucceeded();
-    parser.process(app);
+    if(options.help.isEmpty()) parser.process(app);
+    // Настройки сценария -- копия: живёт дольше плагинов, их формы пишут свои
+    // настройки в деструкторах.
+    std::optional<QTemporaryDir> scriptSettings;
+    if(options.scripted) {
+        CommandLine::isolateSettings(scriptSettings.emplace().path());
+        Cli::start();
+    }
 
     // #ifdef Q_OS_WIN
     // QSettings settings{u"HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"_s, QSettings::NativeFormat};
@@ -117,7 +145,7 @@ Example:
     { // Splash Screen
         auto splash = new QSplashScreen{QPixmap{u":/256.png"_s}};
         splash->setAttribute(Qt::WA_DeleteOnClose);
-        splash->show();
+        if(!options.batch) splash->show();
         splash->connect(splash, &QObject::destroyed, splash, [] { App::setSplashScreen(nullptr); });
         App::setSplashScreen(splash);
     }
@@ -219,13 +247,9 @@ Example:
     MainWindow::updateTheme();
     mainWin.init(); // connect plugins
 
-    // argc/argv держит QApplication по ссылке: не трогаем, берём копию без argv[0].
-    std::vector<std::string_view> cli{
-        std::from_range, std::span{argv + 1, static_cast<size_t>(argc > 0 ? argc - 1 : 0)}
-    };
-    const bool scripted = mainWin.cli(cli);
-
-    for(const QString& fileName: parser.positionalArguments())
+    CommandLine commandLine{mainWin, options, parser};
+    const bool scripted = !commandLine.empty();
+    for(const QString& fileName: commandLine.files())
         mainWin.loadFile(fileName);
 
     mainWin.show();
@@ -247,6 +271,10 @@ Example:
     const bool headless = platform == u"offscreen"_s || platform == u"minimal"_s;
     if(!scripted && (!headless || qEnvironmentVariableIsSet("GGEASY_UPDATE_URL")))
         mainWin.checkForUpdates();
+
+    // Уже в цикле событий и при показанном окне: сценарий ждёт расчётов, а
+    // формы заполняют свои списки при показе.
+    if(scripted) QTimer::singleShot(0, &mainWin, [&commandLine] { commandLine.run(); });
 
     int retCode = app.exec();
     // Вышли штатно раньше таймера -- драйвер не падал, понижать режим не за что.

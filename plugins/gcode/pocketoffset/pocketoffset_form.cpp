@@ -217,6 +217,28 @@ void Form::showEvent(QShowEvent* event) {
     GCode::Form::showEvent(event);
 }
 
+GCode::FormParams Form::ownParams() {
+    using namespace GCode::Field;
+    GCode::FormParam tools = tool(ui->toolHolder1);
+    tools.many = true;
+    tools.help = u"tool from the tool database; repeat it up to 4 times for several tools"_s;
+    tools.set = [this](const QStringList& values) {
+        ToolSelectorForm* holders[]{ui->toolHolder1, ui->toolHolder2, ui->toolHolder3, ui->toolHolder4};
+        if(values.size() > std::ssize(holders)) throw Cli::UsageError{u"tool: no more than 4 tools"_s};
+        ui->sbxToolQty->setValue(int(values.size()));
+        for(int i{}; const QString& value: values) holders[i++]->setTool(GCode::findTool(u"tool"_s, value));
+    };
+    GCode::FormParams params{
+        std::move(tools),
+        choice(u"side"_s, u"clear outside or inside of the selected contours"_s, {{u"outside"_s, ui->rbOutside}, {u"inside"_s, ui->rbInside}}),
+        choice(u"direction"_s, u"milling direction"_s, {{u"climb"_s, ui->rbClimb}, {u"conventional"_s, ui->rbConventional}}),
+        number(u"steps"_s, u"number of passes around, 0 clears everything"_s, ui->sbxSteps),
+        number(u"skip-short"_s, u"with several tools: leave dead ends shorter than this, mm"_s, ui->dsbxSkipShort),
+    };
+    params.append_range(finishParams());
+    return params;
+}
+
 void Form::editFile(GCode::File* file) {
     const GCode::Params& gcp = file->params();
 

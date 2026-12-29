@@ -38,6 +38,8 @@ public:
     [[nodiscard]] AbstractFileSettings* createSettingsTab(QWidget* parent) override;
     [[nodiscard]] virtual QString extension() const override { return tr("Excellon (*.exc *.drl)"); }
 
+    [[nodiscard]] std::vector<Cli::Command> commands() override;
+
     // public slots:
     AbstractFile* parseFile(const QString& fileName, uint32_t type) override;
 };

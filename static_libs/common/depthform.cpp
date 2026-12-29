@@ -85,6 +85,11 @@ void DepthForm::setValue(double value) {
     dsbx->setValue(value);
 }
 
+void DepthForm::setSource(Source source) {
+    (source == Copper ? rbCopper : rbBoard)->setChecked(true);
+    updateThickness();
+}
+
 void DepthForm::setupUi(QWidget* Form) {
     if(Form->objectName().isEmpty())
         Form->setObjectName(u"Form"_s);

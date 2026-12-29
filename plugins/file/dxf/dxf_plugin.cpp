@@ -273,6 +273,56 @@ void Plugin::updateFileModel(AbstractFile* file) {
     fm->endInsertRows();
 }
 
+std::vector<Cli::Command> Plugin::commands() {
+    const QString layer = u"<layer>"_s;
+    Cli::Command layers{
+        u"dxf-layers"_s, u"Show and hide the layers of a DXF file; hidden ones are not selected. Without parameters prints them"_s,
+        {
+            {.name = u"file"_s, .value = u"<name>"_s, .help = u"DXF file"_s, .byDefault = u"the only one"_s},
+            {.name = u"only"_s, .value = layer, .help = u"show these layers and hide the others, * and ? are allowed"_s, .many = true},
+            {.name = u"show"_s, .value = layer, .help = u"show these layers"_s, .many = true},
+            {.name = u"hide"_s, .value = layer, .help = u"hide these layers"_s, .many = true},
+            {.name = u"areas"_s, .value = layer, .help = u"take closed contours of these layers as areas"_s, .many = true},
+            {.name = u"lines"_s, .value = layer, .help = u"take the bare lines of these layers"_s, .many = true},
+        },
+        [this](const Cli::Values& values) {
+            auto* file = static_cast<File*>(findFile(values.value(u"file"_s)));
+            QStringList names;
+            for(const auto& [name, layer]: file->layers())
+                if(!layer->isEmpty()) names << name;
+            auto matching = [&](const QString& param) {
+                QStringList found;
+                for(const QString& mask: values.all(param)) {
+                    const auto size = found.size();
+                    for(const QString& name: names)
+                        if(Cli::fits(mask, name)) found << name;
+                    if(size == found.size())
+                        throw Cli::UsageError{u"%1: there is no layer \"%2\"; there are: %3"_s.arg(param, mask, names.join(u", "_s))};
+                }
+                return found;
+            };
+            const QStringList only = matching(u"only"_s), show = matching(u"show"_s), hide = matching(u"hide"_s);
+            const QStringList areas = matching(u"areas"_s), lines = matching(u"lines"_s);
+            const bool print = values.items.empty() || (values.items.size() == 1 && values.has(u"file"_s));
+            for(const QString& name: names) {
+                if(print) {
+                    static constexpr QStringView views[]{u"areas", u"lines", u"both"};
+                    const auto* layer = file->layers().at(name);
+                    const auto view = std::clamp(int(layer->itemsType()), 0, 2);
+                    Cli::print(u"%1\t%2\t%3"_s.arg(layer->isVisible() ? u"shown"_s : u"hidden"_s, views[view], name));
+                    continue;
+                }
+                if(!only.isEmpty()) file->setLayerVisible(name, only.contains(name));
+                if(show.contains(name)) file->setLayerVisible(name, true);
+                if(hide.contains(name)) file->setLayerVisible(name, false);
+                if(areas.contains(name)) file->setLayerItemsType(name, ItemsType::Normal);
+                if(lines.contains(name)) file->setLayerItemsType(name, ItemsType::Paths);
+            }
+        }
+    };
+    return {std::move(layers)};
+}
+
 } // namespace Dxf
 
 #include "moc_dxf_plugin.cpp"

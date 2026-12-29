@@ -74,6 +74,36 @@ AbstractFileSettings* Plugin::createSettingsTab(QWidget* parent) {
     return tab;
 }
 
+std::vector<Cli::Command> Plugin::commands() {
+    Cli::Command format{
+        u"excellon-format"_s, u"Number format of a drill file"_s,
+        {
+            {.name = u"file"_s, .value = u"<name>"_s, .help = u"drill file"_s, .byDefault = u"the only one"_s},
+            {.name = u"units"_s, .value = u"mm|inch"_s, .help = u"units of the file"_s},
+            {.name = u"zeros"_s, .value = u"leading|trailing"_s, .help = u"which zeros the numbers keep, as in the format window"_s},
+            {.name = u"integer"_s, .value = u"<0...8>"_s, .help = u"digits before the point"_s},
+            {.name = u"decimal"_s, .value = u"<0...8>"_s, .help = u"digits after the point"_s},
+        },
+        [this](const Cli::Values& values) {
+            auto* file = static_cast<File*>(findFile(values.value(u"file"_s)));
+            Format format = file->format();
+            if(values.has(u"units"_s)) format.unitMode = Cli::toChoice(u"units"_s, values.value(u"units"_s), {u"inch"_s, u"mm"_s}) ? Millimeters : Inches;
+            if(values.has(u"zeros"_s)) format.zeroMode = Cli::toChoice(u"zeros"_s, values.value(u"zeros"_s), {u"leading"_s, u"trailing"_s}) ? TrailingZeros : LeadingZeros;
+            auto digits = [&values](const QString& name, int byDefault) {
+                if(!values.has(name)) return byDefault;
+                const int count = Cli::toInt(name, values.value(name));
+                if(count < 0 || count > 8) throw Cli::UsageError{u"%1: %2 is out of range 0 ... 8"_s.arg(name).arg(count)};
+                return count;
+            };
+            format.integer = digits(u"integer"_s, format.integer);
+            format.decimal = digits(u"decimal"_s, format.decimal);
+            file->setFormat(format);
+            App::project().setChanged();
+        }
+    };
+    return {std::move(format)};
+}
+
 } // namespace Excellon
 
 // #include "moc_ex_plugin.cpp"

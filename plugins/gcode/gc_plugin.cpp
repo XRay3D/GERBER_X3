@@ -66,6 +66,23 @@ void Plugin::editFile(File* file) {
     static_cast<Form*>(widget)->editFile(file);
 }
 
+std::vector<Cli::Command> Plugin::commands() {
+    auto* form = static_cast<Form*>(createForm());
+    Cli::Command command;
+    // PocketOffset -> pocket-offset
+    for(const QChar c: gcName()) {
+        if(c.isUpper() && !command.name.isEmpty()) command.name += u'-';
+        command.name += c.toLower();
+    }
+    command.help = info_[u"Info"_s].toString() + u" toolpath"_s;
+    command.params = {std::from_range, form->commandParams()};
+    command.run = [this, form](const Cli::Values& values) {
+        emit setDockWidget(form);
+        form->runCommand(values);
+    };
+    return {std::move(command)};
+}
+
 void Plugin::updateFileModel(AbstractFile* file) {
     // Замена УП на месте: initFrom перенёс на новый файл id и указатель на узел,
     // но сам узел всё ещё держит указатель на старый, уже удалённый объект.

@@ -96,6 +96,10 @@ public:
     // (расчёт отменили раньше, чем форма их показала) удаляет сам Creator.
     std::vector<Gi::Error*> takeErrors();
 
+    // Почему расчёт оборвался; пусто -- дошёл до конца. Пишет расчётный поток до
+    // последнего fileReady, читает форма после него.
+    const QString& error() const { return error_; }
+
     // Идёт проверка фрезеруемости. Ставит расчётный поток, читает GUI.
     std::atomic_bool checkMillingFl{};
 
@@ -107,7 +111,9 @@ private:
     void setGcp(const Params& gcp);
 
 signals:
-    void fileReady(File* file, quint64 run);
+    // last -- больше файлов от этого прогона не будет: расчёт кончился или
+    // оборвался, не дойдя до остальных инструментов.
+    void fileReady(File* file, quint64 run, bool last);
     void errorOccurred(int = 0);
 
 protected:
@@ -174,6 +180,7 @@ protected:
     // static inline int //PROG progressVal_;
 
     File* file_ = nullptr;
+    QString error_;
     // Замкнутое -- регион в точном домене, открытое -- просто набор линий:
     // площади у линии нет, и в CGAL ей делать нечего.
     Geo::Polygons closedSrc;

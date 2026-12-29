@@ -305,6 +305,7 @@ void MainWindow::logMessage2(QtMsgType type, const QMessageLogContext& context, 
 void MainWindow::fileError(const QString& fileName, const QString& error) {
     if(abandoned_.contains(fileName)) return;
     qCritical() << u"fileError "_s << fileName << error;
+    if(Cli::active()) return Cli::fail(fileName + u": "_s + error);
 
     ui.loggingDockWidget->show();
     ui.loggingTextBrowser->setTextColor(Qt::darkGray);
@@ -473,17 +474,18 @@ void MainWindow::checkForUpdates() {
 }
 
 bool MainWindow::closeProject() {
-    if(maybeSave()) {
-        abandonLoading();
-        dockWidget_->close();
-        App::fileModel().closeProject();
-        setCurrentFile(QString());
-        project_->close();
-        if(App::gcPropertiesFormPtr()) App::gcPropertiesForm().load();
-        // ui.grView->scene()->clear();
-        return true;
-    }
-    return false;
+    if(!maybeSave()) return false;
+    dropProject();
+    return true;
+}
+
+void MainWindow::dropProject() {
+    abandonLoading();
+    dockWidget_->close();
+    App::fileModel().closeProject();
+    setCurrentFile(QString());
+    project_->close();
+    if(App::gcPropertiesFormPtr()) App::gcPropertiesForm().load();
 }
 
 void MainWindow::initWidgets() {

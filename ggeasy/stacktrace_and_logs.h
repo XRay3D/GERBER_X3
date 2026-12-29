@@ -121,6 +121,9 @@ inline void death_signal(int signum) {
 
 inline const auto defaultMessageHandler = qInstallMessageHandler(nullptr);
 
+// Сценарий без --verbose: в stderr -- только ошибки команд, а не ход расчёта.
+inline bool quietLog = false;
+
 inline void myMessageHandler(QtMsgType type, const QMessageLogContext& context, const QString& message) {
     QMessageLogContext& context_ = const_cast<QMessageLogContext&>(context);
 
@@ -137,7 +140,7 @@ inline void myMessageHandler(QtMsgType type, const QMessageLogContext& context, 
 
     if(App::mainWindowPtr())
         App::mainWindow().logMessage2(type, context, message);
-    defaultMessageHandler(type, context, message);
+    if(!quietLog || type == QtFatalMsg) defaultMessageHandler(type, context, message);
 }
 
 inline void stacktraceAndOutput() {

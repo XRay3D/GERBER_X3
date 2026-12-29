@@ -89,6 +89,8 @@ protected:
     // FormsUtil interface
     void computePaths() override;
     void updateName() override;
+    GCode::FormParams ownParams() override;
+    void applyParams(const Cli::Values& values) override;
     double finishDiameter() const override;
 
 public:

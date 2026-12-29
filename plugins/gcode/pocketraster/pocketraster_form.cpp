@@ -145,7 +145,7 @@ void Form::offerSpotScan() {
     const Tool& tool = ui->toolHolder1->tool();
     const auto scan = Creator::spotScan(tool, false);
     const QSizeF spot = scan ? QSizeF{tool.diameter(), tool.spotHeight()} : QSizeF{};
-    if(editing_ || !scan || !isVisible() || !ui->rbFast->isChecked()
+    if(editing_ || Cli::active() || !scan || !isVisible() || !ui->rbFast->isChecked()
         || ui->chbxSpotScan->isChecked() || spot == offeredSpot_)
         return;
     offeredSpot_ = spot;
@@ -190,6 +190,23 @@ void Form::showEvent(QShowEvent* event) {
     updatePixmap();
     // Базовая, а не QWidget: в GCode::Form::showEvent сбрасывается режим правки.
     GCode::Form::showEvent(event);
+}
+
+GCode::FormParams Form::ownParams() {
+    using namespace GCode::Field;
+    GCode::FormParams params{
+        tool(ui->toolHolder1),
+        choice(u"side"_s, u"clear outside or inside of the selected contours"_s, {{u"outside"_s, ui->rbOutside}, {u"inside"_s, ui->rbInside}}),
+        choice(u"direction"_s, u"milling direction"_s, {{u"climb"_s, ui->rbClimb}, {u"conventional"_s, ui->rbConventional}}),
+        choice(u"mode"_s, u"milling, or laser exposure row by row"_s, {{u"milling"_s, ui->rbNormal}, {u"hldi"_s, ui->rbFast}}),
+        choice(u"profile"_s, u"profile pass along the walls"_s, ui->cbxPass, {u"none"_s, u"first"_s, u"last"_s}),
+        number(u"angle"_s, u"angle of the rows, degrees"_s, ui->dsbxAngle),
+        number(u"acceleration"_s, u"hldi: acceleration of the machine, mm/s²"_s, ui->dsbxAcc),
+        flag(u"one-way"_s, u"hldi: expose in one direction only"_s, ui->chbxOneWay),
+        flag(u"spot-angle"_s, u"hldi: angle and stepover by the elongated laser spot"_s, ui->chbxSpotScan),
+    };
+    params.append_range(finishParams());
+    return params;
 }
 
 

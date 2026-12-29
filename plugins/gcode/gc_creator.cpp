@@ -84,6 +84,7 @@ void Creator::reset() {
     Progress::reset();
 
     file_ = nullptr;
+    error_.clear();
 
     closedSrc = {};
     wallSrc = {};
@@ -198,7 +199,7 @@ void Creator::createGc(Params&& newGcp, std::stop_token token, quint64 run) {
                     .arg(extent.height())
                     .toStdString()};
 
-        if(possibleTest() && !App::isDebug()) {
+        if(possibleTest() && (Cli::active() || !App::isDebug())) {
             checkMillingFl = true;
             checkMilling(gcp.side());
             checkMillingFl = false;
@@ -212,15 +213,17 @@ void Creator::createGc(Params&& newGcp, std::stop_token token, quint64 run) {
     } catch(const Geo::Cancelled&) {
         qWarning() << u"Creator canceled"_s;
     } catch(const std::exception& e) {
-        qWarning() << u"Creator exeption:"_s << e.what();
+        error_ = QString::fromUtf8(e.what());
+        qWarning() << u"Creator exeption:"_s << error_;
     } catch(...) {
+        error_ = u"unknown exception"_s;
         qWarning() << u"Creator exeption:"_s << errno;
     }
     checkMillingFl = false;
-    // Файл отдают всегда -- хоть готовый, хоть пустой: форма считает по нему
-    // законченные инструменты и без него прогон не закроет. Отменённый прогон
+    // Файл отдают всегда -- хоть готовый, хоть пустой: без последнего форма
+    // прогон не закроет. Отменённый прогон
     // она узнаёт сама и присланное выбрасывает.
-    emit fileReady(file_, run_);
+    emit fileReady(file_, run_, true);
 }
 
 File* Creator::file() const { return file_; }

@@ -13,6 +13,7 @@
 #include "ggcore_export.h"
 
 #include "depthform.h"
+#include "gc_formparams.h"
 #include "gcode.h"
 
 #include <QButtonGroup>
@@ -42,6 +43,13 @@ public:
     Creator* creator() const { return creator_; }
 
     void setCreator(Creator* newCreator);
+
+    // Команда сценария этой обработки (Cli::Command): параметры и запуск.
+    // Форма при этом стоит в доке, как у человека: параметры ложатся в её поля,
+    // а незаданные -- в стандартные значения, что бы ни считали перед этим.
+    const FormParams& commandParams();
+    void runCommand(const Cli::Values& values);
+    bool isBusy() const { return busy(); }
 
 signals:
     void createToolpath(Params* gcp);
@@ -114,6 +122,16 @@ protected:
     // Плагин зовёт его сам на каждую смену настроек, от которых зависит имя;
     // база -- при показе формы, если имени по умолчанию ещё нет.
     virtual void updateName() = 0;
+
+    // Поля обработки для сценария, в порядке, в котором их надо заполнять:
+    // инструмент раньше полей, чьи пределы от него зависят. Глубину и имя
+    // добавляет база.
+    virtual FormParams ownParams() = 0;
+    FormParams finishParams(); // чистовой проход: finish, allowance, finish-mode
+    // Поля заполнены: довести форму до состояния, в котором жмут «Create».
+    virtual void applyParams(const Cli::Values& /*values*/) { }
+    // Идёт расчёт или за ним стоят ещё (очередь инструментов сверловки).
+    virtual bool busy() const { return computing_; }
     // Что сказать, если обрабатывать оказалось нечего.
     virtual QString emptyMessage() const;
 
@@ -169,6 +187,10 @@ private:
     double finishDiameter_{}; // для которого поле припуска уже подобрано
 
     void createFinishing();
+
+    FormParams commandParams_;
+    bool allowErrors_{};    // считать и там, куда инструмент не вошёл
+    QString emptyRun_;      // прогону нечего было обрабатывать
 
     QDialogButtonBox* errBtnBox;
     class TableView* errTable;

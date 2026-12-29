@@ -126,6 +126,10 @@ jobs:
           windeployqt6 --release --no-translations --no-system-d3d-compiler \
             "$OUT/GGEasy.exe" "$OUT"/plugins/*.dll
 
+          # Прогон из командной строки идёт без окна (--batch), а windeployqt
+          # кладёт только оконную платформу.
+          cp -v "$(cygpath -u "$(qtpaths6 --query QT_INSTALL_PLUGINS)")/platforms/qoffscreen.dll" "$OUT/platforms/"
+
           # Программный OpenGL (Mesa llvmpipe) под именем, которое ищет Qt.
           # Нужен машинам с битым драйвером видеокарты: OpenGlCheck переводит
           # их в режим software, и без этой библиотеки переводить не на что --

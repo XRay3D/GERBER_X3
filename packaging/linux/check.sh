@@ -36,13 +36,17 @@ X0Y0D01*
 G37*
 M02*
 G
+# База инструментов на чистой системе пуста.
+echo '{"tools": [{"id": 1, "type": 1, "name": "mill", "diameter": 1, "stepover": 0.5, "passDepth": 1,
+  "feedRate": 600, "plungeRate": 120, "spindleSpeed": 12000}]}' > "$out/tools.json"
 # Окно -- настоящее, на виртуальном экране: так проверяются и xcb, и OpenGL
-# системы рядом с нашими библиотеками. Команды сценария идут через 15 с.
+# системы рядом с нашими библиотеками. После сценария оно остаётся.
 Xvfb :77 -screen 0 1280x800x24 >/dev/null 2>&1 &
 trap 'kill %1 2>/dev/null || true' EXIT
 sleep 2
 export DISPLAY=:77
-QT_QPA_PLATFORM=xcb timeout 60 "$app/GGEasy" "$out/square.gbr" Profile Post=grbl "SaveGCode=$out/gcode" > "$out/log.txt" 2>&1 &
+QT_QPA_PLATFORM=xcb timeout 60 "$app/GGEasy" "$out/square.gbr" -c "select all" \
+  -c "tools file=$out/tools.json" -c "profile tool=mill side=outside depth=0.1" -c "save-gcode dir=$out/gcode post=grbl" > "$out/log.txt" 2>&1 &
 pid=$!
 for _ in $(seq 50); do
   sleep 1

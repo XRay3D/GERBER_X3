@@ -40,6 +40,7 @@ private:
 protected:
     void computePaths() override;
     void updateName() override;
+    GCode::FormParams ownParams() override;
     QString emptyMessage() const override;
 
 public:

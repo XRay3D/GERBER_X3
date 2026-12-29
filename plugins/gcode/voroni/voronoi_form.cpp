@@ -120,6 +120,19 @@ void Form::setWidth(double) {
     }
 }
 
+GCode::FormParams Form::ownParams() {
+    using namespace GCode::Field;
+    return {
+        tool(ui->toolHolder),
+        choice(u"solver"_s, u"library that builds the diagram"_s, ui->cbxSolver, {u"boost"_s, u"jc"_s}),
+        number(u"precision"_s, u"accuracy of the diagram, mm"_s, ui->dsbxPrecision),
+        number(u"frame"_s, u"distance from the contours to the outer frame, mm"_s, ui->dsbxOffset),
+        flag(u"narrow"_s, u"only the gaps not wider than narrow-gap"_s, ui->chbxNarrow),
+        number(u"narrow-gap"_s, u"width of a narrow gap, mm; 0 - the tool diameter"_s, ui->dsbxNarrowGap),
+        number(u"width"_s, u"widen the isolation to this width, mm; 0 - one pass"_s, ui->dsbxWidth),
+    };
+}
+
 void Form::editFile(GCode::File* file) {
     const GCode::Params& gcp = file->params();
     // Инструмент -- копия, снятая при расчёте: в базе его могло уже не остаться.

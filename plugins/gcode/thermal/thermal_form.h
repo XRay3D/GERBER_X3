@@ -73,6 +73,8 @@ private:
 protected:
     void computePaths() override;
     void updateName() override;
+    GCode::FormParams ownParams() override;
+    void applyParams(const Cli::Values& values) override;
     // QWidget interface
     void showEvent(QShowEvent* event) override {
         if(event->spontaneous()) return GCode::Form::showEvent(event); // окно развернули: таблица цела

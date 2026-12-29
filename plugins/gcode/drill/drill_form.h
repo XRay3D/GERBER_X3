@@ -93,6 +93,9 @@ protected:
     void computePaths() override;
     double finishDiameter() const override;
     void updateName() override;
+    GCode::FormParams ownParams() override;
+    void applyParams(const Cli::Values& values) override;
+    bool busy() const override { return GCode::Form::busy() || jobQueued_; }
     // Файлы, созданные чужим Creator'ом (Profile/PocketOffset), тоже должны
     // унести с собой строки таблицы -- поэтому обработчик расширяется.
     void fileHandler(GCode::File* file) override;
@@ -116,6 +119,7 @@ protected:
         int32_t srcFileId;
     };
     std::deque<Job> jobs_;
+    bool jobQueued_{}; // следующий прогон начнётся со следующим витком цикла событий
     void startNextJob();
     // QWidget interface
     void showEvent(QShowEvent* event) override {
