@@ -6,6 +6,7 @@
 // заметила бы.
 
 #include "geo/boolean.h"
+#include "geo/path.h"
 #include "geo/util.h"
 
 #include <QImage>
@@ -79,6 +80,7 @@ private slots:
     void shrunkDiscKeepsTwoVertices();
     void rejectedCapsuleLeavesNoGap();
     void secondOffsetLeavesNoSlit();
+    void inwardOffsetLeavesNoNeedle();
     void roundSpotIsPlainInflate();
     void spotShrinksRectangle_data();
     void spotShrinksRectangle();
@@ -379,6 +381,28 @@ void InflateTest::secondOffsetLeavesNoSlit() {
             for(const Polyline& contour: grown.contours())
                 QVERIFY2(!reversals(contour), qPrintable(u"x %1, припуск %2"_s.arg(x).arg(first)));
         }
+}
+
+// Контур образца Ucamco (4.11.6): вершины округлены до формата файла, и на
+// стыке двух дуг одной окружности свип оставляет кривую в 6e-9 мм. Щель у её
+// торца пускала смещённый внутрь контур иглой до стенки.
+void InflateTest::inwardOffsetLeavesNoNeedle() {
+    Polyline body{Vertex(0.6830127018922194, 7.383974602786356, 0.5773502779506822),
+        Vertex(1.0580127018922192, 7.167468245269451, 0.4142135623730958),
+        Vertex(1.881569860407207, 10.241025403784437, 0.41421356237310114),
+        Vertex(1.5400635094610968, 10.332531754730548),
+        Vertex(-1.0580127018922192, 8.832531754730548, 0.9999999999999994),
+        Vertex(-0.8080127018922193, 8.399519052838329),
+        Vertex(1.5580127018922194, 9.765544456622766, -0.3728246916689544),
+        Vertex(0.8080127104279318, 7.600480952089766, 0.2679491959524032)};
+    body.closed = true;
+    for(const double shift: {0.05, 0.1, 0.15, 0.2, 0.225}) {
+        const Polygons inner = Inflate(Polygons{Polylines{body}}, -2 * shift);
+        QVERIFY(!inner.empty());
+        for(const Polyline& contour: inner.contours())
+            for(const Vertex& v: contour)
+                QVERIFY2(closestPoint(body, v).distance > shift - 1e-4, qPrintable(u"отступ %1: %2 %3"_s.arg(shift).arg(v.x()).arg(v.y())));
+    }
 }
 
 QTEST_APPLESS_MAIN(InflateTest)

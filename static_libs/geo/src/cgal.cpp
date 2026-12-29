@@ -235,6 +235,14 @@ void appendContourCapsules(Polylines& out, const GPoly& contour, double d) {
     // Такому соседу диск нужен всегда.
     auto pie = [d](const CurveGeometry& c) { return !c.linear && c.radius - d < 1e-9; };
 
+    // Короткой кривой диск нужен тоже. Её тело строится по хорде, а хорда в
+    // миллиардные доли миллиметра состоит из округления координат: направление
+    // уходит настолько, что на расстоянии d торец расходится с соседним
+    // дальше порога сварки. Между телами оставалась щель на весь радиус, и
+    // смещённый внутрь контур обходил её иглой до самой стенки -- туда шла ось
+    // фрезы. Порог взят с запасом на координаты в сотни миллиметров.
+    auto brief = [](const CurveGeometry& c) { return distance(c.from, c.to) < 1e-4; };
+
     // Касательные концов -- по ходу кривой. У дуги это радиус, повёрнутый на
     // четверть оборота в сторону обхода.
     auto tangent = [](const CurveGeometry& c, QPointF at) {
@@ -273,7 +281,7 @@ void appendContourCapsules(Polylines& out, const GPoly& contour, double d) {
         // Зазор на месте выброшенных микрокривых сварка торцов обязана закрыть.
         const bool smooth = turn < 1e-9 && (t0.x() * t1.x() + t0.y() * t1.y()) > 0.0
             && distance(prev.to, curve.from) < 0.9 * Offset::coincident;
-        if(!smooth || pie(prev) || pie(curve))
+        if(!smooth || pie(prev) || pie(curve) || brief(prev) || brief(curve))
             out.push_back(Offset::disc(curve.from, d));
 
         // x-монотонная дуга не длиннее полуокружности, поэтому |bulge| <= 1 --
