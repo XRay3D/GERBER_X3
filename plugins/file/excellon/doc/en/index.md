@@ -98,3 +98,18 @@ specified in the file itself overrides them.
 The **Set as default** button in the format window writes to the same place.
 
 ![The Excellon tab in the Settings window](images/excellon-settings.png)
+
+## From the command line
+
+The `excellon-format` command sets the number format of a drill file — the same as the [Excellon Format window](#excellon-format-window):
+
+```
+GGEasy --batch board.drl \
+  -c "excellon-format units=mm zeros=leading integer=3 decimal=3" \
+  -c "drilling file=board.drl depth=board" \
+  -c "save-gcode out"
+```
+
+The parameters: the units `units`, which zeros are written `zeros`, the number of digits before and after the point `integer` and `decimal`. Only the named ones change. If there are several drill files, the one you need is named in `file`.
+
+`GGEasy --help excellon-format` prints the full list of parameters with the allowed values. How commands are written and how they end is described in [Command line](help:ggeasy/cli.md#script-commands).

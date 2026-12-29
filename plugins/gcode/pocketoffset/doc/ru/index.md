@@ -98,3 +98,18 @@
 ## Скрипт
 
 Текст УП пишет скрипт `scripts/pocketoffset.js`. См. [Скрипты генерации](help:gcode/scripts.md).
+
+## Из командной строки
+
+Команда `pocket-offset` строит карман из выделенного на поле:
+
+```
+GGEasy --batch board-F_Cu.gbr \
+  -c "select all" \
+  -c "pocket-offset tool='mill 1' tool='mill 0.4' side=outside depth=copper" \
+  -c "save-gcode out"
+```
+
+Параметр `tool` можно повторить до четырёх раз — это фрезы от большей к меньшей, как в форме. Остальные параметры: сторона `side`, направление `direction`, число витков `steps`, `skip-short` для нескольких фрез, чистовой проход `finish`, `allowance`, `finish-mode`.
+
+Полный перечень параметров с допустимыми значениями печатает `GGEasy --help pocket-offset`. Как пишутся команды и чем они кончаются — в справке [«Командная строка»](help:ggeasy/cli.md#сценарий).

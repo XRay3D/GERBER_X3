@@ -121,3 +121,18 @@ With **Outside** and **Inside**, the program looks for places the cutter cannot 
 ## Script
 
 The text of the profile program is written by the `scripts/profile.js` script. The program passes the bridges to it in the `file.ext` object: pieces of the path, the humps over the bridges and the G-code lines for them. See [Generation scripts](help:gcode/scripts.md).
+
+## From the command line
+
+The `profile` command builds a toolpath from what is selected on the canvas:
+
+```
+GGEasy --batch board-Edge_Cuts.gbr \
+  -c "select all" \
+  -c "profile tool='mill 1' side=outside depth=board bridges=4" \
+  -c "save-gcode out"
+```
+
+The parameters repeat the fields of the form: the side `side`, the direction `direction`, the spiral plunge `spiral`, trimming `trimming`, open lines `open-side`, the bridges `bridges`, `bridge-placement`, `bridge-length`, `bridge-height`, the finishing pass `finish`, `allowance`, `finish-mode`. The command places the bridges itself, according to `bridge-placement`; placing them one by one is possible only in the window.
+
+`GGEasy --help profile` prints the full list of parameters with the allowed values. How commands are written and how they end is described in [Command line](help:ggeasy/cli.md#script-commands).

@@ -121,3 +121,18 @@ Before the calculation, the program looks for places the cutter cannot enter and
 ## Script
 
 The text of the program is written by the `scripts/pocketraster.js` script. See [Generation scripts](help:gcode/scripts.md).
+
+## From the command line
+
+The `pocket-raster` command builds a raster pocket from what is selected on the canvas:
+
+```
+GGEasy --batch board-F_Cu.gbr \
+  -c "select all" \
+  -c "pocket-raster tool='mill 1' side=outside depth=copper angle=45 profile=last" \
+  -c "save-gcode out"
+```
+
+The parameters repeat the fields of the form: the side `side`, the direction `direction`, the angle of the rows `angle`, the profile pass `profile`, the mode `mode` (milling, or laser exposure row by row `hldi` with `acceleration`, `one-way`, `spot-angle`), the finishing pass `finish`, `allowance`, `finish-mode`.
+
+`GGEasy --help pocket-raster` prints the full list of parameters with the allowed values. How commands are written and how they end is described in [Command line](help:ggeasy/cli.md#script-commands).

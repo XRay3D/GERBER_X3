@@ -194,3 +194,26 @@ When you edit an existing drilling toolpath, the form restores its work type, so
 | **Short retract in the hole (chip breaking)** | Rises a little inside the hole without leaving it |
 
 The gap above the bottom is four times the **Feed per Tooth (Fz)** of the tool, or 0.5 mm if it is not set. The setting takes effect when the text of the drilling program is generated.
+
+With the [grblHAL postprocessor](help:gcode/posts.md#grblhal) drilling is written with the cycles of the machine: a hole in one pass — `G81`, passes with a short retract — `G73`. In `G73` the controller itself sets the retract height. With the full retract no cycle is used, and the holes are written as for the other posts.
+
+## From the command line
+
+The `drilling` command builds the drilling of the holes of a file. Nothing has to be selected, the file is named in `file`:
+
+```
+GGEasy --batch board.drl \
+  -c "drilling file=board.drl depth=board" \
+  -c "drilling file=board.drl depth=board holes=0.8,1 tool.0.8='drill 0.8' tool.1='drill 1'" \
+  -c "drilling file=board.drl depth=board operation=profile tool='mill 1' missing=skip" \
+  -c "save-gcode out post=grblhal"
+```
+
+- Without `tool` a tool for each diameter is picked automatically, as the **Pick Up Tools** button does. `tool.<diameter>=` assigns a tool to the round holes of one diameter, `slot.<width>=` — to the slots, `tool=` — to all of them.
+- `holes` keeps the holes of the named diameters.
+- If no tool is found for a hole, the command ends with an error; with `missing=skip` such holes are skipped.
+- `operation` is the type of work: `drill`, `pocket` or `profile`; the profile has `side`.
+- `file=circles` takes the drawn circles.
+- Each tool gives its own toolpath, as in the window.
+
+`GGEasy --help drilling` prints the full list of parameters with the allowed values. How commands are written and how they end is described in [Command line](help:ggeasy/cli.md#script-commands).

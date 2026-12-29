@@ -17,7 +17,7 @@ The text is read-only. You can move the cursor through it and select lines with 
 
 On the right is the toolpath in space:
 
-- cutting moves and rapid moves (G0) in different colors;
+- cutting moves and rapid moves (G0) in different colors. Drilling cycles `G73`, `G81`–`G83` and arcs of several turns with the `P` word are shown too;
 - a grid in the Z0 plane;
 - the bounding box of the toolpath;
 - arrows of the X, Y and Z axes at the origin of the program.

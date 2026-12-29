@@ -34,7 +34,8 @@ tools=${SHOT_TOOLS:-$HOME/.local/share/XrSoft/GGEasy}
 
 cmake --build "$build" --target GGEasy ggeasy_shooter -j16 >/dev/null
 shooter=$(find "$build/ggeasy" -name libggeasy_shooter.so | head -n 1)
-exe=${GGEASY_EXE:-$(find "$root/bin" "$build" -name GGEasy -type f -perm -u+x 2>/dev/null | head -n 1)}
+# Сборок в bin несколько; только что собранная -- самая новая.
+exe=${GGEASY_EXE:-$(find "$root/bin" "$build" -name GGEasy -type f -perm -u+x -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -n 1 | cut -d' ' -f2-)}
 [[ -x $exe ]] || { echo "не найден GGEasy (GGEASY_EXE)" >&2; exit 1; }
 
 tmp=$(mktemp -d)

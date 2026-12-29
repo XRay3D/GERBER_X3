@@ -121,3 +121,18 @@
 ## Скрипт
 
 Текст УП профиля пишет скрипт `scripts/profile.js`. Мостики ему отдаёт программа объектом `file.ext`: куски пути, горбы над мостами и строки G-кода для них. См. [Скрипты генерации](help:gcode/scripts.md).
+
+## Из командной строки
+
+Команда `profile` строит УП из выделенного на поле:
+
+```
+GGEasy --batch board-Edge_Cuts.gbr \
+  -c "select all" \
+  -c "profile tool='mill 1' side=outside depth=board bridges=4" \
+  -c "save-gcode out"
+```
+
+Параметры повторяют поля формы: сторона `side`, направление `direction`, спиральное врезание `spiral`, обрезка `trimming`, открытые линии `open-side`, мостики `bridges`, `bridge-placement`, `bridge-length`, `bridge-height`, чистовой проход `finish`, `allowance`, `finish-mode`. Мостики команда расставляет сама, по `bridge-placement`; расставить их по одному можно только в окне.
+
+Полный перечень параметров с допустимыми значениями печатает `GGEasy --help profile`. Как пишутся команды и чем они кончаются — в справке [«Командная строка»](help:ggeasy/cli.md#сценарий).

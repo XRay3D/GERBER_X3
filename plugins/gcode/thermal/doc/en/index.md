@@ -87,3 +87,17 @@ While the form is open, the pads of the selected file are shown on the canvas. C
 You get one toolpath for all checked pads. The rings are milled like a profile, in depth passes set by the **Pass (Ap)** of the tool (see [Profile](help:gcprofile/index.md)). The rings are visited in nearest-neighbor order. The form has no choice of milling direction.
 
 When you edit an existing toolpath, the form restores the tool, the file and the **Ignore Copper** check box. The check boxes of the pads are not restored: all pads are checked again.
+
+## From the command line
+
+The `thermal` command builds the thermal relief for the pads of a Gerber file. Nothing has to be selected, the file is named in `file`:
+
+```
+GGEasy --batch board-F_Cu.gbr \
+  -c "thermal file=board-F_Cu.gbr tool='V 60' depth=copper count=4 thickness=0.5" \
+  -c "save-gcode out"
+```
+
+Which pads are taken is set by `aperture`, `path`, `pour`, the area limits `area-min` and `area-max` and the aperture names `names`; the spokes — by `count`, `thickness`, `angle`; `ignore-copper` — do not keep away from the other copper. A single pad can be adjusted only in the window.
+
+`GGEasy --help thermal` prints the full list of parameters with the allowed values. How commands are written and how they end is described in [Command line](help:ggeasy/cli.md#script-commands).

@@ -49,6 +49,9 @@ The script of an operation declares the function `generate(file)`. The `file` ob
 - `file.getToolPaths(ox, oy)` — the toolpaths shifted for a layout copy, in groups. The roughing groups come first, followed by the groups of the [finishing pass](form.md#finishing-pass), if it is on;
 - `file.finishFrom` — the number of the first finishing group, `file.getFinishDepths()` — the list of depths of the finishing pass;
 - `file.startPath(x, y)`, `file.endPath()` — the approach to a toolpath and the exit with a rise;
+- `file.linkIsFree(i, x1, y1, x2, y2)` — whether a straight move at depth from point to point cuts nothing extra: the whole strip of the tool lies inside what the toolpaths of group `i` clear. Otherwise a lift is needed;
+- `file.drillCycle(points, depths, fullRetract)` — write the holes with the [cycle of the post](posts.md#helix-and-drilling-cycles). Returns `false` if the post has no cycles or declines this case — then the script writes the holes itself;
+- `file.arcTurns` — the post accepts several turns of a helix in one line, with the `P` word;
 - `file.savePathLines(…)` — the G-code lines of one toolpath;
 - `file.addLine(s)`, `file.comment(text)`, `file.g0()`…`file.g3()`, formatting of coordinates;
 - `file.ext` — an additional object of the operation, for example the bridges of a profile.

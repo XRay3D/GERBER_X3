@@ -98,3 +98,18 @@
 Кнопка **Установить по умолчанию** в окне формата записывает сюда же.
 
 ![Вкладка «Excellon» в окне «Настройки»](images/excellon-settings.png)
+
+## Из командной строки
+
+Команда `excellon-format` задаёт формат чисел файла сверловки — то же, что [окно «Формат Excellon»](#окно-формат-excellon):
+
+```
+GGEasy --batch board.drl \
+  -c "excellon-format units=mm zeros=leading integer=3 decimal=3" \
+  -c "drilling file=board.drl depth=board" \
+  -c "save-gcode out"
+```
+
+Параметры: единицы `units`, какие нули записаны `zeros`, число цифр до и после точки `integer` и `decimal`. Меняются только названные. Если файлов сверловки несколько, нужный называется в `file`.
+
+Полный перечень параметров с допустимыми значениями печатает `GGEasy --help excellon-format`. Как пишутся команды и чем они кончаются — в справке [«Командная строка»](help:ggeasy/cli.md#сценарий).

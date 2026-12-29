@@ -69,3 +69,18 @@ The lines start where the pocket stops. If the cutter is wider than the gap, it 
 | **Width:** | Full width of the strip along the skeleton, see [What you get](#what-you-get). 0 means no strip | mm, 0…10; 0 by default |
 
 If **Width** is not zero, it must be larger than the cutter diameter at the given depth. If you enter an equal or smaller value, the program shows the message “The width must be larger than the tool diameter!” and sets the cutter diameter plus 0.05 mm. The same check is made when you change the depth or the tool.
+
+## From the command line
+
+The `voronoi` command builds the isolation from what is selected on the canvas:
+
+```
+GGEasy --batch board-F_Cu.gbr \
+  -c "select all" \
+  -c "voronoi tool='V 60' depth=0.1 width=0.5" \
+  -c "save-gcode out"
+```
+
+The parameters repeat the fields of the form: the solver `solver`, the accuracy `precision`, the frame distance `frame`, the isolation width `width`, only the narrow gaps `narrow` and `narrow-gap`.
+
+`GGEasy --help voronoi` prints the full list of parameters with the allowed values. How commands are written and how they end is described in [Command line](help:ggeasy/cli.md#script-commands).

@@ -14,6 +14,8 @@ The changes take effect when you click **OK** in the settings window.
 
 The **Postprocessor (CNC controller dialect):** list selects the G-code dialect for the controller of your machine: grbl, LinuxCNC, Mach3, Fanuc, etc. Below the list are the description of the selected post and the file extension it produces.
 
+If the post has its own options, the **Postprocessor options** group appears below: coolant, drilling cycles, your own lines at the start and the end of the program, etc. Each post has its own, see [Postprocessor options](posts.md#postprocessor-options).
+
 The **Open scripts folder** button opens the `scripts` folder with the posts and the generation scripts. The folder is next to the program; on macOS it is [in the settings folder](help:ggeasy/macos.md#differences-from-windows-and-linux).
 
 For details, see the [Postprocessors](posts.md) page.

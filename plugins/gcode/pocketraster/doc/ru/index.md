@@ -121,3 +121,18 @@
 ## Скрипт
 
 Текст УП пишет скрипт `scripts/pocketraster.js`. См. [Скрипты генерации](help:gcode/scripts.md).
+
+## Из командной строки
+
+Команда `pocket-raster` строит растровый карман из выделенного на поле:
+
+```
+GGEasy --batch board-F_Cu.gbr \
+  -c "select all" \
+  -c "pocket-raster tool='mill 1' side=outside depth=copper angle=45 profile=last" \
+  -c "save-gcode out"
+```
+
+Параметры повторяют поля формы: сторона `side`, направление `direction`, угол строк `angle`, проход по контуру `profile`, режим `mode` (фрезерование или построчная засветка лазером `hldi` с `acceleration`, `one-way`, `spot-angle`), чистовой проход `finish`, `allowance`, `finish-mode`.
+
+Полный перечень параметров с допустимыми значениями печатает `GGEasy --help pocket-raster`. Как пишутся команды и чем они кончаются — в справке [«Командная строка»](help:ggeasy/cli.md#сценарий).

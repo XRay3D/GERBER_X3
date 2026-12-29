@@ -84,10 +84,32 @@ The thread is cut in several radial passes: from **Ø hole** to the nominal diam
 On every pass and for every start, the cutter does the following:
 
 - **Inside**: moves to the axis of the hole, goes down to **Plunge Z** and then to the starting depth, approaches the wall (the last part at 1/10 of the feed rate) and cuts the helix; after each start it returns to the axis;
-- **Outside**: rises to **Clearance Z**, approaches from outside until 1 mm remains between the cutter and the rod, goes down to the starting depth, cuts into the rod at 1/10 of the feed rate and cuts the helix; after each start it moves back outward.
+- **Outside**: rises to **Clearance Z**, approaches from outside until 1 mm remains between the cutter and the rod (or in the middle between the rods if the next rod is closer), goes down to the starting depth, cuts into the rod at 1/10 of the feed rate and cuts the helix; after each start it moves back outward.
 
-The number of turns is the thread length divided by the lead of the helix and rounded up; the turns divide the length equally.
+The number of turns is the thread length divided by the lead of the helix and rounded up; the turns divide the length equally. With the [grblHAL postprocessor](help:gcode/posts.md#grblhal) all the turns of one start are written as one `G2`/`G3` line with the `P` word.
+
+If the mill does not fit, a line with the reason stands in place of the G-code text (see [Errors](help:gcode/scripts.md#errors)):
+
+- internal thread — the mill is larger than **Ø hole**: the cutter goes down along the axis of the hole;
+- external thread — the gap between neighbouring rods is smaller than the mill diameter.
 
 Each mill gives one toolpath. The program name is taken from the **Name** field (“Internal Thread” or “External Thread”, depending on **Align**), and the name of the mill and the numbers of the table rows are added to it. If you press **Create** again without closing the form, the toolpath for the same file and the same mill is replaced, not added once more. When you edit an existing toolpath, the new one takes its place and is not added next to it.
 
 When you edit an existing toolpath, the form restores **Type**, **Start from**, **Align** and **Options**. You have to choose the file and the table rows again.
+
+## From the command line
+
+The `threading` command builds threads in the holes of a file. Nothing has to be selected, the file is named in `file`:
+
+```
+GGEasy --batch board.drl \
+  -c "threading file=board.drl depth=4 holes=3 tool.3='thread M3'" \
+  -c "save-gcode out post=grblhal"
+```
+
+- The diameter of a hole in the file is the nominal diameter of the thread. Without `tool` a mill for each diameter is picked automatically by its **M**; `tool.<diameter>=` assigns a mill to one diameter, `tool=` — to all of them.
+- `holes` keeps the threads of the named diameters.
+- `hole` is the diameter of the drilled hole or of the rod, `correction` is the correction of the thread diameter.
+- The kind of the thread: `side`, `hand`, `start`, `starts`, `circle`, `chamfer` — like the checkboxes and the switches of the form.
+
+`GGEasy --help threading` prints the full list of parameters with the allowed values. How commands are written and how they end is described in [Command line](help:ggeasy/cli.md#script-commands).

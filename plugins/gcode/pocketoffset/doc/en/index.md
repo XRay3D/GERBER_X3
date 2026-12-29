@@ -98,3 +98,18 @@ Before the calculation, the program looks for places the cutter cannot enter and
 ## Script
 
 The text of the program is written by the `scripts/pocketoffset.js` script. See [Generation scripts](help:gcode/scripts.md).
+
+## From the command line
+
+The `pocket-offset` command builds a pocket from what is selected on the canvas:
+
+```
+GGEasy --batch board-F_Cu.gbr \
+  -c "select all" \
+  -c "pocket-offset tool='mill 1' tool='mill 0.4' side=outside depth=copper" \
+  -c "save-gcode out"
+```
+
+The `tool` parameter can be repeated up to four times — these are the mills from the largest to the smallest, as in the form. The other parameters: the side `side`, the direction `direction`, the number of passes around `steps`, `skip-short` for several mills, the finishing pass `finish`, `allowance`, `finish-mode`.
+
+`GGEasy --help pocket-offset` prints the full list of parameters with the allowed values. How commands are written and how they end is described in [Command line](help:ggeasy/cli.md#script-commands).

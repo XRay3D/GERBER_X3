@@ -170,3 +170,20 @@ only) or **Filled circle** (a filled stamp, suitable for drilling).
 The size is `$PDSIZE` of the drawing if it is set as a number, otherwise 1 mm.
 
 ![The “DXF” tab in the “Settings” window](images/dxf-settings.png)
+
+## From the command line
+
+The `dxf-layers` command shows and hides the layers of a DXF file and sets how a layer lies on the canvas. Nothing is selected from the hidden layers, so they do not get into toolpaths:
+
+```
+GGEasy --batch panel.dxf \
+  -c "dxf-layers" \
+  -c "dxf-layers only=CUT* lines=CUT*" \
+  -c "select panel.dxf" \
+  -c "profile tool='mill 1' side=on depth=board" \
+  -c "save-gcode out"
+```
+
+Without parameters the command prints the layers of the file. `only` shows the named layers and hides the others, `show` and `hide` change only the named ones. `areas` takes the closed contours of a layer as areas, `lines` — as bare lines. `*` and `?` are allowed in the layer names. If there are several DXF files, the one you need is named in `file`.
+
+`GGEasy --help dxf-layers` prints the full list of parameters with the allowed values. How commands are written and how they end is described in [Command line](help:ggeasy/cli.md#script-commands).

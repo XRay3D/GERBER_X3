@@ -64,3 +64,18 @@ The edge of the area can be milled separately to remove a thin allowance from it
 In this case the roughing pass along the edge is always made, even if **No Profile Pass** is selected (it is then made after the hatching).
 
 ![Finished crosshatch toolpath on the canvas](images/gchatching-result.png)
+
+## From the command line
+
+The `cross-hatch` command builds a crosshatch from what is selected on the canvas:
+
+```
+GGEasy --batch board-F_Cu.gbr \
+  -c "select all" \
+  -c "cross-hatch tool='mill 1' side=outside depth=copper step=1.5 angle=45" \
+  -c "save-gcode out"
+```
+
+The line step `step` is required and is at least the mill diameter. The other parameters: the side `side`, the direction `direction`, the angle `angle`, the profile pass `profile`, the finishing pass `finish`, `allowance`, `finish-mode`.
+
+`GGEasy --help cross-hatch` prints the full list of parameters with the allowed values. How commands are written and how they end is described in [Command line](help:ggeasy/cli.md#script-commands).
