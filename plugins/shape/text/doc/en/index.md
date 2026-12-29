@@ -50,4 +50,4 @@ Changes take effect right away and do not need to be confirmed; to get the previ
 - **Close** closes the panel; the changes you have made stay.
 - **Add New** adds new text at the point (0, 0).
 
-You can also edit text in the project tree: press F2 on the text row to change the text (in one line), or double-click the side column to choose **Top** or **Bottom**.
+You can also edit text in the project tree: press F2 on the text row to change the text (in one line), or click the side column to choose **Top** or **Bottom**.

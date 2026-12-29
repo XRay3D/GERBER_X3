@@ -57,6 +57,7 @@ public:
     void setModelData(QWidget* editor, QAbstractItemModel* model, const QModelIndex& index) const override;
 
     void emitCommitData();
+    void emitClose();
 };
 
 } // namespace Dxf

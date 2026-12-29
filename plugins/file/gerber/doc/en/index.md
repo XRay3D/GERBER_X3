@@ -51,7 +51,7 @@ The **Side** column (**Top** / **Bottom**) is set when the file is opened:
    `.GBO`, `.GBS`…), it is **Bottom**.
 4. In all other cases it is **Top**.
 
-You can change the side by hand by double-clicking the **Side** cell.
+You can change the side by hand by clicking the **Side** cell.
 
 ### Parsing errors
 

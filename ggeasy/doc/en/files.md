@@ -20,7 +20,7 @@ A folder appears when its first item is added. A new item is selected in the tre
 | Type | How the objects of the file are shown and processed. The options come from the file plugin; the tooltip of each option explains it |
 
 - The **check box** in the **Name** column shows or hides the item on the canvas. Hidden toolpaths are not included in **File → Save Selected Tool Paths...** when no toolpath is selected in the tree.
-- To change **Side** or **Type**, double-click the cell: a list opens.
+- To change **Side** or **Type**, click the cell: a list opens.
 - Selecting the row of a Gerber file in the tree brings its objects on the canvas in front of the others.
 
 ## Double-clicking a name

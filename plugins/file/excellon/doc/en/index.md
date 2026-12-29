@@ -43,7 +43,7 @@ they are, and only the units matter.
 An Excellon file has two columns in the tree:
 
 - the check box next to the name shows or hides the holes on the canvas;
-- **Side** is **Top** or **Bottom**; double-click to change it.
+- **Side** is **Top** or **Bottom**; click to change it.
 
 An Excellon file has no view mode (the **Type** column) and no color choice.
 

@@ -11,9 +11,8 @@
 #include "ft_typedelegate.h"
 
 #include "abstract_file.h"
+#include "ft_comboeditor.h"
 #include "project.h"
-
-#include <QComboBox>
 
 namespace FileTree {
 
@@ -22,11 +21,9 @@ TypeDelegate::TypeDelegate(QObject* parent)
 }
 
 QWidget* TypeDelegate::createEditor(QWidget* parent, const QStyleOptionViewItem& /*option*/, const QModelIndex& /*index*/) const {
-    auto comboBox = new QComboBox{parent};
+    auto comboBox = new ComboEditor{parent};
     connect(comboBox, qOverload<int>(&QComboBox::activated), this, &TypeDelegate::emitCommitData);
-    // Список раскрывается один раз -- здесь, а не в setEditorData: тот зовётся
-    // и на каждый dataChanged. Отложенно -- чтобы вид успел поставить редактор.
-    QMetaObject::invokeMethod(comboBox, &QComboBox::showPopup, Qt::QueuedConnection);
+    connect(comboBox, &ComboEditor::closed, this, &TypeDelegate::emitClose);
     return comboBox;
 }
 
@@ -55,6 +52,8 @@ void TypeDelegate::emitCommitData() {
     emit commitData(editor);
     emit closeEditor(editor);
 }
+
+void TypeDelegate::emitClose() { emit closeEditor(qobject_cast<QWidget*>(sender())); }
 
 } // namespace FileTree
 

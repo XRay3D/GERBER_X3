@@ -46,7 +46,7 @@ applies to them as well.
 |---|---|---|
 | Check box next to the name | Shows or hides the whole file. A hidden file remembers which layers were visible and restores them when it is shown again | Shows or hides the layer |
 | Icon | — | Layer color |
-| **Side** | **Top** / **Bottom**, double-click to change | — |
+| **Side** | **Top** / **Bottom**, a click opens the list | — |
 | **Type** | Display type for all layers at once | Display type of this layer |
 
 When a file is opened, layer visibility is taken from the drawing: layers
@@ -58,7 +58,7 @@ the G-code program.
 
 ### Display type
 
-Double-clicking a **Type** cell opens a list:
+Clicking a **Type** cell opens a list:
 
 | Type | What it shows |
 |---|---|

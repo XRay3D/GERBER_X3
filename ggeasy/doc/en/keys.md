@@ -86,7 +86,7 @@ See [Help window](help.md).
 |---|---|
 | Double-click a toolpath in the tree | Open its form for editing |
 | Double-click a file in the tree | Hide the other files of the folder |
-| Double-click the Side or Type column | Choose a value from a list |
+| Click the Side or Type column | Choose a value from a list |
 | `Enter` in the **Tool Database** window | Apply the changes to the tool (the same as **Apply**) |
 
 See [File tree](files.md) and [Tool database](help:tooldatabase/index.md).

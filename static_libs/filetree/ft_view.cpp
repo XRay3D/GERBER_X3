@@ -203,18 +203,28 @@ void View::contextMenuEvent(QContextMenuEvent* event) {
         menu.exec(viewport()->mapToGlobal(event->pos()));
 }
 
-// Редактор по одиночному клику здесь больше не открывается: он занимал место
-// двойного клика по имени, а тот теперь открывает форму плагина. Переименование
-// осталось на F2 (QAbstractItemView::EditKeyPressed, см. setModel), комбобоксы
-// «Сторона» и «Тип» открываются двойным кликом ниже.
-void View::mousePressEvent(QMouseEvent* event) { QTreeView::mousePressEvent(event); }
+// Имя по одиночному клику не правится: двойной по нему открывает форму плагина.
+// Переименование -- на F2 (QAbstractItemView::EditKeyPressed, см. setModel).
+void View::mousePressEvent(QMouseEvent* event) {
+    pressed_ = event->button() == Qt::LeftButton && event->modifiers() == Qt::NoModifier ? indexAt(event->pos()) : QModelIndex{};
+    QTreeView::mousePressEvent(event);
+}
+
+// «Сторона» и «Тип» -- выпадающие списки, раскрываются одним кликом. По
+// отпусканию, а не по нажатию: иначе отпускание досталось бы уже списку.
+void View::mouseReleaseEvent(QMouseEvent* event) {
+    QTreeView::mouseReleaseEvent(event);
+    const QModelIndex index = std::exchange(pressed_, {});
+    if(index.isValid() && index.column() != Column::NameColorVisible && index == indexAt(event->pos())
+        && index.flags().testFlag(Qt::ItemIsEditable)) edit(index);
+}
 
 void View::mouseDoubleClickEvent(QMouseEvent* event) {
     menuIndex_ = indexAt(event->pos());
     if(!menuIndex_.isValid()) return QTreeView::mouseDoubleClickEvent(event);
 
     if(menuIndex_.column() != Column::NameColorVisible)
-        return edit(menuIndex_), void(); // «Сторона» и «Тип» -- выпадающие списки
+        return; // список раскрыт первым кликом
 
     // Файловый узел: его родитель -- папка типа, лежащая строкой в корне, или
     // папка программы в ней. Сами папки раскрываются, как обычно.

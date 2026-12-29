@@ -47,10 +47,12 @@ private:
     int childCount_{};
     QModelIndex menuIndex_;
     void showExcellonDialog();
+    QPersistentModelIndex pressed_; // ячейка, на которой нажата кнопка
 
 protected:
     void contextMenuEvent(QContextMenuEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
     void mouseDoubleClickEvent(QMouseEvent* event) override;
 };
 

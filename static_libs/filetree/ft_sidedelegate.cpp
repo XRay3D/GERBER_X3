@@ -10,7 +10,7 @@
  ********************************************************************************/
 #include "ft_sidedelegate.h"
 
-#include <QComboBox>
+#include "ft_comboeditor.h"
 
 namespace FileTree {
 
@@ -19,14 +19,12 @@ SideDelegate::SideDelegate(QObject* parent)
 }
 
 QWidget* SideDelegate::createEditor(QWidget* parent, const QStyleOptionViewItem& /*option*/, const QModelIndex& /*index*/) const {
-    auto* comboBox = new QComboBox{parent};
+    auto* comboBox = new ComboEditor{parent};
     comboBox->addItems(tr("Top|Bottom").split(u'|'));
     comboBox->setItemData(0, comboBox->size(), Qt::SizeHintRole);
     comboBox->setItemData(1, comboBox->size(), Qt::SizeHintRole);
     connect(comboBox, qOverload<int>(&QComboBox::activated), this, &SideDelegate::emitCommitData);
-    // Список раскрывается один раз -- здесь, а не в setEditorData: тот зовётся
-    // и на каждый dataChanged. Отложенно -- чтобы вид успел поставить редактор.
-    QMetaObject::invokeMethod(comboBox, &QComboBox::showPopup, Qt::QueuedConnection);
+    connect(comboBox, &ComboEditor::closed, this, &SideDelegate::emitClose);
     return comboBox;
 }
 
@@ -49,6 +47,8 @@ void SideDelegate::emitCommitData() {
     emit commitData(editor);
     emit closeEditor(editor);
 }
+
+void SideDelegate::emitClose() { emit closeEditor(qobject_cast<QWidget*>(sender())); }
 
 } // namespace FileTree
 

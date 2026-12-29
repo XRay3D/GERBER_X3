@@ -11,6 +11,7 @@
 #include "dxf_layermodel.h"
 #include "dxf_file.h"
 #include "dxf_layer.h"
+#include "ft_comboeditor.h"
 #include "ft_node.h"
 #include "gi_group.h"
 #include "ft_model.h"
@@ -149,11 +150,12 @@ ItemsTypeDelegate::ItemsTypeDelegate(QObject* parent)
 }
 
 QWidget* ItemsTypeDelegate::createEditor(QWidget* parent, const QStyleOptionViewItem& /*option*/, const QModelIndex& /*index*/) const {
-    auto* comboBox = new QComboBox{parent};
+    auto* comboBox = new FileTree::ComboEditor{parent};
     comboBox->addItems(itemsTypeNames());
     for(int i{}; i < comboBox->count(); ++i)
         comboBox->setItemData(i, comboBox->size(), Qt::SizeHintRole);
     connect(comboBox, qOverload<int>(&QComboBox::activated), this, &ItemsTypeDelegate::emitCommitData);
+    connect(comboBox, &FileTree::ComboEditor::closed, this, &ItemsTypeDelegate::emitClose);
     return comboBox;
 }
 
@@ -162,7 +164,6 @@ void ItemsTypeDelegate::setEditorData(QWidget* editor, const QModelIndex& index)
     if(!comboBox)
         return;
     comboBox->setCurrentIndex(index.data(Qt::EditRole).toInt());
-    comboBox->showPopup();
 }
 
 void ItemsTypeDelegate::setModelData(QWidget* editor, QAbstractItemModel* model, const QModelIndex& index) const {
@@ -172,7 +173,13 @@ void ItemsTypeDelegate::setModelData(QWidget* editor, QAbstractItemModel* model,
     model->setData(index, comboBox->currentIndex());
 }
 
-void ItemsTypeDelegate::emitCommitData() { emit commitData(qobject_cast<QWidget*>(sender())); }
+void ItemsTypeDelegate::emitCommitData() {
+    auto* editor = qobject_cast<QWidget*>(sender());
+    emit commitData(editor);
+    emit closeEditor(editor);
+}
+
+void ItemsTypeDelegate::emitClose() { emit closeEditor(qobject_cast<QWidget*>(sender())); }
 
 } // namespace Dxf
 

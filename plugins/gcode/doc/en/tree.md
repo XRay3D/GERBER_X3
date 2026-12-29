@@ -41,7 +41,7 @@ The check box to the left of the name shows and hides the toolpath on the canvas
 
 ## Side
 
-The **Side** column shows which side of the board the toolpath is for: **Top** or **Bottom**. Double-click it to open a list where you can change the side. The toolpath is then mirrored but not recalculated: if the laser spot is elongated and [rotated](help:tooldatabase/tool.md#laser-spot), GGEasy warns you that the toolpath has to be created again.
+The **Side** column shows which side of the board the toolpath is for: **Top** or **Bottom**. Click it to open a list where you can change the side. The toolpath is then mirrored but not recalculated: if the laser spot is elongated and [rotated](help:tooldatabase/tool.md#laser-spot), GGEasy warns you that the toolpath has to be created again.
 
 For the bottom side, GGEasy mirrors the toolpath about the midpoint between the pins (along the X axis), so that you can flip the board over on the pins. The toolpath on the canvas does not change when you change the side; only the G-code text does. The text is rebuilt at once, and an open viewer window is updated too.
 
