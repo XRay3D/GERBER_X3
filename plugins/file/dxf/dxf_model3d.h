@@ -18,6 +18,7 @@
 
 #include <QVector3D>
 #include <array>
+#include <optional>
 #include <vector>
 
 namespace Dxf {
@@ -85,6 +86,14 @@ struct Model3D {
         Geo::Polygons region;
     };
     std::vector<Level> levels(View v) const;
+
+    // Рёбра сети, видимые с этой стороны: закрытое гранью отрезано. Сцеплены
+    // концами в ломаные; высота есть у ломаной, лежащей на ней целиком.
+    struct Wire {
+        std::optional<double> height;
+        Geo::Polyline path;
+    };
+    std::vector<Wire> wires(View v) const;
 };
 
 } // namespace Dxf

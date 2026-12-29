@@ -245,15 +245,21 @@ void File::createProjectionLayers() {
         Layer* l = layer(name);
         l->setColor(viewColor(view));
         // Силуэт -- то, что останется, если обойти модель насквозь, так что
-        // глубина его -- до самого низа.
+        // глубина его -- до самого низа. Сетка идёт контурами: её линии тела не
+        // ограничивают, и регион слоя -- один силуэт.
         l->groupedCurves_ = silhouette;
         l->addGraphicObject(DxfGo{-1, Geo::Polyline{}, std::move(silhouette)});
         l->graphicObjects_.back().setDepth(depthOf(extent.bottom));
+        for(Model3D::Wire& wire: mesh_.wires(view)) {
+            l->addGraphicObject(DxfGo{-1, std::move(wire.path)});
+            if(wire.height) l->graphicObjects_.back().setDepth(depthOf(*wire.height));
+        }
 
         const auto levels = mesh_.levels(view);
-        qInfo("Dxf: %s - %zu contours, %g x %g x %g mm, %zu levels",
+        qInfo("Dxf: %s - %zu contours, %g x %g x %g mm, %zu wires, %zu levels",
             qPrintable(name), l->groupedCurves_.size(),
-            rect.width(), rect.height(), extent.height(), levels.size());
+            rect.width(), rect.height(), extent.height(),
+            l->graphicObjects_.size() - 1, levels.size());
 
         for(const Model3D::Level& level: levels) {
             const double depth = depthOf(level.height);

@@ -18,6 +18,8 @@
 
 #include <QCoreApplication>
 #include <cmath>
+#include <deque>
+#include <map>
 #include <ranges>
 
 namespace Dxf {
@@ -264,6 +266,192 @@ std::vector<Model3D::Level> Model3D::levels(View v) const {
         above |= flat;
     }
     return levels;
+}
+
+std::vector<Model3D::Wire> Model3D::wires(View view) const {
+    // Грани, которые могут закрыть ребро: треугольники, видимые не с торца.
+    struct Cover {
+        std::array<ViewPoint, 3> p; // против часовой
+        double kx, ky, k0;          // высота в точке: kx * x + ky * y + k0
+        double top;
+    };
+    struct Edge {
+        ViewPoint a, b;
+    };
+    constexpr double side = 2e-3; // насколько отступить от ребра, чтобы увидеть, закрыто ли рядом
+    constexpr double grid = 1e4;  // точки ближе 1 / grid -- одна
+
+    using Key = std::array<qint64, 2>;
+    auto key = [](const ViewPoint& p) { return Key{std::llround(p.x * grid), std::llround(p.y * grid)}; };
+
+    std::vector<Cover> covers;
+    std::map<std::pair<Key, Key>, Edge> edges; // проекция -> верхнее из совпавших в ней рёбер
+    for(const Face& face: faces) {
+        std::array<ViewPoint, 4> p;
+        const int n = face.size();
+        for(int i{}; i < n; ++i) p[i] = toView(view, verts[size_t(face.v[i])]);
+        for(int i{}; i < n; ++i) {
+            if(face.hidden >> i & 1) continue;
+            Edge edge{p[i], p[(i + 1) % n]};
+            auto ka = key(edge.a), kb = key(edge.b);
+            if(ka == kb) continue; // ребро видно с торца
+            if(kb < ka) std::swap(ka, kb), std::swap(edge.a, edge.b);
+            const auto [it, added] = edges.try_emplace({ka, kb}, edge);
+            if(!added && it->second.a.w + it->second.b.w < edge.a.w + edge.b.w) it->second = edge;
+        }
+        for(int i{2}; i < n; ++i) {
+            ViewPoint a = p[0], b = p[i - 1], c = p[i];
+            double area = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+            if(std::abs(area) < 1e-9) continue;
+            if(area < 0) std::swap(b, c), area = -area;
+            const double kx = ((b.w - a.w) * (c.y - a.y) - (c.w - a.w) * (b.y - a.y)) / area;
+            const double ky = ((c.w - a.w) * (b.x - a.x) - (b.w - a.w) * (c.x - a.x)) / area;
+            covers.push_back({{a, b, c}, kx, ky, a.w - kx * a.x - ky * a.y, std::max({a.w, b.w, c.w})});
+        }
+    }
+    if(edges.empty()) return {};
+
+    // Сетка: в клетке -- грани, чей габарит её задевает.
+    double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300;
+    for(const Edge& e: edges | v::values)
+        for(const ViewPoint& p: {e.a, e.b})
+            x0 = std::min(x0, p.x), y0 = std::min(y0, p.y), x1 = std::max(x1, p.x), y1 = std::max(y1, p.y);
+    const double cell = std::max(std::sqrt(std::max((x1 - x0) * (y1 - y0), 1e-6) / double(covers.size() + 1)), std::max(x1 - x0, y1 - y0) / 1024) + 1e-9;
+    const int cols = int((x1 - x0) / cell) + 1, rows = int((y1 - y0) / cell) + 1;
+    auto col = [&](double x) { return std::clamp(int((x - x0) / cell), 0, cols - 1); };
+    auto row = [&](double y) { return std::clamp(int((y - y0) / cell), 0, rows - 1); };
+    std::vector<std::vector<int>> cells(size_t(cols) * rows);
+    for(int i{}; i < int(covers.size()); ++i) {
+        const auto [xl, xh] = r::minmax(covers[i].p | v::transform(&ViewPoint::x));
+        const auto [yl, yh] = r::minmax(covers[i].p | v::transform(&ViewPoint::y));
+        for(int y = row(yl - side); y <= row(yh + side); ++y)
+            for(int x = col(xl - side); x <= col(xh + side); ++x) cells[size_t(y) * cols + x].push_back(i);
+    }
+
+    using Span = std::pair<double, double>; // доля ребра от a до b
+    auto merge = [](std::vector<Span>& spans) {
+        r::sort(spans);
+        std::vector<Span> merged;
+        for(const Span& s: spans)
+            if(merged.empty() || s.first > merged.back().second + 1e-7) merged.push_back(s);
+            else merged.back().second = std::max(merged.back().second, s.second);
+        spans = std::move(merged);
+    };
+
+    std::vector<Edge> visible;
+    std::vector<int> stamp(covers.size(), -1), near;
+    int number{};
+    for(const Edge& e: edges | v::values) {
+        if(!(number & 0xFF)) Geo::checkCancelled();
+        const double dx = e.b.x - e.a.x, dy = e.b.y - e.a.y, length = std::hypot(dx, dy);
+
+        near.clear();
+        const auto [xl, xh] = std::minmax(e.a.x, e.b.x);
+        for(int x = col(xl - side); x <= col(xh + side); ++x) {
+            // Какую полосу по Y ребро проходит в этом столбце.
+            double yl = std::min(e.a.y, e.b.y), yh = std::max(e.a.y, e.b.y);
+            if(std::abs(dx) > cell) {
+                const double k = dy / dx;
+                const double ya = e.a.y + k * (std::clamp(x0 + x * cell, xl, xh) - e.a.x);
+                const double yb = e.a.y + k * (std::clamp(x0 + (x + 1) * cell, xl, xh) - e.a.x);
+                yl = std::min(ya, yb), yh = std::max(ya, yb);
+            }
+            for(int y = row(yl - side); y <= row(yh + side); ++y)
+                for(int i: cells[size_t(y) * cols + x])
+                    if(std::exchange(stamp[i], number) != number && covers[i].top > std::min(e.a.w, e.b.w) + side) near.push_back(i);
+        }
+        ++number;
+
+        // Смотрим по обе стороны от ребра: оно закрыто там, где закрыто с обеих.
+        // На самом ребре судить нельзя -- кромка верхней грани проходит ровно над
+        // ребром дна, а шов двух граней ничего не открывает.
+        std::array<std::vector<Span>, 2> hidden;
+        for(int s{}; s < 2; ++s) {
+            const double shift = s ? side : -side;
+            const double ox = -dy / length * shift, oy = dx / length * shift;
+            for(int i: near) {
+                const Cover& c = covers[i];
+                double from{}, to{1};
+                // Оставить те t, где f0 + (f1 - f0) * t > 0.
+                auto clip = [&](double f0, double f1) {
+                    if(f0 <= 0.0 && f1 <= 0.0) to = -1;
+                    else if(f0 <= 0.0) from = std::max(from, f0 / (f0 - f1));
+                    else if(f1 <= 0.0) to = std::min(to, f0 / (f0 - f1));
+                };
+                for(int k{}; k < 3 && from < to; ++k) {
+                    const ViewPoint &p = c.p[k], &q = c.p[(k + 1) % 3];
+                    auto left = [&](const ViewPoint& t) { return (q.x - p.x) * (t.y + oy - p.y) - (q.y - p.y) * (t.x + ox - p.x); };
+                    clip(left(e.a), left(e.b));
+                }
+                // Высота грани -- над самим ребром: собственные грани ребра,
+                // даже крутые, его не закрывают.
+                auto over = [&](const ViewPoint& t) { return c.kx * t.x + c.ky * t.y + c.k0 - t.w - side; };
+                if(from < to) clip(over(e.a), over(e.b));
+                if(from < to) hidden[s].emplace_back(from, to);
+            }
+            merge(hidden[s]);
+        }
+
+        std::vector<Span> closed;
+        for(auto a = hidden[0].begin(), b = hidden[1].begin(); a != hidden[0].end() && b != hidden[1].end();) {
+            const double from = std::max(a->first, b->first), to = std::min(a->second, b->second);
+            if(from < to) closed.emplace_back(from, to);
+            a->second < b->second ? ++a : ++b;
+        }
+        // Кромка, подвинутая вбок, сдвигает и точку отреза -- на ту же малость.
+        const double least = std::min(4 * side / length, 0.5);
+        auto at = [&](double t) { return ViewPoint{std::lerp(e.a.x, e.b.x, t), std::lerp(e.a.y, e.b.y, t), std::lerp(e.a.w, e.b.w, t)}; };
+        double from{};
+        for(const auto& [begin, end]: closed) {
+            if(begin - from > least) visible.push_back({from ? at(from) : e.a, at(begin)});
+            from = end;
+        }
+        if(1 - from > least) visible.push_back({from ? at(from) : e.a, e.b});
+    }
+
+    // Сцепить концами. На развилке -- туда, где поворот меньше: ход вдоль кромки
+    // не сворачивает на диагональ грани. С высоты ломаная не сходит.
+    using Node = std::array<qint64, 3>;
+    auto node = [](const ViewPoint& p) { return Node{std::llround(p.x * grid), std::llround(p.y * grid), std::llround(p.w / sameHeight)}; };
+    auto level = [](const Edge& e) { return std::abs(e.a.w - e.b.w) <= sameHeight; };
+    std::multimap<Node, int> ends;
+    for(int i{}; i < int(visible.size()); ++i)
+        ends.emplace(node(visible[i].a), i), ends.emplace(node(visible[i].b), i);
+    std::vector<bool> used(visible.size());
+    constexpr std::size_t longest = 512; // ломаная -- элемент сцены, без конца расти ей незачем
+    std::vector<Wire> wires;
+    for(int first{}; first < int(visible.size()); ++first) {
+        if(used[first]) continue;
+        used[first] = true;
+        const bool flat = level(visible[first]);
+        std::deque<ViewPoint> chain{visible[first].a, visible[first].b};
+        for(bool forward: {true, false})
+            while(chain.size() < longest) {
+                const ViewPoint& tip = forward ? chain.back() : chain.front();
+                const ViewPoint& prev = forward ? chain[chain.size() - 2] : chain[1];
+                const QPointF dir = tip.flat() - prev.flat();
+                int next{-1};
+                double best{-2};
+                ViewPoint target;
+                const auto [begin, end] = ends.equal_range(node(tip));
+                for(auto it = begin; it != end; ++it) {
+                    const Edge& e = visible[it->second];
+                    if(used[it->second] || level(e) != flat) continue;
+                    const ViewPoint& to = node(e.a) == node(tip) ? e.b : e.a;
+                    const QPointF d = to.flat() - tip.flat();
+                    const double cosine = QPointF::dotProduct(dir, d) / (std::hypot(dir.x(), dir.y()) * std::hypot(d.x(), d.y()));
+                    if(cosine > best) best = cosine, next = it->second, target = to;
+                }
+                if(next < 0) break;
+                used[next] = true;
+                forward ? chain.push_back(target) : chain.push_front(target);
+            }
+        Wire wire{.height = flat ? std::optional{chain.front().w} : std::nullopt, .path = {}};
+        wire.path.reserve(chain.size());
+        for(const ViewPoint& p: chain) wire.path.emplace_back(p.flat());
+        wires.push_back(std::move(wire));
+    }
+    return wires;
 }
 
 } // namespace Dxf
