@@ -10,10 +10,10 @@
  *******************************************************************************/
 #include "gbr_node.h"
 #include "gbr_file.h"
-#include "gbr_highlighter.h"
 #include "gbr_netlist.h"
 #include "abstract_fileplugin.h"
 #include "graphicsview.h"
+#include "syntaxhighlighter.h"
 
 #include "ft_view.h"
 #include "gbrcomp_dialog.h"
@@ -139,7 +139,7 @@ void Node::menu(QMenu& menu, FileTree::View* tv) {
         textBrowser->setObjectName(u"textBrowser"_s);
         textBrowser->setFontFamily(u"JetBrains Mono"_s);
         textBrowser->setLineWrapMode(QTextEdit::NoWrap);
-        new SyntaxHighlighter{textBrowser->document()};
+        new SyntaxHighlighter{textBrowser->document(), SyntaxHighlighter::Gerber};
         QVBoxLayout* verticalLayout = new QVBoxLayout{dialog};
         verticalLayout->setObjectName(u"verticalLayout"_s);
         verticalLayout->setContentsMargins(6, 6, 6, 6);

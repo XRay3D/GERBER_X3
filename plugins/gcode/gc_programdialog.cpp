@@ -14,6 +14,7 @@
 
 #include "app.h"
 #include "openglcheck.h"
+#include "syntaxhighlighter.h"
 
 #include <QBoxLayout>
 #include <QCheckBox>
@@ -22,7 +23,6 @@
 #include <QScrollBar>
 #include <QSplitter>
 #include <QTextBrowser>
-#include <ctre.hpp>
 
 using namespace Qt::Literals;
 
@@ -32,45 +32,6 @@ namespace r = std ::ranges;
 namespace v = std ::views;
 
 namespace GCode {
-
-Highlighter::Highlighter(QTextDocument* parent)
-    : QSyntaxHighlighter{parent} {
-    // txtChF.setFontWeight(QFont::Bold);
-}
-
-void Highlighter::highlightBlock(const QString& text) {
-    static constexpr ctll::fixed_string pattern{R"(([FGIJMSXYZ])([\+\-]?\d+\.?\d*))"};
-    std::u16string_view data{text};
-    for(auto [whole, code, number]: ctre::search_all<pattern>(data)) {
-        { // code
-            QTextCharFormat txtChF;
-            txtChF.setFontWeight(QFont::Normal);
-            switch(*code.data()) {
-            case 'F': txtChF.setForeground(QColor{0xFF, 0xFF, 0xFF}); break;
-            case 'G': txtChF.setForeground(QColor{0xFF, 0xFF, 0x3F}); break;
-            case 'I': txtChF.setForeground(QColor{0xFF, 0x3F, 0xFF}); break;
-            case 'J': txtChF.setForeground(QColor{0x3F, 0x3F, 0xFF}); break;
-            case 'M': txtChF.setForeground(QColor{0x7F, 0x7F, 0x7F}); break;
-            case 'S': txtChF.setForeground(QColor{0xFF, 0x3F, 0xFF}); break;
-            case 'X': txtChF.setForeground(axisColor[0]); break;
-            case 'Y': txtChF.setForeground(axisColor[1]); break;
-            case 'Z': txtChF.setForeground(axisColor[2]); break;
-            default : txtChF.setForeground(QColor{0x7F, 0x7F, 0x7F}); break;
-            }
-            // txtChF.setForeground(color[key.indexOf(*m.data())]);
-            int start = std::distance(data.data(), code.data());
-            setFormat(start, /*count*/ code.size(), txtChF);
-        }
-        { // number
-            QTextCharFormat txtChF;
-            txtChF.setFontWeight(QFont::Light);
-            txtChF.setForeground(QColor{0x7F, 0x7F, 0x7F});
-            // txtChF.setForeground(color[key.indexOf(*m.data())]);
-            int start = std::distance(data.data(), number.data());
-            setFormat(start, /*count*/ number.size(), txtChF);
-        }
-    }
-}
 
 namespace {
 // Открытые окна просмотра, по одному на файл.
@@ -196,7 +157,7 @@ Dialog::Dialog(const QString& text, const QString& windowTitle, QWidget* parent)
     tbCode->setWordWrapMode({});
     // Курсор должен ходить и с клавиатуры — иначе не отследить текущую строку.
     tbCode->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
-    new Highlighter{tbCode->document()};
+    new SyntaxHighlighter{tbCode->document(), SyntaxHighlighter::GCode};
 
     tbLine = new QTextEdit{textPane};
     tbLine->setFont(font);

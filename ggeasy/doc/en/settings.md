@@ -61,7 +61,7 @@ The graphics mode is chosen at startup with the `--opengl` option or the `GGEASY
 ## Colors
 <!-- help-widget: SettingsDialog/gbxColor -->
 
-Colors of objects on the canvas. The button with the color sample opens the color picker (with transparency); **Reset** restores the default color.
+Colors of objects on the canvas and of syntax highlighting. The list scrolls. The button with the color sample opens the color picker (with transparency); **Reset** restores the default color.
 
 | Color | Where it is used |
 |---|---|
@@ -75,6 +75,20 @@ Colors of objects on the canvas. The button with the color sample opens the colo
 | ToolPath | Line of tool movement while cutting |
 | Zero | The **G-Code Zero Point** marker |
 | G0 | Rapid moves (G0) |
+
+The other colors are for highlighted text. They are the same in every window: the [G-code viewer](help:gcode/viewer3d.md) and the source text of Gerber and Excellon files. A G-code window that is already open is recolored after you click **OK**.
+
+| Color | What it highlights |
+|---|---|
+| G codes | `G` with its number |
+| M codes | `M` with its number |
+| Tools, apertures (T, D) | `T` and `D` with their numbers |
+| X axis, Y axis, Z axis | The letters `X`, `Y`, `Z` and the axis arrows in the 3D view of the G-code |
+| Arcs (I, J, K, R) | The letters of the arc center and radius |
+| Feed, speed and other words | The other letters with a number: `F`, `S`, `P`, the drill diameter `C` |
+| Numbers | Numbers after the letters, and `N` line numbers |
+| Extended Gerber commands (%) | Everything between the `%` signs, including macros of several lines |
+| Comments | `;` to the end of the line, `( )` in G-code, `G04` in Gerber |
 
 ## Utils tab
 <!-- help-widget: SettingsDialog/tabUtils -->

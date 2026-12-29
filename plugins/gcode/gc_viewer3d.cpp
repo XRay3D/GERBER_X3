@@ -807,7 +807,7 @@ void Viewer3d::buildGizmoVertices() {
     for(int i{}; i < 3; ++i) {
         QVector3D axis, p, q;
         axis[i] = p[(i + 1) % 3] = q[(i + 2) % 3] = 1.f;
-        const QColor& color = axisColor[i];
+        const QColor color = App::settings().guiColor(GuiColors::SyntaxX + i);
 
         const QVector3D tip = axis * len;
         const QVector3D base = axis * (len - head);

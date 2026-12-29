@@ -18,25 +18,10 @@
 #include "graphicsview.h"
 #include "mainwindow.h"
 #include "openglcheck.h"
+#include "syntaxhighlighter.h"
 
 #include <QDesktopServices>
 #include <QtWidgets>
-
-const int gridColor = 100;
-
-const QColor defaultColor[GuiColors::Count]{
-    QColor(Qt::black),                            // Background
-    QColor(255, 255, 0, 120),                     // Pin
-    QColor(Qt::gray),                             // CutArea
-    QColor(gridColor, gridColor, gridColor, 50),  // Grid1
-    QColor(gridColor, gridColor, gridColor, 100), // Grid5
-    QColor(gridColor, gridColor, gridColor, 200), // Grid10
-    QColor(),                                     // Hole
-    QColor(0, 255, 0, 120),                       // Home
-    QColor(Qt::white),                            // ToolPath
-    QColor(255, 0, 0, 120),                       // Zero
-    QColor(Qt::red)                               // G0
-};
 
 // Переводятся на месте вывода: при загрузке библиотеки переводчика ещё нет.
 const char* const colorName[GuiColors::Count]{
@@ -51,6 +36,17 @@ const char* const colorName[GuiColors::Count]{
     QT_TRANSLATE_NOOP("QObject", "ToolPath"),
     QT_TRANSLATE_NOOP("QObject", "Zero"),
     QT_TRANSLATE_NOOP("QObject", "G0"),
+    QT_TRANSLATE_NOOP("QObject", "G codes"),
+    QT_TRANSLATE_NOOP("QObject", "M codes"),
+    QT_TRANSLATE_NOOP("QObject", "Tools, apertures (T, D)"),
+    QT_TRANSLATE_NOOP("QObject", "X axis"),
+    QT_TRANSLATE_NOOP("QObject", "Y axis"),
+    QT_TRANSLATE_NOOP("QObject", "Z axis"),
+    QT_TRANSLATE_NOOP("QObject", "Arcs (I, J, K, R)"),
+    QT_TRANSLATE_NOOP("QObject", "Feed, speed and other words"),
+    QT_TRANSLATE_NOOP("QObject", "Numbers"),
+    QT_TRANSLATE_NOOP("QObject", "Extended Gerber commands (%)"),
+    QT_TRANSLATE_NOOP("QObject", "Comments"),
 };
 
 ////////////////////////////////////////////////////////////////////////////
@@ -70,12 +66,13 @@ SettingsDialog::SettingsDialog(QWidget* parent, int tab)
     else
         ui.chbxOpenGl->setToolTip(OpenGlCheck::report());
 
-    for(int i{}, row{}; i < GuiColors::Count; ++i) {
+    static const AppSettings defaults;
+    for(int i{}; i < GuiColors::Count; ++i) {
         // Цвет отверстий на поле ничем не используется: строка в настройках
         // только сбивала бы с толку. Сам цвет хранится, как и раньше.
         if(i == GuiColors::Hole) continue;
-        ui.formLayout->setWidget(row, QFormLayout::FieldRole, new ColorSelector{App::settings().guiColor_[i], defaultColor[i], ui.gbxColor});
-        ui.formLayout->setWidget(row++, QFormLayout::LabelRole, new QLabel{QObject::tr(colorName[i]) + u":"_s, ui.gbxColor});
+        ui.formLayout->addRow(QObject::tr(colorName[i]) + u":"_s,
+            new ColorSelector{App::settings().guiColor_[i], defaults.guiColor_[i], ui.colorList});
     }
 
     connect(ui.cbxFontSize, &QComboBox::currentTextChanged, [](const QString& fontSize) {
@@ -328,6 +325,7 @@ void SettingsDialog::accept() {
 
     saveSettings();
     App::grView().applyColors();
+    SyntaxHighlighter::rehighlightAll();
 
     if(langIndex != ui.cbxLanguage->currentIndex())
         QMessageBox::information(this, {}, tr("The complete translation of the application will take\n"
@@ -340,6 +338,10 @@ void SettingsDialog::showEvent(QShowEvent* event) {
     int width{};
     for(int i{}; i < ui.tabwMain->tabBar()->count(); ++i)
         width += ui.tabwMain->tabBar()->tabRect(i).width();
+    // Цветов больше, чем влезает на невысокий экран: видно десять строк,
+    // остальные -- прокруткой.
+    const int rowHeight = ui.colorList->findChild<ColorSelector*>()->sizeHint().height() + ui.formLayout->verticalSpacing();
+    ui.colorArea->setMinimumSize(ui.colorList->minimumSizeHint().width() + ui.colorArea->verticalScrollBar()->sizeHint().width(), 10 * rowHeight);
     resize(width + 20, 10);
     button->setMaximumHeight(ui.buttonBox->button(QDialogButtonBox::Ok)->height());
 
@@ -462,10 +464,25 @@ void SettingsDialog::Ui::setupUi(QDialog* SettingsDialog) {
     sizePolicy1.setVerticalStretch(0);
     sizePolicy1.setHeightForWidth(gbxColor->sizePolicy().hasHeightForWidth());
     gbxColor->setSizePolicy(sizePolicy1);
-    formLayout = new QFormLayout{gbxColor};
+    auto colorLayout = new QVBoxLayout{gbxColor};
+    colorLayout->setObjectName(u"colorLayout"_s);
+    colorLayout->setContentsMargins(6, 9, 6, 6);
+    colorArea = new QScrollArea{gbxColor};
+    colorArea->setObjectName(u"colorArea"_s);
+    colorArea->setFrameShape(QFrame::NoFrame);
+    colorArea->setWidgetResizable(true);
+    colorArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    colorList = new QWidget;
+    colorList->setObjectName(u"colorList"_s);
+    formLayout = new QFormLayout{colorList};
     formLayout->setObjectName(u"formLayout"_s);
     formLayout->setLabelAlignment(Qt::AlignRight | Qt::AlignTrailing | Qt::AlignVCenter);
-    formLayout->setContentsMargins(6, 9, 6, 6);
+    formLayout->setContentsMargins(0, 0, 0, 0);
+    colorArea->setWidget(colorList);
+    // Фон -- группы, а не свой.
+    colorArea->viewport()->setAutoFillBackground(false);
+    colorList->setAutoFillBackground(false);
+    colorLayout->addWidget(colorArea);
 
     verticalLayout_2->addWidget(gbxColor);
 

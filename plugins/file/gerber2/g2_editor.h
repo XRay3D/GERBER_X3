@@ -11,7 +11,6 @@
 #pragma once
 
 #include <QDialog>
-#include <QSyntaxHighlighter>
 
 class QPlainTextEdit;
 class QLabel;
@@ -19,15 +18,6 @@ class QLabel;
 namespace Gerber2 {
 
 class File;
-
-// Простая подсветка команд Gerber.
-class Highlighter : public QSyntaxHighlighter {
-public:
-    explicit Highlighter(QTextDocument* doc);
-
-protected:
-    void highlightBlock(const QString& text) override;
-};
 
 // Редактор исходного текста Gerber с применением и сохранением.
 class Editor : public QDialog {

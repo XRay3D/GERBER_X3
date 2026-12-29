@@ -12,7 +12,6 @@
 
 #include "ft_view.h"
 #include "topor_file.h"
-#include "topor_highlighter.h"
 
 #include <QBoxLayout>
 #include <QIcon>
@@ -92,7 +91,6 @@ void Node::menu(QMenu& menu, FileTree::View* tv) {
     // verticalLayout->setObjectName(QString::fromUtf8(u"verticalLayout"_s));
     // QTextBrowser* textBrowser = new QTextBrowser(dialog);
     // textBrowser->setFont(QFont(u"JetBrains Mono"_s));
-    // new SyntaxHighlighter(textBrowser->document());
     // textBrowser->setObjectName(QString::fromUtf8(u"textBrowser"_s));
     // verticalLayout->addWidget(textBrowser);
     // for (const QString& str : file->lines())

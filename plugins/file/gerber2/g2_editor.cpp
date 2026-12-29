@@ -10,6 +10,7 @@
  ********************************************************************************/
 #include "g2_editor.h"
 #include "g2_file.h"
+#include "syntaxhighlighter.h"
 
 #include <QDialogButtonBox>
 #include <QFileDialog>
@@ -17,49 +18,9 @@
 #include <QLabel>
 #include <QPlainTextEdit>
 #include <QPushButton>
-#include <QRegularExpression>
 #include <QVBoxLayout>
 
 namespace Gerber2 {
-
-namespace {
-
-struct Rule {
-    QRegularExpression re;
-    QTextCharFormat fmt;
-};
-
-const std::vector<Rule>& rules() {
-    static const std::vector<Rule> value = [] {
-        auto make = [](QStringView pattern, QColor color, bool bold = false) {
-            QTextCharFormat f;
-            f.setForeground(color);
-            if(bold) f.setFontWeight(QFont::Bold);
-            return Rule{QRegularExpression{pattern.toString()}, f};
-        };
-        return std::vector<Rule>{
-            make(uR"(G04[^*]*)", Qt::darkGreen),                   // комментарий
-            make(uR"(%[A-Z]{2})", QColor{0x80, 0x00, 0x80}, true), // расширенная команда
-            make(uR"(\b[DGM]\d{2,}\b)", QColor{0x00, 0x00, 0xC0}), // коды
-            make(uR"([XYIJ][+-]?\d+)", QColor{0x80, 0x40, 0x00}),  // координаты
-            make(uR"([*%])", Qt::darkGray),                        // разделители
-        };
-    }();
-    return value;
-}
-
-} // namespace
-
-Highlighter::Highlighter(QTextDocument* doc)
-    : QSyntaxHighlighter{doc} { }
-
-void Highlighter::highlightBlock(const QString& text) {
-    for(const Rule& rule: rules())
-        for(auto&& m: rule.re.globalMatch(text))
-            setFormat(m.capturedStart(), m.capturedLength(), rule.fmt);
-}
-
-// -----------------------------------------------------------------------------
 
 Editor::Editor(File* file, QWidget* parent)
     : QDialog{parent}
@@ -71,7 +32,7 @@ Editor::Editor(File* file, QWidget* parent)
     edit_->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
     edit_->setLineWrapMode(QPlainTextEdit::NoWrap);
     edit_->setPlainText(file->source());
-    new Highlighter{edit_->document()};
+    new SyntaxHighlighter{edit_->document(), SyntaxHighlighter::Gerber};
 
     status_ = new QLabel{this};
     status_->setWordWrap(true);

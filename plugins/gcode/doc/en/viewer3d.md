@@ -9,7 +9,7 @@ The window title is the name of the toolpath or, after saving, the path to the f
 
 ## Text
 
-On the left is the G-code text with line numbers. The address letters (G, X, Y, Z, I, J, F, S, M) are colored, and the colors of X, Y and Z match the axis colors in the 3D view.
+On the left is the G-code text with line numbers. Commands, address letters, numbers and comments are colored, and the colors of X, Y and Z match the axis colors in the 3D view. You can change the colors in the [settings](help:ggeasy/settings.md#colors).
 
 The text is read-only. You can move the cursor through it and select lines with the mouse and the keyboard.
 

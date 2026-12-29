@@ -12,9 +12,9 @@
 
 #include "ex_file.h"
 #include "ex_formatdialog.h"
-#include "ex_highlighter.h"
 #include "ft_view.h"
 #include "project.h"
+#include "syntaxhighlighter.h"
 
 #include <QBoxLayout>
 #include <QIcon>
@@ -99,7 +99,7 @@ void Node::menu(QMenu& menu, FileTree::View* tv) {
         verticalLayout->setObjectName(u"verticalLayout"_s);
         QTextBrowser* textBrowser = new QTextBrowser{dialog};
         textBrowser->setFont(QFont(u"JetBrains Mono"_s));
-        new SyntaxHighlighter{textBrowser->document()};
+        new SyntaxHighlighter{textBrowser->document(), SyntaxHighlighter::Excellon};
         textBrowser->setObjectName(u"textBrowser"_s);
         verticalLayout->addWidget(textBrowser);
         for(const QString& str: file->lines())

@@ -11,7 +11,6 @@
 #pragma once
 
 #include <QDialog>
-#include <QSyntaxHighlighter>
 
 class QTextDocument;
 class QTextBrowser;
@@ -53,17 +52,6 @@ private:
     void syncViewerFromText();
     void syncTextFromViewer(int lineNo);
     void updateExtraSelections();
-};
-
-class Highlighter final : public QSyntaxHighlighter {
-    Q_OBJECT
-
-public:
-    explicit Highlighter(QTextDocument* parent);
-
-protected:
-    // QSyntaxHighlighter interface
-    void highlightBlock(const QString& text) override final;
 };
 
 } // namespace GCode

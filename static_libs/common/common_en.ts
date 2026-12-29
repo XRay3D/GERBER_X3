@@ -365,6 +365,61 @@ Continue saving?</translation>
         <translation>G0</translation>
     </message>
     <message>
+        <location filename="settingsdialog.cpp"/>
+        <source>G codes</source>
+        <translation>G codes</translation>
+    </message>
+    <message>
+        <location filename="settingsdialog.cpp"/>
+        <source>M codes</source>
+        <translation>M codes</translation>
+    </message>
+    <message>
+        <location filename="settingsdialog.cpp"/>
+        <source>Tools, apertures (T, D)</source>
+        <translation>Tools, apertures (T, D)</translation>
+    </message>
+    <message>
+        <location filename="settingsdialog.cpp"/>
+        <source>X axis</source>
+        <translation>X axis</translation>
+    </message>
+    <message>
+        <location filename="settingsdialog.cpp"/>
+        <source>Y axis</source>
+        <translation>Y axis</translation>
+    </message>
+    <message>
+        <location filename="settingsdialog.cpp"/>
+        <source>Z axis</source>
+        <translation>Z axis</translation>
+    </message>
+    <message>
+        <location filename="settingsdialog.cpp"/>
+        <source>Arcs (I, J, K, R)</source>
+        <translation>Arcs (I, J, K, R)</translation>
+    </message>
+    <message>
+        <location filename="settingsdialog.cpp"/>
+        <source>Feed, speed and other words</source>
+        <translation>Feed, speed and other words</translation>
+    </message>
+    <message>
+        <location filename="settingsdialog.cpp"/>
+        <source>Numbers</source>
+        <translation>Numbers</translation>
+    </message>
+    <message>
+        <location filename="settingsdialog.cpp"/>
+        <source>Extended Gerber commands (%)</source>
+        <translation>Extended Gerber commands (%)</translation>
+    </message>
+    <message>
+        <location filename="settingsdialog.cpp"/>
+        <source>Comments</source>
+        <translation>Comments</translation>
+    </message>
+    <message>
         <location filename="doublespinbox.cpp" line="120"/>
         <source>Range from %1 to %2.</source>
         <translation>Range from %1 to %2.</translation>

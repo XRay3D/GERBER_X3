@@ -369,6 +369,61 @@ Continue saving?</source>
         <source>G0</source>
         <translation>G0</translation>
     </message>
+    <message>
+        <location filename="settingsdialog.cpp"/>
+        <source>G codes</source>
+        <translation>G-команды</translation>
+    </message>
+    <message>
+        <location filename="settingsdialog.cpp"/>
+        <source>M codes</source>
+        <translation>M-команды</translation>
+    </message>
+    <message>
+        <location filename="settingsdialog.cpp"/>
+        <source>Tools, apertures (T, D)</source>
+        <translation>Инструменты, апертуры (T, D)</translation>
+    </message>
+    <message>
+        <location filename="settingsdialog.cpp"/>
+        <source>X axis</source>
+        <translation>Ось X</translation>
+    </message>
+    <message>
+        <location filename="settingsdialog.cpp"/>
+        <source>Y axis</source>
+        <translation>Ось Y</translation>
+    </message>
+    <message>
+        <location filename="settingsdialog.cpp"/>
+        <source>Z axis</source>
+        <translation>Ось Z</translation>
+    </message>
+    <message>
+        <location filename="settingsdialog.cpp"/>
+        <source>Arcs (I, J, K, R)</source>
+        <translation>Дуги (I, J, K, R)</translation>
+    </message>
+    <message>
+        <location filename="settingsdialog.cpp"/>
+        <source>Feed, speed and other words</source>
+        <translation>Подача, обороты и прочие слова</translation>
+    </message>
+    <message>
+        <location filename="settingsdialog.cpp"/>
+        <source>Numbers</source>
+        <translation>Числа</translation>
+    </message>
+    <message>
+        <location filename="settingsdialog.cpp"/>
+        <source>Extended Gerber commands (%)</source>
+        <translation>Расширенные команды Gerber (%)</translation>
+    </message>
+    <message>
+        <location filename="settingsdialog.cpp"/>
+        <source>Comments</source>
+        <translation>Комментарии</translation>
+    </message>
 </context>
 <context>
     <name>ReloadRequestDialog</name>

@@ -80,6 +80,8 @@ private:
         QCheckBox* chbxAnimSelection;
         QCheckBox* chbxNewShapesEditable;
         QGroupBox* gbxColor;
+        QScrollArea* colorArea;
+        QWidget* colorList;
         QFormLayout* formLayout;
         QWidget* tabUtils;
         QVBoxLayout* verticalLayout;

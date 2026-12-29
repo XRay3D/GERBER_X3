@@ -1,0 +1,48 @@
+/********************************************************************************
+ * Author    :  Damir Bakiev                                                    *
+ * Version   :  0.9.15                                                          *
+ * Date      :  December 29, 2026                                               *
+ * Website   :  na                                                              *
+ * Copyright :  Damir Bakiev 2016-2026                                          *
+ * License   :                                                                  *
+ * Use, modification & distribution is subject to Boost Software License Ver 1. *
+ * http://www.boost.org/LICENSE_1_0.txt                                         *
+ ********************************************************************************/
+#pragma once
+
+#include "settings.h"
+#include <QSyntaxHighlighter>
+
+// Подсветка текста УП, сверловки и Gerber: одна на все окна, цвета -- из
+// настроек (GuiColors::Syntax*). Отличаются форматы только комментариями и
+// расширенными командами, слова «буква + число» разбираются одинаково.
+class SyntaxHighlighter final : public QSyntaxHighlighter {
+public:
+    enum Format {
+        GCode,    // ; и ( ) -- комментарии
+        Excellon, // ; -- комментарий
+        Gerber,   // G04…* -- комментарий, %…% -- расширенная команда, бывает на несколько строк
+    };
+
+    SyntaxHighlighter(QTextDocument* document, Format format);
+    ~SyntaxHighlighter() override;
+
+    // Перекрасить открытые окна: цвета в настройках сменились.
+    static void rehighlightAll();
+
+protected:
+    void highlightBlock(const QString& text) override;
+
+private:
+    enum State {
+        Default = -1, // так Qt помечает и строку до первой
+        Extended,     // строка кончилась внутри %…%
+    };
+
+    void highlightGerber(const QString& text);
+    // Слова в text[begin, end).
+    void highlightWords(const QString& text, qsizetype begin, qsizetype end);
+    void paint(qsizetype begin, qsizetype end, GuiColors::Name color);
+
+    const Format format_;
+};
