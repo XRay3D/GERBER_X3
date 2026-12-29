@@ -245,8 +245,8 @@ void File::createProjectionLayers() {
         Layer* l = layer(name);
         l->setColor(viewColor(view));
         // Силуэт -- то, что останется, если обойти модель насквозь, так что
-        // глубина его -- до самого низа. Сетка идёт контурами: её линии тела не
-        // ограничивают, и регион слоя -- один силуэт.
+        // глубина его -- до самого низа. Контуры модели тела не ограничивают,
+        // и регион слоя -- один силуэт.
         l->groupedCurves_ = silhouette;
         l->addGraphicObject(DxfGo{-1, Geo::Polyline{}, std::move(silhouette)});
         l->graphicObjects_.back().setDepth(depthOf(extent.bottom));

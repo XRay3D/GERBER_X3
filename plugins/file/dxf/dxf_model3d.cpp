@@ -284,6 +284,42 @@ std::vector<Model3D::Wire> Model3D::wires(View view) const {
     using Key = std::array<qint64, 2>;
     auto key = [](const ViewPoint& p) { return Key{std::llround(p.x * grid), std::llround(p.y * grid)}; };
 
+    using Node = std::array<qint64, 3>;
+    auto node = [](const ViewPoint& p) { return Node{std::llround(p.x * grid), std::llround(p.y * grid), std::llround(p.w / sameHeight)}; };
+
+    // Куда от ребра уходят грани, которые на нём сошлись. Вершины у них могут
+    // быть и свои, поэтому ребро узнаётся по месту, а не по номерам.
+    std::map<std::pair<Node, Node>, std::vector<QVector3D>> joints;
+    auto joint = [&](const ViewPoint& a, const ViewPoint& b) {
+        auto na = node(a), nb = node(b);
+        if(nb < na) std::swap(na, nb);
+        return std::pair{na, nb};
+    };
+    auto vec = [](const ViewPoint& p) { return QVector3D{float(p.x), float(p.y), float(p.w)}; };
+    for(const Face& face: faces) {
+        const int n = face.size();
+        for(int i{}; i < n; ++i) {
+            const auto p = [&](int k) { return toView(view, verts[size_t(face.v[(i + k) % n])]); };
+            const ViewPoint a = p(0), b = p(1);
+            const QVector3D along = (vec(b) - vec(a)).normalized(), off = vec(p(2)) - vec(a);
+            joints[joint(a, b)].push_back((off - along * QVector3D::dotProduct(off, along)).normalized());
+        }
+    }
+    // Ребро триангуляции: грани по обе стороны продолжают друг друга -- лежат в
+    // одной плоскости либо это соседние полоски скругления. Полоски, за которыми
+    // поверхность уходит от зрителя, дают очертание, и оно остаётся.
+    auto inner = [&](const ViewPoint& a, const ViewPoint& b) {
+        const auto& off = joints.at(joint(a, b));
+        if(off.size() != 2) return false; // край поверхности
+        const float turn = -QVector3D::dotProduct(off[0], off[1]);
+        if(turn > 0.99999f) return true;
+        if(turn < 0.866f) return false; // излом круче 30 градусов
+        const double dx = b.x - a.x, dy = b.y - a.y, length = std::hypot(dx, dy);
+        auto side = [&](const QVector3D& d) { return (dx * d.y() - dy * d.x()) / length; };
+        const double l = side(off[0]), r = side(off[1]);
+        return std::min(l, r) < -1e-3 && std::max(l, r) > 1e-3;
+    };
+
     std::vector<Cover> covers;
     std::map<std::pair<Key, Key>, Edge> edges; // проекция -> верхнее из совпавших в ней рёбер
     for(const Face& face: faces) {
@@ -295,6 +331,7 @@ std::vector<Model3D::Wire> Model3D::wires(View view) const {
             Edge edge{p[i], p[(i + 1) % n]};
             auto ka = key(edge.a), kb = key(edge.b);
             if(ka == kb) continue; // ребро видно с торца
+            if(inner(edge.a, edge.b)) continue;
             if(kb < ka) std::swap(ka, kb), std::swap(edge.a, edge.b);
             const auto [it, added] = edges.try_emplace({ka, kb}, edge);
             if(!added && it->second.a.w + it->second.b.w < edge.a.w + edge.b.w) it->second = edge;
@@ -411,8 +448,6 @@ std::vector<Model3D::Wire> Model3D::wires(View view) const {
 
     // Сцепить концами. На развилке -- туда, где поворот меньше: ход вдоль кромки
     // не сворачивает на диагональ грани. С высоты ломаная не сходит.
-    using Node = std::array<qint64, 3>;
-    auto node = [](const ViewPoint& p) { return Node{std::llround(p.x * grid), std::llround(p.y * grid), std::llround(p.w / sameHeight)}; };
     auto level = [](const Edge& e) { return std::abs(e.a.w - e.b.w) <= sameHeight; };
     std::multimap<Node, int> ends;
     for(int i{}; i < int(visible.size()); ++i)
