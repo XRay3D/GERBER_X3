@@ -279,7 +279,7 @@ double Polyline::perimeter() const {
 
     for(auto&& [from, to]: *this | v::pairwise)
         total += segmentLen(from, to);
-    if(closed)
+    if(closed && size() > 1) // у пустого контура back()/front() -- выход за границы
         total += segmentLen(back(), front());
 
     return total;

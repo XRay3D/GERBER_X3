@@ -804,7 +804,10 @@ std::vector<Polygon> Cgal::assemble(const Polyline& outer, const Polylines& hole
     std::vector<GPoly> intact;
     Polylines broken;
     for(const Polyline& hole: holes)
-        if(auto exact = toGPoly(hole, false)) intact.push_back(std::move(*exact));
+        // Пустой вырез: микроскопическая пустота, от которой при переводе в
+        // вершины ничего не осталось. Проекты до 0.9.16 такие записывали.
+        if(hole.size() < 2) continue;
+        else if(auto exact = toGPoly(hole, false)) intact.push_back(std::move(*exact));
         else if(!isThread(hole.signedArea(), hole.perimeter())) broken.push_back(hole);
 
     Polygons region;
@@ -948,7 +951,11 @@ void Serial::Adapter<Geo::Polygon>::write(simdjson::builder::string_builder& sb,
     // вместе с флагом развернула бы контуры вторично.
     const Polylines contours = polygon.impl().canonicalContours();
     const Polyline outer = contours.empty() ? Polyline{} : contours.front();
-    const Polylines holes{contours.empty() ? contours.begin() : contours.begin() + 1, contours.end()};
+    // Вырез без вершин не пишется: это пустота мельче точности вершин, и
+    // читать в нём нечего (assemble такие пропускает).
+    Polylines holes;
+    for(const Polyline& hole: contours | std::views::drop(1))
+        if(hole.size() > 1) holes.push_back(hole);
     sb.start_object();
     sb.append_raw("\"o\":");
     Adapter<Geo::Polyline>::write(sb, outer);
