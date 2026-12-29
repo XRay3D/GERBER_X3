@@ -20,6 +20,8 @@
 #include <QOpenGLVertexArrayObject>
 #include <QRectF>
 #include <QSize>
+#include <QRect>
+#include <QVector2D>
 #include <QVector3D>
 #include <QVector4D>
 
@@ -86,6 +88,13 @@ public:
         quint8 side{};
         quint8 flags{};
         quint8 starts{1}; // резьба: число заходов
+        // Доля полукруглой «шапки» на концах хода, 0..1 от радиуса. Соседние
+        // хорды дуги перекрываются шапками почти целиком; где ход продолжен
+        // следующим под углом a, хватает tg(a / 2) -- остальное срежет сосед
+        // (jointCap). Обрезать можно только тот конец, где ход глубже всего:
+        // у наклонного хода под шапкой мелкого конца режет ещё и сам ход.
+        float capFrom{1.f};
+        float capTo{1.f};
     };
 
     struct Look {
@@ -97,6 +106,12 @@ public:
 
     StockSim();
     ~StockSim();
+
+    // Доля шапки (Sweep::capFrom, capTo) на стыке двух ходов, идущих в плане
+    // вдоль before и after: tg половины угла поворота, с малым запасом. Годится
+    // ходам одной программы с одинаковыми флагами, и только концу, где ход не
+    // мельче, чем на другом своём конце.
+    static float jointCap(const QVector2D& before, const QVector2D& after);
 
     // Собрать шейдеры под контекст. tessellation -- пробовать аппаратную
     // тесселяцию (нужен OpenGL 4.0 или ES 3.2); не вышло -- постоянная сетка.
@@ -115,7 +130,10 @@ public:
     void cut(std::span<const Sweep> sweeps);
     bool pending() const { return clear_ || !queue_[Top].empty() || !queue_[Bottom].empty(); }
 
-    // Срезать накопленное и нарисовать заготовку в targetFbo.
+    // Срезать накопленное и нарисовать заготовку в targetFbo. Большая очередь
+    // режется частями, по куску на кадр: одно задание на секунды занимает
+    // видеокарту целиком, и замирает не только это окно. Пока pending(), кадр
+    // надо повторять.
     // eye: при w = 1 -- точка камеры, при w = 0 -- направление на камеру
     // (параллельная проекция, где точки камеры нет).
     void render(const QMatrix4x4& mvp, const QVector4D& eye, QSize viewport, GLuint targetFbo, const Look& look);
@@ -133,6 +151,8 @@ private:
         GLuint depth{};
         GLuint color{};
         GLuint aux{};
+        GLuint pyramid{};    // усреднённые глубины с уровнями -- для дальнего вида
+        GLuint pyramidFbo{}; // рисование в её нулевой уровень
     };
     struct Instance;
 
@@ -141,8 +161,10 @@ private:
     void destroyMaps();
     void uploadTools();
     void buildMesh();
-    void flush();
-    void reduce();
+    void flush(bool everything = false);
+    void markRelief(const Sweep& sweep, float radius);
+    void uploadRelief();
+    void updatePyramids();
     void drawFace(QOpenGLShaderProgram& program, int face);
 
     Level level_{None};
@@ -157,24 +179,32 @@ private:
     bool clear_{true};
 
     std::vector<Cutter> cutters_;
+    std::vector<bool> flatCutter_; // торец плоский: глубина реза не зависит от расстояния до оси
     std::vector<Sweep> queue_[2];
+    size_t done_[2]{};       // сколько ходов очереди уже срезано
+    double budget_{4e6};     // фрагментов реза на кадр; подстраивается под видеокарту
+    std::vector<Instance> instances_;
 
     Map maps_[2];
     GLuint profileTex_{};
     int profileRows_{};
 
-    // Тесселяция: размах глубин в каждом патче. Плоский патч не дробится,
-    // патч с рельефом дробится мелко -- треугольники уходят туда, где стенки.
+    // Тесселяция: патчи, которых коснулся ход. Нетронутый патч не дробится,
+    // тронутый дробится мелко -- треугольники уходят туда, где стенки.
     QSize patches_;
+    std::vector<quint8> relief_; // отметки клеток, построчно
     GLuint reliefTex_{};
-    GLuint reliefFbo_{};
     bool reliefDirty_{true};
-    QOpenGLShaderProgram reduceProgram_;
-    QOpenGLVertexArrayObject reduceVao_;
+
+    QSize pyramidSize_; // нулевой уровень пирамид: половина карты
+    bool pyramids_{};
+    QRect dirty_;       // что в картах изменилось с последнего пересчёта пирамид, тексели
 
     QOpenGLShaderProgram cutProgram_;
+    QOpenGLShaderProgram pyramidProgram_;
     QOpenGLShaderProgram showProgram_;
     QOpenGLVertexArrayObject cutVao_;
+    QOpenGLVertexArrayObject screenVao_; // пустой: треугольник на весь кадр строит шейдер
     QOpenGLVertexArrayObject meshVao_;
     QOpenGLVertexArrayObject wallVao_;
     QOpenGLBuffer cornerBuffer_{QOpenGLBuffer::VertexBuffer};

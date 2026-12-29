@@ -183,6 +183,65 @@ int main(int argc, char** argv) {
         }
     }
 
+    // Обрезанные шапки на стыках: карта та же, что с полными. Дуга хордами с
+    // наклоном (винт), острый и тупой углы -- фрезой, гравёром и шаром.
+    if(readable) {
+        std::vector<StockSim::Sweep> path;
+        auto add = [&](QVector3D from, QVector3D to, int cutter) { path.push_back(sweep(from, to, cutter)); };
+        for(const int cutter: {Mill, Vbit, Ball}) {
+            const float y = cutter == Mill ? 1.5f : cutter == Vbit ? 5.f : 8.5f;
+            QVector3D prev{4.f, y, 0.3f};
+            for(int i{1}; i <= 24; ++i) { // дуга радиуса 1.5 с подъёмом
+                const double a = pi * i / 24;
+                const QVector3D next{float(5.5 - 1.5 * std::cos(a)), float(y + 1.5 * std::sin(a)), 0.3f + 0.4f * float(i) / 24};
+                add(prev, next, cutter);
+                prev = next;
+            }
+            for(int i{1}; i <= 12; ++i) { // и без подъёма
+                const double a = pi * i / 12;
+                const QVector3D next{float(8.0 + std::cos(a)), float(y - std::sin(a) * 0.8), 0.7f};
+                add(prev, next, cutter);
+                prev = next;
+            }
+            add(prev, {10.f, y + 1.f, 0.7f}, cutter);        // тупой угол
+            add({10.f, y + 1.f, 0.7f}, {12.f, y, 0.5f}, cutter);
+            add({12.f, y, 0.5f}, {12.5f, y + 2.f, 0.5f}, cutter); // острый
+            add({12.5f, y + 2.f, 0.5f}, {15.f, y + 2.2f, 0.2f}, cutter);
+        }
+        sim.clear();
+        sim.cut(path);
+        const std::vector<float> whole = sim.readDepth(StockSim::Top);
+        float least{1.f};
+        for(size_t i{1}; i < path.size(); ++i) {
+            if(path[i - 1].to != path[i].from) continue;
+            StockSim::Sweep &a = path[i - 1], &b = path[i];
+            const float cap = StockSim::jointCap(QVector2D{a.to - a.from}, QVector2D{b.to - b.from});
+            if(a.to.z() >= a.from.z()) a.capTo = cap;
+            if(b.from.z() >= b.to.z()) b.capFrom = cap;
+            least = std::min(least, cap);
+        }
+        sim.clear();
+        sim.cut(path);
+        const std::vector<float> trimmed = sim.readDepth(StockSim::Top);
+        double worst{};
+        size_t cutTexels{};
+        size_t worstAt{};
+        for(size_t i{}; i < whole.size(); ++i) {
+            if(const double diff = std::abs(whole[i] - trimmed[i]); diff > worst) worst = diff, worstAt = i;
+            cutTexels += whole[i] > 0.f;
+        }
+        if(worst > 1e-5) {
+            const int w = sim.mapSize().width();
+            std::printf("     в точке %.3f, %.3f: с полными шапками %.5f, с обрезанными %.5f\n",
+                (worstAt % w + 0.5) * sim.texel(), (worstAt / w + 0.5) * sim.texel(), whole[worstAt], trimmed[worstAt]);
+        }
+        const bool ok = worst <= 2e-5 && cutTexels > 1000 && least < 0.2f;
+        std::printf("%s шапки на стыках: наибольшее расхождение %.2e мм на %zu текселях, наименьшая шапка %.3f\n", ok ? "ok  " : "FAIL", worst, cutTexels, least);
+        if(!ok) ++failures;
+        sim.clear();
+        sim.cut(sweeps);
+    }
+
     if(!image.isEmpty()) {
         const QSize size{1400, 900};
         QOpenGLFramebufferObjectFormat fboFormat;

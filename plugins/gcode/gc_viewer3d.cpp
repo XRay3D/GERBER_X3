@@ -821,6 +821,7 @@ void Viewer3d::paintGL() {
         const QVector4D eye = perspective_ ? QVector4D{center_ + cameraDir() * distance_, 1.f} : QVector4D{cameraDir(), 0.f};
         sim_->render(mvp, eye, QSize{qRound(width() * ratio), qRound(height() * ratio)},
             defaultFramebufferObject(), stockLook_);
+        if(sim_->pending()) update(); // очередь реза идёт частями, по куску на кадр
         vao_.bind();
         if(tessellation_) glPatchParameteri(GL_PATCH_VERTICES, 1);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);

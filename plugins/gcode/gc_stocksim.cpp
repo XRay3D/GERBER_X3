@@ -10,6 +10,8 @@
  ********************************************************************************/
 #include "gc_stocksim.h"
 
+#include <QElapsedTimer>
+
 #include <QDebug>
 #include <QOpenGLContext>
 
@@ -28,6 +30,18 @@
 #endif
 #ifndef GL_DEPTH_COMPONENT32F
     #define GL_DEPTH_COMPONENT32F 0x8CAC
+#endif
+#ifndef GL_RG16F
+    #define GL_RG16F 0x822F
+#endif
+#ifndef GL_RG
+    #define GL_RG 0x8227
+#endif
+#ifndef GL_HALF_FLOAT
+    #define GL_HALF_FLOAT 0x140B
+#endif
+#ifndef GL_R8
+    #define GL_R8 0x8229
 #endif
 #ifndef GL_R32F
     #define GL_R32F 0x822E
@@ -68,13 +82,14 @@ layout(location = 1) in vec4 aFrom;   // x, y, глубина, строка та
 layout(location = 2) in vec4 aTo;     // x, y, глубина, радиус
 layout(location = 3) in vec4 aColor;
 layout(location = 4) in vec4 aAux;
+layout(location = 5) in vec4 aCaps;   // доля шапки в начале и в конце, плоский ли торец
 uniform vec4 uRect; // x, y, 1/w, 1/h
 uniform float uPad;
-out vec2 vPos;
 flat out vec4 vFrom;
 flat out vec4 vTo;
 flat out vec4 vColor;
 flat out vec4 vAux;
+flat out float vFlat;
 void main() {
     vec2 a = aFrom.xy, b = aTo.xy;
     float reach = aTo.w + uPad;
@@ -82,12 +97,13 @@ void main() {
     float len = length(d);
     vec2 u = len > 1e-6 ? d / len : vec2(1.0, 0.0);
     vec2 n = vec2(-u.y, u.x);
-    vec2 p = mix(a - u * reach, b + u * reach, aCorner.x) + n * (aCorner.y * reach);
-    vPos = p;
+    // Шапка на конце хода -- только насколько её не накроет соседний ход.
+    vec2 p = mix(a - u * (reach * aCaps.x), b + u * (reach * aCaps.y), aCorner.x) + n * (aCorner.y * reach);
     vFrom = aFrom;
     vTo = aTo;
     vColor = aColor;
     vAux = aAux;
+    vFlat = aCaps.z;
     gl_Position = vec4((p - uRect.xy) * uRect.zw * 2.0 - 1.0, 0.0, 1.0);
 })";
 
@@ -101,15 +117,16 @@ void main() {
 // глубины по тому, насколько он накрыт. Иначе стенка в карте -- лесенка, а так
 // её середина идёт по настоящему контуру и свет на ней ровный.
 constexpr auto cutFragment = R"(
-in vec2 vPos;
 flat in vec4 vFrom;
 flat in vec4 vTo;
 flat in vec4 vColor;
 flat in vec4 vAux;
+flat in float vFlat;
 uniform sampler2D uProfile;
 uniform float uProfileSize;
 uniform float uThickness;
 uniform float uPad; // размер текселя, мм
+uniform vec4 uRect;
 layout(location = 0) out vec4 oColor;
 layout(location = 1) out vec4 oAux;
 
@@ -122,11 +139,17 @@ float profile(float r) {
     return mix(h0, h1, x - i);
 }
 
+// Центр текселя, мм -- по его номеру, а не интерполяцией по прямоугольнику
+// хода: так у всех ходов над одним текселем он один и тот же до бита, и рез
+// не зависит от того, каким из соседних ходов тексель закрашен.
+vec2 vPos;
+
 float reach(float t) {
     return mix(vFrom.z, vTo.z, t) - profile(distance(vPos, mix(vFrom.xy, vTo.xy, t)));
 }
 
 void main() {
+    vPos = uRect.xy + gl_FragCoord.xy * uPad;
     vec2 a = vFrom.xy, ab = vTo.xy - vFrom.xy;
     float radius = vTo.w + uPad * 0.5; // с полосой сглаживания
     float len2 = dot(ab, ab);
@@ -146,6 +169,9 @@ void main() {
         gap = distance(vPos, a + ab * clamp(tc, 0.0, 1.0));
         if(abs(vTo.z - vFrom.z) < 1e-6) {
             depth = reach(clamp(tc, 0.0, 1.0));
+        } else if(vFlat > 0.5) {
+            // Плоский торец: профиль -- ноль, глубже всего там, где ниже кончик.
+            depth = max(mix(vFrom.z, vTo.z, t0), mix(vFrom.z, vTo.z, t1));
         } else {
             depth = max(reach(t0), reach(t1));
             for(int i = 0; i < 14; ++i) {
@@ -177,6 +203,17 @@ uniform vec2 uMapSize;
 uniform vec4 uRect; // x, y, w, h
 uniform float uThickness;
 uniform int uFace;  // 0 -- верх, 1 -- низ, 2 -- торцы
+uniform mat4 uMvp;
+uniform vec2 uViewport;
+// Усреднённые карты с уровнями вдвое мельче каждый; нулевой -- половина
+// разрешения карты. g -- доля текселей, срезанных насквозь, r -- глубина
+// остальных (долей толщины, в сумме по ним, делённой на число всех).
+uniform sampler2D uTopPyramid;
+uniform sampler2D uBotPyramid;
+uniform vec2 uPyramidScale; // uv карты -> uv пирамиды
+// x -- шаг разбиения сетки в пикселях экрана (тесселяция), y -- в текселях
+// карты (постоянная сетка), z -- есть ли пирамиды.
+uniform vec3 uLod;
 
 // Глубина реза, мм. Выборка билинейная своя: текстуру глубины ES не фильтрует.
 float cutDepth(sampler2D map, vec2 uv) {
@@ -191,13 +228,67 @@ float cutDepth(sampler2D map, vec2 uv) {
     return (1.0 - mix(mix(a, b, f.x), mix(c, d, f.x), f.y)) * uThickness;
 }
 
+// Сколько текселей карты приходится на пиксель экрана у точки грани. Зависит
+// только от места точки: у соседних патчей на общем ребре выходит одно и то же.
+float texelsPerPixel(vec2 xy, float z) {
+    vec2 span = uRect.zw / uMapSize * 8.0;
+    vec4 a = uMvp * vec4(xy, z, 1.0);
+    vec4 b = uMvp * vec4(xy + vec2(span.x, 0.0), z, 1.0);
+    vec4 c = uMvp * vec4(xy + vec2(0.0, span.y), z, 1.0);
+    if(a.w < 1e-4 || b.w < 1e-4 || c.w < 1e-4) return 1.0;
+    vec2 pa = a.xy / a.w, pb = b.xy / b.w - pa, pc = c.xy / c.w - pa;
+    float area = abs(pb.x * pc.y - pb.y * pc.x) * uViewport.x * uViewport.y * 0.25 / 64.0;
+    return inversesqrt(max(area, 1e-12));
+}
+
+// Средняя глубина по окрестности, мм; срезанное насквозь -- во всю толщину.
+float farDepth(sampler2D pyramid, vec2 uv, float lod) {
+    vec2 t = textureLod(pyramid, uv * uPyramidScale, lod).rg;
+    return (t.r + t.g) * uThickness;
+}
+
 // Точка грани: верх опускается на свой рез, низ поднимается, и ни один не
 // заходит за другой -- у сквозного реза они сходятся; open -- сошлись ли.
-vec3 place(vec2 uv, float w, out float open) {
+//
+// Издалека, где на пиксель приходится больше текселя карты, точка берётся по
+// усреднённой карте того уровня, что отвечает шагу сетки: выборка карты реже
+// её шага попадала бы в узкий рез через раз, и он шёл бы пунктиром, а стенки --
+// полосами. Точка, под которой больше половины срезано насквозь, -- насквозь;
+// иначе её высота -- средняя по оставшемуся материалу, и стенка сквозного реза
+// выходит во всю толщину. share -- доля дальнего вида, normal -- наклон
+// усреднённой грани (не нормирован): на нём дальний вид и освещается, гладко и
+// без оглядки на то, как грань разбита на треугольники.
+vec3 place(vec2 uv, float w, out float open, out float share, out vec3 normal) {
     vec2 xy = uRect.xy + uv * uRect.zw;
     open = 0.0;
+    share = 0.0;
+    normal = vec3(0.0, 0.0, uFace == 1 ? -1.0 : 1.0);
     if(uFace == 2) return vec3(xy, w < 0.5 ? 0.0 : -uThickness);
     float dt = cutDepth(uTopDepth, uv), db = cutDepth(uBotDepth, uv);
+    if(uLod.z > 0.5) {
+        // Для обеих граней -- по одной плоскости: «насквозь» у них должно совпасть.
+        float rho = texelsPerPixel(xy, 0.0);
+        share = clamp(rho - 1.0, 0.0, 1.0);
+        if(share > 0.0) {
+            float lod = max(log2(max(rho * uLod.x, uLod.y)) - 1.0, 0.0);
+            vec2 top = textureLod(uTopPyramid, uv * uPyramidScale, lod).rg;
+            vec2 bot = textureLod(uBotPyramid, uv * uPyramidScale, lod).rg;
+            float through = top.g;
+            float ft = through >= 0.5 ? uThickness : top.r / (1.0 - through) * uThickness;
+            float fb = through >= 0.5 ? 0.0 : bot.r / (1.0 - through) * uThickness;
+            dt = mix(dt, ft, share);
+            db = mix(db, fb, share);
+            vec2 h = exp2(lod + 1.0) / uMapSize; // тексель пирамиды этого уровня
+            vec2 mm = 2.0 * h * uRect.zw;
+            vec2 hx = vec2(h.x, 0.0), hy = vec2(0.0, h.y);
+            if(uFace == 0)
+                normal.xy = vec2(farDepth(uTopPyramid, uv + hx, lod) - farDepth(uTopPyramid, uv - hx, lod),
+                                 farDepth(uTopPyramid, uv + hy, lod) - farDepth(uTopPyramid, uv - hy, lod)) / mm;
+            else
+                normal.xy = vec2(farDepth(uBotPyramid, uv + hx, lod) - farDepth(uBotPyramid, uv - hx, lod),
+                                 farDepth(uBotPyramid, uv + hy, lod) - farDepth(uBotPyramid, uv - hy, lod)) / mm;
+        }
+    }
     open = dt + db >= uThickness - 1e-4 ? 1.0 : 0.0;
     return vec3(xy, uFace == 0 ? -min(dt, uThickness - db) : -uThickness + min(db, uThickness - dt));
 }
@@ -205,16 +296,17 @@ vec3 place(vec2 uv, float w, out float open) {
 
 constexpr auto gridVertex = R"(
 layout(location = 0) in vec3 aPos; // u, v и у торца -- верх (0) или низ (1)
-uniform mat4 uMvp;
 out vec3 vWorld;
 out vec2 vUv;
 out float vOpen;
 out float vStride; // шаг сетки в текселях карты
+out float vFar;
+out vec3 vNormal;
 uniform vec2 uPatches;
 void main() {
     vUv = aPos.xy;
     vStride = uMapSize.x / uPatches.x;
-    vWorld = place(aPos.xy, aPos.z, vOpen);
+    vWorld = place(aPos.xy, aPos.z, vOpen, vFar, vNormal);
     gl_Position = uMvp * vec4(vWorld, 1.0);
 })";
 
@@ -223,36 +315,35 @@ layout(location = 0) in vec3 aPos;
 out vec3 tPos;
 void main() { tPos = aPos; })";
 
-// Размах глубин по патчам: в каждой клетке -- наименьшая и наибольшая глубина
-// верхней карты (r, g) и нижней (b, a) над патчем с каймой в пару текселей.
-constexpr auto reduceVertex = R"(
+// Пирамида, нулевой уровень: четыре текселя карты глубин -- доля срезанных
+// насквозь и глубина остальных. Порознь, а не одним средним: у края сквозного
+// реза среднее дало бы пологий скат вместо стенки. Остальные уровни строит
+// glGenerateMipmap.
+constexpr auto screenVertex = R"(
 void main() {
     vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
     gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
 })";
 
-constexpr auto reduceFragment = R"(
-uniform sampler2D uTopDepth;
-uniform sampler2D uBotDepth;
-uniform vec2 uMapSize;
-uniform vec2 uPatches;
-layout(location = 0) out vec4 oRange;
+constexpr auto pyramidFragment = R"(
+uniform sampler2D uDepth; // своя сторона
+uniform sampler2D uOther; // противоположная
+layout(location = 0) out vec4 oDepth;
 void main() {
-    vec2 cell = floor(gl_FragCoord.xy);
-    ivec2 lo = max(ivec2(floor(cell / uPatches * uMapSize)) - 2, ivec2(0));
-    ivec2 hi = min(ivec2(ceil((cell + 1.0) / uPatches * uMapSize)) + 1, ivec2(uMapSize) - 1);
-    vec4 range = vec4(1.0, 0.0, 1.0, 0.0);
-    for(int y = lo.y; y <= hi.y; ++y)
-        for(int x = lo.x; x <= hi.x; ++x) {
-            float t = texelFetch(uTopDepth, ivec2(x, y), 0).r;
-            float b = texelFetch(uBotDepth, ivec2(x, y), 0).r;
-            range = vec4(min(range.x, t), max(range.y, t), min(range.z, b), max(range.w, b));
-        }
-    oRange = range;
+    ivec2 c = ivec2(gl_FragCoord.xy) * 2, hi = textureSize(uDepth, 0) - 1;
+    float sum = 0.0, through = 0.0;
+    for(int k = 0; k < 4; ++k) {
+        ivec2 t = min(c + ivec2(k & 1, k >> 1), hi);
+        float own = 1.0 - texelFetch(uDepth, t, 0).r, other = 1.0 - texelFetch(uOther, t, 0).r;
+        if(own + other >= 0.9999) through += 1.0;
+        else sum += own;
+    }
+    oDepth = vec4(sum * 0.25, through * 0.25, 0.0, 1.0);
 })";
 
-// Разбиение патча. Плоский патч (глубина под ним одна) остаётся одним
-// четырёхугольником; патч с рельефом дробится по экранной длине рёбер до
+// Разбиение патча. Патч, которого не коснулся ни один ход (uRelief -- отметки
+// клеток, их ведёт flush), остаётся одним четырёхугольником; патч с рельефом
+// дробится по экранной длине рёбер до
 // полутора пикселей на отрезок -- стенки резов выходят гладкими, а треугольники
 // не тратятся на ровную медь. Общее ребро соседи делят одинаково (мелко, если
 // рельеф хотя бы у одного), щелей нет. Патч целиком за кадром отбрасывается.
@@ -260,8 +351,6 @@ constexpr auto tessControl = R"(
 layout(vertices = 4) out;
 in vec3 tPos[];
 out vec3 tcPos[];
-uniform mat4 uMvp;
-uniform vec2 uViewport;
 uniform float uMaxLevel;
 uniform sampler2D uRelief;
 uniform vec2 uPatches;
@@ -269,8 +358,7 @@ uniform vec2 uPatches;
 vec4 clipAt(vec3 p, float z) { return uMvp * vec4(uRect.xy + p.xy * uRect.zw, z, 1.0); }
 
 bool relief(ivec2 cell) {
-    vec4 range = texelFetch(uRelief, clamp(cell, ivec2(0), ivec2(uPatches) - 1), 0);
-    return range.y > range.x || range.w > range.z;
+    return texelFetch(uRelief, clamp(cell, ivec2(0), ivec2(uPatches) - 1), 0).r > 0.5;
 }
 
 float edge(vec4 a, vec4 b, bool fine) {
@@ -327,11 +415,12 @@ void main() {
 constexpr auto tessEvaluation = R"(
 layout(quads, equal_spacing, ccw) in;
 in vec3 tcPos[];
-uniform mat4 uMvp;
 out vec3 vWorld;
 out vec2 vUv;
 out float vOpen;
 out float vStride; // шаг разбиения в текселях карты
+out float vFar;
+out vec3 vNormal;
 uniform vec2 uPatches;
 void main() {
     vStride = uMapSize.x / uPatches.x / max(min(gl_TessLevelInner[0], gl_TessLevelInner[1]), 1.0);
@@ -343,7 +432,7 @@ void main() {
     precise vec3 p = tcPos[0] * ((1.0 - tx) * (1.0 - ty)) + tcPos[1] * (tx * (1.0 - ty))
                    + tcPos[2] * (tx * ty) + tcPos[3] * ((1.0 - tx) * ty);
     vUv = p.xy;
-    vWorld = place(p.xy, p.z, vOpen);
+    vWorld = place(p.xy, p.z, vOpen, vFar, vNormal);
     gl_Position = uMvp * vec4(vWorld, 1.0);
 })";
 
@@ -355,6 +444,8 @@ in vec3 vWorld;
 in vec2 vUv;
 in float vOpen;
 in float vStride;
+in float vFar;
+in vec3 vNormal;
 uniform sampler2D uTopColor;
 uniform sampler2D uBotColor;
 uniform sampler2D uTopAux;
@@ -400,45 +491,57 @@ void main() {
         // вершины. По карте в самой точке отбрасывать нельзя: у треугольника
         // стенки она насквозь уже за её краем, и стенка висела бы бахромой.
         if(vOpen > 0.999) discard;
-        // Наклон поверхности -- по самой карте, а не по треугольнику сетки:
-        // так свет не зависит от того, как грань разбита.
-        vec2 e = 1.0 / uMapSize;
-        vec2 mm = uRect.zw * e * 2.0;
-        vec2 g;
-        if(uFace == 0)
-            g = vec2(cutDepth(uTopDepth, vUv + vec2(e.x, 0.0)) - cutDepth(uTopDepth, vUv - vec2(e.x, 0.0)),
-                     cutDepth(uTopDepth, vUv + vec2(0.0, e.y)) - cutDepth(uTopDepth, vUv - vec2(0.0, e.y))) / mm;
-        else
-            g = vec2(cutDepth(uBotDepth, vUv + vec2(e.x, 0.0)) - cutDepth(uBotDepth, vUv - vec2(e.x, 0.0)),
-                     cutDepth(uBotDepth, vUv + vec2(0.0, e.y)) - cutDepth(uBotDepth, vUv - vec2(0.0, e.y))) / mm;
-        float up = uFace == 0 ? 1.0 : -1.0;
-        float slope = length(g);
-        // Стенка -- круче 60..70 градусов; переход плавный, иначе конус с углом
-        // у самого порога шёл бы рябью.
-        bool steep = abs(ng.z) <= 0.5;
-        float w = steep ? 1.0 : smoothstep(1.5, 3.0, slope);
-        vec2 dir = slope > 1e-6 ? g / slope : vec2(0.0);
-        if(w > 0.0) {
-            int stride = int(max(1.0, ceil(vStride * 0.75)));
-            vec2 side = uFace == 0 ? wallSide(uTopDepth, vUv, stride) : wallSide(uBotDepth, vUv, stride);
-            float len = length(side);
-            // На гребне и в узкой канавке окрестность видит обе стенки сразу, и
-            // её наклон выходит слабым против наклона в самой точке (у одной
-            // стенки высотой h он около 42 h): там верим точке.
-            bool sure = len * uThickness > 20.0 * slope * uRect.z / uMapSize.x;
-            if(len > 1e-6 && (slope <= 1e-6 || sure)) {
-                side /= len;
-                vec2 blend = mix(dir, side, w);
-                dir = dot(blend, blend) > 1e-6 ? normalize(blend) : side;
-            } else if(slope <= 1e-6 && dot(ng.xy, ng.xy) > 1e-12) {
-                dir = normalize(ng.xy);
+        // Дальний вид: и место точки, и наклон -- по усреднённой карте (place).
+        vec3 nFar = normalize(vNormal);
+        if(vFar > 0.999) {
+            n = nFar;
+            wall = abs(n.z) < 0.7;
+        } else {
+            // Наклон поверхности -- по самой карте, а не по треугольнику сетки:
+            // так свет не зависит от того, как грань разбита.
+            vec2 e = 1.0 / uMapSize;
+            vec2 mm = uRect.zw * e * 2.0;
+            vec2 g;
+            if(uFace == 0)
+                g = vec2(cutDepth(uTopDepth, vUv + vec2(e.x, 0.0)) - cutDepth(uTopDepth, vUv - vec2(e.x, 0.0)),
+                         cutDepth(uTopDepth, vUv + vec2(0.0, e.y)) - cutDepth(uTopDepth, vUv - vec2(0.0, e.y))) / mm;
+            else
+                g = vec2(cutDepth(uBotDepth, vUv + vec2(e.x, 0.0)) - cutDepth(uBotDepth, vUv - vec2(e.x, 0.0)),
+                         cutDepth(uBotDepth, vUv + vec2(0.0, e.y)) - cutDepth(uBotDepth, vUv - vec2(0.0, e.y))) / mm;
+            float up = uFace == 0 ? 1.0 : -1.0;
+            float slope = length(g);
+            // Стенка -- круче 60..70 градусов; переход плавный, иначе конус с углом
+            // у самого порога шёл бы рябью.
+            bool steep = abs(ng.z) <= 0.5;
+            float w = steep ? 1.0 : smoothstep(1.5, 3.0, slope);
+            vec2 dir = slope > 1e-6 ? g / slope : vec2(0.0);
+            if(w > 0.0) {
+                int stride = int(max(1.0, ceil(vStride * 0.75)));
+                vec2 side = uFace == 0 ? wallSide(uTopDepth, vUv, stride) : wallSide(uBotDepth, vUv, stride);
+                float len = length(side);
+                // На гребне и в узкой канавке окрестность видит обе стенки сразу, и
+                // её наклон выходит слабым против наклона в самой точке (у одной
+                // стенки высотой h он около 42 h): там верим точке.
+                bool sure = len * uThickness > 20.0 * slope * uRect.z / uMapSize.x;
+                if(len > 1e-6 && (slope <= 1e-6 || sure)) {
+                    side /= len;
+                    vec2 blend = mix(dir, side, w);
+                    dir = dot(blend, blend) > 1e-6 ? normalize(blend) : side;
+                } else if(slope <= 1e-6 && dot(ng.xy, ng.xy) > 1e-12) {
+                    dir = normalize(ng.xy);
+                }
+            }
+            if(slope > 1e-6) n = normalize(vec3(dir * slope, up));
+            else if(steep && dot(dir, dir) > 0.5) n = vec3(dir, 0.0);
+            else n = vec3(0.0, 0.0, up);
+            wall = w > 0.5;
+            z = mix(uFace == 0 ? zTop : zBot, vWorld.z, w);
+            if(vFar > 0.0) {
+                vec3 blend = mix(n, nFar, vFar);
+                n = dot(blend, blend) > 1e-6 ? normalize(blend) : nFar;
+                z = mix(z, vWorld.z, vFar);
             }
         }
-        if(slope > 1e-6) n = normalize(vec3(dir * slope, up));
-        else if(steep && dot(dir, dir) > 0.5) n = vec3(dir, 0.0);
-        else n = vec3(0.0, 0.0, up);
-        wall = w > 0.5;
-        z = mix(uFace == 0 ? zTop : zBot, vWorld.z, w);
     }
 
     vec3 color = (-z < uCopper + 1e-5 || z + uThickness < uCopper + 1e-5) ? uCopperColor : uSubstrateColor;
@@ -447,7 +550,8 @@ void main() {
     vec4 aux = vec4(0.0), program = vec4(0.0);
     if(uFace != 2) {
         ivec2 hi = ivec2(uMapSize) - 1;
-        vec2 shift = wall && dot(n.xy, n.xy) > 1e-6 ? normalize(n.xy) * 1.5 / uMapSize : vec2(0.0);
+        // Издалека стенка в сетке шире: и шаг поиска -- по шагу сетки.
+        vec2 shift = wall && dot(n.xy, n.xy) > 1e-6 ? normalize(n.xy) * max(1.5, vStride * 0.5 * vFar) / uMapSize : vec2(0.0);
         int tries = wall ? 4 : 1;
         for(int k = 0; k < tries; ++k) {
             ivec2 t = clamp(ivec2((vUv + shift * float(k)) * uMapSize), ivec2(0), hi);
@@ -473,8 +577,11 @@ void main() {
                 // Правая резьба поднимается против часовой, если смотреть сверху.
                 float hand = (flags & 8) != 0 ? 1.0 : -1.0;
                 float phase = fract((vWorld.z + hand * lead * atan(n.y, n.x) / 6.2831853) / pitch);
-                color *= 0.5 + 0.5 * abs(phase * 2.0 - 1.0);
-                n = normalize(n + vec3(0.0, 0.0, phase < 0.5 ? 0.7 : -0.7));
+                // Виток мельче пары пикселей не нарисовать: там он сходит на нет,
+                // а не рябит.
+                float fine = clamp(pitch / (3.0 * max(fwidth(vWorld.z), 1e-6)) - 0.5, 0.0, 1.0);
+                color *= mix(0.75, 0.5 + 0.5 * abs(phase * 2.0 - 1.0), fine);
+                n = normalize(n + vec3(0.0, 0.0, (phase < 0.5 ? 0.7 : -0.7) * fine));
             }
         }
     }
@@ -492,9 +599,25 @@ struct StockSim::Instance {
     float to[4];
     quint8 color[4];
     quint8 aux[4];
+    quint8 caps[4];
 };
 
 StockSim::StockSim() = default;
+
+// Ходы A и B сходятся в точке под углом a. Круг радиуса r вокруг стыка целиком
+// накрыт двумя прямоугольниками ходов, если каждый продлён за стык на
+// r tg(a / 2): непокрытой осталась бы точка, что дальше этого и вдоль A, и
+// против B, а такая лежит от стыка не ближе r / cos(a / 2). Глубину в круге
+// сосед считает не мельче: стык -- точка обоих. Но ход, который к стыку
+// поднимается, под своей шапкой режет глубже стыка -- ему она нужна целиком.
+float StockSim::jointCap(const QVector2D& before, const QVector2D& after) {
+    const float lb = before.length(), la = after.length();
+    if(lb < 1e-5f || la < 1e-5f) return 1.f; // врезание на месте: направления нет
+    const float dot = QVector2D::dotProduct(before, after) / (lb * la);
+    if(dot <= 0.f) return 1.f; // круче прямого угла
+    const float cross = std::abs(before.x() * after.y() - before.y() * after.x()) / (lb * la);
+    return std::min(1.f, cross / (1.f + dot) + 0.02f);
+}
 
 StockSim::~StockSim() = default; // ресурсы GL отдаёт destroy(): здесь контекста уже может не быть
 
@@ -523,7 +646,7 @@ StockSim::Level StockSim::init(bool tessellation) {
     if(level_ == None) return level_;
 
     cutVao_.create();
-    reduceVao_.create();
+    screenVao_.create();
     meshVao_.create();
     wallVao_.create();
     cornerBuffer_.create();
@@ -551,7 +674,9 @@ StockSim::Level StockSim::init(bool tessellation) {
         glVertexAttribPointer(3, 4, GL_UNSIGNED_BYTE, GL_TRUE, stride, at(offsetof(Instance, color)));
         glEnableVertexAttribArray(4);
         glVertexAttribPointer(4, 4, GL_UNSIGNED_BYTE, GL_TRUE, stride, at(offsetof(Instance, aux)));
-        for(GLuint location{1}; location <= 4; ++location) glVertexAttribDivisor(location, 1);
+        glEnableVertexAttribArray(5);
+        glVertexAttribPointer(5, 4, GL_UNSIGNED_BYTE, GL_TRUE, stride, at(offsetof(Instance, caps)));
+        for(GLuint location{1}; location <= 5; ++location) glVertexAttribDivisor(location, 1);
         instanceBuffer_.release();
     }
 
@@ -572,12 +697,13 @@ bool StockSim::buildPrograms(bool tessellation) {
     bool ok = add(cutProgram_, QOpenGLShader::Vertex, {cutVertex})
         && add(cutProgram_, QOpenGLShader::Fragment, {cutFragment})
         && cutProgram_.link();
-    reduceProgram_.removeAllShaders();
+    pyramidProgram_.removeAllShaders();
+    ok = ok
+        && add(pyramidProgram_, QOpenGLShader::Vertex, {screenVertex})
+        && add(pyramidProgram_, QOpenGLShader::Fragment, {pyramidFragment})
+        && pyramidProgram_.link();
     if(tessellation)
         ok = ok
-            && add(reduceProgram_, QOpenGLShader::Vertex, {reduceVertex})
-            && add(reduceProgram_, QOpenGLShader::Fragment, {reduceFragment})
-            && reduceProgram_.link()
             && add(showProgram_, QOpenGLShader::Vertex, {tessVertex})
             && add(showProgram_, QOpenGLShader::TessellationControl, {mapFunctions, tessControl})
             && add(showProgram_, QOpenGLShader::TessellationEvaluation, {mapFunctions, tessEvaluation});
@@ -586,7 +712,7 @@ bool StockSim::buildPrograms(bool tessellation) {
     ok = ok && add(showProgram_, QOpenGLShader::Fragment, {mapFunctions, showFragment}) && showProgram_.link();
     if(!ok)
         qWarning() << "GCode::StockSim: shaders" << (tessellation ? "(tessellation)" : "(grid)")
-                   << "failed:" << cutProgram_.log() << reduceProgram_.log() << showProgram_.log();
+                   << "failed:" << cutProgram_.log() << pyramidProgram_.log() << showProgram_.log();
     return ok;
 }
 
@@ -601,11 +727,11 @@ void StockSim::destroy() {
     meshIndex_.destroy();
     wallBuffer_.destroy();
     cutVao_.destroy();
-    reduceVao_.destroy();
+    screenVao_.destroy();
     meshVao_.destroy();
     wallVao_.destroy();
     cutProgram_.removeAllShaders();
-    reduceProgram_.removeAllShaders();
+    pyramidProgram_.removeAllShaders();
     showProgram_.removeAllShaders();
     level_ = None;
 }
@@ -621,12 +747,17 @@ void StockSim::setStock(const Stock& stock, int resolution) {
 
 void StockSim::setTools(std::vector<Cutter> cutters) {
     cutters_ = std::move(cutters);
+    flatCutter_.resize(cutters_.size());
+    for(size_t i{}; i < cutters_.size(); ++i)
+        flatCutter_[i] = std::ranges::all_of(cutters_[i].profile, [](float height) { return height == 0.f; });
     toolsDirty_ = true;
 }
 
 void StockSim::clear() {
-    queue_[Top].clear();
-    queue_[Bottom].clear();
+    for(const Side side: {Top, Bottom}) {
+        queue_[side].clear();
+        done_[side] = 0;
+    }
     clear_ = true;
 }
 
@@ -638,13 +769,14 @@ void StockSim::cut(std::span<const Sweep> sweeps) {
 void StockSim::destroyMaps() {
     for(Map& map: maps_) {
         if(map.fbo) glDeleteFramebuffers(1, &map.fbo);
-        for(GLuint* texture: {&map.depth, &map.color, &map.aux})
+        if(map.pyramidFbo) glDeleteFramebuffers(1, &map.pyramidFbo);
+        for(GLuint* texture: {&map.depth, &map.color, &map.aux, &map.pyramid})
             if(*texture) glDeleteTextures(1, texture);
         map = {};
     }
-    if(reliefFbo_) glDeleteFramebuffers(1, &reliefFbo_);
     if(reliefTex_) glDeleteTextures(1, &reliefTex_);
-    reliefFbo_ = reliefTex_ = 0;
+    reliefTex_ = 0;
+    relief_.clear();
 }
 
 void StockSim::createMaps() {
@@ -692,6 +824,35 @@ void StockSim::createMaps() {
         }
     }
 
+    // Пирамиды усреднённых глубин для дальнего вида. Нет полуплавающей цели
+    // рисования (старый OpenGL ES) -- дальний вид остаётся как ближний.
+    pyramids_ = false;
+    if(!mapSize_.isEmpty()) {
+        pyramidSize_ = {(mapSize_.width() + 1) / 2, (mapSize_.height() + 1) / 2};
+        pyramids_ = true;
+        for(Map& map: maps_) {
+            glGenTextures(1, &map.pyramid);
+            glBindTexture(GL_TEXTURE_2D, map.pyramid);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RG16F, pyramidSize_.width(), pyramidSize_.height(), 0, GL_RG, GL_HALF_FLOAT, nullptr);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            glGenerateMipmap(GL_TEXTURE_2D);
+            glGenFramebuffers(1, &map.pyramidFbo);
+            glBindFramebuffer(GL_FRAMEBUFFER, map.pyramidFbo);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, map.pyramid, 0);
+            pyramids_ = pyramids_ && glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+        }
+        if(!pyramids_)
+            for(Map& map: maps_) {
+                glDeleteFramebuffers(1, &map.pyramidFbo);
+                glDeleteTextures(1, &map.pyramid);
+                map.pyramidFbo = map.pyramid = 0;
+            }
+        dirty_ = QRect{QPoint{}, mapSize_};
+    }
+
     // Число клеток сетки по сторонам: у тесселяции -- редкие патчи.
     if(!mapSize_.isEmpty()) {
         const int longCells = level_ == Tessellation ? 64 : std::min(1024, std::max(mapSize_.width(), mapSize_.height()));
@@ -699,46 +860,87 @@ void StockSim::createMaps() {
         patches_ = {std::max(1, int(std::lround(mapSize_.width() * scale))), std::max(1, int(std::lround(mapSize_.height() * scale)))};
     }
     if(!mapSize_.isEmpty() && level_ == Tessellation) {
+        relief_.assign(size_t(patches_.width()) * patches_.height(), 0);
         glGenTextures(1, &reliefTex_);
         glBindTexture(GL_TEXTURE_2D, reliefTex_);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, patches_.width(), patches_.height(), 0, GL_RGBA, GL_FLOAT, nullptr);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, patches_.width(), patches_.height(), 0, GL_RED, GL_UNSIGNED_BYTE, relief_.data());
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glGenFramebuffers(1, &reliefFbo_);
-        glBindFramebuffer(GL_FRAMEBUFFER, reliefFbo_);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, reliefTex_, 0);
-        if(glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
-            qWarning() << "GCode::StockSim: relief framebuffer is incomplete";
     }
     glBindTexture(GL_TEXTURE_2D, 0);
     clear_ = reliefDirty_ = true;
 }
 
-// Размах глубин по патчам -- после каждого реза, одним проходом.
-void StockSim::reduce() {
-    if(level_ != Tessellation || !reliefDirty_ || !reliefFbo_) return;
+// Патчи, которых коснулся ход: только их тесселяция дробит. Отметки ведёт
+// процессор -- искать рельеф по самой карте после каждого реза стоило видеокарте
+// десятков и сотен миллисекунд на кадр, а проигрывание режет каждый кадр.
+void StockSim::markRelief(const Sweep& sweep, float radius) {
+    if(relief_.empty()) return;
+    const int nx = patches_.width(), ny = patches_.height();
+    const double cellX = mapSize_.width() * texel_ / nx, cellY = mapSize_.height() * texel_ / ny;
+    const double pad = radius + 3.0 * texel_; // кромка сглажена на тексель, сетка смотрит на соседей
+    const double x0 = sweep.from.x() - stock_.rect.x(), y0 = sweep.from.y() - stock_.rect.y();
+    const double dx = sweep.to.x() - sweep.from.x(), dy = sweep.to.y() - sweep.from.y();
+    // Длинный ход -- кусками в клетку: прямоугольник вокруг косого хода целиком
+    // отметил бы пол-платы.
+    const int steps = std::clamp(int(std::ceil(std::max(std::abs(dx) / cellX, std::abs(dy) / cellY))), 1, nx + ny);
+    for(int k{}; k < steps; ++k) {
+        const double ax = x0 + dx * k / steps, bx = x0 + dx * (k + 1) / steps;
+        const double ay = y0 + dy * k / steps, by = y0 + dy * (k + 1) / steps;
+        const int i0 = std::max(int(std::floor((std::min(ax, bx) - pad) / cellX)), 0), i1 = std::min(int(std::floor((std::max(ax, bx) + pad) / cellX)), nx - 1);
+        const int j0 = std::max(int(std::floor((std::min(ay, by) - pad) / cellY)), 0), j1 = std::min(int(std::floor((std::max(ay, by) + pad) / cellY)), ny - 1);
+        for(int j{j0}; j <= j1; ++j)
+            for(int i{i0}; i <= i1; ++i)
+                if(quint8& cell = relief_[size_t(j) * nx + i]; !cell) cell = 255, reliefDirty_ = true;
+    }
+}
+
+void StockSim::uploadRelief() {
+    if(!reliefDirty_ || !reliefTex_ || relief_.empty()) return;
     reliefDirty_ = false;
+    glBindTexture(GL_TEXTURE_2D, reliefTex_);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, patches_.width(), patches_.height(), GL_RED, GL_UNSIGNED_BYTE, relief_.data());
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glBindTexture(GL_TEXTURE_2D, 0);
+}
+
+// Пирамиды -- после реза, и только там, где он прошёл: проигрывание режет
+// каждый кадр, но понемногу. Обе сразу: «насквозь» зависит от обеих сторон.
+void StockSim::updatePyramids() {
+    const QRect dirty = dirty_ & QRect{QPoint{}, mapSize_};
+    dirty_ = {};
+    if(!pyramids_ || dirty.isEmpty()) return;
     glDisable(GL_BLEND);
     glDisable(GL_DEPTH_TEST);
     glDepthMask(GL_FALSE);
-    glBindFramebuffer(GL_FRAMEBUFFER, reliefFbo_);
-    glViewport(0, 0, patches_.width(), patches_.height());
-    glActiveTexture(GL_TEXTURE1);
-    glBindTexture(GL_TEXTURE_2D, maps_[Bottom].depth);
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, maps_[Top].depth);
-    reduceProgram_.bind();
-    reduceProgram_.setUniformValue("uTopDepth", 0);
-    reduceProgram_.setUniformValue("uBotDepth", 1);
-    reduceProgram_.setUniformValue("uMapSize", QVector2D{float(mapSize_.width()), float(mapSize_.height())});
-    reduceProgram_.setUniformValue("uPatches", QVector2D{float(patches_.width()), float(patches_.height())});
-    {
-        QOpenGLVertexArrayObject::Binder binder{&reduceVao_};
+    glEnable(GL_SCISSOR_TEST);
+    glViewport(0, 0, pyramidSize_.width(), pyramidSize_.height());
+    glScissor(dirty.left() / 2, dirty.top() / 2, dirty.right() / 2 - dirty.left() / 2 + 1, dirty.bottom() / 2 - dirty.top() / 2 + 1);
+    pyramidProgram_.bind();
+    pyramidProgram_.setUniformValue("uDepth", 0);
+    pyramidProgram_.setUniformValue("uOther", 1);
+    QOpenGLVertexArrayObject::Binder binder{&screenVao_};
+    for(const Side side: {Top, Bottom}) {
+        glBindFramebuffer(GL_FRAMEBUFFER, maps_[side].pyramidFbo);
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, maps_[side == Top ? Bottom : Top].depth);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, maps_[side].depth);
         glDrawArrays(GL_TRIANGLES, 0, 3);
+        glBindTexture(GL_TEXTURE_2D, maps_[side].pyramid);
+        glGenerateMipmap(GL_TEXTURE_2D);
     }
-    reduceProgram_.release();
+    pyramidProgram_.release();
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glDisable(GL_SCISSOR_TEST);
     glDepthMask(GL_TRUE);
 }
 
@@ -821,7 +1023,7 @@ void StockSim::buildMesh() {
     }
 }
 
-void StockSim::flush() {
+void StockSim::flush(bool everything) {
     if(level_ == None) return;
     if(mapsDirty_) {
         mapsDirty_ = false;
@@ -829,9 +1031,8 @@ void StockSim::flush() {
     }
     if(toolsDirty_) uploadTools();
     if(mapSize_.isEmpty()) {
+        clear();
         clear_ = false;
-        queue_[Top].clear();
-        queue_[Bottom].clear();
         return;
     }
     if(!pending()) return;
@@ -854,42 +1055,74 @@ void StockSim::flush() {
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, profileTex_);
 
+    // Кусок на кадр: счёт -- в фрагментах, которые закрасят ходы. Сколько их
+    // видеокарта успевает за отведённое время, выясняется по ходу дела.
+    constexpr double sliceMs = 20.0, budgetMin = 2e5, budgetMax = 4e9;
+    double left = everything ? std::numeric_limits<double>::infinity() : budget_;
+    bool limited{};
+    QElapsedTimer timer;
+    timer.start();
+    const double perTexel = 1.0 / (texel_ * texel_);
+
     QOpenGLVertexArrayObject::Binder binder{&cutVao_};
-    std::vector<Instance> instances;
     for(const Side side: {Top, Bottom}) {
         std::vector<Sweep>& queue = queue_[side];
+        size_t& done = done_[side];
         if(!clear_ && queue.empty()) continue;
         glBindFramebuffer(GL_FRAMEBUFFER, maps_[side].fbo);
         glViewport(0, 0, mapSize_.width(), mapSize_.height());
-        reliefDirty_ = true;
         if(clear_) {
             glClearColor(0.f, 0.f, 0.f, 0.f);
             glClearDepthf(1.f);
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+            if(side == Top && !relief_.empty()) {
+                std::ranges::fill(relief_, quint8{});
+                reliefDirty_ = true;
+            }
+            dirty_ = QRect{QPoint{}, mapSize_};
         }
 
-        instances.clear();
-        instances.reserve(queue.size());
-        for(const Sweep& sweep: queue) {
+        instances_.clear();
+        for(; done < queue.size() && left > 0.0; ++done) {
+            const Sweep& sweep = queue[done];
             if(sweep.cutter >= cutters_.size()) continue;
             float d0 = sweep.from.z(), d1 = sweep.to.z();
             if(sweep.flags & Burn) d0 = d1 = burnDepth;
             if(d0 <= 0.f && d1 <= 0.f) continue; // целиком над заготовкой
             const QColor color = QColor::fromRgb(sweep.color);
-            instances.push_back(Instance{
+            const float radius = cutters_[sweep.cutter].radius;
+            // Доля шапки -- байтом, с округлением вверх: недобрать нельзя.
+            const auto cap = [](float share) { return quint8(std::clamp(std::ceil(share * 255.f), 0.f, 255.f)); };
+            const Instance& instance = instances_.emplace_back(Instance{
                 {sweep.from.x(), sweep.from.y(), d0, float(sweep.cutter)},
-                {sweep.to.x(), sweep.to.y(), d1, cutters_[sweep.cutter].radius},
+                {sweep.to.x(), sweep.to.y(), d1, radius},
                 {quint8(color.red()), quint8(color.green()), quint8(color.blue()), 255},
                 {quint8(std::clamp(std::lround(std::abs(sweep.lead) / leadStep), 0l, 255l)), sweep.flags, sweep.starts, 255},
+                {cap(sweep.capFrom), cap(sweep.capTo), quint8(flatCutter_[sweep.cutter] ? 255 : 0), 0},
             });
+            markRelief(sweep, radius);
+            const double reach = radius + texel_;
+            { // что изменилось в карте -- для пирамид
+                const double x0 = std::min(sweep.from.x(), sweep.to.x()) - reach - stock_.rect.x(), x1 = std::max(sweep.from.x(), sweep.to.x()) + reach - stock_.rect.x();
+                const double y0 = std::min(sweep.from.y(), sweep.to.y()) - reach - stock_.rect.y(), y1 = std::max(sweep.from.y(), sweep.to.y()) + reach - stock_.rect.y();
+                dirty_ |= QRect{QPoint{int(std::floor(x0 / texel_)), int(std::floor(y0 / texel_))}, QPoint{int(std::ceil(x1 / texel_)), int(std::ceil(y1 / texel_))}};
+            }
+            const double length = std::hypot(sweep.to.x() - sweep.from.x(), sweep.to.y() - sweep.from.y());
+            const double area = (length + reach * (instance.caps[0] + instance.caps[1]) / 255.0) * 2.0 * reach * perTexel;
+            left -= area;
         }
-        queue.clear();
+        if(done == queue.size()) {
+            queue.clear();
+            done = 0;
+        } else {
+            limited = true;
+        }
 
         instanceBuffer_.bind();
         constexpr size_t batch = 1u << 18; // частями: драйверу проще, чем один огромный буфер
-        for(size_t first{}; first < instances.size(); first += batch) {
-            const size_t count = std::min(batch, instances.size() - first);
-            instanceBuffer_.allocate(instances.data() + first, int(count * sizeof(Instance)));
+        for(size_t first{}; first < instances_.size(); first += batch) {
+            const size_t count = std::min(batch, instances_.size() - first);
+            instanceBuffer_.allocate(instances_.data() + first, int(count * sizeof(Instance)));
             glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, GLsizei(count));
         }
         instanceBuffer_.release();
@@ -897,6 +1130,13 @@ void StockSim::flush() {
     clear_ = false;
     cutProgram_.release();
     glBindTexture(GL_TEXTURE_2D, 0);
+
+    if(limited) {
+        // Дождаться видеокарты и поправить размер куска под неё.
+        glFinish();
+        const double elapsed = std::max(double(timer.nsecsElapsed()) * 1e-6, 0.5);
+        budget_ = std::clamp(budget_ * std::clamp(sliceMs / elapsed, 0.5, 2.0), budgetMin, budgetMax);
+    }
 }
 
 void StockSim::drawFace(QOpenGLShaderProgram& program, int face) {
@@ -914,7 +1154,8 @@ void StockSim::drawFace(QOpenGLShaderProgram& program, int face) {
 void StockSim::render(const QMatrix4x4& mvp, const QVector4D& eye, QSize viewport, GLuint targetFbo, const Look& look) {
     if(level_ == None) return;
     flush();
-    reduce();
+    uploadRelief();
+    updatePyramids();
     glBindFramebuffer(GL_FRAMEBUFFER, targetFbo);
     glViewport(0, 0, viewport.width(), viewport.height());
     if(mapSize_.isEmpty()) return;
@@ -930,8 +1171,9 @@ void StockSim::render(const QMatrix4x4& mvp, const QVector4D& eye, QSize viewpor
     glEnable(GL_POLYGON_OFFSET_FILL);
     glPolygonOffset(1.f, 1.f);
 
-    const GLuint textures[]{maps_[Top].depth, maps_[Bottom].depth, maps_[Top].color, maps_[Bottom].color, maps_[Top].aux, maps_[Bottom].aux, reliefTex_};
-    for(int unit{}; unit < 7; ++unit) {
+    const GLuint textures[]{maps_[Top].depth, maps_[Bottom].depth, maps_[Top].color, maps_[Bottom].color, maps_[Top].aux, maps_[Bottom].aux, reliefTex_,
+        maps_[Top].pyramid, maps_[Bottom].pyramid};
+    for(int unit{}; unit < 9; ++unit) {
         glActiveTexture(GL_TEXTURE0 + unit);
         glBindTexture(GL_TEXTURE_2D, textures[unit]);
     }
@@ -955,8 +1197,15 @@ void StockSim::render(const QMatrix4x4& mvp, const QVector4D& eye, QSize viewpor
     showProgram_.setUniformValue("uAlarmColor", rgb(look.alarm));
     showProgram_.setUniformValue("uByProgram", look.byProgram ? 1 : 0);
     showProgram_.setUniformValue("uPatches", QVector2D{float(patches_.width()), float(patches_.height())});
+    showProgram_.setUniformValue("uViewport", QVector2D{float(viewport.width()), float(viewport.height())});
+    showProgram_.setUniformValue("uTopPyramid", 7);
+    showProgram_.setUniformValue("uBotPyramid", 8);
+    showProgram_.setUniformValue("uPyramidScale", QVector2D{float(mapSize_.width()) / float(2 * pyramidSize_.width()), float(mapSize_.height()) / float(2 * pyramidSize_.height())});
+    // Шаг выборки дальнего вида: у тесселяции отрезок сетки -- полтора пикселя, у
+    // постоянной сетки -- её клетка.
+    showProgram_.setUniformValue("uLod", level_ == Tessellation ? QVector3D{1.5f, 1.f, pyramids_ ? 1.f : 0.f}
+                                                              : QVector3D{1.f, float(mapSize_.width()) / float(patches_.width()), pyramids_ ? 1.f : 0.f});
     if(level_ == Tessellation) {
-        showProgram_.setUniformValue("uViewport", QVector2D{float(viewport.width()), float(viewport.height())});
         showProgram_.setUniformValue("uMaxLevel", maxTessLevel_);
         showProgram_.setUniformValue("uRelief", 6);
         glPatchParameteri(GL_PATCH_VERTICES, 4);
@@ -964,7 +1213,7 @@ void StockSim::render(const QMatrix4x4& mvp, const QVector4D& eye, QSize viewpor
     for(const int face: {0, 1, 2}) drawFace(showProgram_, face);
     showProgram_.release();
 
-    for(int unit{6}; unit >= 0; --unit) {
+    for(int unit{8}; unit >= 0; --unit) {
         glActiveTexture(GL_TEXTURE0 + unit);
         glBindTexture(GL_TEXTURE_2D, 0);
     }
@@ -974,7 +1223,7 @@ void StockSim::render(const QMatrix4x4& mvp, const QVector4D& eye, QSize viewpor
 
 std::vector<float> StockSim::readDepth(Side side) {
     if(level_ == None || es_) return {};
-    flush();
+    flush(true);
     if(mapSize_.isEmpty()) return {};
     std::vector<float> depth(size_t(mapSize_.width()) * mapSize_.height());
     glBindFramebuffer(GL_FRAMEBUFFER, maps_[side].fbo);

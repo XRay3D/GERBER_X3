@@ -32,6 +32,7 @@
 #include <QSlider>
 #include <QSplitter>
 #include <QTimer>
+#include <QVector2D>
 #include <QTreeWidget>
 
 #include <numbers>
@@ -432,6 +433,22 @@ SimDialog::Program SimDialog::build(File& file, const QPointF& zero, double thic
         time += travel + move.dwell;
     }
     program.seconds = time;
+
+    // Стык двух ходов: шапку на нём почти целиком накрывает сосед
+    // (StockSim::jointCap). У хорд дуги от неё остаётся почти ноль, и ходы
+    // перестают сотни раз перекрашивать одно и то же место. Полная шапка --
+    // там, где соседа нет или он другого рода: у остановки (пауза), на границе
+    // рабочего и холостого хода, у луча лазера, который рядом выключен.
+    // Обрезается только конец, где ход не мельче, чем на другом своём конце.
+    auto depth = [&](const QVector3D& p) { return laser ? 0.f : bottom ? p.z() + float(thickness) : -p.z(); };
+    for(size_t i{1}; i < program.chords.size(); ++i) {
+        Chord &a = program.chords[i - 1], &b = program.chords[i];
+        if(a.to != b.from || a.flags != b.flags || b.begin > a.end + 1e-9) continue;
+        const float cap = StockSim::jointCap(QVector2D{a.to - a.from}, QVector2D{b.to - b.from});
+        if(depth(a.to) >= depth(a.from)) a.capTo = cap;
+        if(depth(b.from) >= depth(b.to)) b.capFrom = cap;
+    }
+
     if(!holes.empty() && lead > 0.0)
         program.tool += tr(", pitch %1 mm, %2 pcs.").arg(lead / program.starts, 0, 'g', 4).arg(holes.size());
     return program;
@@ -561,7 +578,8 @@ void SimDialog::setTime(double seconds) {
         std::optional<Viewer3d::ToolMarker> marker;
         const Program* at{};
         QVector3D tip;
-        auto cut = [&](const Program& program, size_t index, const Chord& chord, const QVector3D& to) {
+        // whole -- ход срезан до конца; у части шапка на конце полная.
+        auto cut = [&](const Program& program, size_t index, const Chord& chord, const QVector3D& to, bool whole) {
             const bool bottom = program.side == StockSim::Bottom;
             auto depth = [&](float z) { return bottom ? z + float(thickness_) : -z; };
             const float d0 = depth(chord.from.z()), d1 = depth(to.z());
@@ -580,6 +598,8 @@ void SimDialog::setTime(double seconds) {
                 .side = quint8(program.side),
                 .flags = chord.flags,
                 .starts = quint8(std::clamp(program.starts, 1, 255)),
+                .capFrom = chord.capFrom,
+                .capTo = whole ? chord.capTo : 1.f,
             });
         };
 
@@ -591,7 +611,7 @@ void SimDialog::setTime(double seconds) {
             for(; cutChord_ < program.chords.size(); ++cutChord_) {
                 const Chord& chord = program.chords[cutChord_];
                 if(chord.end <= local) {
-                    cut(program, cutProgram_, chord, chord.to);
+                    cut(program, cutProgram_, chord, chord.to, true);
                     continue;
                 }
                 // Ход, на котором стоит время: срезана его часть. Дорезается он
@@ -599,7 +619,7 @@ void SimDialog::setTime(double seconds) {
                 tip = chord.from;
                 if(chord.begin < local) {
                     tip = chord.from + (chord.to - chord.from) * float((local - chord.begin) / (chord.end - chord.begin));
-                    cut(program, cutProgram_, chord, tip);
+                    cut(program, cutProgram_, chord, tip, false);
                 }
                 here = true;
                 break;

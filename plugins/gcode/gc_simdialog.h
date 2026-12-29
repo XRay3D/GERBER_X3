@@ -65,6 +65,10 @@ private:
         double end{};
         float lead{};   // винтовой ход резьбовой фрезы: подъём за оборот, мм
         quint8 flags{}; // StockSim::Flag
+        // Доля шапки на концах (StockSim::Sweep): меньше единицы там, где ход
+        // без остановки продолжен соседним.
+        float capFrom{1.f};
+        float capTo{1.f};
     };
 
     struct Program {

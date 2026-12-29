@@ -21,6 +21,8 @@ A thread mill removes the hole at the major diameter of the thread, and the turn
 
 A rapid move (G0) through the material cuts too, and its trace is painted red: a crash is visible at once.
 
+A large set of programs is not cut at once but in parts, frame by frame: after the window opens, after a seek or a change of detail the stock keeps being cut for a few seconds before your eyes. The window stays responsive meanwhile, and the view can be rotated.
+
 ## Program list
 <!-- help-widget: GCode::SimDialog/treePrograms GCode::SimDialog/pbAll GCode::SimDialog/pbOnly -->
 
@@ -47,7 +49,7 @@ The view is rotated, panned and zoomed the same way as in the [G-code viewer](vi
 |---|---|
 | **Toolpaths** | Show the tool trajectories over the stock |
 | **By program** | Paint what is cut with the colour of the program that cut it, to see which toolpath did what |
-| **Coarse** / **Normal** / **Fine** | Detail of the stock: the long side of the board is divided into 2048, 4096 or 8192 cells. Finer detail needs more video memory |
+| **Coarse** / **Normal** / **Fine** | Detail of the stock: the long side of the board is divided into 2048, 4096 or 8192 cells. Finer detail needs more video memory and takes longer to cut |
 
 The wireframe tool shows where the tool is at the current moment of time.
 
