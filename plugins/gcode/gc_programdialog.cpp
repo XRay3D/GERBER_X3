@@ -10,15 +10,14 @@
  ********************************************************************************/
 #include "gc_programdialog.h"
 #include "gc_file.h"
+#include "gc_simdialog.h"
 #include "gc_viewer3d.h"
+#include "gc_viewerpane.h"
 
 #include "app.h"
-#include "openglcheck.h"
 #include "syntaxhighlighter.h"
 
 #include <QBoxLayout>
-#include <QCheckBox>
-#include <QLabel>
 #include <QPushButton>
 #include <QScrollBar>
 #include <QSplitter>
@@ -176,54 +175,14 @@ Dialog::Dialog(const QString& text, const QString& windowTitle, QWidget* parent)
         textLayout->addWidget(tbCode);
     }
 
-    auto viewPane = new QWidget{this};
-    // Без рабочего OpenGL 3D-панель не создаём вовсе: QOpenGLWidget на битом
-    // драйвере утащил бы за собой всё приложение. Текстовая часть диалога
-    // остаётся полностью рабочей.
-    if(!OpenGlCheck::available()) {
-        auto viewLayout = new QVBoxLayout{viewPane};
-        auto label = new QLabel{tr("3D preview is unavailable.\n\n%1").arg(OpenGlCheck::howToEnable()), viewPane};
-        label->setAlignment(Qt::AlignCenter);
-        label->setWordWrap(true);
-        viewLayout->addWidget(label);
-    } else {
-        viewer = new Viewer3d{viewPane};
-        auto viewLayout = new QVBoxLayout{viewPane};
-        viewLayout->setContentsMargins(0, 0, 0, 0);
-        viewLayout->setSpacing(4);
-
-        auto toolLayout = new QHBoxLayout;
-        toolLayout->setContentsMargins(0, 0, 0, 0);
-        auto addButton = [&](const QString& title, Viewer3d::ViewPreset preset) {
-            auto btn = new QPushButton{title, viewPane};
-            btn->setFocusPolicy(Qt::NoFocus);
-            connect(btn, &QPushButton::clicked, viewer, [this, preset] { viewer->setViewPreset(preset); });
-            toolLayout->addWidget(btn);
-        };
-        auto btnFit = new QPushButton{tr("Fit"), viewPane};
-        btnFit->setFocusPolicy(Qt::NoFocus);
-        connect(btnFit, &QPushButton::clicked, viewer, [this] { viewer->fitToView(); });
-        toolLayout->addWidget(btnFit);
-        addButton(tr("Iso"), Viewer3d::Isometric);
-        addButton(tr("Top"), Viewer3d::Top);
-        addButton(tr("Front"), Viewer3d::Front);
-        addButton(tr("Left"), Viewer3d::Left);
-
-        auto chbxRapids = new QCheckBox{tr("Rapids"), viewPane};
-        chbxRapids->setChecked(viewer->rapidsVisible());
-        chbxRapids->setFocusPolicy(Qt::NoFocus);
-        connect(chbxRapids, &QCheckBox::toggled, viewer, [this](bool checked) { viewer->setRapidsVisible(checked); });
-        toolLayout->addWidget(chbxRapids);
-
-        auto chbxPerspective = new QCheckBox{tr("Perspective"), viewPane};
-        chbxPerspective->setChecked(viewer->perspective()); // состояние из настроек
-        chbxPerspective->setFocusPolicy(Qt::NoFocus);
-        connect(chbxPerspective, &QCheckBox::toggled, viewer, [this](bool checked) { viewer->setPerspective(checked); });
-        toolLayout->addWidget(chbxPerspective);
-        toolLayout->addStretch();
-
-        viewLayout->addLayout(toolLayout);
-        viewLayout->addWidget(viewer);
+    auto viewPane = new ViewerPane{false, this};
+    viewer = viewPane->viewer();
+    {
+        auto btnSim = new QPushButton{tr("Machining"), viewPane};
+        btnSim->setToolTip(tr("Machining preview: what this program leaves of the stock"));
+        btnSim->setFocusPolicy(Qt::NoFocus);
+        connect(btnSim, &QPushButton::clicked, this, [this] { SimDialog::showFor(parentWidget(), fileId_); });
+        viewPane->addToolWidget(btnSim);
     }
 
     setProgram(text, windowTitle);

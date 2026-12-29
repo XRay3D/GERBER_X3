@@ -17,7 +17,184 @@
 <context>
     <name>GCode::Dialog</name>
     <message>
-        <location filename="gc_programdialog.cpp" line="185"/>
+        <location filename="gc_programdialog.cpp"/>
+        <source>Machining</source>
+        <translation>Machining</translation>
+    </message>
+    <message>
+        <location filename="gc_programdialog.cpp"/>
+        <source>Machining preview: what this program leaves of the stock</source>
+        <translation>Machining preview: what this program leaves of the stock</translation>
+    </message>
+</context>
+<context>
+    <name>GCode::SimDialog</name>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Machining Preview</source>
+        <translation>Machining Preview</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Program</source>
+        <translation>Program</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Side</source>
+        <translation>Side</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Tool</source>
+        <translation>Tool</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Time</source>
+        <translation>Time</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Programs run from top to bottom: drag a row to change the order.
+A click moves the time to the start of the program.</source>
+        <translation>Programs run from top to bottom: drag a row to change the order.
+A click moves the time to the start of the program.</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>All</source>
+        <translation>All</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Run all programs</source>
+        <translation>Run all programs</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Only this</source>
+        <translation>Only this</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Run the selected program alone</source>
+        <translation>Run the selected program alone</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Toolpaths</source>
+        <translation>Toolpaths</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Show the tool trajectories over the stock</source>
+        <translation>Show the tool trajectories over the stock</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>By program</source>
+        <translation>By program</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Paint what is cut with the colour of the program that cut it</source>
+        <translation>Paint what is cut with the colour of the program that cut it</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Coarse</source>
+        <translation>Coarse</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Normal</source>
+        <translation>Normal</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Fine</source>
+        <translation>Fine</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Detail of the stock: the long side of the board in 2048, 4096 or 8192 cells.
+Finer detail takes more video memory.</source>
+        <translation>Detail of the stock: the long side of the board in 2048, 4096 or 8192 cells.
+Finer detail takes more video memory.</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>To the start: the whole stock</source>
+        <translation>To the start: the whole stock</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Play / pause</source>
+        <translation>Play / pause</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>To the end: the result</source>
+        <translation>To the end: the result</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Elapsed / total machining time</source>
+        <translation>Elapsed / total machining time</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Slower</source>
+        <translation>Slower</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Faster</source>
+        <translation>Faster</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Playback speed: ×1 is the real speed of the machine</source>
+        <translation>Playback speed: ×1 is the real speed of the machine</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source> mm/min</source>
+        <translation> mm/min</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Speed of rapid moves (G0): the program does not say it, the machine decides.
+It only affects the time.</source>
+        <translation>Speed of rapid moves (G0): the program does not say it, the machine decides.
+It only affects the time.</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Rapids:</source>
+        <translation>Rapids:</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>The video card gives neither OpenGL 3.3 nor OpenGL ES 3.0: the stock is not shown, only the toolpaths.</source>
+        <translation>The video card gives neither OpenGL 3.3 nor OpenGL ES 3.0: the stock is not shown, only the toolpaths.</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>, pitch %1 mm, %2 pcs.</source>
+        <translation>, pitch %1 mm, %2 pcs.</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Top|Bottom</source>
+        <translation>Top|Bottom</translation>
+    </message>
+</context>
+<context>
+    <name>GCode::ViewerPane</name>
+    <message>
+        <location filename="gc_viewerpane.cpp"/>
         <source>3D preview is unavailable.
 
 %1</source>
@@ -26,37 +203,37 @@
 %1</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="203"/>
+        <location filename="gc_viewerpane.cpp"/>
         <source>Fit</source>
         <translation>Fit</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="207"/>
+        <location filename="gc_viewerpane.cpp"/>
         <source>Iso</source>
         <translation>Iso</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="208"/>
+        <location filename="gc_viewerpane.cpp"/>
         <source>Top</source>
         <translation>Top</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="209"/>
+        <location filename="gc_viewerpane.cpp"/>
         <source>Front</source>
         <translation>Front</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="210"/>
+        <location filename="gc_viewerpane.cpp"/>
         <source>Left</source>
         <translation>Left</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="212"/>
+        <location filename="gc_viewerpane.cpp"/>
         <source>Rapids</source>
         <translation>Rapids</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="218"/>
+        <location filename="gc_viewerpane.cpp"/>
         <source>Perspective</source>
         <translation>Perspective</translation>
     </message>

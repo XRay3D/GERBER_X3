@@ -1140,6 +1140,16 @@ The project is left without a name so that saving does not erase them from the f
         <translation>П&amp;араметры G-кода</translation>
     </message>
     <message>
+        <location filename="../mainwindow.cpp"/>
+        <source>&amp;Machining Preview</source>
+        <translation>Пр&amp;едпросмотр обработки</translation>
+    </message>
+    <message>
+        <location filename="../mainwindow.cpp"/>
+        <source>Run all toolpaths of the project on the stock and see what is left</source>
+        <translation>Исполнить все УП проекта на заготовке и посмотреть, что останется</translation>
+    </message>
+    <message>
         <location filename="../mainwindow.cpp" line="692"/>
         <source>Recent Files...</source>
         <translation>Последние файлы...</translation>

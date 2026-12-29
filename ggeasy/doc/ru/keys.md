@@ -49,6 +49,7 @@
 | Клавиши | Действие |
 |---|---|
 | `Ctrl+Shift+G` | Параметры G-кода |
+| `Ctrl+Shift+M` | Предпросмотр обработки |
 | `Ctrl+Shift+F` | Profile |
 | `Ctrl+Shift+P` | Pocket Offset |
 | `Ctrl+Shift+R` | Pocket Raster |

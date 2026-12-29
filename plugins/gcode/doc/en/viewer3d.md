@@ -48,6 +48,8 @@ The colors are taken from the color settings of GGEasy, see [GGEasy](help:ggeasy
 
 The **Rapids** and **Perspective** check boxes are remembered.
 
+The **Machining** button opens the [machining preview](machining.md) with this one toolpath: what it leaves of the stock.
+
 ## How the text and the 3D view are linked
 
 - The line under the cursor is highlighted in 3D, and the view moves smoothly to it. If you select several lines, all of them are highlighted in 3D at once.

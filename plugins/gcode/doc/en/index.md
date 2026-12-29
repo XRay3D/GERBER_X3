@@ -40,6 +40,7 @@ Drilling works differently: you choose the file and the holes in the form itself
 ## What next
 
 - View the finished program as text and in 3D: [G-code viewer](viewer3d.md).
+- Run all toolpaths of the project on the stock and see what is left of it: [Machining preview](machining.md).
 - To change the parameters and recalculate, double-click the toolpath in the tree: [Toolpaths in the project tree](tree.md#editing-a-toolpath).
 - Write a file for the machine: [Saving G-code](save.md).
 - Choose the dialect of your machine (grbl, LinuxCNC, Mach3, Fanuc…): [Postprocessors](posts.md).

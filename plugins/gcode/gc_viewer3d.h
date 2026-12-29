@@ -10,6 +10,9 @@
  ********************************************************************************/
 #pragma once
 
+#include "gc_moves.h"
+#include "gc_stocksim.h"
+
 #include <QMatrix4x4>
 #include <QOpenGLBuffer>
 #include <QOpenGLExtraFunctions>
@@ -19,28 +22,13 @@
 #include <QRectF>
 #include <QVector3D>
 
+#include <memory>
+#include <optional>
 #include <vector>
 
 class QPropertyAnimation;
 
 namespace GCode {
-
-// Перемещение УП: прямая (G0/G1) или дуга (G2/G3). Дуги хранятся
-// параметрически, чтобы разбивать их на хорды под текущий масштаб, а не раз и
-// навсегда. Дуга длиннее 90° разрезается парсером на части — так ограничен и
-// шаг аппаратной тесселяции.
-struct PathMove {
-    QVector3D from;
-    QVector3D to;
-    QVector3D center;   // центр дуги; по нормальной оси совпадает с from
-    float startAngle{}; // рад, отсчёт в плоскости дуги
-    float sweep{};      // рад со знаком; 0 — прямая
-    float radius{};
-    int lineNo{}; // номер строки УП, нумерация с нуля
-    int plane{};  // 0 — G17 XY, 1 — G18 ZX, 2 — G19 YZ
-    bool rapid{}; // G0 — холостой ход
-    bool isArc() const { return sweep != 0.f; }
-};
 
 // Отрезок траектории инструмента: концы в миллиметрах и номер строки УП
 // (нумерация с нуля, совпадает с номером блока QTextDocument), из которой
@@ -90,6 +78,32 @@ public:
     // Разобрать текст УП и построить траекторию. Камера вписывается только в
     // первую: пересчитанная УП показывается с того же места.
     void setProgramText(const QString& text);
+    // Готовые ходы вместо текста: несколько программ в одной системе координат
+    // (предпросмотр обработки). lineNo здесь -- любая неубывающая метка, её
+    // вернёт lineSelected.
+    void setMoves(std::vector<PathMove> moves);
+
+    // Слой заготовки (снятие материала). Включается до первого показа окна;
+    // рисуется под траекторией. Уровень показа известен после создания
+    // контекста -- о нём скажет simulationReady.
+    StockSim* enableSimulation();
+    StockSim* simulation() const { return sim_.get(); }
+    StockSim::Look& stockLook() { return stockLook_; }
+    // Габарит, который камера вписывает вместе с траекторией: заготовка.
+    void setExtraBounds(const QVector3D& min, const QVector3D& max);
+
+    // Инструмент в точке tip: каркас по профилю (Tool::profile). У нижней
+    // стороны платы фреза подходит снизу.
+    struct ToolMarker {
+        QVector3D tip;
+        float radius{};
+        std::vector<float> profile;
+        bool fromBelow{};
+    };
+    void setToolMarker(std::optional<ToolMarker> marker);
+
+    void setPathsVisible(bool visible);
+    bool pathsVisible() const { return pathsVisible_; }
     // Подсветить отрезки, полученные из строк [first, last] текста УП.
     // Отрицательный first снимает подсветку.
     void setHighlightedLines(int first, int last);
@@ -120,6 +134,8 @@ public:
 signals:
     // Пользователь ткнул мышью в отрезок траектории.
     void lineSelected(int lineNo);
+    // Контекст создан: слой заготовки знает, чем его покажут.
+    void simulationReady(GCode::StockSim::Level level);
 
 protected:
     void initializeGL() override;
@@ -158,6 +174,9 @@ private:
     void buildAuxVertices();
     void buildGizmoVertices();
     void buildHighlightVertices();
+    void buildToolVertices();
+    // Габариты, вспомогательная геометрия и камера под новые moves_.
+    void movesChanged();
     // moves_ -> segments_ с заданным допуском на прогиб хорды, мм.
     void tessellate(double tolerance);
     // Пересчитать разбиение дуг под текущий масштаб (только программный режим).
@@ -179,6 +198,7 @@ private:
     std::vector<Vertex> auxVertices_;      // сетка и габариты
     std::vector<Vertex> gizmoVertices_;    // стрелки осей с буквами
     std::vector<Vertex> hlVertices_;       // подсветка + маркер инструмента
+    std::vector<Vertex> toolVertices_;     // каркас инструмента (предпросмотр обработки)
     std::vector<ArcVertex> arcVertices_;   // дуги траектории (патчи)
     std::vector<ArcVertex> hlArcVertices_; // подсвеченные дуги (патчи)
 
@@ -189,12 +209,14 @@ private:
     QOpenGLBuffer auxBuffer_{QOpenGLBuffer::VertexBuffer};
     QOpenGLBuffer gizmoBuffer_{QOpenGLBuffer::VertexBuffer};
     QOpenGLBuffer hlBuffer_{QOpenGLBuffer::VertexBuffer};
+    QOpenGLBuffer toolBuffer_{QOpenGLBuffer::VertexBuffer};
     QOpenGLBuffer arcBuffer_{QOpenGLBuffer::VertexBuffer};
     QOpenGLBuffer hlArcBuffer_{QOpenGLBuffer::VertexBuffer};
     bool pathDirty_{true};
     bool auxDirty_{true};
     bool gizmoDirty_{true};
     bool hlDirty_{true};
+    bool toolDirty_{true};
     bool arcDirty_{true};
     bool hlArcDirty_{true};
 
@@ -226,6 +248,14 @@ private:
     // Одна анимация на всё время жизни: перезапуск на каждом шаге курсора
     // дешевле, чем плодить объекты, и старая анимация не тянет камеру назад.
     QPropertyAnimation* centerAnimation_{};
+
+    std::unique_ptr<StockSim> sim_;
+    StockSim::Look stockLook_;
+    std::optional<ToolMarker> toolMarker_;
+    QVector3D extraMin_{};
+    QVector3D extraMax_{};
+    bool extraBounds_{};
+    bool pathsVisible_{true};
 
     bool rapidsVisible_{true};
     bool perspective_{true};

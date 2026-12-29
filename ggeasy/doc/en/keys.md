@@ -49,6 +49,7 @@ See [Operations and groups](help:shape/operations.md).
 | Keys | Action |
 |---|---|
 | `Ctrl+Shift+G` | G-Code Properties |
+| `Ctrl+Shift+M` | Machining Preview |
 | `Ctrl+Shift+F` | Profile |
 | `Ctrl+Shift+P` | Pocket Offset |
 | `Ctrl+Shift+R` | Pocket Raster |

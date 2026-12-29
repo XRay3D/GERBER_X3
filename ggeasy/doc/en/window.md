@@ -79,6 +79,7 @@ You can undo creating, deleting and any editing of [shapes](help:shape/editing.m
 |---|---|---|
 | Settings | — | The **Settings** window, see [Settings](settings.md) |
 | G-Code Properties | `Ctrl+Shift+G` | Opens the G-code properties of the project in the right panel: workpiece, clearance height, marker positions, board panelization. See [G-code](help:gcode/index.md) |
+| Machining Preview | `Ctrl+Shift+M` | Runs all toolpaths of the project on the stock and shows what is left of it, see [Machining preview](help:gcode/machining.md) |
 | Tool Base | — | The **Tool Database** window, see [Tool database](help:tooldatabase/index.md) |
 | Autoplace All Refpoints | — | Places the **G-Code Zero Point** and **G-Code Home Point** markers and the pins around the selected objects, see below |
 | Snap to grid | — | Turns cursor snapping to the grid on and off, see [Snap to grid](view.md#snap-to-grid) |
@@ -126,7 +127,7 @@ The item names come from the plugins, and their order depends on which plugins a
 |---|---|
 | File | New project, Open, Save project, Save project As, Close project, Save Selected Tool Paths, Export PDF |
 | Zoom ToolBar | Best Fit, 100%, Zoom in, Zoom out, Zoom to selected |
-| Service | Redo, Undo, G-Code Properties, Tool Base, Autoplace All Refpoints, Snap to grid, Ruler |
+| Service | Redo, Undo, G-Code Properties, Machining Preview, Tool Base, Autoplace All Refpoints, Snap to grid, Ruler |
 | Toolpath | Operations, the same as in the [Toolpaths](#toolpaths-menu) menu |
 | Graphics Items | Shapes: Circle, Rectangle, Poly Line, Circle Arc, Text, Script Shape, see [Shapes](help:shape/index.md). Union, Difference, Exclusion, Intersection, Group, Ungroup, see [Operations and groups](help:shape/operations.md) |
 | Help | GGEasy Help, What's This? (the “?” pointer, see [Help](help.md)) |

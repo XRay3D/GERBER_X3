@@ -12,6 +12,7 @@
 #include "abstract_file.h"
 #include "gc_file.h"
 #include "gc_programdialog.h"
+#include "gc_simdialog.h"
 
 #include "app.h"
 #include "ft_model.h"
@@ -36,6 +37,7 @@ Node::~Node() {
     // Файла больше нет -- смотреть в окне просмотра нечего.
     Dialog::programClosed(file->id());
     App::project().deleteFile(file->id());
+    SimDialog::projectChanged(); // пересчёт отложенный: файла к нему уже нет
 }
 
 bool Node::setData(const QModelIndex& index, const QVariant& value, int role) {

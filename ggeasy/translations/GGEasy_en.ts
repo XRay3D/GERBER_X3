@@ -1229,6 +1229,16 @@ Do you want to save your changes?</translation>
         <translation>&amp;G-Code Properties</translation>
     </message>
     <message>
+        <location filename="../mainwindow.cpp"/>
+        <source>&amp;Machining Preview</source>
+        <translation>&amp;Machining Preview</translation>
+    </message>
+    <message>
+        <location filename="../mainwindow.cpp"/>
+        <source>Run all toolpaths of the project on the stock and see what is left</source>
+        <translation>Run all toolpaths of the project on the stock and see what is left</translation>
+    </message>
+    <message>
         <location filename="../mainwindow.cpp" line="1060"/>
         <source>Union</source>
         <translation>Union</translation>

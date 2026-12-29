@@ -10,6 +10,8 @@
  ********************************************************************************/
 #pragma once
 
+#include <vector>
+
 #include "serial.h"
 #include "utils.h"
 #include <QJsonObject>
@@ -138,6 +140,17 @@ public:
 
     double getDiameter(double depth) const;
     double getDepth() const;
+
+    // Профиль режущей части в осевом сечении -- то, чем инструмент режет при
+    // взгляде вдоль оси: profileHeight(r) -- на какой высоте над кончиком он
+    // достигает радиуса r, profileRadius() -- наибольший радиус. Плоский торец
+    // даёт ноль на всём радиусе, конус гравёра и заточка сверла -- наклонную,
+    // шар даст дугу. Новому типу инструмента достаточно своей ветки здесь:
+    // предпросмотр обработки знает только эту таблицу.
+    double profileRadius() const;
+    double profileHeight(double r) const;
+    // Таблица profileHeight в samples точках от оси до profileRadius().
+    std::vector<float> profile(int samples) const;
 
     void read(const QJsonObject& json);
     void write(QJsonObject& json) const;

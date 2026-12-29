@@ -21,6 +21,7 @@
 #include "abstract_fileplugin.h"
 #include "gc_plugin.h"
 #include "gc_propertiesform.h"
+#include "gc_simdialog.h"
 #include "gcode.h"
 #include "gi_datapath.h"
 #include "gi_datasolid.h"
@@ -882,6 +883,10 @@ void MainWindow::createActionsService() {
     action->setCheckable(true);
     toolpathActions.try_emplace(G_CODE_PROPERTIES, action);
     actionGroup.addAction(action);
+    // Machining Preview
+    serviceMenu->addAction(action = toolpathToolBar->addAction(QIcon::fromTheme(u"stock-preview"_s), tr("&Machining Preview"), [this] { GCode::SimDialog::showFor(this); }));
+    action->setStatusTip(tr("Run all toolpaths of the project on the stock and see what is left"));
+    action->setShortcut(QKeySequence(u"Ctrl+Shift+M"_s));
     // Tool Base
     serviceMenu->addAction(toolpathToolBar->addAction(QIcon::fromTheme(u"view-form"_s), tr("Tool Base"), [this] { ToolDatabase(this, {}).exec(); }));
     // Separator

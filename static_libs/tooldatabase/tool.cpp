@@ -93,6 +93,36 @@ double Tool::getDepth() const {
     }
 }
 
+double Tool::profileRadius() const {
+    switch(data.type) {
+    case Engraver: return std::max(data.diameter, majorDiameter()) * 0.5;
+    case Laser   : return getDiameter(0.0) * 0.5; // след -- по меньшей стороне пятна
+    default      : return data.diameter * 0.5;
+    }
+}
+
+double Tool::profileHeight(double r) const {
+    switch(data.type) {
+    case Engraver: { // плоский кончик, дальше -- бок конуса
+        const double slope = coneSlope(data.angle);
+        return slope > 0.0 ? std::max(0.0, r - data.diameter * 0.5) / slope : 0.0;
+    }
+    case Drill: // заточка: вершина на оси, кромка поднимается к краю (см. getDepth)
+        if(data.angle <= 0.0 || data.angle >= 180.0) return 0.0;
+        return std::max(0.0, r) * tan(qDegreesToRadians((180.0 - data.angle) * 0.5));
+    default: return 0.0; // торец концевой фрезы, вершины зубьев резьбовой, пятно лазера
+    }
+}
+
+std::vector<float> Tool::profile(int samples) const {
+    samples = std::max(samples, 2);
+    const double radius = profileRadius();
+    std::vector<float> table(samples);
+    for(int i{}; i < samples; ++i)
+        table[i] = float(profileHeight(radius * i / (samples - 1)));
+    return table;
+}
+
 void Tool::read(const QJsonObject& json) {
     // Ключа нет (база из прежней версии) -- поле остаётся по умолчанию, а не
     // обнуляется: нулевое число зубьев дало бы нулевую подачу.

@@ -17,7 +17,184 @@
 <context>
     <name>GCode::Dialog</name>
     <message>
-        <location filename="gc_programdialog.cpp" line="185"/>
+        <location filename="gc_programdialog.cpp"/>
+        <source>Machining</source>
+        <translation>Обработка</translation>
+    </message>
+    <message>
+        <location filename="gc_programdialog.cpp"/>
+        <source>Machining preview: what this program leaves of the stock</source>
+        <translation>Предпросмотр обработки: что эта программа оставит от заготовки</translation>
+    </message>
+</context>
+<context>
+    <name>GCode::SimDialog</name>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Machining Preview</source>
+        <translation>Предпросмотр обработки</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Program</source>
+        <translation>Программа</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Side</source>
+        <translation>Сторона</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Tool</source>
+        <translation>Инструмент</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Time</source>
+        <translation>Время</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Programs run from top to bottom: drag a row to change the order.
+A click moves the time to the start of the program.</source>
+        <translation>Программы исполняются сверху вниз: порядок меняется перетаскиванием строки.
+Щелчок переносит время на начало программы.</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>All</source>
+        <translation>Все</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Run all programs</source>
+        <translation>Исполнить все программы</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Only this</source>
+        <translation>Только эта</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Run the selected program alone</source>
+        <translation>Исполнить одну выбранную программу</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Toolpaths</source>
+        <translation>Траектории</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Show the tool trajectories over the stock</source>
+        <translation>Показать траектории инструмента поверх заготовки</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>By program</source>
+        <translation>По программам</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Paint what is cut with the colour of the program that cut it</source>
+        <translation>Красить снятое цветом программы, которая его сняла</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Coarse</source>
+        <translation>Грубо</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Normal</source>
+        <translation>Обычно</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Fine</source>
+        <translation>Точно</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Detail of the stock: the long side of the board in 2048, 4096 or 8192 cells.
+Finer detail takes more video memory.</source>
+        <translation>Подробность заготовки: длинная сторона платы в 2048, 4096 или 8192 ячеек.
+Чем подробнее, тем больше видеопамяти.</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>To the start: the whole stock</source>
+        <translation>В начало: целая заготовка</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Play / pause</source>
+        <translation>Пуск / пауза</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>To the end: the result</source>
+        <translation>В конец: итог обработки</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Elapsed / total machining time</source>
+        <translation>Прошло / всего времени обработки</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Slower</source>
+        <translation>Медленнее</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Faster</source>
+        <translation>Быстрее</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Playback speed: ×1 is the real speed of the machine</source>
+        <translation>Скорость проигрывания: ×1 — настоящая скорость станка</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source> mm/min</source>
+        <translation> мм/мин</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Speed of rapid moves (G0): the program does not say it, the machine decides.
+It only affects the time.</source>
+        <translation>Скорость холостых ходов (G0): в программе её нет, её задаёт станок.
+Влияет только на время.</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Rapids:</source>
+        <translation>Холостые:</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>The video card gives neither OpenGL 3.3 nor OpenGL ES 3.0: the stock is not shown, only the toolpaths.</source>
+        <translation>Видеокарта не даёт ни OpenGL 3.3, ни OpenGL ES 3.0: заготовка не показана, только траектории.</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>, pitch %1 mm, %2 pcs.</source>
+        <translation>, шаг %1 мм, %2 шт.</translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Top|Bottom</source>
+        <translation>Верх|Низ</translation>
+    </message>
+</context>
+<context>
+    <name>GCode::ViewerPane</name>
+    <message>
+        <location filename="gc_viewerpane.cpp"/>
         <source>3D preview is unavailable.
 
 %1</source>
@@ -26,37 +203,37 @@
 %1</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="203"/>
+        <location filename="gc_viewerpane.cpp"/>
         <source>Fit</source>
         <translation>Вписать</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="207"/>
+        <location filename="gc_viewerpane.cpp"/>
         <source>Iso</source>
         <translation>Изо</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="208"/>
+        <location filename="gc_viewerpane.cpp"/>
         <source>Top</source>
         <translation>Сверху</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="209"/>
+        <location filename="gc_viewerpane.cpp"/>
         <source>Front</source>
         <translation>Спереди</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="210"/>
+        <location filename="gc_viewerpane.cpp"/>
         <source>Left</source>
         <translation>Слева</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="212"/>
+        <location filename="gc_viewerpane.cpp"/>
         <source>Rapids</source>
         <translation>Холостые ходы</translation>
     </message>
     <message>
-        <location filename="gc_programdialog.cpp" line="218"/>
+        <location filename="gc_viewerpane.cpp"/>
         <source>Perspective</source>
         <translation>Перспектива</translation>
     </message>

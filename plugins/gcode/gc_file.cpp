@@ -16,6 +16,7 @@
 #include "gc_node.h"
 #include "gc_plugin.h"
 #include "gc_programdialog.h"
+#include "gc_simdialog.h"
 
 #include "app.h"
 #include "gi.h"
@@ -225,9 +226,11 @@ void File::regenerate(unsigned sections) {
             | v::join_with(u'\n')
             | r::to<QString>());
 
-    // Открытое окно просмотра -- отсюда: раньше текста ещё нет.
-    if(sections == All && QThread::isMainThread())
+    // Открытые окна просмотра -- отсюда: раньше текста ещё нет.
+    if(sections == All && QThread::isMainThread()) {
         Dialog::programChanged(*this);
+        SimDialog::projectChanged();
+    }
 }
 
 QString File::generationError() const {
@@ -472,6 +475,14 @@ Geo::Polylines File::mirrorAndOffsetCurves(const QPointF& offset, Geo::Polylines
     Geo::translate(curves, -App::zero().pos());
 
     return curves;
+}
+
+QTransform File::boardFromMachine() const {
+    const bool laser = !gcp.tools.empty() && gcp.tool().type() == Tool::Laser;
+    const QPointF zero = App::zero().pos();
+    QTransform board = App::gcSettings().skew(laser).toMachine().inverted() * QTransform::fromTranslate(zero.x(), zero.y());
+    if(side_ == Bottom) board *= QTransform{-1.0, 0.0, 0.0, 1.0, Gi::Pin::minX() + Gi::Pin::maxX(), 0.0};
+    return board;
 }
 
 std::vector<double> File::getDepths() { return depthsBy(gcp.tool().passDepth()); }
