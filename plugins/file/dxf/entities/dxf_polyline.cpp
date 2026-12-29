@@ -27,6 +27,7 @@ void PolyLine::parse(CodeData& code) {
             case PolylineFlag: polylineFlags = code; break;
             case VertexCountM: vertexCountM = code; break;
             case VertexCountN: vertexCountN = code; break;
+            case DummyZ      : zRange.add(code); break;
             case ExtrusionDirectionZ: extrusionZ = code; break;
             default          : Entity::parse(code);
             }
@@ -51,6 +52,15 @@ bool PolyLine::is3D() const {
     if(polylineFlags & (_3DPolyline | _3DPolygonMesh | PolyfaceMesh))
         return true;
     return r::any_of(polyLine, [](const Vertex& v) { return !qFuzzyIsNull(v.z); });
+}
+
+// Отметка плоской полилинии -- своя (код 30); вершины её повторяют либо пишут
+// ноль. У 3D-полилинии она только в вершинах.
+std::optional<double> PolyLine::elevation() const {
+    ZRange vertices;
+    for(const Vertex& v: polyLine) vertices.add(v.z);
+    if(vertices.isFlat() && (polylineFlags & _3DPolyline || !qFuzzyIsNull(vertices.min))) return extrusionZ < 0.0 ? -vertices.min : vertices.min;
+    return vertices.isFlat() ? Entity::elevation() : std::nullopt;
 }
 
 DxfGo PolyLine::toGo() const {

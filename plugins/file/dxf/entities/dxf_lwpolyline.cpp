@@ -103,7 +103,7 @@ void LwPolyline::parse(CodeData& code) {
         case NumberOfVertices   : numberOfVertices = code; break;
         case PolylineFlag       : polylineFlag = code; break;
         case ConstantWidth      : constantWidth = code; break;
-        case Elevation          : elevation = code; break;
+        case Elevation          : zRange.add(elevation = code); break;
         case Thickness          : thickness = code; break;
         case VertexCoordinatesX : poly.emplace_back().rx() = code; break;
         case VertexCoordinatesY :

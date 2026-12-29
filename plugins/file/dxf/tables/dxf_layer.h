@@ -37,6 +37,8 @@ public:
     Type type() const override { return AbstractTable::LAYER; };
 
     QString name() const;
+    // Глубина заливки, когда она у слоя одна.
+    double depth() const;
 
     int colorNumber() const;
 
@@ -65,6 +67,14 @@ private:
     Gi::Group* itemGroupPath = nullptr;
     // File* fiGle_ = nullptr;
     Geo::Polygons groupedCurves_;
+    // Заливка по глубинам -- когда объекты слоя лежат на разных; пусто -- глубина
+    // у слоя одна (или её нет), и заливка его -- groupedCurves_.
+    struct Level {
+        double depth{std::numeric_limits<double>::quiet_NaN()};
+        Geo::Polygons region;
+    };
+    std::vector<Level> levels_;
+    void buildFill(); // groupedCurves_ и levels_ по объектам
 
     QColor colorNorm_{Qt::darkGreen};
     QColor colorPath_{Qt::darkRed};

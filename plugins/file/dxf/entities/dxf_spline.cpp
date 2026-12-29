@@ -58,7 +58,7 @@ void Spline::parse(CodeData& code) {
         case ControlPointsY: // 20
             if(ControlPoints.size()) ControlPoints.last().setY(code);
             break;
-        case ControlPointsZ: break;                                  // 30
+        case ControlPointsZ: zRange.add(code); break;                                  // 30
         case FitPointsX:                                             // 11
             FitPoints.resize(FitPoints.size() + 1);
             FitPoints.last().setX(code);
@@ -66,7 +66,7 @@ void Spline::parse(CodeData& code) {
         case FitPointsY: // 21
             if(FitPoints.size()) FitPoints.last().setY(code);
             break;
-        case FitPointsZ: break;                              // 31
+        case FitPointsZ: zRange.add(code); break;                              // 31
         default        : Entity::parse(code);
         }
         code = sp->nextCode();

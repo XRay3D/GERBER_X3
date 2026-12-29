@@ -70,6 +70,7 @@ struct Block {
     QString layerName;
     QString blockDescription;
     QPointF basePoint;
+    double basePointZ{};
     QString xrefPathName;
     Entities entities;
     Blocks& blocks;

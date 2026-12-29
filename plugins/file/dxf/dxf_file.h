@@ -74,6 +74,9 @@ public:
     // миллиметры.
     double unitsToMm() const;
     void applyUnits();
+    // Глубина плоских объектов по их высоте Z; ноль -- из настроек. Чертёж, в
+    // котором всё лежит на одной высоте, глубин не получает.
+    void assignDepths();
 
 private:
     // Разбор владеет секциями, блоками и стилями лишь пока идёт сам разбор:
@@ -84,6 +87,9 @@ private:
     [[= Serial::skip]] Blocks blocks_;
     [[= Serial::skip]] Styles styles_;
     [[= Serial::skip]] SettingsData settings_{Settings::data()};
+
+    // Высота, от которой считается глубина плоских объектов.
+    [[= Serial::skip]] double zero_{};
 
     HeaderData header_;
     Layers layers_;

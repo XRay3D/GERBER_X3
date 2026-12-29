@@ -25,6 +25,7 @@ void Hatch::parse(CodeData& code) {
         case NumberOfBoundaryPaths: // 91 -- за ним петли, читаются целиком
             for(int n = code; n > 0; --n) readBoundaryPath();
             break;
+        case ElevationPointZ: zRange.add(code); break;
         case NumberOfSeedPoints: // 98 -- точки затравки (10/20) не нужны
             for(int n = int(code) * 2; n > 0; --n) sp->nextCode();
             break;
@@ -32,7 +33,6 @@ void Hatch::parse(CodeData& code) {
         case SubclassMarker:
         case ElevationPointX:
         case ElevationPointY:
-        case ElevationPointZ:
         case ExtrDirectionX:
         case ExtrDirectionY:
         case ExtrDirectionZ:

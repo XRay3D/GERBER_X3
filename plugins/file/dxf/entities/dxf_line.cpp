@@ -21,10 +21,10 @@ void Line::parse(CodeData& code) {
         case Thickness          : thickness = code; break;
         case StartPointX        : startPoint.rx() = code; break;
         case StartPointY        : startPoint.ry() = code; break;
-        case StartPointZ        : break;
+        case StartPointZ        : zRange.add(code); break;
         case EndPointX          : endPoint.rx() = code; break;
         case EndPointY          : endPoint.ry() = code; break;
-        case EndPointZ          : break;
+        case EndPointZ          : zRange.add(code); break;
         case ExtrusionDirectionX: break;
         case ExtrusionDirectionY: break;
         case ExtrusionDirectionZ: break;

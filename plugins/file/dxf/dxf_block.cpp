@@ -43,7 +43,7 @@ void Block::parseHeader(CodeData& code) {
         case BlockTypeFlags  : flags = code; break;
         case BasePointX      : basePoint.rx() = code; break;
         case BasePointY      : basePoint.ry() = code; break;
-        case BasePointZ      : break;
+        case BasePointZ      : basePointZ = code; break;
         case BlockName_2     : blockName = code.string(); break;
         case XrefPathName    : xrefPathName = code.string(); break;
         case BlockDescription: blockDescription = code.string(); break;

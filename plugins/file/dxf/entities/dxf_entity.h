@@ -18,6 +18,7 @@
 #include <QObject>
 #include <QPolygonF>
 #include <qmath.h>
+#include <optional>
 #include <tuple>
 
 namespace Dxf {
@@ -92,6 +93,9 @@ public:
     virtual void parse(CodeData& code);
     virtual Type type() const = 0;
     virtual DxfGo toGo() const = 0;
+    // Высота Z элемента в чертеже (или в блоке, где он лежит). Пусто -- элемент
+    // наклонён, и одной высоты у него нет.
+    virtual std::optional<double> elevation() const;
 
     static QString typeName(int key);
     QString name() const;
@@ -108,6 +112,18 @@ public:
     // и X его координат (ОСК) смотрит в обратную сторону. Заполняют только те
     // элементы, чьи координаты заданы в ОСК.
     double extrusionZ{1.0};
+    // Встреченные при разборе Z. Не заданная в файле -- ноль.
+    struct ZRange {
+        double min{}, max{};
+        bool set{}, tilted{};
+        void add(double z) {
+            min = set ? std::min(min, z) : z;
+            max = set ? std::max(max, z) : z;
+            set = true;
+        }
+        bool isFlat() const { return !tilted && max - min < 1e-6; }
+    };
+    [[= Serial::skip]] ZRange zRange;
     // Элемент листа (рамка, штамп) или скрытый: на плате его нет.
     [[= Serial::skip]] bool hidden{};
 

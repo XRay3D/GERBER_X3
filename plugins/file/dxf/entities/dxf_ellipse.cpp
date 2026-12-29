@@ -30,11 +30,11 @@ void Ellipse::parse(CodeData& code) {
 
         case CenterPointX               : CenterPoint.setX(code); break; // 10 Центральная точка (в МСК)
         case CenterPointY               : CenterPoint.setY(code); break; // 20 // Файл DXF: значение X; приложение: 3D-точка
-        case CenterPointZ               : break;                         // 30 // 20, 30 Файл DXF: значения Y и Z для центральной точки (в МСК)
+        case CenterPointZ               : zRange.add(code); break;                         // 30 // 20, 30 Файл DXF: значения Y и Z для центральной точки (в МСК)
 
         case EndpointOfMajorAxisX       : EndpointOfMajorAxis.setX(code); break; // 11 Конечная точка главной оси относительно центральной точки (в МСК)
         case EndpointOfMajorAxisY       : EndpointOfMajorAxis.setY(code); break; // 21 // Файл DXF: значение X; приложение: 3D-точка
-        case EndpointOfMajorAxisZ       : break;                                 // 31 // 21, 31 Файл DXF: значения Y и Z для конечной точки главной оси относительно центральной точки (в МСК)
+        case EndpointOfMajorAxisZ       : zRange.tilted |= !qFuzzyIsNull(double(code)); break; // 31 // 21, 31 Файл DXF: значения Y и Z для конечной точки главной оси относительно центральной точки (в МСК)
 
         case ExtrusionDirectionX        :        // 210
         case ExtrusionDirectionY        : break; // 220

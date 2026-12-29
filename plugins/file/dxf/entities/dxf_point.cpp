@@ -20,7 +20,7 @@ void Point::parse(Dxf::CodeData& code) {
         case Thickness               : thickness = code; break;
         case PointX                  : point.rx() = code; break;
         case PointY                  : point.ry() = code; break;
-        case PointZ                  : break;
+        case PointZ                  : zRange.add(code); break;
         case ExtrusionDirectionX     :
         case ExtrusionDirectionY     :
         case ExtrusionDirectionZ     : break;

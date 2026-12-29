@@ -55,6 +55,11 @@ void Layer::parse(CodeData& code) {
 
 QString Layer::name() const { return name_; }
 
+double Layer::depth() const {
+    const auto it = r::find_if(graphicObjects_, [](const DxfGo& go) { return go.path.isClosed() || !go.fill.empty(); });
+    return it == graphicObjects_.end() ? std::numeric_limits<double>::quiet_NaN() : it->depth();
+}
+
 int Layer::colorNumber() const { return colorNumber_; }
 
 const GraphicObjects& Layer::graphicObjects() const { return graphicObjects_; }

@@ -28,6 +28,9 @@ struct Placement {
     double scaleX = 1.0;
     double scaleY = 1.0;
     double rotationAngle{};
+    // Высота точки блока в чертеже: z + scaleZ * её высота в блоке.
+    double z{};
+    double scaleZ = 1.0;
 
     // Блок вставлен в самого себя (хотя бы через другие) -- рисовать нельзя.
     bool contains(const QString& name) const {
@@ -75,6 +78,8 @@ public:
     QPointF insPos;    // Точка вставки (в ОСК). Файл DXF: значение X; приложение: 3D-точка
     double scaleX = 1; // Масштабный коэффициент по оси X(необязательно; значение по умолчанию = 1)
     double scaleY = 1; // Масштабный коэффициент по оси Y (необязательно; значение по умолчанию = 1)
+    double insPosZ{};
+    double scaleZ = 1;
     double rotationAngle{};
     int colCount = 1;    // Column count (optional; default = 1)
     int rowCount = 1;    // Row count (optional; default = 1)

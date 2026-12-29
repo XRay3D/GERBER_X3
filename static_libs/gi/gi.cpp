@@ -197,6 +197,13 @@ int Item::id() const { return id_; }
 
 void Item::setId(int32_t id) { id_ = id; }
 
+void Item::setDepth(double depth) {
+    depth_ = depth;
+    if(std::isnan(depth)) return;
+    const QString text = QObject::tr("Depth: %1 mm").arg(depth, 0, 'f', 3);
+    setToolTip(toolTip().isEmpty() ? text : toolTip() + u'\n' + text);
+}
+
 Side Item::side() const { return file_ ? file_->side() : Side::Top; }
 
 double Item::scaleFactor() const {

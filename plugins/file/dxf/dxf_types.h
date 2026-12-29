@@ -87,6 +87,12 @@ struct SettingsData {
         PointDot,
     };
     uint8_t pointStyle{PointCross};
+    // От какой высоты чертежа считать глубину объектов.
+    enum DepthZero : uint8_t {
+        ZeroHighest, // самая высокая точка
+        ZeroDrawing, // Z = 0 чертежа
+    };
+    uint8_t depthZero{ZeroHighest};
 };
 
 // Меняет настройки окно, а читает разбор в своём потоке. Поэтому наружу отдаётся

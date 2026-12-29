@@ -26,7 +26,7 @@ void MText::parse(CodeData& code) {
         case SubclassMarker                                        : break;                                 // 100 Маркер подкласса (AcDbMText)
         case InsertionPointPointX                                  : insertionPoint.rx() = code; break;     // 10 // Файл DXF: значение X; приложение: 3D-точка
         case InsertionPointPointY                                  : insertionPoint.ry() = code; break;     // 20 // 20, 30 Файл DXF: значение Y и Z для точки вставки
-        case InsertionPointPointZ                                  : break;                                 // 30 //
+        case InsertionPointPointZ                                  : zRange.add(code); break;                                 // 30 //
         case NominalTextHeight                                     : nominalTextHeight = code; break;       // 40 Номинальная (начальная) высота текста
         case ReferenceRectangleWidth                               : referenceRectangleWidth = code; break; // 41 Ширина ссылочного прямоугольника
         case AttachmentPoint                                       : attachmentPoint = code; break;         // 71 Точки вставки:

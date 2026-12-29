@@ -61,7 +61,7 @@ struct LwPolyline final : Entity {
     int16_t polylineFlag{};
     int32_t numberOfVertices{};
     double constantWidth{};
-    int16_t elevation{};
+    double elevation{};
     double thickness{};
 };
 

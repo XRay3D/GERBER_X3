@@ -172,7 +172,34 @@ void File::applyUnits() {
             Geo::transform(go.path, t);
             if(!std::isnan(go.pos.x())) go.pos *= k;
             if(auto* diameter = std::any_cast<double>(&go.raw)) *diameter *= k;
+            go.z_ *= k;
         }
+}
+
+namespace {
+
+// Глубины ближе микрона -- одна. У объекта без глубины ключ свой.
+constexpr qint64 noDepth = std::numeric_limits<qint64>::min();
+qint64 depthKey(double depth) { return std::isnan(depth) ? noDepth : std::llround(depth * 1e3); }
+
+// Без хвоста от сложения и перевода единиц: глубина уходит в поле формы и в УП.
+double roundDepth(double depth) { return std::round(depth * 1e6) / 1e6; }
+
+} // namespace
+
+void File::assignDepths() {
+    double top = -std::numeric_limits<double>::infinity(), bottom = -top;
+    auto add = [&](double low, double high) { bottom = std::min(bottom, low), top = std::max(top, high); };
+    // Скрытый слой нуля не задаёт: рамка или размеры могут висеть где угодно.
+    for(const auto& [name, layer]: layers_)
+        if(layer->isVisible())
+            for(const DxfGo& go: layer->graphicObjects_)
+                if(!std::isnan(go.z_)) add(go.z_, go.z_);
+    zero_ = settings_.depthZero == SettingsData::ZeroDrawing ? 0.0 : top;
+    if(!(bottom < zero_ - 1e-3)) return;
+    for(auto& [name, layer]: layers_)
+        for(DxfGo& go: layer->graphicObjects_)
+            if(const double depth = zero_ - go.z_; depth > -1e-6) go.setDepth(roundDepth(std::max(depth, 0.0)));
 }
 
 void File::createProjectionLayers() {
@@ -200,6 +227,66 @@ void File::createProjectionLayers() {
     }
 
     mesh_.clear();
+}
+
+// Регион набора объектов: замкнутые контуры -- по вложенности друг в друга,
+// готовые заливки -- поверх.
+static Geo::Polygons fillOf(const std::vector<const DxfGo*>& objects) {
+    Geo::Polylines contours;
+    std::vector<Geo::Polygon> parts;
+    // Замкнутый контур с шириной: тело -- по вложенности, как у всех, а полоса
+    // вдоль контура -- поверх готовым регионом.
+    for(const DxfGo* go: objects)
+        if(go->path.isClosed()) {
+            contours.push_back(go->path);
+            if(go->path.width > 0)
+                parts.append_range(Geo::evenOdd(Geo::Polylines{go->path}).boundaryBand(go->path.width / 2).all());
+        } else
+            parts.append_range(go->fill.all());
+    Geo::Polygons fill = Geo::evenOdd(contours);
+    if(!parts.empty()) fill |= Geo::Polygons{std::span<const Geo::Polygon>{parts}};
+    return fill;
+}
+
+void Layer::buildFill() {
+    std::map<qint64, std::vector<const DxfGo*>> byDepth;
+    std::vector<const DxfGo*> all;
+    for(const DxfGo& go: graphicObjects_) {
+        all.push_back(&go);
+        // Открытый путь без заливки тела не даёт, и глубина его тут ни при чём.
+        if(go.path.isClosed() || !go.fill.empty()) byDepth[depthKey(go.depth())].push_back(&go);
+    }
+    groupedCurves_ = fillOf(all);
+    levels_.clear();
+    if(byDepth.size() < 2) return;
+
+    // На разной глубине контуры друг для друга не дырки, а площадки: меньшая
+    // вырезается из большей. Совпавшие (верхняя и нижняя кромка одной стенки)
+    // -- это карман, и остаётся глубокий.
+    struct Body {
+        Geo::Polygons region;
+        QRectF box;
+        double area;
+        qint64 key;
+    };
+    std::vector<Body> bodies;
+    for(const auto& [key, objects]: byDepth)
+        for(const Geo::Polygon& p: fillOf(objects))
+            bodies.push_back({Geo::Polygons{p}, p.boundingRect(), p.outer().area(), key});
+    r::stable_sort(bodies, [](const Body& l, const Body& r) {
+        const double lk = std::round(std::log(l.area) * 1e6), rk = std::round(std::log(r.area) * 1e6);
+        return lk != rk ? lk < rk : l.key > r.key;
+    });
+    std::map<qint64, std::vector<Geo::Polygon>> levels;
+    for(size_t i{}; i < bodies.size(); ++i) {
+        Geo::Polygons rest = bodies[i].region;
+        for(size_t k{}; k < i; ++k)
+            if(bodies[k].key != bodies[i].key && bodies[k].box.intersects(bodies[i].box)) rest -= bodies[k].region;
+        for(const Geo::Polygon& p: rest)
+            if(p.area() > 1e-4) levels[bodies[i].key].push_back(p);
+    }
+    for(auto& [key, polygons]: levels)
+        levels_.push_back({byDepth.at(key).front()->depth(), Geo::Polygons{std::span<const Geo::Polygon>{polygons}}});
 }
 
 void File::createGi() {
@@ -242,22 +329,7 @@ void File::createGi() {
             // ненулевой ширины, силуэт проекции) в чередование не входят: их
             // заливка -- готовый регион, дырки у него известны точно, и он
             // объединяется поверх.
-            if(layer->groupedCurves_.empty()) {
-                Geo::Polylines contours;
-                std::vector<Geo::Polygon> parts;
-                // Замкнутый контур с шириной: тело -- по вложенности, как у
-                // всех, а полоса вдоль контура -- поверх готовым регионом.
-                for(const auto& go: layer->graphicObjects_)
-                    if(go.path.isClosed()) {
-                        contours.push_back(go.path);
-                        if(go.path.width > 0)
-                            parts.append_range(Geo::evenOdd(Geo::Polylines{go.path}).boundaryBand(go.path.width / 2).all());
-                    } else
-                        parts.append_range(go.fill.all());
-                layer->groupedCurves_ = Geo::evenOdd(contours);
-                if(!parts.empty())
-                    layer->groupedCurves_ |= Geo::Polygons{std::span<const Geo::Polygon>{parts}};
-            }
+            if(layer->groupedCurves_.empty()) layer->buildFill();
             mergedCurves_ |= layer->groupedCurves_;
 
             for(auto& go: layer->graphicObjects_) {
@@ -269,16 +341,22 @@ void File::createGi() {
                         // .arg(go.entity()->name()));
                         gItem->setToolTip(go.entity()->name());
                     }
+                    gItem->setDepth(go.depth());
                     gItem->setPenColorPtr(&layer->colorPath_);
                     igPath->push_back(gItem);
                 }
             }
 
-            for(const Geo::Polygon& polygon: layer->groupedCurves_) {
-                auto gItem = new Gi::DataFill{Geo::Polygons{polygon}, this};
-                gItem->setColorPtr(&layer->colorNorm_);
-                igNorm->push_back(gItem);
-            }
+            auto addFill = [&](const Geo::Polygons& region, double depth) {
+                for(const Geo::Polygon& polygon: region) {
+                    auto gItem = new Gi::DataFill{Geo::Polygons{polygon}, this};
+                    gItem->setColorPtr(&layer->colorNorm_);
+                    gItem->setDepth(depth);
+                    igNorm->push_back(gItem);
+                }
+            };
+            if(layer->levels_.empty()) addFill(layer->groupedCurves_, layer->depth());
+            for(const Layer::Level& level: layer->levels_) addFill(level.region, level.depth);
 
             igNorm->shrink_to_fit();
             igPath->shrink_to_fit();

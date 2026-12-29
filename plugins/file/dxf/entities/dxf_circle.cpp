@@ -24,7 +24,7 @@ void Circle::parse(CodeData& code) {
         case Thickness          : thickness = code; break;
         case CenterPointX       : centerPoint.rx() = code; break;
         case CenterPointY       : centerPoint.ry() = code; break;
-        case CenterPointZ       : break;
+        case CenterPointZ       : zRange.add(code); break;
         case Radius             : radius = code; break;
         case ExtrusionDirectionX: break;
         case ExtrusionDirectionY: break;

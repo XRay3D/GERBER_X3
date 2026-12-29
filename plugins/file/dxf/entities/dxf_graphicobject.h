@@ -21,6 +21,7 @@ struct Entity;
 class DxfGo final : public ::GraphicObject {
     friend class File;
     friend class Plugin;
+    friend struct Entity;
 
     int entityId_{};
     // Path path_;
@@ -28,6 +29,10 @@ class DxfGo final : public ::GraphicObject {
     double rotationAngle_{};
     double scaleX_{1.0};
     double scaleY_{1.0};
+    // Глубина от нуля чертежа, мм; NaN -- нет: элемент наклонён, лежит выше нуля
+    // или чертёж весь плоский. Ставит её File::assignDepths по высоте z_.
+    double depth_{std::numeric_limits<double>::quiet_NaN()};
+    [[= Serial::skip]] double z_{std::numeric_limits<double>::quiet_NaN()};
     // QPointF pos_;
 
 public:
@@ -39,6 +44,9 @@ public:
 
     void setScale(double scaleX, double scaleY);
     std::tuple<double, double> scale() const;
+    double depth() const { return depth_; }
+    void setDepth(double depth) { depth_ = depth; }
+
     double scaleX() const;
     double scaleY() const;
 

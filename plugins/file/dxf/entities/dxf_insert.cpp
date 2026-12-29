@@ -54,6 +54,9 @@ void InsertEntity::draw(const Placement* outer) const {
             at.outer = outer;
             at.scaleX = scaleX * (outer ? outer->scaleX : 1.0);
             at.scaleY = scaleY * (outer ? outer->scaleY : 1.0);
+            const double up = (outer ? outer->scaleZ : 1.0) * (extrusionZ < 0.0 ? -1.0 : 1.0);
+            at.scaleZ = up * scaleZ;
+            at.z = (outer ? outer->z : 0.0) + up * insPosZ - at.scaleZ * block.basePointZ;
             at.rotationAngle = rotationAngle + (outer ? outer->rotationAngle : 0.0);
             for(const Entity* entity: block.entities)
                 if(!entity->hidden) entity->draw(&at);
@@ -69,10 +72,10 @@ void InsertEntity::parse(CodeData& code) {
         case BlockName          : blockName = code.string(); break;
         case InsPtX             : insPos.rx() = code; break;
         case InsPtY             : insPos.ry() = code; break;
-        case InsPtZ             : break;
+        case InsPtZ             : insPosZ = code; break;
         case ScaleX             : scaleX = code; break;
         case ScaleY             : scaleY = code; break;
-        case ScaleZ             : break;
+        case ScaleZ             : scaleZ = code; break;
         case RotationAngle      : rotationAngle = code; break;
         case ColCount           : colCount = code; break;
         case RowCount           : rowCount = code; break;

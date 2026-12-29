@@ -26,7 +26,7 @@ void Text::parse(CodeData& code) {
         case Thickness            : thickness = code; break;
         case FirstAlignmentPtX    : pt1.rx() = code; break;
         case FirstAlignmentPtY    : pt1.ry() = code; break;
-        case FirstAlignmentPtZ    : break;
+        case FirstAlignmentPtZ    : zRange.add(code); break;
         case TextHeight           : textHeight = code; break;
         case Text_                : text = plainText(code.string()); break;
         case Rotation             : rotation = code; break;

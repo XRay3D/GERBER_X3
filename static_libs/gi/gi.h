@@ -178,6 +178,11 @@ public:
 
     virtual Side side() const;
 
+    // Глубина, на которой элемент лежит в чертеже, мм от поверхности. NaN --
+    // чертёж её не задаёт. Ставит файл, когда строит элементы.
+    double depth() const { return depth_; }
+    void setDepth(double depth); // и строкой в подсказке
+
 protected:
     // Собственно пересчёт кэша (brushColor_/penColor_) по colorState и
     // указателям на внешний цвет. Звать напрямую нельзя -- только changeColor().
@@ -209,6 +214,7 @@ protected:
     QColor penColor_;
 
     int32_t id_ = -1;
+    double depth_ = std::numeric_limits<double>::quiet_NaN();
     double scaleFactor() const;
     enum ColorState {
         Default,

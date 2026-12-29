@@ -114,6 +114,22 @@ SettingsTab::SettingsTab(QWidget* parent)
     pointsLayout->addRow(QApplication::translate("SettingsDialog", "Point style:", nullptr), cbxPointStyle);
     verticalLayout->addWidget(groupBoxPoints);
 
+    auto groupBoxDepth = new QGroupBox{this};
+    groupBoxDepth->setObjectName(u"groupBoxDepth"_s);
+    groupBoxDepth->setTitle(QApplication::translate("SettingsDialog", "Depth of objects", nullptr));
+    auto depthLayout = new QFormLayout{groupBoxDepth};
+    depthLayout->setContentsMargins(6, 6, 6, 6);
+    cbxDepthZero = new QComboBox{groupBoxDepth};
+    cbxDepthZero->setObjectName(u"cbxDepthZero"_s);
+    cbxDepthZero->addItem(QApplication::translate("SettingsDialog", "Highest point", nullptr));
+    cbxDepthZero->addItem(QApplication::translate("SettingsDialog", "Z = 0 of the drawing", nullptr));
+    cbxDepthZero->setToolTip(QApplication::translate("SettingsDialog",
+        "The surface from which the depth of flat objects and of the 3D model is measured downwards.\n"
+        "Objects above the drawing zero have no depth.",
+        nullptr));
+    depthLayout->addRow(QApplication::translate("SettingsDialog", "Zero depth:", nullptr), cbxDepthZero);
+    verticalLayout->addWidget(groupBoxDepth);
+
     auto verticalSpacer = new QSpacerItem{20, 40, QSizePolicy::Minimum, QSizePolicy::Expanding};
     verticalLayout->addItem(verticalSpacer);
 
@@ -143,6 +159,7 @@ void SettingsTab::readSettings(MySettings& settings) {
         if(settings.getValue(chbxView[i], bool(AllViews & viewBit(View(i)))))
             data.views |= viewBit(View(i));
     data.pointStyle = settings.getValue(cbxPointStyle, int(SettingsData::PointCross));
+    data.depthZero = settings.getValue(cbxDepthZero, int(SettingsData::ZeroHighest));
     settings.endGroup();
     setData(std::move(data));
 }
@@ -159,6 +176,7 @@ void SettingsTab::writeSettings(MySettings& settings) {
         if(settings.setValue(chbxView[i]))
             data.views |= viewBit(View(i));
     data.pointStyle = settings.setValue(cbxPointStyle);
+    data.depthZero = settings.setValue(cbxDepthZero);
     settings.endGroup();
     setData(std::move(data));
 }

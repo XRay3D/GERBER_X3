@@ -95,6 +95,11 @@ void Entity::draw(const Placement* at) const {
     }
 }
 
+std::optional<double> Entity::elevation() const {
+    if(!zRange.isFlat()) return std::nullopt;
+    return extrusionZ < 0.0 ? -zRange.min : zRange.min;
+}
+
 void Entity::drawUnchecked(const Placement* at) const {
     DxfGo go(toGo());
 
@@ -114,6 +119,7 @@ void Entity::drawUnchecked(const Placement* at) const {
         go.setScale(at->scaleX, at->scaleY);
         go.setRotation(at->rotationAngle);
     }
+    if(const auto z = elevation()) go.z_ = at ? at->z + at->scaleZ * *z : *z;
     attachToLayer(std::move(go), at && at->layerName != u"0"_s ? at->layerName : layerName);
 }
 

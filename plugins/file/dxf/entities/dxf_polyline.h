@@ -82,6 +82,7 @@ struct PolyLine final : Entity {
     bool isMesh() const { return polylineFlags & (_3DPolygonMesh | PolyfaceMesh); }
     bool is3D() const;
 
+    std::optional<double> elevation() const override;
     DxfGo toGo() const override;
 
     int polylineFlags{};
