@@ -36,7 +36,7 @@
     <message>
         <location filename="drillform.ui" line="98"/>
         <source>Aligin</source>
-        <translation>Aligin</translation>
+        <translation>Align</translation>
     </message>
     <message>
         <location filename="drillform.ui" line="116"/>
@@ -107,7 +107,7 @@
     <message>
         <location filename="drill_form.cpp" line="101"/>
         <source>GCType::Drill Toolpath</source>
-        <translation>GCType::Drill Toolpath</translation>
+        <translation>Drill Toolpath</translation>
     </message>
     <message>
         <location filename="drill_form.cpp" line="390"/>

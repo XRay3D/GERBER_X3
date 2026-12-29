@@ -515,17 +515,17 @@ effect after restarting the application.</translation>
     <message>
         <location filename="settingsdialog.cpp" line="710"/>
         <source>Clipper2Lib arcs aprox</source>
-        <translation>Clipper2Lib arcs aprox</translation>
+        <translation>Clipper2Lib arcs approx</translation>
     </message>
     <message>
         <location filename="settingsdialog.cpp" line="711"/>
         <source>Minimum points of circle aproximation:</source>
-        <translation>Minimum points of circle aproximation:</translation>
+        <translation>Minimum points of circle approximation:</translation>
     </message>
     <message>
         <location filename="settingsdialog.cpp" line="712"/>
         <source>The minimum length of circle aproximation:</source>
-        <translation>The minimum length of circle aproximation:</translation>
+        <translation>The minimum length of circle approximation:</translation>
     </message>
     <message>
         <location filename="settingsdialog.cpp" line="714"/>

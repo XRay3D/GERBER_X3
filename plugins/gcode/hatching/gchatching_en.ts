@@ -34,7 +34,7 @@
     <message>
         <location filename="hatchingform.ui" line="50"/>
         <source>Aligin</source>
-        <translation type="unfinished"></translation>
+        <translation>Align</translation>
     </message>
     <message>
         <location filename="hatchingform.ui" line="71"/>

@@ -57,12 +57,12 @@ Set the angle and the stepover for the spot?</translation>
     <message>
         <location filename="pocketrasterform.ui" line="45"/>
         <source> mm/c²</source>
-        <translation type="unfinished"></translation>
+        <translation> mm/s²</translation>
     </message>
     <message>
         <location filename="pocketrasterform.ui" line="76"/>
         <source>Aligin</source>
-        <translation type="unfinished"></translation>
+        <translation>Align</translation>
     </message>
     <message>
         <location filename="pocketrasterform.ui" line="97"/>

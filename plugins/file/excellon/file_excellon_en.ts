@@ -85,8 +85,7 @@
     <message>
         <location filename="excellondialog.ui" line="183"/>
         <source>Align by selected</source>
-        <oldsource>Flatten by selected</oldsource>
-        <translation type="unfinished">Flatten by selected</translation>
+        <translation>Align by selected</translation>
     </message>
     <message>
         <location filename="excellondialog.ui" line="193"/>

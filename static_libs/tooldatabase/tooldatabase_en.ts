@@ -254,7 +254,7 @@
     <message>
         <location filename="tooleditform.ui" line="321"/>
         <source>Lenght:</source>
-        <translation>Lenght:</translation>
+        <translation>Length:</translation>
     </message>
     <message>
         <location filename="tooleditform.ui" line="367"/>

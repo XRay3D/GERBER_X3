@@ -149,7 +149,7 @@
     <message>
         <location filename="profileform.ui" line="205"/>
         <source>Lenght:</source>
-        <translation>Lenght:</translation>
+        <translation>Length:</translation>
     </message>
     <message>
         <location filename="profileform.ui" line="215"/>
@@ -190,7 +190,7 @@
     <message>
         <location filename="profileform.ui" line="34"/>
         <source>Aligin</source>
-        <translation>Aligin</translation>
+        <translation>Align</translation>
     </message>
     <message>
         <location filename="profileform.ui" line="52"/>

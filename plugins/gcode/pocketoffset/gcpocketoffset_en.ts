@@ -67,7 +67,7 @@ tools:</translation>
     <message>
         <location filename="pocketoffsetform.ui" line="68"/>
         <source>Aligin</source>
-        <translation>Aligin</translation>
+        <translation>Align</translation>
     </message>
     <message>
         <location filename="pocketoffsetform.ui" line="89"/>

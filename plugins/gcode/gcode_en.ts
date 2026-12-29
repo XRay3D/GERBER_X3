@@ -6,7 +6,7 @@
     <message>
         <location filename="gc_creator.cpp" line="208"/>
         <source>createGc</source>
-        <translation type="unfinished">createGc</translation>
+        <translation>Creating the toolpath</translation>
     </message>
     <message>
         <location filename="gc_creator.cpp" line="527"/>
@@ -285,7 +285,7 @@ By depth steps: a lap per roughing step.</source>
     <message>
         <location filename="gcodepropertiesform.ui" line="148"/>
         <source>Clearence Z</source>
-        <translation>Clearence Z</translation>
+        <translation>Clearance Z</translation>
     </message>
     <message>
         <location filename="gcodepropertiesform.ui" line="171"/>

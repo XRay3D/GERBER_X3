@@ -37,7 +37,7 @@
     <message>
         <location filename="thermal_model.cpp" line="103"/>
         <source>     Name|Angle|Tickness|Count</source>
-        <translation type="unfinished"></translation>
+        <translation>     Name|Angle|Thickness|Count</translation>
     </message>
 </context>
 <context>
@@ -76,7 +76,7 @@
     <message>
         <location filename="thermalform.ui" line="126"/>
         <source>GroupBox</source>
-        <translation type="unfinished"></translation>
+        <translation>Object types</translation>
     </message>
     <message>
         <location filename="thermalform.ui" line="144"/>

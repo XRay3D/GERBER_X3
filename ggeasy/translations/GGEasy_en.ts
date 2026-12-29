@@ -1017,7 +1017,7 @@ The project is left without a name so that saving does not erase them from the f
     <message>
         <location filename="../mainwindow.cpp" line="785"/>
         <source>Ruller</source>
-        <translation>Ruller</translation>
+        <translation>Ruler</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="791"/>

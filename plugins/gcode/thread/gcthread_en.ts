@@ -51,7 +51,7 @@
     <message>
         <location filename="thrform.ui" line="153"/>
         <source>Aligin</source>
-        <translation type="unfinished"></translation>
+        <translation>Align</translation>
     </message>
     <message>
         <location filename="thrform.ui" line="171"/>
