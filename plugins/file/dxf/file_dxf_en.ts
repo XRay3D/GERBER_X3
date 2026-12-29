@@ -219,6 +219,11 @@ type</source>
         <source>Unknown edge type in HATCH: %1</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <location filename="dxf_node.cpp" line="321"/>
+        <source>Depth: %1 mm</source>
+        <translation>Depth: %1 mm</translation>
+    </message>
 </context>
 <context>
     <name>Dxf::Plugin</name>
@@ -331,6 +336,33 @@ A filled circle is a stamp and can be drilled.</source>
         <location filename="dxf_settingstab.cpp" line="129"/>
         <source>Override declared fonts in DXF:</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="dxf_settingstab.cpp" line="119"/>
+        <source>Depth of objects</source>
+        <translation>Depth of objects</translation>
+    </message>
+    <message>
+        <location filename="dxf_settingstab.cpp" line="130"/>
+        <source>Zero depth:</source>
+        <translation>Zero depth:</translation>
+    </message>
+    <message>
+        <location filename="dxf_settingstab.cpp" line="124"/>
+        <source>Highest point</source>
+        <translation>Highest point</translation>
+    </message>
+    <message>
+        <location filename="dxf_settingstab.cpp" line="125"/>
+        <source>Z = 0 of the drawing</source>
+        <translation>Z = 0 of the drawing</translation>
+    </message>
+    <message>
+        <location filename="dxf_settingstab.cpp" line="127"/>
+        <source>The surface from which the depth of flat objects and of the 3D model is measured downwards.
+Objects above the drawing zero have no depth.</source>
+        <translation>The surface from which the depth of flat objects and of the 3D model is measured downwards.
+Objects above the drawing zero have no depth.</translation>
     </message>
 </context>
 </TS>

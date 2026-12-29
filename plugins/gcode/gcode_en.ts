@@ -405,6 +405,33 @@ By depth steps: a lap per roughing step.</source>
         <source>Tool:</source>
         <translation>Tool:</translation>
     </message>
+    <message>
+        <location filename="gc_form.cpp" line="529"/>
+        <source>No objects with a depth are selected</source>
+        <translation>No objects with a depth are selected</translation>
+    </message>
+    <message>
+        <location filename="gc_form.cpp" line="533"/>
+        <source>Depths of the selected objects, mm: %1.
+A toolpath is made for each.</source>
+        <translation>Depths of the selected objects, mm: %1.
+A toolpath is made for each.</translation>
+    </message>
+    <message>
+        <location filename="gc_form.cpp" line="548"/>
+        <source>No objects with a depth are selected: select them or set the depth yourself.</source>
+        <translation>No objects with a depth are selected: select them or set the depth yourself.</translation>
+    </message>
+    <message>
+        <location filename="gc_form.cpp" line="551"/>
+        <source>Skipped objects lying on the surface or without a depth: %1.</source>
+        <translation>Skipped objects lying on the surface or without a depth: %1.</translation>
+    </message>
+    <message>
+        <location filename="gc_form.cpp" line="674"/>
+        <source>Depth %1 mm: %2</source>
+        <translation>Depth %1 mm: %2</translation>
+    </message>
 </context>
 <context>
     <name>GCode::Plugin</name>

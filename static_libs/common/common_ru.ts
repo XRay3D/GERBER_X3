@@ -63,6 +63,16 @@
         <source>User</source>
         <translation>Ручной</translation>
     </message>
+    <message>
+        <location filename="depthform.cpp" line="2"/>
+        <source>A</source>
+        <translation>А</translation>
+    </message>
+    <message>
+        <location filename="depthform.cpp" line="223"/>
+        <source>Auto: depth of the selected objects</source>
+        <translation>Авто: глубина выделенных объектов</translation>
+    </message>
 </context>
 <context>
     <name>OpenGlCheck</name>

@@ -71,5 +71,10 @@ X %2:Y %3</source>
         <translation>Репер %1
 X %2:Y %3</translation>
     </message>
+    <message>
+        <location filename="gi.cpp" line="203"/>
+        <source>Depth: %1 mm</source>
+        <translation>Глубина: %1 мм</translation>
+    </message>
 </context>
 </TS>

@@ -55,8 +55,8 @@ the file tree.
 
 `INSERT` inserts a block from the `BLOCKS` section:
 
-- the insertion point, X and Y scale, rotation and block base point are taken
-  into account;
+- the insertion point, scale, rotation and block base point are taken into
+  account, along Z as well;
 - an insert array (number of rows and columns, spacing) is expanded into
   copies;
 - blocks can be nested; a block that inserts itself is skipped with a
@@ -100,8 +100,55 @@ the silhouette of the model as seen from that side:
 | 3D Right (YZ) | From the right, onto the YZ plane |
 | 3D Left (YZ) | From the left |
 
-A silhouette is a closed contour with holes, fill only; it has no lines for the
-**Paths** type. Each side has its own layer color. An empty silhouette gives no
-layer. The set of sides is taken from the settings when the file is opened.
+A silhouette is a closed contour with holes. Each side has its own layer color.
+An empty silhouette gives no layer. The set of sides is taken from the settings
+when the file is opened.
 
 ![A DXF file with a 3D mesh](images/dxf-projections.png)
+
+### Flat areas
+
+The flat areas of the model that face the viewer are separate layers under the
+row of their side, one layer for each depth. The layer is named after the depth:
+“Depth: 4.500 mm”. The deeper the area, the darker its color.
+
+An area holds only what is visible on it: a deeper pocket or a higher boss
+leaves a hole in it. So you can select the floor of a pocket with a click and
+pass it to the Pocket Offset operation. Sloped and curved surfaces give no flat
+areas.
+
+### Outlines of the model
+
+With the **Paths** type, the layer of a side shows the outlines of the model that
+are visible from that side: the creases of its surface and its silhouettes. The
+triangulation lines, that is, the diagonals of flat faces and the strips of
+rounded surfaces, are left out: an edge where the faces meet at less than 30° is
+not an outline. Whatever is covered by a surface is dropped, and an edge that is
+covered in part keeps its visible part. The layers of the flat areas show their
+borders with this type.
+
+## Depth
+
+The plugin stores a depth for each object: the distance down from the zero of
+the drawing. The tooltip shows it when you point at a fill or an outline, and an
+operation form takes it by itself if you choose the depth
+[**A**](help:gcode/form.md#auto).
+
+The depth of an object is its Z height in the drawing measured down from zero:
+
+- for flat objects and for the top view, zero is the highest point of the
+  drawing or Z = 0, see [Depth of objects](index.md#depth-of-objects);
+- for the other sides of a 3D model, zero is the point of the model nearest to
+  the viewer;
+- the silhouette of a 3D model has the depth of its very bottom: it is used to
+  cut the part right through.
+
+Sloped lines have no depth, and neither does a drawing where everything lies at
+the same height.
+
+If the contours of a layer lie at different heights, each depth gives its own
+fill: a smaller contour is cut out of a larger one instead of alternating with
+it as usual. Two equal contours one above the other are the upper and the lower
+edge of the same wall, and the fill gets the depth of the lower one.
+
+A project saved by an earlier version has no depths: open the drawing again.

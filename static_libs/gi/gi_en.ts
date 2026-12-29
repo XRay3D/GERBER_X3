@@ -71,5 +71,10 @@ X %2:Y %3</translation>
         <source>Tool %1, Ø%2mm</source>
         <translation>Tool %1, Ø%2mm</translation>
     </message>
+    <message>
+        <location filename="gi.cpp" line="203"/>
+        <source>Depth: %1 mm</source>
+        <translation>Depth: %1 mm</translation>
+    </message>
 </context>
 </TS>

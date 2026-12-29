@@ -15,13 +15,14 @@ All fields of the form are remembered between program runs, separately for each 
 ## Depth
 <!-- help-widget: Profile::Form/dsbxDepth PocketOffset::Form/dsbxDepth PocketRaster::Form/dsbxDepth Drilling::Form/dsbxDepth Thermal::Form/dsbxDepth CrossHatch::Form/dsbxDepth Voronoi::Form/dsbxDepth Threading::Form/dsbxDepth -->
 
-The cutting depth from the surface of the workpiece, in millimeters. Three radio buttons to the left of the field set where the depth comes from:
+The cutting depth from the surface of the workpiece, in millimeters. The radio buttons to the left of the field set where the depth comes from:
 
 | Button | Tooltip | Depth |
 |---|---|---|
 | **C** | Copper | Copper thickness from the [G-code properties](properties.md#material). The field only shows it |
 | **B** | Board | Board thickness from the [G-code properties](properties.md#material), to cut right through the board. The field only shows it |
 | **U** | User | Your own value: from 0 to 100 mm, in steps of 0.005 mm |
+| **A** | Auto: depth of the selected objects | The depth at which the selected objects lie in the drawing, see [Auto](#auto) |
 
 If you change the copper or board thickness in the G-code properties, the depth in the form follows at once.
 
@@ -30,6 +31,18 @@ If the depth is greater than the pass depth of the tool (the Ap parameter in the
 With an engraver (V-shaped cutter), the width of the cut depends on the depth: the deeper, the wider. The toolpath is calculated for the width at the given depth.
 
 A laser has no depth: each toolpath is followed once.
+
+### Auto
+
+The depth is given by the selected objects themselves: fills and outlines of a [DXF drawing](help:file_dxf/entities.md#depth). The tooltip of an object shows its depth when you point at it. The field shows the depth of the selected objects and changes with the selection; a dash means that they have no depth.
+
+If objects at different depths are selected, **Create** makes a toolpath for each depth. All of them are under one program name, and the depth is in the file name: `Pocket Inside_2mm_M-D1MM`, `Pocket Inside_5mm_M-D1MM`. The field then shows the largest depth, and its tooltip lists them all.
+
+- The diameter of an engraver and the allowance of the finishing pass are calculated for each depth separately.
+- Objects on the surface and objects without a depth are skipped, and the program tells how many there were.
+- Editing any of these toolpaths brings back the whole selection and **A**; **Update** recalculates all the depths.
+
+The drilling, thread and thermal operations do not have this button: they process the holes and pads from their own lists, not the selected objects.
 
 ## Tool
 <!-- help-widget: Profile::Form/toolHolder PocketRaster::Form/toolHolder1 -->
@@ -150,6 +163,7 @@ The places are also marked on the canvas. Select rows, and the canvas zooms in o
 | Message | Reason |
 |---|---|
 | “No data for working...” | Nothing is selected on the canvas, or the selected objects have no contours |
+| “No objects with a depth are selected...” | The depth **A** is chosen, but the selected objects have no depth, see [Auto](#auto) |
 | “No valid tool...!!!” | Required parameters of the tool are not set, see [Tool](#tool) |
 | “The tool doesn`t fit in the Working items!” | The toolpath came out empty: the cutter is too wide for the selected objects |
 

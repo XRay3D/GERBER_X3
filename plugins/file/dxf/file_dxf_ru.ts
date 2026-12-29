@@ -222,6 +222,11 @@ type</source>
         <source>Unknown edge type in HATCH: %1</source>
         <translation>Неизвестный тип ребра контура HATCH: %1</translation>
     </message>
+    <message>
+        <location filename="dxf_node.cpp" line="321"/>
+        <source>Depth: %1 mm</source>
+        <translation>Глубина: %1 мм</translation>
+    </message>
 </context>
 <context>
     <name>Dxf::Plugin</name>
@@ -336,6 +341,33 @@ A filled circle is a stamp and can be drilled.</source>
         <location filename="dxf_settingstab.cpp" line="129"/>
         <source>Override declared fonts in DXF:</source>
         <translation>Переопределить объявленные шрифты в DXF:</translation>
+    </message>
+    <message>
+        <location filename="dxf_settingstab.cpp" line="119"/>
+        <source>Depth of objects</source>
+        <translation>Глубина объектов</translation>
+    </message>
+    <message>
+        <location filename="dxf_settingstab.cpp" line="130"/>
+        <source>Zero depth:</source>
+        <translation>Ноль глубины:</translation>
+    </message>
+    <message>
+        <location filename="dxf_settingstab.cpp" line="124"/>
+        <source>Highest point</source>
+        <translation>Самая высокая точка</translation>
+    </message>
+    <message>
+        <location filename="dxf_settingstab.cpp" line="125"/>
+        <source>Z = 0 of the drawing</source>
+        <translation>Z = 0 чертежа</translation>
+    </message>
+    <message>
+        <location filename="dxf_settingstab.cpp" line="127"/>
+        <source>The surface from which the depth of flat objects and of the 3D model is measured downwards.
+Objects above the drawing zero have no depth.</source>
+        <translation>Поверхность, от которой вниз считается глубина плоских объектов и 3D-модели.
+У объектов выше нуля чертежа глубины нет.</translation>
     </message>
 </context>
 </TS>

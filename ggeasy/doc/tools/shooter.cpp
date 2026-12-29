@@ -1029,6 +1029,7 @@ void dxfSteps() {
                 model->setData(i, is3d ? Qt::Checked : Qt::Unchecked, Qt::CheckStateRole);
                 if(is3d) {
                     tree()->expand(i);
+                    tree()->expand(row(tr(u"3D сверху"_s, u"3D Top"_s), i)); // площадки по глубинам
                     QRectF r3;
                     for(auto* gi: fileItems(i.data().toString().left(12))) r3 |= gi->sceneBoundingRect();
                     if(!r3.isEmpty()) fit(r3);

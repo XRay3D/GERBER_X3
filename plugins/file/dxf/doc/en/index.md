@@ -38,7 +38,9 @@ found!” and the file is not opened.
 ## Layers in the file tree
 
 The rows of the layers are under the file row. Layers without any entities
-are not shown.
+are not shown. The layer of a 3D model view has a branch of its own, the [flat
+areas of the model at each depth](entities.md#flat-areas); the check box of the view
+applies to them as well.
 
 | Column | File row | Layer row |
 |---|---|---|
@@ -67,7 +69,8 @@ Double-clicking a **Type** cell opens a list:
 What is solid and what is a hole is decided by the nesting of closed contours
 within the layer: a contour inside a contour is a hole, and inside a hole it is
 solid again. So a board outline with holes and cutouts drawn as separate
-entities is filled correctly.
+entities is filled correctly. Contours at different heights are a special case,
+see [Depth](entities.md#depth).
 
 Open lines give no fill and are visible only with **Paths** or **Both**. When a
 file is opened, a layer that has a fill is shown as **Normal**, the others as
@@ -159,7 +162,8 @@ The font for `TEXT` and `MTEXT`.
 For drawings with 3D geometry (polyface meshes, polygon meshes, `3DFACE`), the
 plugin builds one layer for each checked side: **Top**, **Bottom**,
 **Front**, **Back**, **Right**, **Left**. The layer holds the silhouette of the
-model as seen from that side. All sides are checked by default. For details, see
+model as seen from that side and its outlines, and the flat areas at each depth are
+under it. All sides are checked by default. For details, see
 [Drawing entities](entities.md#3d-model-and-projections).
 
 ### Points
@@ -168,6 +172,17 @@ model as seen from that side. All sides are checked by default. For details, see
 **Point style** sets how `POINT` is drawn: **Cross** (default, outline
 only) or **Filled circle** (a filled stamp, suitable for drilling).
 The size is `$PDSIZE` of the drawing if it is set as a number, otherwise 1 mm.
+
+### Depth of objects
+<!-- help-widget: SettingsDialog/groupBoxDepth -->
+
+**Zero depth:** sets the height from which the [depth](entities.md#depth) of flat
+objects and of the top view of a 3D model is measured:
+
+| Value | When it fits |
+|---|---|
+| **Highest point** | The default. The top of the part is the surface of the workpiece, whatever its height in the drawing |
+| **Z = 0 of the drawing** | The surface of the workpiece lies at Z = 0 in the drawing. Whatever is above it has no depth |
 
 ![The “DXF” tab in the “Settings” window](images/dxf-settings.png)
 
@@ -185,5 +200,15 @@ GGEasy --batch panel.dxf \
 ```
 
 Without parameters the command prints the layers of the file. `only` shows the named layers and hides the others, `show` and `hide` change only the named ones. `areas` takes the closed contours of a layer as areas, `lines` — as bare lines. `*` and `?` are allowed in the layer names. If there are several DXF files, the one you need is named in `file`.
+
+The flat areas of a 3D model are layers as well; their name is the name of the side and the depth. Pockets at two depths, a toolpath for each:
+
+```
+GGEasy --batch part.dxf \
+  -c "dxf-layers only='3D Top (XY) 2.000' show='3D Top (XY) 5.000'" \
+  -c "select part.dxf" \
+  -c "pocket-offset tool='mill 1' side=inside depth=auto" \
+  -c "save-gcode out"
+```
 
 `GGEasy --help dxf-layers` prints the full list of parameters with the allowed values. How commands are written and how they end is described in [Command line](help:ggeasy/cli.md#script-commands).
