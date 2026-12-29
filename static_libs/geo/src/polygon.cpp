@@ -110,17 +110,28 @@ Polygon& Polygon::operator=(Polygon&&) noexcept = default;
 Polygon::Polygon(Impl&& impl): impl_{std::in_place, std::move(impl)} { }
 
 Polygon::Polygon(const Polyline& outer, const Polylines& holes) {
-    auto boundary = toGPoly(outer);
-    if(!boundary) return;
+    // Негодный контур чинит assemble(): без вырезов, взятых целиком, тело
+    // залило бы всё, что в них лежало.
+    auto mend = [&] { *this = Cgal::largest(Cgal::assemble(outer, holes)); };
+
+    auto boundary = toGPoly(outer, false);
+    if(!boundary) {
+        mend();
+        return;
+    }
 
     std::vector<GPoly> exactHoles;
-    for(const Polyline& hole: holes)
-        if(auto pgn = toGPoly(hole)) {
-            // toGPoly() приводит всё к обходу против часовой стрелки, а
-            // дырку CGAL ждёт навстречу телу.
-            pgn->reverse_orientation();
-            exactHoles.push_back(std::move(*pgn));
+    for(const Polyline& hole: holes) {
+        auto pgn = toGPoly(hole, false);
+        if(!pgn) {
+            mend();
+            return;
         }
+        // toGPoly() приводит всё к обходу против часовой стрелки, а
+        // дырку CGAL ждёт навстречу телу.
+        pgn->reverse_orientation();
+        exactHoles.push_back(std::move(*pgn));
+    }
     impl_->exact = GPolyWH(*boundary, exactHoles.begin(), exactHoles.end());
 }
 
@@ -431,19 +442,27 @@ Polygons::Polygons(const Polylines& contours) {
         const Polyline& contour = contours[i];
         if(!contour.closed || contour.size() < 2) return;
         isVoid[i] = contour.signedArea() < 0.0;
-        exact[i] = toGPoly(contour);
+        exact[i] = toGPoly(contour, false);
     });
 
+    // Контур, касающийся сам себя (паз, выбранный ровно в ширину фрезы), после
+    // поворота или иного округления бывает негоден целиком. Выбросить его
+    // нельзя: пропавшая пустота -- это остров, через который пройдёт фреза.
     std::vector<GPoly> solids, voids;
-    for(std::size_t i = 0; i < contours.size(); ++i)
+    std::vector<const Polyline*> broken;
+    for(std::size_t i = 0; i < contours.size(); ++i) {
         if(exact[i]) (isVoid[i] ? voids : solids).push_back(std::move(*exact[i]));
-    PolySet& region = impl_->edit();
-    joinAll(region, std::move(solids));
+        else if(contours[i].closed && contours[i].size() > 1 && std::isfinite(contours[i].signedArea())) broken.push_back(&contours[i]);
+    }
+    const auto [solidEnd, brokenEnd] = std::ranges::partition(broken, [](const Polyline* contour) { return contour->signedArea() > 0.0; });
+    joinAll(impl_->edit(), std::move(solids));
+    for(const Polyline* contour: std::ranges::subrange(broken.begin(), solidEnd)) *this |= Cgal::mended(*contour);
     if(!voids.empty()) {
         PolySet holes;
         joinAll(holes, std::move(voids));
-        region.difference(holes);
+        impl_->edit().difference(holes);
     }
+    for(const Polyline* contour: std::ranges::subrange(solidEnd, brokenEnd)) *this -= Cgal::mended(*contour);
 }
 
 Polygons Cgal::parity(std::vector<GPoly> contours) {

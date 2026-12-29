@@ -6,11 +6,14 @@
 
 #include "geo/boolean.h"
 #include "geo/fill.h"
+#include "geo/path.h"
 #include "geo/util.h"
 
 #include <QTest>
 
+#include <algorithm>
 #include <cmath>
+#include <ranges>
 
 using namespace Geo;
 
@@ -51,6 +54,7 @@ private slots:
     void narrowRegionsGetRow();
     void roundedRegionKeepsBoundaryArcs();
     void convexRegionKeepsTool();
+    void neverLeavesRegion();
 };
 
 void FillTest::emptyInputs() {
@@ -115,6 +119,33 @@ void FillTest::convexRegionKeepsTool() {
         for(double step: {1.0, 0.7, 3.0})
             for(double angle: {0.0, 30.0, 90.0})
                 QVERIFY(zigzagFill(Polygons{Polylines{body}}, step, angle).size() <= 2);
+}
+
+// Паз шириной ровно в фрезу после сжатия на её радиус -- острие между двумя
+// дугами, касающимися друг друга. От поворота штриховки такой вырез становился
+// негодным и пропадал, а строки шли прямо через него.
+void FillTest::neverLeavesRegion() {
+    Polyline window{
+        Vertex(22, 17),
+        Vertex(26, 17), Vertex(26, 11), Vertex(18, 11), Vertex(18, 17), Vertex(21, 17), Vertex(21, 15), Vertex(22, 15)
+    };
+    window.closed = true;
+    QVERIFY(window.signedArea() < 0.0);
+    const Polygons pocket = Inflate(Polygons{Polylines{rect(0, 0, 30, 20), window}}, -1.0);
+    const Polylines contours = pocket.contours();
+    for(double step: {0.5, 2.0})
+        for(double angle{}; angle < 180.0; angle += 5.0)
+            for(const Polyline& path: zigzagFill(pocket, step, angle))
+                for(const auto& [from, to]: segments(path)) {
+                    if(from.isArc()) continue;
+                    const double length = distance(from, to);
+                    for(double at = 0.1; at < length; at += 0.1) {
+                        const QPointF point = from + (to - from) * (at / length);
+                        if(encloses(contours, point)) continue;
+                        const auto near = std::ranges::min(contours | std::views::transform([point](const Polyline& c) { return closestPoint(c, point).distance; }));
+                        QVERIFY2(near < 1e-3, qPrintable(QString(u"угол %1, шаг %2: строка вышла за границу на %3 мм").arg(angle).arg(step).arg(near)));
+                    }
+                }
 }
 
 void FillTest::angleRotatesRows() {
