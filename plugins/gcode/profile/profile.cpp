@@ -139,26 +139,58 @@ std::pair<Geo::Polylines, Geo::Polylines> Creator::targetContours(const Tool& to
 
     // Разбор на тела с отверстиями (groupedPaths) больше не нужен: раздувается
     // сразу весь регион, вложенность у него своя.
-    if(!closedSrc.empty())
-        contours = toolOffset(closedSrc, gcp.side() == GCode::Outer ? +delta : -delta, tool).contours();
+    Geo::Polygons closed;
+    if(!closedSrc.empty()) {
+        closed = toolOffset(closedSrc, gcp.side() == GCode::Outer ? +delta : -delta, tool);
+        contours = closed.contours();
+    }
 
     // У линии площади нет: снаружи она обрастает штрихом шириной в диаметр, а
     // внутрь сжимать нечего -- см. geo/boolean.h.
     if(openSrcPaths.empty() || gcp.side() != GCode::Outer) return result;
-    Geo::Polylines around = toolOffset(openSrcPaths, delta, tool).contours();
+    const Geo::Polygons strokes = toolOffset(openSrcPaths, delta, tool);
+    Geo::Polylines around = strokes.contours();
 
     const auto it = gcp.params.find(OpenSide);
     const auto openSide = it == gcp.params.end() ? AllRound : static_cast<OpenLineSide>(it->second.toInt());
+    // Линия вплотную к замкнутой детали: обход линии врезался бы в деталь,
+    // поэтому они обходятся вместе, как две близкие детали. Линия целиком
+    // внутри детали -- надпись на ней, и обходится сама по себе.
+    const Geo::Polygons common = closed.empty() ? Geo::Polygons{} : strokes & closed;
     if(openSide == AllRound) {
+        Geo::Polygons joint;
+        Geo::Polylines apart;
+        if(!common.empty())
+            for(const Geo::Polygon& stroke: strokes) {
+                const Geo::Polygons one{stroke};
+                if((one & common).empty() || (one - common).empty())
+                    apart.append_range(stroke.contours());
+                else
+                    joint |= one;
+            }
+        if(!joint.empty()) {
+            contours = (closed | joint).contours();
+            around = std::move(apart);
+        }
         contours.append_range(std::move(around));
         return result;
     }
 
     // Обход -- по тому же правилу, что у замкнутых контуров: линия для фрезы
     // такая же деталь, и материал у попутного хода справа.
-    for(Geo::Polyline& path: Geo::oneSide(around, openSrcPaths, openSide == LeftSide)) {
+    auto add = [&](Geo::Polyline path) {
         if(gcp.reversedTravel() && !path.closed) path.reverse();
         (path.closed ? contours : sides).push_back(std::move(path)); // замкнутые развернёт orderContours
+    };
+    for(Geo::Polyline& path: Geo::oneSide(around, openSrcPaths, openSide == LeftSide)) {
+        if(common.empty()) {
+            add(std::move(path));
+            continue;
+        }
+        auto pieces = Geo::splitByRegion(path, closed);
+        if(r::all_of(pieces, &Geo::PathPiece::inside)) add(std::move(path));
+        else for(auto& [piece, inside]: pieces)
+                if(!inside) add(std::move(piece));
     }
     return result;
 }
