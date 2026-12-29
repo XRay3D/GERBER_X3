@@ -15,6 +15,7 @@
 
     #include <cstdio>
     #include <set>
+    #include <unordered_map>
     #include <vector>
 
     #if defined(_MSC_VER)
@@ -28,6 +29,7 @@
 
     #include "voronoi_visual_utils.h"
     #include <boost/polygon/polygon.hpp>
+    #include <boost/polygon/segment_utils.hpp>
     #include <boost/polygon/voronoi.hpp>
 
     #if defined(_MSC_VER)
@@ -185,6 +187,39 @@ void VoronoiBoost::boostVoronoi() {
     vecId.emplace_back(id);
     srcSegments.emplace_back(fLB, fLT);
 
+    // Отрезкам нельзя пересекаться и касаться серединами: на таком входе
+    // диаграмма портится вся, и линии идут прямо по меди. А тела, между
+    // которыми меньше стрелы хорд, пересекаются -- хордами вместо дуг и
+    // округлением до целых. Пересечения режутся на общие точки.
+    {
+        std::vector<std::pair<std::size_t, segment_type>> split;
+        boost::polygon::intersect_segments(split, srcSegments.begin(), srcSegments.end());
+        if(split.size() != srcSegments.size()) {
+            const std::vector<int> ids = std::exchange(vecId, {});
+            srcSegments.clear();
+            for(const auto& [index, segment]: split) {
+                srcSegments.push_back(segment);
+                vecId.push_back(ids[index]);
+            }
+        }
+    }
+
+    // Тела с общей точкой. Диаграмма на них верна, но не годится: кусок одного
+    // тела, зашедший в другое, получает там свою ячейку, и её граница -- линия
+    // «между телами» посреди меди. Что от скелета легло в такие тела, потом
+    // срезается.
+    std::set<int> touching;
+    {
+        std::unordered_map<std::uint64_t, int> owners;
+        owners.reserve(srcSegments.size() * 2);
+        for(std::size_t i{}; i < srcSegments.size(); ++i)
+            for(const point_type& point: {low(srcSegments[i]), high(srcSegments[i])}) {
+                const auto key = (std::uint64_t{static_cast<std::uint32_t>(point.x())} << 32) | static_cast<std::uint32_t>(point.y());
+                const auto [owner, fresh] = owners.try_emplace(key, vecId[i]);
+                if(!fresh && owner->second != vecId[i]) touching.insert({owner->second, vecId[i]});
+            }
+    }
+
     Geo::Polylines segments;
     {
         VD vd;
@@ -239,6 +274,13 @@ void VoronoiBoost::boostVoronoi() {
     };
     frame.closed = true;
     segments = Geo::clipOpen(Geo::ClipType_::Intersection, segments, Geo::Polygons{Geo::Polylines{frame}});
+
+    if(!touching.empty()) {
+        std::vector<Geo::Polygon> copper;
+        for(const int body: touching) // тег тела -- его номер с единицы
+            if(body >= 1 && static_cast<std::size_t>(body) <= groupedPss.size()) copper.push_back(groupedPss[static_cast<std::size_t>(body) - 1]);
+        segments = Geo::clipOpen(Geo::ClipType_::Difference, segments, Geo::Polygons{std::span<const Geo::Polygon>{copper}});
+    }
 
     for(Geo::Polyline& path: segments) dropKinks(path);
 
