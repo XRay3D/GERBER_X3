@@ -703,6 +703,17 @@ bool contoursTouch(const Polyline& outer, const Polylines& holes) {
 
 Polygons Cgal::mended(const Polyline& contour) {
     if(isThread(contour.signedArea(), contour.perimeter())) return {};
+    // Сперва лечение: контур, прошедший через double, чаще всего ломается на
+    // обрывке или на ходе туда-обратно мельче допуска. Резать его на куски
+    // хордами (toValidParts) нужно только тому, что не прошло и вылеченным.
+    Polyline healed = contour;
+    heal(healed, {.keepStart = false});
+    if(healed.empty()) return {};
+    if(auto exact = toGPoly(healed, false)) {
+        Polygon body;
+        body.impl().exact = GPolyWH(std::move(*exact));
+        return Polygons{std::move(body)};
+    }
     // Пересечение от округления даёт ещё и лепестки без толщины.
     const std::vector<Polygon> bodies = withoutThreads(parity(toValidParts(contour)));
     if(bodies.empty())

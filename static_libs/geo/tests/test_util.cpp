@@ -35,6 +35,11 @@ private slots:
     void transformedPolygonKeepsOrientationCanon();
     void convexHullDropsInnerAndCollinear();
     void splitArcsKeepsShape();
+    void healWeldsNoiseAndKeepsArcs();
+    void healJoinsPiecesOfOneArc();
+    void healStraightensWithinTolerance();
+    void healDropsBackAndForth();
+    void healDoesNotCreep();
 };
 
 void UtilTest::convexHullDropsInnerAndCollinear() {
@@ -306,6 +311,161 @@ void UtilTest::splitArcsKeepsShape() {
     splitArcs(open, pi / 2 + 1e-9);
     QCOMPARE(open.size(), std::size_t{3});
     QVERIFY(!open.closed);
+}
+
+// Скруглённый прямоугольник, в каждый стык которого вставлен обрывок в
+// нанометры -- так выглядит контур после точного разбиения. Лечение обязано
+// вернуть ровно исходные восемь вершин, и дуги -- дугами, не хордами.
+void UtilTest::healWeldsNoiseAndKeepsArcs() {
+    const double k = std::tan(pi / 8.0);
+    const Polyline clean{{2, 0}, {8, 0, k}, {10, 2}, {10, 6, k}, {8, 8}, {2, 8, k}, {0, 6}, {0, 2, k}};
+    Polyline noisy;
+    noisy.closed = true;
+    for(std::size_t i{}; i < clean.size(); ++i) {
+        const Vertex& v = clean[i];
+        // Обрывок перед вершиной: то отрезок, то микродуга.
+        noisy.emplace_back(QPointF{v.x() + 3e-6, v.y() - 2e-6}, i % 2 ? 0.3 : 0.0);
+        noisy.push_back(v);
+    }
+    Polyline exact = clean;
+    exact.closed = true;
+
+    heal(noisy, {.keepStart = false});
+
+    QCOMPARE(noisy.size(), clean.size());
+    QCOMPARE(std::ranges::count_if(noisy, &Vertex::isArc), 4);
+    QVERIFY(near(noisy.signedArea(), exact.signedArea(), 1e-4));
+    QVERIFY(near(noisy.perimeter(), exact.perimeter(), 1e-4));
+    for(auto&& [from, to]: segments(noisy))
+        if(const auto arc = arcOf(from, to, from.bulge)) QVERIFY(near(arc->radius, 2.0, 1e-4));
+}
+
+// Дуга приходит нарезанной, и куски из разных построений сходятся центром
+// лишь численно. У пологой дуги центр и вовсе гуляет на миллиметры от шума в
+// конце на нанометр -- сшивка судит по самой линии.
+void UtilTest::healJoinsPiecesOfOneArc() {
+    auto pieces = [](double radius, double from, double sweep, int count, double noise) {
+        Polyline out;
+        for(int i{}; i <= count; ++i) {
+            const double a = from + sweep * i / count;
+            const double r = radius + (i % 2 ? noise : -noise);
+            out.emplace_back(QPointF{r * std::cos(a), r * std::sin(a)}, bulgeOf(sweep / count));
+        }
+        return out;
+    };
+
+    Polyline arc = pieces(5.0, 0.3, 4.0, 7, 2e-8); // 229 градусов семью кусками
+    heal(arc);
+    QCOMPARE(arc.size(), std::size_t{2});
+    QVERIFY(near(arc.front().bulge, bulgeOf(4.0), 1e-6));
+
+    Polyline shallow = pieces(5000.0, 0.0, 0.004, 5, 2e-8); // хорда 20 мм, стрела 10 мкм
+    heal(shallow);
+    QCOMPARE(shallow.size(), std::size_t{2});
+    QVERIFY(shallow.front().isArc());
+
+    // Разные окружности не сшиваются, как бы плавно ни переходили.
+    Polyline fillets{{0.0, 0.0, bulgeOf(pi / 2)}, {1.0, 1.0, bulgeOf(pi / 2)}, {3.0, 3.0}};
+    heal(fillets);
+    QCOMPARE(fillets.size(), std::size_t{3});
+
+    // Окружность четырьмя кусками -- канон: две половины с прогибом ровно 1,
+    // первая вершина на месте.
+    Polyline ring = pieces(3.0, 0.5, 2.0 * pi, 4, 0.0);
+    ring.pop_back();
+    ring.closed = true;
+    const QPointF start = ring.front();
+    heal(ring);
+    QCOMPARE(ring.size(), std::size_t{2});
+    QCOMPARE(ring[0].bulge, 1.0);
+    QCOMPARE(ring[1].bulge, 1.0);
+    QCOMPARE(QPointF{ring[0]}, start);
+    QVERIFY(near(distance(ring[0], ring[1]), 6.0, 1e-9));
+
+    // Канон не пересчитывается вовсе.
+    Polyline canon = circle(6.0, {1.0, 2.0});
+    const Polyline before = canon;
+    heal(canon);
+    QVERIFY(std::ranges::equal(canon, before, [](const Vertex& a, const Vertex& b) {
+        return QPointF{a} == QPointF{b} && a.bulge == b.bulge;
+    }));
+}
+
+void UtilTest::healStraightensWithinTolerance() {
+    // Точки в сотых микрона от прямой пропадают, дуга со стрелой 0.05 мкм
+    // становится прямой.
+    Polyline line{{0.0, 0.0}, {1.0, 2e-5}, {2.0, -1e-5}, {3.0, 0.0, 1e-7 / 2.0}, {5.0, 0.0}};
+    heal(line);
+    QCOMPARE(line.size(), std::size_t{2});
+    QVERIFY(!line.front().isArc());
+
+    // Стрела в микрон -- настоящая дуга.
+    Polyline bow{{0.0, 0.0, 1e-3}, {2.0, 0.0}};
+    heal(bow);
+    QVERIFY(bow.front().isArc());
+
+    // Первая вершина замкнутой -- врезка: остаётся, даже лёжа на прямой.
+    Polyline square{{1.0, 0.0}, {2.0, 0.0}, {2.0, 2.0}, {0.0, 2.0}, {0.0, 0.0}};
+    square.closed = true;
+    Polyline pinned = square;
+    heal(pinned);
+    QCOMPARE(pinned.size(), std::size_t{5});
+    QCOMPARE(QPointF{pinned.front()}, QPointF(1.0, 0.0));
+    heal(square, {.keepStart = false});
+    QCOMPARE(square.size(), std::size_t{4});
+
+    // Шов объединения: точка в микронах от прямой при стороне в микроны.
+    Polyline seam{{0.0, 0.0}, {4.0, 0.0}, {4.0, 3.0}, {2.0, 3.0}, {1.996, 3.003}, {0.0, 3.0}};
+    seam.closed = true;
+    Polyline kept = seam;
+    heal(kept, {.keepStart = false});
+    QCOMPARE(kept.size(), std::size_t{6});
+    heal(seam, {.sliver = 1e-2, .keepStart = false});
+    QCOMPARE(seam.size(), std::size_t{5});
+    for(auto&& [from, to]: segments(seam)) QVERIFY(distance(from, to) > 1e-2);
+}
+
+// Ход туда и обратно -- след полосы тоньше допуска. У замкнутого контура он
+// выбрасывается; контур, от которого не осталось площади, отдаётся пустым. В
+// пути фрезы такой ход может быть задуман и остаётся.
+void UtilTest::healDropsBackAndForth() {
+    Polyline antenna{{0.0, 0.0}, {4.0, 0.0}, {4.0, 2.0}, {9.0, 2.0}, {4.0, 2.00003}, {4.0, 4.0}, {0.0, 4.0}};
+    antenna.closed = true;
+    heal(antenna);
+    QCOMPARE(antenna.size(), std::size_t{4});
+    QVERIFY(near(antenna.signedArea(), 16.0, 1e-3));
+
+    // Линза нулевой ширины: по дуге туда, по ней же обратно.
+    Polyline lens{{0.0, 0.0, 0.4}, {5.0, 0.0, -0.39999}};
+    lens.closed = true;
+    Polyline path = lens;
+    heal(lens);
+    QVERIFY(lens.empty());
+    heal(path, {.spikes = false});
+    QCOMPARE(path.size(), std::size_t{2});
+
+    Polyline open{{0.0, 0.0}, {5.0, 0.0}, {0.0, 0.0}};
+    heal(open);
+    QCOMPARE(open.size(), std::size_t{3});
+}
+
+// Вершины не двигаются, а только пропадают, и отклонение не копится: дуга,
+// нарезанная хордами мельче допуска, не съедается целиком.
+void UtilTest::healDoesNotCreep() {
+    constexpr double radius = 1.0;
+    constexpr int count = 20000; // хорда 0.08 мкм
+    Polyline chain;
+    for(int i{}; i <= count; ++i) {
+        const double a = pi / 2.0 * i / count;
+        chain.emplace_back(QPointF{radius * std::cos(a), radius * std::sin(a)});
+    }
+    heal(chain);
+    QVERIFY(chain.size() > 20 && chain.size() < 400);
+    QCOMPARE(QPointF{chain.front()}, QPointF(1.0, 0.0));
+    for(auto&& [from, to]: segments(chain)) {
+        const QPointF mid = (QPointF{from} + QPointF{to}) / 2.0;
+        QVERIFY(radius - std::hypot(mid.x(), mid.y()) < 2.0 * exitWeldTolerance);
+    }
 }
 
 QTEST_APPLESS_MAIN(UtilTest)

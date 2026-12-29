@@ -559,7 +559,10 @@ void PolygonTest::tangentHoleSurvivesRounding() {
                 // Неравный масштаб собирает дуги заново, с отступом до mappingTolerance.
                 const bool exact = std::abs(x) == std::abs(y);
                 QVERIFY(same(result, region.area() * std::abs(x * y), exact ? 1e-6 : 0.01));
-                QVERIFY(same(serialRoundTrip(result), result.area()));
+                // В файл уходит ВЫЛЕЧЕННЫЙ контур: куски овала, сошедшиеся в одну
+                // дугу в пределах допуска, собраны в неё, и площадь вправе уйти
+                // на допуск по всему периметру.
+                QVERIFY(same(serialRoundTrip(result), result.area(), exact ? 1e-6 : 1e-3));
             }
     }
 }

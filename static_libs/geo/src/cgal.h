@@ -80,8 +80,10 @@ Polygons unite(const Polylines& capsules);
 void parallelFor(std::size_t count, const std::function<void(std::size_t)>& body,
     std::size_t minBatch = 8);
 
-// Точный контур -> Dxf-полилиния: каждая x-монотонная кривая даёт одну
-// bulge-вершину, центр и радиус -- у точной опорной окружности.
+// Точный контур -> bulge-вид. rawPolyline -- как есть: вершина на каждую
+// x-монотонную кривую, со всеми обрывками разбиения. toPolyline -- вылеченный
+// (Geo::heal): таким контур и уходит наружу.
+Polyline rawPolyline(const GPoly& pgn);
 Polyline toPolyline(const GPoly& pgn);
 
 // Объединение множества контуров в регион -- МНОГОПОТОЧНОЕ: куски делятся

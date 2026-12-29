@@ -115,5 +115,5 @@ void stitch(Polylines& polylines, const Settings& settings = {});
 * [Нормализация чертёжной геометрии](normalize.md) — следующий шаг после
   `ArcRecovery` для DXF-слоя: `ArcRecovery::recover` даёт правильные дуги,
   `normalize` — правильный канон вложенности.
-* [Polyline и Polylines](polyline.md) — `stitchArcs`, соседняя, но другая
+* [Polyline и Polylines](polyline.md) — `heal`, соседняя, но другая
   операция: сшивает уже распознанные дуги одной окружности между собой.

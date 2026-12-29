@@ -348,91 +348,6 @@ Polyline weldClosedDuplicates(const Polyline& poly) {
     return out;
 }
 
-// Убирает лишние вершины на ПРЯМЫХ участках контура (обе смежные стороны --
-// отрезки, не дуги). Две причины, один проход:
-//
-//   * коллинеарные соседние отрезки схлопываются в один: свип режет прямую
-//     сторону на куски по вертикальным касательным и точкам касания, и
-//     наружу уходят три-четыре отрезка вместо одного. Порог -- допуск
-//     сварки: точка отстоит от прямой между соседями меньше, чем домен
-//     вообще различает точки;
-//   * швы объединения: точка в единицах микрон от прямой, а сторона до неё
-//     или после -- сама в единицы микрон. Для формы ничего не меняет, а
-//     потребителей, рассчитанных на вход без вырожденно коротких сторон
-//     (Boost.Polygon voronoi_builder), такой шов ломает. Порог 10 мкм --
-//     заведомо мельче любой настоящей черты платы.
-//
-// Ни в одном случае форма не меняется больше чем на порог, дуги не трогаются.
-// Порог -- на ВСЮ цепочку выброшенных подряд точек, а не на каждую в отдельности:
-// кривая, мелко нарезанная файлом, вся состоит из сторон короче 10 мкм, и без
-// учёта накопленного такой контур съедался целиком.
-Polyline removeCollinearSlivers(const Polyline& poly) {
-    if(poly.size() < 3) return poly;
-    constexpr double sliverLen = 1e-2; // 10 мкм
-
-    Polyline out = poly;
-    out.closed = poly.closed;
-    out.width = poly.width;
-
-    // drift[i] -- на сколько уже выброшенные точки могут отстоять от стороны,
-    // начинающейся в вершине i (оценка сверху: отклонения складываются).
-    std::vector<double> drift(out.size());
-
-    // Контур, который весь меньше порога, чертой платы быть не может -- обрывок
-    // схлопывается без оглядки на накопленное.
-    const QRectF bounds = poly.boundingRect();
-    const double maxDrift = std::hypot(bounds.width(), bounds.height()) < sliverLen
-        ? std::numeric_limits<double>::infinity()
-        : sliverLen;
-
-    // Есть ли что убирать -- в вершине i, между соседями a и c. Замыкающая
-    // пара незамкнутой полилинии не рассматривается: у её концов соседа с
-    // одной стороны нет.
-    double merged{}; // drift стороны, которая останется вместо двух
-    auto redundant = [&](std::size_t i) {
-        const std::size_t n = out.size();
-        if(!out.closed && (i == 0 || i + 1 == n)) return false;
-        const std::size_t prev = (i + n - 1) % n;
-        const std::size_t next = (i + 1) % n;
-        if(out[i].isArc() || out[prev].isArc()) return false; // трогаем только прямые стороны
-
-        const QPointF a = out[prev], b = out[i], c = out[next];
-        const double baseLen = std::hypot(c.x() - a.x(), c.y() - a.y());
-        if(baseLen < 1e-12) return false; // a и c сами почти совпали -- отдельный случай, не наш
-        const double dist = std::abs((b.x() - a.x()) * (c.y() - a.y()) - (b.y() - a.y()) * (c.x() - a.x())) / baseLen;
-
-        merged = std::max(drift[prev], drift[i]) + dist;
-        if(merged > maxDrift) return false;
-
-        if(dist < exitWeldTolerance) { // коллинеарно -- но только если b МЕЖДУ a и c, а не шип назад
-            const double dot = (b.x() - a.x()) * (c.x() - a.x()) + (b.y() - a.y()) * (c.y() - a.y());
-            return dot > 0.0 && dot < baseLen * baseLen;
-        }
-        const double sideLen = std::hypot(c.x() - b.x(), c.y() - b.y());
-        const double prevLen = std::hypot(b.x() - a.x(), b.y() - a.y());
-        return std::min(sideLen, prevLen) < sliverLen && dist < sliverLen;
-    };
-
-    auto drop = [&](std::size_t i) {
-        drift[(i + out.size() - 1) % out.size()] = merged;
-        out.erase(out.begin() + static_cast<std::ptrdiff_t>(i));
-        drift.erase(drift.begin() + static_cast<std::ptrdiff_t>(i));
-    };
-
-    for(std::size_t i{}; i < out.size() && out.size() >= 3;) {
-        if(redundant(i)) {
-            drop(i);
-            if(i) --i; // сосед слева мог стать лишним
-        } else
-            ++i;
-    }
-    // Стык через начало: первая вершина проверяется последней, когда её
-    // соседи уже окончательны.
-    while(out.closed && out.size() >= 3 && redundant(0))
-        drop(0);
-    return out;
-}
-
 } // namespace
 
 namespace {
@@ -677,133 +592,26 @@ std::optional<GPoly> capsuleToGPoly(const Polyline& capsule) {
     return replacement;
 }
 
-// Куски ОДНОЙ дуги: свип рубит границу по вертикальным касательным, и целая
-// дуга выходит из него двумя-тремя x-монотонными кусками.
-//
-// Сперва спрашиваем точный домен: у кусков, нарезанных из одной кривой,
-// опорная окружность буквально одна и та же, и предикат CGAL отвечает без
-// всяких допусков.
-//
-// Но одной окружности мало быть одной ГЕОМЕТРИЧЕСКИ -- надо, чтобы она была
-// одной и по числам. Соседние дуги приходят из РАЗНЫХ капсул (см.
-// offsetcapsules.h), у каждой центр посчитан своей арифметикой в double, и
-// две половины одной исходной окружности дают центры, совпадающие лишь до
-// последних битов. Точный предикат такие честно разводит, а это одна дуга --
-// потому вторым заходом сверяем центр и радиус с тем же допуском, каким
-// свариваются микрокривые на выходе. Дальше этого допуска геометрия всё
-// равно не живёт.
-// Запас на «одну и ту же окружность, посчитанную дважды». Точный домен хранит
-// числа алгебраически, но СРАВНИВАТЬ их здесь приходится уже в double: центр
-// капсулы (offsetcapsules.h) и сам считался в double, и до предиката CGAL
-// доезжает через перевод. Каждый перевод и каждое действие съедают младшие
-// биты, поэтому берётся относительный запас в пару десятков бит -- заведомо
-// больше этого шума и заведомо меньше любой настоящей геометрии, где даже
-// микрон это 1e-3.
-constexpr double exactCircleTolerance = 1e-12;
-
-bool sameSupport(const XCurve& a, const CurveGeometry& ga, const XCurve& b, const CurveGeometry& gb) {
-    if(a.is_linear() || b.is_linear()) return false;
-    if(a.orientation() != b.orientation()) return false;
-    // Точный путь: у кусков, нарезанных свипом из ОДНОЙ кривой, опорная
-    // окружность буквально одна и та же -- предикат CGAL, без допусков вовсе.
-    if(a.supporting_circle() == b.supporting_circle()) return true;
-    // Иначе -- окружности, построенные порознь. Масштаб берётся по самой
-    // геометрии: у дуги радиусом в метр и шум крупнее, чем у дуги в микрон.
-    const double scale = std::max({1.0, ga.radius, std::hypot(ga.center.x(), ga.center.y())});
-    return std::hypot(ga.center.x() - gb.center.x(), ga.center.y() - gb.center.y()) <= exactCircleTolerance * scale
-        && std::abs(ga.radius - gb.radius) <= exactCircleTolerance * scale;
-}
-
-Polyline toPolyline(const GPoly& pgn) {
+// Контур как он есть: вершина на каждую x-монотонную кривую. Свип рубит границу
+// по вертикальным касательным и в местах касания оставляет обрывки в
+// нанометры -- здесь всё это ещё на месте.
+Polyline rawPolyline(const GPoly& pgn) {
     Polyline out;
     out.closed = true;
-
-    // Опорная кривая последней вершины и её НАКОПЛЕННЫЙ размах: к ним и
-    // прирастают следующие куски той же дуги. Кривая держится КОПИЕЙ -- что
-    // отдаёт итератор кривых, ссылку или значение, зависит от представления
-    // полигона, и указателю тут доверять нельзя.
-    std::optional<XCurve> lastCurve;
-    CurveGeometry lastGeom;
-    double lastSweep{};
-
+    out.reserve(pgn.size());
     for(auto it = pgn.curves_begin(); it != pgn.curves_end(); ++it) {
         const CurveGeometry curve = geometryOf(*it);
-        const QPointF src = curve.from;
-        const double bulge = curve.linear ? 0.0 : std::tan(curve.sweep / 4.0);
-
-        // Продолжение той же дуги: своей вершины ему не нужно, у предыдущей
-        // просто растёт размах. Прогиб больше единицы -- законная дуга больше
-        // полуокружности, центр у неё берётся ровно так же (Geo::arcOf).
-        //
-        // Кусок, которым дуга замыкается на собственное начало, -- это уже
-        // ОКРУЖНОСТЬ, а она прогибом не выражается и держится двумя
-        // половинами. Ловить её по размаху нельзя: размах куска считается по
-        // округлённым концам, и у окружности, нарезанной свипом на несколько
-        // кусков, сумма недобирает до 2*pi на ~1e-8 -- порог maxBulgeSweep
-        // такой «оборот» пропускал, контур схлопывался в одну вершину с
-        // прогибом ~1e8, и contours() браковал её как вырожденную: в pocket
-        // так пропадали все витки заливки круглой дырки, кроме первого.
-        // Замыкание -- признак геометрический (конец куска у начала
-        // накопленной дуги, допуск сварки), и размах вместе с этим куском больше
-        // полуоборота: конец у самого начала бывает и у МИКРОдуги в пару
-        // нанометров, а та никакая не окружность. Без этого куска судить нельзя:
-        // разрезанная ровно пополам окружность набирает к нему чуть меньше pi.
-        //
-        // Замыкающий микрокусок (короче допуска) принимается и без общей
-        // опорной окружности: у капсул из разных построений центры сходятся
-        // не всегда, и иначе он ложился бы отдельной вершиной впритык к
-        // началу -- контур из дуги в почти полный оборот и микродуги, который
-        // на выводе схлопывается в «G2 I J» без X и Y.
-        const bool closes = lastCurve && !out.empty() && std::abs(lastSweep + curve.sweep) > pi
-            && std::hypot(curve.to.x() - QPointF(out.back()).x(), curve.to.y() - QPointF(out.back()).y())
-                < exitWeldTolerance;
-        const bool micro = std::hypot(curve.to.x() - src.x(), curve.to.y() - src.y()) < exitWeldTolerance;
-        if(lastCurve && (sameSupport(*lastCurve, lastGeom, *it, curve) || (closes && micro))
-            && std::abs(lastSweep + curve.sweep) < maxBulgeSweep) {
-            const QPointF start = out.back();
-            lastSweep += curve.sweep;
-            if(closes) {
-                // Накопленная дуга делится пополам: вторая вершина --
-                // диаметрально противоположная точка. Отдельно отбрасывать
-                // замыкающий кусок нельзя -- микрокусок ниже сварился бы с
-                // началом и унёс прогиб всей окружности.
-                // Недобор до полного оборота -- шум округления концов, и
-                // половины берутся ровно по pi: прогиб +-1, как у Geo::circle,
-                // -- по нему окружность узнаёт и вывод УП.
-                const double half = std::copysign(pi, lastSweep);
-                out.back().bulge = std::copysign(1.0, half);
-                out.emplace_back(lastGeom.center * 2.0 - start, std::copysign(1.0, half));
-                lastSweep = half;
-            } else
-                out.back().bulge = std::tan(lastSweep / 4.0);
-            lastCurve = *it, lastGeom = curve;
-            continue;
-        }
-        // Микрокривая точного разбиения после округления в double
-        // вырождается. Схлопываем МИКРОКРИВУЮ: если предыдущая вершина
-        // легла вплотную, текущая забирает её позицию и прогиб -- выбросить
-        // текущую вершину нельзя, с ней пропал бы прогиб целой настоящей
-        // дуги, начинающейся сразу за микрофрагментом.
-        if(!out.empty()
-            && std::hypot(src.x() - QPointF(out.back()).x(), src.y() - QPointF(out.back()).y())
-                < exitWeldTolerance) {
-            out.back().bulge = bulge;
-            lastCurve = *it, lastGeom = curve, lastSweep = curve.sweep;
-            continue;
-        }
-        out.emplace_back(src, bulge);
-        lastCurve = *it, lastGeom = curve, lastSweep = curve.sweep;
+        out.emplace_back(curve.from, curve.linear ? 0.0 : std::tan(curve.sweep / 4.0));
     }
-    // Микрокривая могла оказаться и замыкающей: последняя вершина вплотную
-    // к первой -- это её же дубль.
-    if(out.size() > 1
-        && std::hypot(QPointF(out.back()).x() - QPointF(out.front()).x(),
-               QPointF(out.back()).y() - QPointF(out.front()).y())
-            < exitWeldTolerance)
-        out.pop_back();
+    return out;
+}
 
-    out = removeCollinearSlivers(out);
-    stitchArcs(out);
+// Наружу контур уходит вылеченным: куски одной дуги собраны, обрывки сварены,
+// швы объединения убраны. Порог шва 10 мкм -- заведомо мельче любой настоящей
+// черты платы.
+Polyline toPolyline(const GPoly& pgn) {
+    Polyline out = rawPolyline(pgn);
+    heal(out, {.sliver = 1e-2, .keepStart = false});
     return out;
 }
 

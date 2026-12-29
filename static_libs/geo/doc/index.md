@@ -65,7 +65,7 @@ const Polylines toolpath = zigzagFill(offset, toolDiameter * 0.6);
 1. [Vertex и bulge](vertex-and-bulge.md) — как дуга кодируется двумя
    точками и одним числом; `Arc`, `arcOf`, `exitWeldTolerance`.
 2. [Polyline и Polylines](polyline.md) — плоский bulge-вид: мерки с учётом
-   дуг, `segments()`, `stitchArcs`, примитивы (`circle`, `rectangle`,
+   дуг, `segments()`, `heal`, примитивы (`circle`, `rectangle`,
    `obround`, `arc`).
 3. [Polygon и Polygons](polygon-and-polygons.md) — точный CGAL-домен: канон
    ориентаций, три конструктора `Polygons`, `invert()` против

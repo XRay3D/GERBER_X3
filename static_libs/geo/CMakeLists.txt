@@ -33,6 +33,7 @@ add_library(
   src/equidistant.cpp
   src/fill.cpp
   src/groups.cpp
+  src/heal.cpp
   src/mapping.cpp
   src/offsetcapsules.h
   src/path.cpp

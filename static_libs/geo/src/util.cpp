@@ -87,79 +87,9 @@ double segmentLength(const Vertex& from, const Vertex& to) {
     return distance(from, to);
 }
 
-// Второй заход -- уже по ГОТОВОЙ полилинии и с допуском сварки.
-//
-// Первый (sameSupport) сшивает то, что и в точном домене одно: куски одной
-// кривой. Сюда доходит другое -- дуги из РАЗНЫХ построений, совпавшие лишь
-// численно: две половины одной исходной окружности дают две капсулы, у каждой
-// свой центр, и разойтись они успевают на пару последних цифр. Для вывода это
-// одна дуга, и мерить её надо тем же допуском, каким меряется всё на выходе.
-//
-// Замыкающая пара (последняя вершина -- первая) намеренно не трогается: сшивка
-// там означала бы сдвиг начала контура, а начало у него задаёт врезку.
-//
-// Две вершины -- тоже работа: окружность, которую первый заход собрал из
-// кусков разных построений, приходит дугами в три четверти и в четверть.
-// Уже разрезанную пополам окружность (канон Geo::circle) не трогаем вовсе,
-// чтобы не пересчитывать её вторую точку с новой ошибкой округления.
-void stitchArcs(Polyline& poly, double tolerance) {
-    if(poly.size() < 2) return;
-    if(poly.size() == 2 && std::abs(poly[0].bulge) == 1.0 && poly[1].bulge == poly[0].bulge) return;
-
-    Polyline out;
-    out.reserve(poly.size());
-    double keptSweep{}; // размах дуги, накопленный последней вершиной out
-
-    for(std::size_t i{}; i < poly.size(); ++i) {
-        const Vertex& vertex = poly[i];
-        const Vertex& next = poly[(i + 1) % poly.size()];
-
-        if(!out.empty() && out.back().isArc() && vertex.isArc()) {
-            const auto prev = arcOf(out.back(), vertex, out.back().bulge);
-            const auto curr = arcOf(vertex, next, vertex.bulge);
-            const double sweep = keptSweep + (curr ? curr->theta : 0.0);
-            // Замыкание проверяется прежде предела прогиба: размах окружности
-            // -- полный оборот, и под предел он попадает, только если
-            // округление концов случайно недобрало до 2*pi.
-            const bool closes = std::abs(sweep) > pi && std::abs(sweep) < 2.0 * pi + 1e-6
-                && distance(next, out.back()) <= tolerance;
-            if(prev && curr
-                && (prev->theta > 0.0) == (curr->theta > 0.0)
-                && (closes || std::abs(sweep) < maxBulgeSweep)
-                && distance(prev->center, curr->center) <= tolerance
-                && std::abs(prev->radius - curr->radius) <= tolerance) {
-                // Дуга, кончающаяся в собственном начале, -- окружность: её
-                // прогибом не выразить, вершин у неё должно остаться две, и
-                // держится она ДВУМЯ ПОЛОВИНАМИ -- такой её пишет одной командой
-                // вывод УП. Иначе куски одной окружности из разных построений
-                // (свип режет по вертикальным касательным, капсулы -- по своим
-                // швам) сшивались бы в четверть и три четверти. Размах больше
-                // полуоборота отсекает микродугу, у которой конец тоже у самого
-                // начала. См. Cgal::toPolyline о том же.
-                if(closes) {
-                    // Недобор до оборота -- шум, половины ровно по pi:
-                    // прогиб +-1, как у Geo::circle.
-                    const double half = std::copysign(pi, sweep);
-                    const QPointF start = out.back();
-                    out.back().bulge = std::copysign(1.0, half);
-                    out.emplace_back(prev->center * 2.0 - start, std::copysign(1.0, half));
-                    keptSweep = half;
-                    continue;
-                }
-                out.back().bulge = bulgeOf(sweep);
-                keptSweep = sweep;
-                continue; // вершина между двумя кусками одной дуги не нужна
-            }
-        }
-
-        out.push_back(vertex);
-        const auto arc = vertex.isArc() ? arcOf(vertex, next, vertex.bulge) : std::nullopt;
-        keptSweep = arc ? arc->theta : 0.0;
-    }
-
-    out.closed = poly.closed;
-    out.width = poly.width;
-    poly = std::move(out);
+double bulgeThrough(QPointF a, QPointF m, QPointF b) {
+    const QPointF in = m - a, out = b - m;
+    return std::tan(std::atan2(cross(in, out), dot(in, out)) * 0.5);
 }
 
 void splitArcs(Polyline& polyline, double maxSweep) {

@@ -97,7 +97,7 @@ inline constexpr double exitWeldTolerance = 1e-4; // мм
 
 Расстояние, ниже которого две точки одной полилинии считаются одной — на
 выходе из точного домена и во всём, что идёт следом ([`clipOpen`](clip-open.md),
-[`zigzagFill`](fill.md), [`stitchArcs`](polyline.md#stitcharcs)).
+[`zigzagFill`](fill.md), [`heal`](polyline.md#heal)).
 
 Величина выбрана не на глаз, а по замеру распределения длин сегментов
 (файл `gerber1.gbr`, фреза 1 мм): шум разбиения точного свипа лежит в

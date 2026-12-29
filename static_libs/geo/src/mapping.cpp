@@ -28,15 +28,6 @@ double toChord(QPointF p, QPointF a, QPointF b) {
     return distance(p, a + d * t);
 }
 
-// Прогиб дуги a -> b, проходящей через m. По теореме о вписанном угле поворот
-// хода в ЛЮБОЙ точке дуги равен половине её размаха, а прогиб -- тангенс
-// четверти размаха.
-double bulgeThrough(QPointF a, QPointF m, QPointF b) {
-    const QPointF in = m - a, out = b - m;
-    const double turn = std::atan2(in.x() * out.y() - in.y() * out.x(), QPointF::dotProduct(in, out));
-    return std::tan(turn * 0.5);
-}
-
 class Fitter {
 public:
     Fitter(double tolerance, Polyline& out)
