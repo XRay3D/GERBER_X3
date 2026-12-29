@@ -52,6 +52,8 @@ public:
     FileTree::Node* node() override;
     QIcon icon() const override;
     uint32_t type() const override { return GERBER; }
+    // Кроме графики -- только данные: геометрия, апертуры, строки.
+    bool backgroundDisposal() const override { return true; }
     void setColor(const QColor& color) override;
 
     std::vector<const ::GraphicObject*> graphicObjects() const override;

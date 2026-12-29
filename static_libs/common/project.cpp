@@ -29,8 +29,13 @@
 #include <QMessageBox>
 #include <QSaveFile>
 #include <QTimer>
+#include <condition_variable>
+#include <mutex>
 #include <optional>
 #include <thread>
+#if __has_include(<malloc.h>)
+#include <malloc.h>
+#endif
 
 const int isadfsdfg = qRegisterMetaType<AbstractFile*>("AbstractFile*");
 
@@ -44,7 +49,47 @@ Project::Project(QObject* parent)
     App::setProject(this);
 }
 
+// Точная геометрия большой платы -- миллионы мелких блоков в куче: вернуть их
+// стоит секунд. Графику файла убирает поток GUI, остальное -- этот поток.
+class Project::Reaper {
+    std::mutex mutex_;
+    std::condition_variable_any wake_;
+    std::vector<std::shared_ptr<AbstractFile>> queue_;
+    std::jthread thread_{[this](std::stop_token stop) { run(stop); }}; // последним: остальное уже готово
+
+    void run(std::stop_token stop) {
+        for(;;) {
+            decltype(queue_) batch;
+            {
+                std::unique_lock lock{mutex_};
+                wake_.wait(lock, stop, [this] { return !queue_.empty(); });
+                if(queue_.empty()) return; // просят остановиться, а работы нет
+                batch.swap(queue_);
+            }
+            batch.clear();
+#if defined(__GLIBC__)
+            // glibc освобождённое держит у себя: после закрытия большого
+            // проекта программа так и занимала бы гигабайты.
+            const bool idle = [this] { return std::lock_guard{mutex_}, queue_.empty(); }();
+            if(idle) malloc_trim(0);
+#endif
+        }
+    }
+
+public:
+    void take(std::shared_ptr<AbstractFile>&& file) {
+        {
+            std::lock_guard _{mutex_};
+            queue_.emplace_back(std::move(file));
+        }
+        wake_.notify_one();
+    }
+};
+
 Project::~Project() {
+    // Поток доработает очередь: код разрушаемых файлов живёт в плагинах, и
+    // выгрузить их раньше нельзя.
+    reaper_.reset();
     App::setProject(nullptr);
 }
 
@@ -502,9 +547,16 @@ void Project::close() {
 
 void Project::deleteFile(int32_t id) {
     std::lock_guard _{mutex};
-    if(files_.contains(id)) {
-        watcher.removePath(files_[id]->name());
-        files_.erase(id);
+    if(auto it = files_.find(id); it != files_.end()) {
+        watcher.removePath(it->second->name());
+        auto file = std::move(it->second);
+        files_.erase(it);
+        if(file->backgroundDisposal()) {
+            file->dropGraphics();
+            if(!reaper_) reaper_ = std::make_unique<Reaper>();
+            reaper_->take(std::move(file));
+        }
+        file.reset(); // остальные разрушаются здесь, как раньше
         setChanged();
         // Данных стало меньше -- корневой прямоугольник BSP пора ужать.
         if(auto* view = App::grViewPtr()) view->scheduleSceneRectUpdate();

@@ -228,6 +228,10 @@ private:
     ReloadRequestDialog* reloadDialog();
 
     FilesMap files_;
+    // Разрушает данные закрытых файлов в своём потоке (см.
+    // AbstractFile::backgroundDisposal). Заводится при первой надобности.
+    class Reaper;
+    std::unique_ptr<Reaper> reaper_;
     ShapesMap shapes_;
     // id удалённой фигуры в пределах проекта не выдаётся повторно: по нему её
     // помнит стек отмены.

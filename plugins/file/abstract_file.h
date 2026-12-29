@@ -95,6 +95,15 @@ public:
 
     virtual ~AbstractFile();
 
+    // Данные закрытого файла можно разрушать в рабочем потоке: у большой платы
+    // это секунды, и окно на них замирало бы. Project::deleteFile у такого
+    // файла сначала убирает графику (dropGraphics, поток GUI), остальное отдаёт
+    // потоку. Включать только типам, у которых кроме графики к потоку GUI
+    // ничего не привязано.
+    virtual bool backgroundDisposal() const { return false; }
+    // Убрать со сцены и разрушить графику, не дожидаясь деструктора.
+    void dropGraphics();
+
     QString shortName() const;
     QString name() const;
     void setFileName(const QString& fileName);
@@ -199,6 +208,11 @@ protected:
 };
 
 inline AbstractFile::~AbstractFile() { qDeleteAll(itemGroups_); }
+
+inline void AbstractFile::dropGraphics() {
+    qDeleteAll(itemGroups_);
+    itemGroups_.clear();
+}
 
 inline QString AbstractFile::shortName() const { return QFileInfo(name_).fileName(); }
 
