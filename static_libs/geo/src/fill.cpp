@@ -95,6 +95,24 @@ bool joined(const QPointF& a, const QPointF& b) {
     return distance(a, b) <= exitWeldTolerance;
 }
 
+// Крышка -- кусок границы ЗА крайней строкой: оба его конца на ней же. Прочим
+// кускам направление выставлено снизу вверх, а у крышки низа и верха нет, и
+// идёт она так, как шёл контур: к хвосту пути она подходила через раз, по
+// чётности числа строк, и полоса у дальней стенки то выбиралась, то нет.
+// Крышка берётся в любую сторону.
+bool isCap(const Polyline& frame) {
+    return std::abs(frame.front().y() - frame.back().y()) <= exitWeldTolerance;
+}
+
+// Куда кусок уходит от своего начала: середина первого сегмента выше начала.
+// По второй вершине судить нельзя -- у крышки из одной дуги она на той же
+// высоте, что и первая.
+bool leadsUp(const Polyline& frame) {
+    const Vertex &from = frame.front(), &to = frame.at(1);
+    const auto arc = arcOf(from, to, from.bulge);
+    return (arc ? arc->pointAt(0.5).y() : (from.y() + to.y()) * 0.5) > from.y();
+}
+
 // Жадная НАПРАВЛЕННАЯ сшивка (в отличие от Geo::stitch куски не
 // переворачиваются -- направление строк уже выставлено): к хвосту пути
 // клеится следующая строка, между ними -- восходящий кусок границы; к началу
@@ -127,7 +145,9 @@ Polylines merge(Polylines&& scanLines, Polylines&& frames) {
             path.append(*bit);
             bList.erase(bit);
             for(auto fit = fList.begin(); fit != fList.end(); ++fit) {
-                if(joined(path.back(), fit->front()) && fit->front().y() < fit->at(1).y()) {
+                if(isCap(*fit) && !joined(path.back(), fit->front()) && joined(path.back(), fit->back()))
+                    fit->reverse();
+                if(joined(path.back(), fit->front()) && (isCap(*fit) ? leadsUp(*fit) : fit->front().y() < fit->at(1).y())) {
                     path.append(*fit);
                     fList.erase(fit);
                     break;
@@ -136,7 +156,9 @@ Polylines merge(Polylines&& scanLines, Polylines&& frames) {
             bit = bList.begin();
         }
         for(auto fit = fList.begin(); fit != fList.end(); ++fit) {
-            if(joined(path.front(), fit->back()) && fit->front().y() > fit->at(1).y()) {
+            if(isCap(*fit) && !joined(path.front(), fit->back()) && joined(path.front(), fit->front()))
+                fit->reverse();
+            if(joined(path.front(), fit->back()) && (isCap(*fit) ? !leadsUp(*fit) : fit->front().y() > fit->at(1).y())) {
                 fit->append(path);
                 std::swap(*fit, path);
                 fList.erase(fit);

@@ -56,6 +56,7 @@ private slots:
     void convexRegionKeepsTool();
     void neverLeavesRegion();
     void tangentRowStaysOutside();
+    void bothWallsBehindOuterRows();
 };
 
 void FillTest::emptyInputs() {
@@ -213,6 +214,22 @@ void FillTest::narrowRegionsGetRow() {
     const Polygons both{Polylines{rect(0, 0, 10, 10), rect(20, 4.1, 30, 4.3)}};
     const Polylines fill = zigzagFill(both, 1.0);
     QVERIFY(std::ranges::any_of(fill, [](const Polyline& p) { return p.front().x() > 15.0; }));
+}
+
+// Кусок границы за крайней строкой идёт так, как шёл контур, и к хвосту пути
+// он подходил через раз -- по чётности числа строк: полоса у дальней стенки то
+// выбиралась, то нет. Обе стенки обязаны быть в пути при любом числе строк и
+// любом повороте.
+void FillTest::bothWallsBehindOuterRows() {
+    for(double height: {19.0, 19.5, 20.0, 20.5})
+        for(double angle: {0.0, 90.0, 180.0, 270.0}) {
+            const Polygons region{Polylines{rect(0, 0, 29, height)}};
+            const Polylines fill = zigzagFill(region, 0.5, angle);
+            QCOMPARE(fill.size(), std::size_t{1});
+            const QRectF box = fill.front().boundingRect();
+            QVERIFY2(std::abs(box.width() - 29.0) < 1e-6 && std::abs(box.height() - height) < 1e-6,
+                qPrintable(QString(u"высота %1, угол %2: путь %3 x %4").arg(height).arg(angle).arg(box.width()).arg(box.height())));
+        }
 }
 
 QTEST_APPLESS_MAIN(FillTest)
