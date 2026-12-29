@@ -66,6 +66,15 @@ public:
     // Восстановление после чтения (зовёт движок Serial): хвост прежнего
     // operator>> — splash, createGi, transform, видимость.
     void postLoad() {
+        if(deferGraphics()) return void(graphicsPending_ = true);
+        finishLoad();
+    }
+    // Графическая половина postLoad. Проект читает файлы в рабочем потоке
+    // (Project::open), а графику и заставку можно трогать только из потока
+    // GUI: при deferGraphics() postLoad её пропускает, и Project зовёт
+    // finishLoad() сам, уже из своего потока.
+    void finishLoad() {
+        graphicsPending_ = false;
         if(App::splashScreenPtr())
             App::splashScreen().showMessage(QObject::tr("Preparing: ") + shortName() + u"\n\n\n"_s, Qt::AlignBottom | Qt::AlignHCenter, Qt::white);
         createGi();
@@ -73,6 +82,10 @@ public:
         setTransform(transform_);
         setVisible(visible_);
     }
+    bool graphicsPending() const { return graphicsPending_; }
+    // Флаг своего потока. Функцией из ядра, а не inline-переменной: postLoad
+    // встраивается в каждый плагин, и переменная у каждого была бы своя.
+    static bool& deferGraphics();
 
     AbstractFile() = default;
     // Файл владеет группами графики (itemGroups_) по сырым указателям:
@@ -175,6 +188,7 @@ protected:
     int itemsType_ = -1;
     mutable Geo::Polygons mergedCurves_;
     mutable bool visible_{}; // preSave актуализирует, postLoad применяет
+    bool graphicsPending_{}; // postLoad отложил графику до finishLoad()
     [[= Serial::skip]] std::vector<Gi::Group*> itemGroups_{new Gi::Group};
     std::vector<QString> lines_;
     std::vector<ItemEdit> itemEdits_; // перечитанный с диска файл начинает без них

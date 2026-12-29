@@ -20,13 +20,17 @@
 #include "reloadrequestdialog.h"
 #include "shapepluginin.h"
 
+#include <QCoreApplication>
 #include <QElapsedTimer>
+#include <QEventLoop>
 #include <QFileDialog>
 #include <QIcon>
 #include <QLabel>
 #include <QMessageBox>
 #include <QSaveFile>
 #include <QTimer>
+#include <optional>
+#include <thread>
 
 const int isadfsdfg = qRegisterMetaType<AbstractFile*>("AbstractFile*");
 
@@ -209,22 +213,11 @@ bool Project::save(const QString& fileName) {
     return false;
 }
 
-bool Project::open(const QString& fileName) {
+bool Project::open(const QString& fileName, bool background) {
     lastError_.clear();
     skipped_.clear();
-    auto skip = [this](std::string_view type, const QString& reason) {
-        skipped_ << (type.empty() ? reason : QString::fromUtf8(type) + u": "_s + reason);
-        qWarning() << "Project::open: skipped" << skipped_.back();
-    };
-    // Сам элемент прочитан, но внутри него что-то потеряно. Перечень длинным не
-    // делаем -- он идёт в окно, а полный есть в журнале.
-    auto skipParts = [this](std::string_view type, const QStringList& issues) {
-        static constexpr qsizetype maxShown = 5;
-        for(const QString& issue: issues.first(std::min(issues.size(), maxShown)))
-            skipped_ << QString::fromUtf8(type) + u": "_s + issue;
-        if(const auto rest = issues.size() - maxShown; rest > 0)
-            skipped_ << QString::fromUtf8(type) + u": "_s + tr("and %1 more").arg(rest);
-    };
+    openCanceled_ = false;
+    openStop_ = {};
     QFile file{fileName};
     if(!file.open(QFile::ReadOnly)) {
         lastError_ = file.errorString();
@@ -232,107 +225,215 @@ bool Project::open(const QString& fileName) {
         return false;
     }
     const QByteArray raw = file.readAll();
-    try {
-        Serial::Parsed parsed{
-            std::string_view{raw.constData(), size_t(raw.size())}
+
+    // Открытие идёт в две половины. Первая -- чтение: разбор JSON и
+    // восстановление точной геометрии файлов; на большой плате это десятки
+    // секунд, и к GUI оно не привязано, поэтому может идти в рабочем потоке.
+    // Вторая -- графика, сцена, дерево проекта: только поток GUI.
+    struct ReadFile {
+        std::shared_ptr<AbstractFile> file;
+        bool isFilePlugin{};
+        int index{}; // номер элемента в "files" -- он же строка в окне хода
+    };
+    struct ReadShape {
+        Shapes::Plugin* plugin{};
+        std::string typeName;
+        std::string json;
+    };
+    struct Read {
+        bool ok{};
+        bool canceled{};
+        QString error;
+        QStringList skipped;
+        std::optional<Header> header;
+        std::vector<ReadFile> files;
+        std::vector<ReadShape> shapes;
+    } read;
+
+    const std::stop_token stop = openStop_.get_token();
+    auto readAll = [&]() noexcept {
+        auto skip = [&](std::string_view type, const QString& reason) {
+            read.skipped << (type.empty() ? reason : QString::fromUtf8(type) + u": "_s + reason);
+            qWarning() << "Project::open: skipped" << read.skipped.back();
         };
-        simdjson::ondemand::object root;
-        if(parsed.error || parsed.doc.get_object().get(root)) {
-            lastError_ = tr("The file is not a JSON project\n"
-                            "(the old binary format is not supported)\n"
-                            "or is corrupted.");
-            qWarning() << fileName << lastError_;
-            return false;
+        // Сам элемент прочитан, но внутри него что-то потеряно. Перечень длинным не
+        // делаем -- он идёт в окно, а полный есть в журнале.
+        auto skipParts = [&](std::string_view type, const QStringList& issues) {
+            static constexpr qsizetype maxShown = 5;
+            for(const QString& issue: issues.first(std::min(issues.size(), maxShown)))
+                read.skipped << QString::fromUtf8(type) + u": "_s + issue;
+            if(const auto rest = issues.size() - maxShown; rest > 0)
+                read.skipped << QString::fromUtf8(type) + u": "_s + tr("and %1 more").arg(rest);
+        };
+        // Тип и текст элемента массива; nullopt -- элемент пропущен.
+        struct Element {
+            std::string_view slice; // сырой текст элемента — им же кормится плагин
+            std::string typeName;
+            QString name;
+        };
+        auto element = [&](auto&& elem) -> std::optional<Element> {
+            simdjson::ondemand::value v;
+            if(elem.get(v)) return skip({}, tr("damaged element")), std::nullopt;
+            Element el;
+            if(simdjson::to_json_string(v).get(el.slice)) return skip({}, tr("damaged element")), std::nullopt;
+            Serial::Parsed peek{el.slice};
+            simdjson::ondemand::object obj;
+            if(peek.error || peek.doc.get_object().get(obj)) return skip({}, tr("damaged element")), std::nullopt;
+            std::string_view typeName;
+            if(obj["type"].get_string().get(typeName)) return skip({}, tr("element without a type")), std::nullopt;
+            el.typeName = typeName; // копия: буфер peek живёт только здесь
+            if(std::string_view name; !obj["name"].get_string().get(name))
+                el.name = QString::fromUtf8(name.data(), qsizetype(name.size()));
+            return el;
+        };
+        try {
+            Serial::Parsed parsed{
+                std::string_view{raw.constData(), size_t(raw.size())}
+            };
+            simdjson::ondemand::object root;
+            if(parsed.error || parsed.doc.get_object().get(root)) {
+                read.error = tr("The file is not a JSON project\n"
+                                "(the old binary format is not supported)\n"
+                                "or is corrupted.");
+                return;
+            }
+
+            {
+                simdjson::ondemand::object headerObj;
+                if(!root["ggeasy"].get_object().get(headerObj)) {
+                    Header h;
+                    const Serial::IssueScope scope;
+                    Serial::readFields(headerObj, h);
+                    skipParts("ggeasy", scope.issues());
+                    read.header = h;
+                }
+            }
+
+            {
+                simdjson::ondemand::array arr;
+                if(!root["files"].get_array().get(arr)) {
+                    std::vector<Element> elements;
+                    for(auto elem: arr)
+                        if(auto el = element(elem)) elements.push_back(*el);
+                    if(background) {
+                        QStringList names;
+                        for(const Element& el: elements) names << el.name;
+                        emit openListed(names);
+                    }
+                    for(int index{}; const Element& el: elements) {
+                        if(stop.stop_requested()) return void(read.canceled = true);
+                        const uint32_t type = md5::hash32(el.typeName);
+                        AbstractFile* loaded{};
+                        bool isFilePlugin{};
+                        const Serial::IssueScope scope;
+                        if(App::gCodePlugins().contains(type))
+                            loaded = App::gCodePlugin(type)->loadFile(el.slice);
+                        else if(App::filePlugins().contains(type))
+                            loaded = App::filePlugin(type)->loadFile(el.slice), isFilePlugin = true;
+                        else // неизвестный тип: элемент просто пропускается
+                            skip(el.typeName, tr("no plugin for this type"));
+                        if(loaded) {
+                            skipParts(el.typeName, scope.issues());
+                            read.files.emplace_back(std::shared_ptr<AbstractFile>{loaded}, isFilePlugin, index);
+                        } else if(App::gCodePlugins().contains(type) || App::filePlugins().contains(type))
+                            skip(el.typeName, tr("could not be read"));
+                        // Пропущенный тоже отмечается: строка в окне хода у него есть.
+                        if(background) emit openFileRead(index);
+                        if(background && !loaded) emit openFilePlaced(index);
+                        ++index;
+                    }
+                }
+            }
+
+            {
+                simdjson::ondemand::array arr;
+                if(!root["shapes"].get_array().get(arr))
+                    for(auto elem: arr) {
+                        auto el = element(elem);
+                        if(!el) continue;
+                        // У шейпов type() — маленький int (Gi::Type), не хэш имени:
+                        // плагин ищется сканом реестра по typeName.
+                        Shapes::Plugin* plugin{};
+                        for(auto& [t, p]: App::shapePlugins())
+                            if(p->typeName() == std::string_view{el->typeName}) {
+                                plugin = p;
+                                break;
+                            }
+                        if(!plugin) { // неизвестный тип: элемент просто пропускается
+                            skip(el->typeName, tr("no plugin for this type"));
+                            continue;
+                        }
+                        // Сама фигура -- графика: её создаёт поток GUI.
+                        read.shapes.emplace_back(plugin, el->typeName, std::string{el->slice});
+                    }
+            }
+            read.ok = true;
+        } catch(const QString& ex) {
+            read.error = ex;
+        } catch(const std::exception& ex) {
+            read.error = QString::fromUtf8(ex.what());
+        } catch(...) {
+            read.error = u"Project::open failed"_s;
         }
+    };
+
+    if(background) {
+        // Ждём в своём цикле событий: окно перерисовывается и показывает ход.
+        // Пользовательский ввод на это время глушит вызвавший (MainWindow).
+        QEventLoop loop;
+        std::jthread reader{[&] {
+            AbstractFile::deferGraphics() = true; // графику достроит поток GUI
+            readAll();
+            QMetaObject::invokeMethod(&loop, &QEventLoop::quit, Qt::QueuedConnection);
+        }};
+        loop.exec();
+    } else
+        readAll();
+
+    skipped_ = read.skipped;
+    try {
+        if(read.canceled) throw tr("Opening was canceled");
+        if(!read.ok) throw read.error;
 
         QRectF sceneRect;
-        {
-            simdjson::ondemand::object headerObj;
-            if(!root["ggeasy"].get_object().get(headerObj)) {
-                Header h;
-                const Serial::IssueScope scope;
-                Serial::readFields(headerObj, h);
-                skipParts("ggeasy", scope.issues());
-                applyHeader(h);
-                sceneRect = h.viewRect;
+        if(read.header) {
+            applyHeader(*read.header);
+            sceneRect = read.header->viewRect;
+        }
+
+        for(auto& [filePtr, isFilePlugin, index]: read.files) {
+            if(filePtr->graphicsPending()) filePtr->finishLoad();
+            if(isFilePlugin && !watcher.files().contains(filePtr->name()))
+                watcher.addPath(filePtr->name());
+            filePtr->addToScene();
+            files_.emplace(filePtr->id(), std::move(filePtr));
+            if(background) {
+                emit openFilePlaced(index);
+                // Графика большого файла -- секунды: дать окну перерисоваться.
+                QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
             }
         }
+        read.files.clear();
 
-        {
-            simdjson::ondemand::array arr;
-            if(!root["files"].get_array().get(arr))
-                for(auto elem: arr) {
-                    simdjson::ondemand::value v;
-                    if(elem.get(v)) { skip({}, tr("damaged element")); continue; }
-                    std::string_view slice; // сырой текст элемента — им же кормится плагин
-                    if(simdjson::to_json_string(v).get(slice)) { skip({}, tr("damaged element")); continue; }
-                    Serial::Parsed peek{slice};
-                    simdjson::ondemand::object obj;
-                    if(peek.error || peek.doc.get_object().get(obj)) { skip({}, tr("damaged element")); continue; }
-                    std::string_view typeName;
-                    if(obj["type"].get_string().get(typeName)) { skip({}, tr("element without a type")); continue; }
-                    const uint32_t type = md5::hash32(typeName);
-                    AbstractFile* loaded{};
-                    bool isFilePlugin{};
-                    const Serial::IssueScope scope;
-                    if(App::gCodePlugins().contains(type))
-                        loaded = App::gCodePlugin(type)->loadFile(slice);
-                    else if(App::filePlugins().contains(type))
-                        loaded = App::filePlugin(type)->loadFile(slice), isFilePlugin = true;
-                    else { // неизвестный тип: элемент просто пропускается
-                        skip(typeName, tr("no plugin for this type"));
-                        continue;
-                    }
-                    if(!loaded) {
-                        skip(typeName, tr("could not be read"));
-                        continue;
-                    }
-                    skipParts(typeName, scope.issues());
-                    std::shared_ptr<AbstractFile> filePtr{loaded};
-                    if(isFilePlugin && !watcher.files().contains(filePtr->name()))
-                        watcher.addPath(filePtr->name());
-                    filePtr->addToScene();
-                    files_.emplace(filePtr->id(), std::move(filePtr));
-                }
-        }
-
-        {
-            simdjson::ondemand::array arr;
-            if(!root["shapes"].get_array().get(arr))
-                for(auto elem: arr) {
-                    simdjson::ondemand::value v;
-                    if(elem.get(v)) { skip({}, tr("damaged element")); continue; }
-                    std::string_view slice;
-                    if(simdjson::to_json_string(v).get(slice)) { skip({}, tr("damaged element")); continue; }
-                    Serial::Parsed peek{slice};
-                    simdjson::ondemand::object obj;
-                    if(peek.error || peek.doc.get_object().get(obj)) { skip({}, tr("damaged element")); continue; }
-                    std::string_view typeName;
-                    if(obj["type"].get_string().get(typeName)) { skip({}, tr("element without a type")); continue; }
-                    // У шейпов type() — маленький int (Gi::Type), не хэш имени:
-                    // плагин ищется сканом реестра по typeName.
-                    Shapes::Plugin* plugin{};
-                    for(auto& [t, p]: App::shapePlugins())
-                        if(p->typeName() == typeName) {
-                            plugin = p;
-                            break;
-                        }
-                    if(!plugin) { // неизвестный тип: элемент просто пропускается
-                        skip(typeName, tr("no plugin for this type"));
-                        continue;
-                    }
-                    try {
-                        auto* shape = plugin->createShape({std::nan(""), std::nan("")});
-                        const Serial::IssueScope scope;
-                        shape->deserialize(slice);
-                        skipParts(typeName, scope.issues());
-                        shapes_.emplace(shape->id(), shape);
-                    } catch(const std::exception& ex) {
-                        skip(typeName, QString::fromUtf8(ex.what()));
-                    } catch(...) {
-                        skip(typeName, tr("could not be read"));
-                    }
-                }
+        for(const ReadShape& rs: read.shapes) {
+            try {
+                auto* shape = rs.plugin->createShape({std::nan(""), std::nan("")});
+                const Serial::IssueScope scope;
+                shape->deserialize(rs.json);
+                static constexpr qsizetype maxShown = 5;
+                const QStringList issues = scope.issues();
+                for(const QString& issue: issues.first(std::min(issues.size(), maxShown)))
+                    skipped_ << QString::fromUtf8(rs.typeName) + u": "_s + issue;
+                if(const auto rest = issues.size() - maxShown; rest > 0)
+                    skipped_ << QString::fromUtf8(rs.typeName) + u": "_s + tr("and %1 more").arg(rest);
+                shapes_.emplace(shape->id(), shape);
+            } catch(const std::exception& ex) {
+                skipped_ << QString::fromUtf8(rs.typeName) + u": "_s + QString::fromUtf8(ex.what());
+                qWarning() << "Project::open: skipped" << skipped_.back();
+            } catch(...) {
+                skipped_ << QString::fromUtf8(rs.typeName) + u": "_s + tr("could not be read");
+                qWarning() << "Project::open: skipped" << skipped_.back();
+            }
         }
 
         for(const auto& [id, filePtr]: files_)
@@ -371,7 +472,8 @@ bool Project::open(const QString& fileName) {
     } catch(...) {
         lastError_ = u"Project::open failed"_s;
     }
-    qWarning() << fileName << lastError_;
+    openCanceled_ = read.canceled;
+    if(!read.canceled) qWarning() << fileName << lastError_;
     // Сорвались посреди загрузки: уже прочитанные файлы стоят на сцене и в
     // files_, но не в дереве -- закрыть их оттуда нечем, убираем здесь.
     App::fileModel().closeProject();

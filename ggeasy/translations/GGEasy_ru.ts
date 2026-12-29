@@ -951,6 +951,16 @@ Public License instead of this License.  But first, please read
         <translation>Проект загружен не полностью</translation>
     </message>
     <message>
+        <location filename="../mainwindow.cpp"/>
+        <source>Opening the project was canceled</source>
+        <translation>Открытие проекта отменено</translation>
+    </message>
+    <message>
+        <location filename="../mainwindow.cpp"/>
+        <source>file %1</source>
+        <translation>файл %1</translation>
+    </message>
+    <message>
         <location filename="../mainwindow.cpp" line="233"/>
         <source>%1
 

@@ -24,6 +24,7 @@
 #include <QObject>
 #include <QRectF>
 #include <memory>
+#include <stop_token>
 // #include <shape.h>
 
 namespace GCode {
@@ -126,7 +127,12 @@ public:
     // Project
     bool save(const QString& fileName);
     const QString& lastError() const { return lastError_; } // причина последнего неудачного save()/open()
-    bool open(const QString& fileName);
+    // background: файлы проекта читаются в рабочем потоке, а вызвавший ждёт в
+    // своём цикле событий -- окно живо и показывает ход по сигналам open*.
+    // Без него всё делается на месте, как раньше (запуск, командная строка).
+    bool open(const QString& fileName, bool background = false);
+    void cancelOpen() { openStop_.request_stop(); } // идущий open(…, true)
+    bool openCanceled() const { return openCanceled_; }
     // Что последний open() прочитать не смог: сохранение поверх исходного файла
     // стёрло бы эти элементы.
     const QStringList& skipped() const { return skipped_; }
@@ -195,6 +201,11 @@ public:
     void setPinUsed(bool used, int idx);
 
 signals:
+    // Ход open(): имена файлов проекта, затем по каждому -- «прочитан»
+    // (из рабочего потока) и «стоит на сцене».
+    void openListed(const QStringList& names);
+    void openFileRead(int index);
+    void openFilePlaced(int index);
     void changed();
     void homePosChanged(const QPointF&);
     void zeroPosChanged(const QPointF&);
@@ -233,6 +244,8 @@ private:
     QString fileName_;
     QString lastError_;
     QStringList skipped_;
+    std::stop_source openStop_;
+    bool openCanceled_{};
     bool isModified_{};
     bool isUntitled_ = true;
     bool isPinsPlaced_{};

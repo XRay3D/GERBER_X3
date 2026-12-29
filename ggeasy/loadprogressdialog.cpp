@@ -73,6 +73,9 @@ void LoadProgressDialog::addTask(const QString& fileName) {
     row.widget = new QWidget;
     row.label = new QLabel{QFileInfo{fileName}.fileName(), row.widget};
     row.label->setToolTip(fileName); // полный путь -- в подсказке
+    // Длинное имя не должно растягивать строку шире окна: полоса и кнопка
+    // отмены уезжали за край. Имя обрезается, целиком оно в подсказке.
+    row.label->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     row.bar = new QProgressBar{row.widget};
     row.bar->setMaximum(0); // пока «шагов не знаю»
     row.cancel = new QPushButton{QIcon::fromTheme(u"dialog-cancel"_s), {}, row.widget};
@@ -121,6 +124,10 @@ void LoadProgressDialog::setTaskProgress(const QString& fileName, int max, int v
     if(it == rows_.end()) return; // прогресс от файла, о котором не объявляли
     if(max > 0) it->bar->setMaximum(max);
     it->bar->setValue(value);
+}
+
+void LoadProgressDialog::setTaskBusy(const QString& fileName) {
+    if(auto it = rows_.find(fileName); it != rows_.end()) it->bar->setRange(0, 0);
 }
 
 void LoadProgressDialog::removeTask(const QString& fileName) {

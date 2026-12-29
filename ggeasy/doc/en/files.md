@@ -82,6 +82,8 @@ Files are parsed in the background, so the program stays responsive. If loading 
 - at the bottom, the overall progress “Done: N of M” and the **Cancel all** button;
 - closing the window cancels all loading.
 
+The same window shows a `*.g2g` project being opened: one row per file of the project. The files of a project are read one after another: the bar runs for the one being read, it is half full for the ones already read, and a row goes away when its file is on the canvas. Cancel in any row stops the whole opening: the program finishes the current file, and the project stays empty. While a project is being opened, the other windows of the program do not react to the mouse and the keyboard.
+
 The window hides by itself when all files are loaded. Loading errors are shown in the **Logging** window, see [Log](window.md#log).
 
 You can also open files by dragging them onto the canvas. If a file is already in the project, the program offers to reload it. If a board file has changed on disk, the program offers to read it again, see [Files changed on disk](project.md#files-changed-on-disk).

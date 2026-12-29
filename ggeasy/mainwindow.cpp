@@ -90,6 +90,9 @@ MainWindow::MainWindow(QWidget* parent)
     connect(project_, &Project::pinsPosChanged, qOverload<const QPointF[4]>(&Gi::Pin::setPos));
     connect(project_, &Project::layoutFrameUpdate, lfp, &LayoutFrames::updateRect);
     connect(project_, &Project::changed, this, &MainWindow::documentWasModified);
+    connect(project_, &Project::openListed, this, &MainWindow::projectListed);
+    connect(project_, &Project::openFileRead, this, [this](int index) { projectRowDone(index, false); });
+    connect(project_, &Project::openFilePlaced, this, [this](int index) { projectRowDone(index, true); });
 
     parserThread.start(QThread::HighestPriority);
 
@@ -217,8 +220,31 @@ void MainWindow::loadFile(const QString& fileName) {
     if(!QFileInfo::exists(fileName)) return;
     lastPath = QFileInfo(fileName).absolutePath();
     if(fileName.endsWith(u".g2g"_s)) {
+        if(openingProject_) return; // уже открывается -- второй запрос из очереди событий
         if(closeProject()) {
-            if(!project_->open(fileName)) {
+            // Окно на экране -- читаем в фоне и показываем ход; до show() (запуск,
+            // командная строка) -- на месте: ждать там некому и нечего рисовать.
+            const bool background = isVisible();
+            if(background) {
+                openingProject_ = true;
+                qApp->installEventFilter(this);
+                QGuiApplication::setOverrideCursor(Qt::BusyCursor);
+            }
+            const bool opened = project_->open(fileName, background);
+            if(background) {
+                QGuiApplication::restoreOverrideCursor();
+                qApp->removeEventFilter(this);
+                openingProject_ = false;
+                for(const QString& row: std::as_const(projectRows_))
+                    if(loadProgress_) loadProgress_->removeTask(row);
+                projectRows_.clear();
+            }
+            if(!opened && project_->openCanceled()) {
+                setCurrentFile({});
+                statusBar()->showMessage(tr("Opening the project was canceled"), 5000);
+                return;
+            }
+            if(!opened) {
                 // Проект остаётся безымянным: с именем непрочитанного файла
                 // следующее же «Сохранить» молча записало бы пустой проект
                 // поверх оригинала.
@@ -290,6 +316,33 @@ void MainWindow::cancelLoading(const QString& fileName) {
     // отчитается (fileCanceled/fileProgress(1,1)), иначе окно врало бы об
     // остановке ещё не остановленного разбора.
     if(auto* plugin = loadingBy_.value(fileName)) plugin->requestCancel(fileName);
+    // Строка файла из открываемого проекта: файлы проекта по одному не
+    // отменить, останавливается всё открытие -- после файла, который читается.
+    if(projectRows_.contains(fileName)) project_->cancelOpen();
+}
+
+void MainWindow::projectListed(const QStringList& names) {
+    if(!openingProject_) return;
+    for(int index{}; const QString& name: names) {
+        // Ключ строки -- со своим номером: имена в проекте могут совпадать.
+        const QString row = u"%1 \u2022 %2"_s.arg(++index).arg(name.isEmpty() ? tr("file %1").arg(index) : QFileInfo{name}.fileName());
+        projectRows_ << row;
+        loadProgress()->addTask(row);
+        // Файлы читаются по очереди: бежит полоса только у того, что читается.
+        loadProgress()->setTaskProgress(row, 2, 0);
+    }
+    if(!projectRows_.isEmpty()) loadProgress()->setTaskBusy(projectRows_.front());
+}
+
+void MainWindow::projectRowDone(int index, bool placed) {
+    if(index < 0 || index >= projectRows_.size() || !loadProgress_) return;
+    // Прочитан -- половина пути: дальше графика и сцена, уже в потоке окна.
+    if(placed)
+        loadProgress_->removeTask(projectRows_[index]);
+    else {
+        loadProgress_->setTaskProgress(projectRows_[index], 2, 1);
+        if(index + 1 < projectRows_.size()) loadProgress_->setTaskBusy(projectRows_[index + 1]);
+    }
 }
 
 void MainWindow::abandonLoading() {
@@ -1346,6 +1399,35 @@ void MainWindow::changeEvent(QEvent* event) {
 }
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
+    // Проект открывается: его читает рабочий поток, а цикл событий крутится,
+    // чтобы окно жило. Ввод при этом пропускаем только в окно загрузки (там
+    // отмена): проект наполовину пуст, и любое действие над ним -- мимо.
+    if(openingProject_) {
+        switch(event->type()) {
+        case QEvent::MouseButtonPress:
+        case QEvent::MouseButtonRelease:
+        case QEvent::MouseButtonDblClick:
+        case QEvent::Wheel:
+        case QEvent::KeyPress:
+        case QEvent::KeyRelease:
+        case QEvent::Shortcut:
+        case QEvent::ShortcutOverride:
+        case QEvent::ContextMenu:
+        case QEvent::DragEnter:
+        case QEvent::DragMove:
+        case QEvent::Drop:
+        case QEvent::Close: {
+            auto* widget = qobject_cast<QWidget*>(watched);
+            if(watched->isWindowType()) break; // до виджета событие дойдёт отдельно
+            if(widget && loadProgress_ && (widget == loadProgress_ || loadProgress_->isAncestorOf(widget))
+                && event->type() != QEvent::Close)
+                break;
+            event->ignore();
+            return true;
+        }
+        default: break;
+        }
+    }
     if(watched == dockWidget_ && event->type() == QEvent::Close)
         resetToolPathsActions();
     return QMainWindow::eventFilter(watched, event);

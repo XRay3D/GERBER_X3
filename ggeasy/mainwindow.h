@@ -343,6 +343,13 @@ private:
     // Загрузки, брошенные при закрытии проекта: сколько ещё не отчиталось.
     // Их результат в следующий проект не попадает.
     QMap<QString, int> abandoned_;
+    // Открытие проекта: строки его файлов в окне загрузки (ключ строки по
+    // номеру файла в проекте). Пока список не пуст, ввод в окна программы,
+    // кроме окна загрузки, глушится -- см. eventFilter.
+    QStringList projectRows_;
+    bool openingProject_{};
+    void projectListed(const QStringList& names);
+    void projectRowDone(int index, bool placed);
     void abandonLoading();
     LoadProgressDialog* loadProgress();
     void cancelLoading(const QString& fileName);

@@ -599,8 +599,17 @@ void GraphicsView::dropEvent(QDropEvent* event) {
     auto mimeData{event->mimeData()};
     // toLocalFile, а не path(): тот не раскодирует %-последовательности и
     // оставляет «/C:/...» на Windows; не-файловые ссылки пропускаем.
+    QStringList files;
     for(const QUrl& url: mimeData->urls())
-        if(url.isLocalFile()) emit fileDroped(url.toLocalFile());
+        if(url.isLocalFile()) files += url.toLocalFile();
+    // Не из самого обработчика, а следующим тактом цикла событий: загрузка
+    // может задать вопрос («закрыть проект?», «перечитать файл?»), а модальное
+    // окно внутри dropEvent не даёт перетаскиванию завершиться. Под Wayland
+    // до его завершения окно не получает мышь -- вопрос висит без ответа, и
+    // программа вместе с ним; под X11 всё это время стоит источник.
+    if(!files.isEmpty())
+        QMetaObject::invokeMethod(this, [this, files] {
+            for(const QString& file: files) emit fileDroped(file); }, Qt::QueuedConnection);
 
     if(mimeData->hasFormat(Ruler::MimeType) && event->source() != this)
         scene()->addItem(new Gi::Guide{

@@ -949,6 +949,16 @@ Public License instead of this License.  But first, please read
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location filename="../mainwindow.cpp"/>
+        <source>Opening the project was canceled</source>
+        <translation>Opening the project was canceled</translation>
+    </message>
+    <message>
+        <location filename="../mainwindow.cpp"/>
+        <source>file %1</source>
+        <translation>file %1</translation>
+    </message>
+    <message>
         <location filename="../mainwindow.cpp" line="233"/>
         <source>%1
 

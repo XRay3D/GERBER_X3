@@ -266,6 +266,11 @@ or is corrupted.</source>
 or is corrupted.</translation>
     </message>
     <message>
+        <location filename="project.cpp"/>
+        <source>Opening was canceled</source>
+        <translation>Opening was canceled</translation>
+    </message>
+    <message>
         <location filename="project.cpp" line="266"/>
         <location filename="project.cpp" line="268"/>
         <location filename="project.cpp" line="271"/>

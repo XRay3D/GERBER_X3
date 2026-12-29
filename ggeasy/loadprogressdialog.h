@@ -40,6 +40,8 @@ public:
     void addTask(const QString& fileName);
     // max == 0 -- «шагов не знаю»: полоса бежит сама, врать долей не надо.
     void setTaskProgress(const QString& fileName, int max, int value);
+    // Полоса снова бежит сама: очередь дошла до файла, а шагов он не сообщает.
+    void setTaskBusy(const QString& fileName);
     // Строка уходит; когда уходит последняя -- окно прячется.
     void removeTask(const QString& fileName);
 

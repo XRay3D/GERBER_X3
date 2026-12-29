@@ -13,6 +13,11 @@
 #include "graphicsview.h"
 #include "project.h"
 
+bool& AbstractFile::deferGraphics() {
+    static thread_local bool defer{};
+    return defer;
+}
+
 void AbstractFile::setTransform(const Transform& transform) {
     transform_ = transform;
     QTransform t{transform};
