@@ -46,13 +46,13 @@ public:
     };
     // Creator interface
 protected:
-    void create() override; // Creator interface
+    void create(GCode::Job& job) override; // Creator interface
     uint32_t type() override;
     bool possibleTest() const override { return true; }
 
 private:
-    void createRaster(const Tool& tool, const double depth, const double angle, const int prPass);
-    void createRasterAccLaser(const Tool& tool, const double depth, double angle, const int prPass);
+    void createRaster(GCode::Job& job, const double angle, int prPass);
+    void createRasterAccLaser(GCode::Job& job, double angle, const int prPass);
     void addAcc(Geo::Polylines& src, const double accDistance, bool oneWay);
 };
 

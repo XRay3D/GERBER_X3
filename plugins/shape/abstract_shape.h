@@ -14,6 +14,7 @@
 #include "serial.h"
 #include "shapepluginin.h"
 #include <QModelIndex>
+#include <optional>
 #include <ft_node.h>
 
 using namespace std::placeholders;
@@ -125,6 +126,13 @@ public:
     virtual QString name() const = 0;
     virtual QIcon icon() const = 0;
     virtual std::any getVal(int /*id*/) const { return {}; };
+    // Фигура как отверстие: центр и диаметр. Так её читают сверловка и резьба,
+    // не зная, какой плагин её нарисовал; у фигуры, которая не круг, -- пусто.
+    struct Hole {
+        QPointF center;
+        double diameter{};
+    };
+    virtual std::optional<Hole> hole() const { return {}; }
     virtual bool addPt(const QPointF& /*point*/) { return curHandle = {}, false; };
     virtual void setPt(const QPointF& /*point*/) = 0;
     // Снять последнюю поставленную точку рисуемой фигуры; false -- осталась одна.

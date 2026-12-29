@@ -17,6 +17,8 @@
 
 #include <QList>
 #include <QString>
+#include <optional>
+#include <span>
 
 class Project;
 
@@ -191,6 +193,8 @@ protected:
     // шагами -- те же глубины, что у чернового.
     std::vector<double> getFinishDepths();
     std::vector<double> depthsBy(double pass) const; // поровну, шагом не больше pass
+    std::vector<double> depthsTo(double depth) const; // то же до своей глубины, шагом фрезы
+    std::vector<double> depthsBy(double pass, double to) const;
 
     [[= Serial::skip]] bool formatFlags[KindCount][Size]{};
     [[= Serial::skip]] Code gCode_ = GNull;
@@ -311,6 +315,27 @@ protected:
     void createGiPocket();
     void createGiProfile();
     void createGiRaster();
+
+public:
+    // Кирпичи вида УП на сцене. Слои идут в порядке перечисления: сначала
+    // подложка, потом пути врезка за врезкой, поверх -- холостые ходы.
+    enum class Brick {
+        Area,      // заливка выбранной области
+        AreaTrace, // она же с обводкой в диаметр фрезы; области нет -- след путей
+        Trace,     // след реза: пути пером в диаметр инструмента (пятно лазера)
+        Paths,     // линии пути, врезка -- одним элементом
+        PathsEach, // то же, но каждый путь выделяется сам
+        Links,     // переходы на глубине между путями одной врезки
+        Rapids,    // холостые ходы между врезками
+        RapidsAll, // холостые ходы между всеми путями подряд
+    };
+    static QStringList brickNames();
+    // Имена кирпичей через пробел; незнакомое имя -- nullopt.
+    static std::optional<std::vector<Brick>> bricks(QStringView view);
+
+protected:
+    void createGiFrom(std::span<const Brick> view);
+    void createGiFrom(std::initializer_list<Brick> view) { createGiFrom(std::span{view.begin(), view.size()}); }
 };
 
 } // namespace GCode

@@ -598,6 +598,10 @@ std::vector<Job> load(const QString& project, const QString& dir, double skew, Q
             job.depth += job.diameter * 0.5 * std::tan((180.0 - angle) * 0.5 * pi / 180.0);
         job.side = int(number("Side"_L1));
         job.slots_ = number("SlotMilling"_L1) != 0.0;
+        // Отверстия, которые сверловка фрезерует, -- по ходу фрезы тот же профиль
+        // или карман, и проверяются как они.
+        if(const int milling = int(number("HoleMilling"_L1)); job.type == u"Drilling"_s && milling)
+            job.type = milling == 2 ? u"PocketOffset"_s : u"Profile"_s;
         job.trimming = number("TrimmingCorners"_L1) != 0.0;
 
         for(const auto& group: gcp["toolPathss"_L1].toArray())

@@ -9,6 +9,8 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  ********************************************************************************/
 #include "gc_file.h"
+
+#include <meta>
 #include "gc_jsproxy.h"
 #include "gc_node.h"
 #include "gc_plugin.h"
@@ -472,10 +474,14 @@ std::vector<double> File::getFinishDepths() {
     return gcp.finishPass() == Params::FullFlute ? depthsBy(gcp.tool().lenght()) : getDepths();
 }
 
-std::vector<double> File::depthsBy(double pass) const {
+std::vector<double> File::depthsBy(double pass) const { return depthsBy(pass, gcp.getDepth()); }
+
+std::vector<double> File::depthsTo(double depth) const { return depthsBy(gcp.tool().passDepth(), depth); }
+
+std::vector<double> File::depthsBy(double pass, double to) const {
     // Заточка сверла входит в глубину ДО деления на проходы: иначе последний
     // проход выходил бы глубже шага на её длину.
-    const auto gDepth{gcp.getDepth() + gcp.tool().getDepth()};
+    const auto gDepth{to + gcp.tool().getDepth()};
     // pass <= 0 -- проход один (иначе ceil(gDepth / 0) -> int(inf), UB).
     if(pass <= 0.0 || gDepth < pass || qFuzzyCompare(gDepth, pass))
         return {-gDepth};
@@ -918,117 +924,142 @@ void File::createGiLaser() {
     // }
 }
 
-void File::createGiPocket() {
+// Вид УП на сцене собирается из кирпичей. Встроенные виды -- те же кирпичи в
+// своём наборе, так что сценарий программной обработки складывает картинку из
+// того же, из чего сложены карман, профиль и растр.
 
-    auto& pocketAreaCurves = gcp.pocketAreaCurves();
+namespace {
 
-    Gi::Item* item;
-    if(pocketAreaCurves.size()) {
-        item = new Gi::DataFill{pocketAreaCurves, nullptr};
-        item->setPen(Qt::NoPen);
-        item->setColorPtr(&App::settings().guiColor(GuiColors::CutArea));
-        item->setAcceptHoverEvents(false);
-        item->setFlag(QGraphicsItem::ItemIsSelectable, false);
-        itemGroup()->push_back(item);
-    }
-
-    for(const Geo::Polylines& paths: gcp.toolPathss) {
-        for(const Geo::Polyline& path: paths) {
-            item = new Gi::GcPath{{path}, this};
-            item->setPenColorPtr(&App::settings().guiColor(GuiColors::ToolPath));
-            itemGroup()->push_back(item);
+QString brickName(File::Brick brick) {
+    template for(constexpr auto e: std::define_static_array(std::meta::enumerators_of(^^File::Brick)))
+        if(brick == [:e:]) {
+            const QLatin1StringView name{std::meta::identifier_of(e)};
+            return QString{name}.replace(0, 1, QChar{name[0]}.toLower());
         }
-
-        // перебежки между соседними путями -- каждая отдельным отрезком
-        Geo::Polylines g1path;
-        g1path.reserve(paths.size());
-        for(auto&& [fr, to]: v::pairwise(paths))
-            g1path.push_back(travel(fr.back(), to.front()));
-        item = new Gi::GcPath{g1path};
-        // item->setPenColorPtr(&App::settings().guiColor(GuiColors::ToolPath));
-        item->setPen({Qt::magenta, 0.0});
-        itemGroup()->push_back(item);
-    }
-
-    g0path_.reserve(gcp.toolPathss.size());
-    for(auto&& [fr, to]: v::pairwise(gcp.toolPathss))
-        g0path_.push_back(travel(fr.back().back(), to.front().front()));
-
-    item = new Gi::GcPath{g0path_};
-    item->setPenColorPtr(&App::settings().guiColor(GuiColors::G0));
-    itemGroup()->push_back(item);
+    return {};
 }
 
-void File::createGiProfile() {
+} // namespace
 
-    Gi::Item* item;
-    for(const Geo::Polylines& paths: gcp.toolPathss) {
-        item = new Gi::GcPath{cutTrace(paths), this};
+QStringList File::brickNames() {
+    QStringList names;
+    template for(constexpr auto e: std::define_static_array(std::meta::enumerators_of(^^Brick)))
+        names << brickName([:e:]);
+    return names;
+}
+
+std::optional<std::vector<File::Brick>> File::bricks(QStringView view) {
+    std::vector<Brick> out;
+    for(const QStringView word: view.split(u' ', Qt::SkipEmptyParts)) {
+        bool known{};
+        template for(constexpr auto e: std::define_static_array(std::meta::enumerators_of(^^Brick)))
+            if(!known && !word.compare(brickName([:e:]), Qt::CaseInsensitive)) {
+                out.push_back([:e:]);
+                known = true;
+            }
+        if(!known) return {};
+    }
+    return out;
+}
+
+void File::createGiFrom(std::span<const Brick> view) {
+    auto has = [view](Brick brick) { return r::contains(view, brick); };
+    auto trace = [this](const Geo::Polylines& paths) {
+        auto item = new Gi::GcPath{cutTrace(paths), this};
         item->setPen(QPen(Qt::black, gcp.getToolDiameter(), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         item->setPenColorPtr(&App::settings().guiColor(GuiColors::CutArea));
         itemGroup()->push_back(item);
-    }
-
-    g0path_.clear();
-
-    for(const Geo::Polylines& paths: gcp.toolPathss) {
-        item = new Gi::GcPath{paths, this};
-        item->setPenColorPtr(&App::settings().guiColor(GuiColors::ToolPath));
+    };
+    auto rapids = [this] {
+        auto item = new Gi::GcPath{g0path_};
+        item->setPenColorPtr(&App::settings().guiColor(GuiColors::G0));
         itemGroup()->push_back(item);
-        if(g0path_.size()) g0path_.back().emplace_back(QPointF{paths.front().front()});
-        for(auto&& [fr, to]: v::pairwise(paths)) g0path_.push_back(travel(fr.back(), to.front()));
-        g0path_.push_back({Geo::Vertex{QPointF{paths.back().back()}}});
-    }
+    };
+    const Geo::Polygons& area = gcp.pocketAreaCurves();
 
-    // item = new Gi::GcPath{g0path_};
-    // // item->setPen(QPen(Qt::black, 0.0)); //, Qt::DotLine, Qt::FlatCap, Qt::MiterJoin));
-    // item->setPenColorPtr(&App::settings().guiColor(GuiColors::G0));
-    // itemGroup()->push_back(item);
-}
-
-void File::createGiRaster() {
-    // int k = static_cast<int>((gcp.toolPathss.size() > 1) ? (300.0 / (gcp.toolPathss.size() - 1)) * i : 0);
-    // QColor* c = new QColor;
-    // *c = QColor::fromHsv(k, 255, 255, 255);
-
-    auto& pocketAreaCurves = gcp.pocketAreaCurves();
-
-    Gi::Item* item;
-    g0path_.reserve(gcp.toolPathss.size());
-
-    if(pocketAreaCurves.size()) {
-        item = new Gi::DataFill{pocketAreaCurves, nullptr}; // FIXME const_cast
-        item->setPen(QPen(Qt::black, gcp.getToolDiameter(), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-        item->setPenColorPtr(&App::settings().guiColor(GuiColors::CutArea));
-        item->setColorPtr(&App::settings().guiColor(GuiColors::CutArea));
-        item->setAcceptHoverEvents(false);
-        item->setFlag(QGraphicsItem::ItemIsSelectable, false);
-        itemGroup()->push_back(item);
-    } else {
-        for(const Geo::Polylines& paths: gcp.toolPathss) {
-            item = new Gi::GcPath{cutTrace(paths), this};
-            item->setPen(QPen(Qt::black, gcp.getToolDiameter(), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-            item->setPenColorPtr(&App::settings().guiColor(GuiColors::CutArea));
+    // Подложка: что снято.
+    for(const Brick brick: view) switch(brick) {
+        case Brick::Area:
+        case Brick::AreaTrace: {
+            if(area.empty()) {
+                // Области нет -- вместо неё след самих путей.
+                if(brick == Brick::AreaTrace && !has(Brick::Trace)) r::for_each(gcp.toolPathss, trace);
+                break;
+            }
+            Gi::Item* item = new Gi::DataFill{area, nullptr};
+            if(brick == Brick::Area) {
+                item->setPen(Qt::NoPen);
+            } else { // кромка области -- середина фрезы: обводка в её диаметр
+                item->setPen(QPen(Qt::black, gcp.getToolDiameter(), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                item->setPenColorPtr(&App::settings().guiColor(GuiColors::CutArea));
+            }
+            item->setColorPtr(&App::settings().guiColor(GuiColors::CutArea));
+            item->setAcceptHoverEvents(false);
+            item->setFlag(QGraphicsItem::ItemIsSelectable, false);
             itemGroup()->push_back(item);
+        } break;
+        case Brick::Trace:
+            r::for_each(gcp.toolPathss, trace);
+            break;
+        default: break;
         }
-    }
-    // Холостые переходы: между путями одного набора и от конца набора к
-    // началу следующего. Пустые наборы/пути пропускаем -- им нечего соединять.
-    const Geo::Polyline* prevPath{};
-    for(const Geo::Polylines& paths: gcp.toolPathss) {
-        item = new Gi::GcPath{paths, this};
-        item->setPenColorPtr(&App::settings().guiColor(GuiColors::ToolPath));
-        itemGroup()->push_back(item);
-        for(const Geo::Polyline& path: paths) {
-            if(path.empty()) continue;
-            if(prevPath) g0path_.push_back(travel(prevPath->back(), path.front()));
-            prevPath = &path;
-        }
-    }
 
-    item = new Gi::GcPath{g0path_};
-    item->setPenColorPtr(&App::settings().guiColor(GuiColors::G0));
-    itemGroup()->push_back(item);
+    // Сами пути, врезка за врезкой.
+    for(const Geo::Polylines& paths: gcp.toolPathss)
+        for(const Brick brick: view) switch(brick) {
+            case Brick::Paths: {
+                auto item = new Gi::GcPath{paths, this};
+                item->setPenColorPtr(&App::settings().guiColor(GuiColors::ToolPath));
+                itemGroup()->push_back(item);
+            } break;
+            case Brick::PathsEach:
+                for(const Geo::Polyline& path: paths) {
+                    auto item = new Gi::GcPath{{path}, this};
+                    item->setPenColorPtr(&App::settings().guiColor(GuiColors::ToolPath));
+                    itemGroup()->push_back(item);
+                }
+                break;
+            case Brick::Links: { // перебежки между соседними путями -- каждая отдельным отрезком
+                Geo::Polylines g1path;
+                g1path.reserve(paths.size());
+                for(auto&& [fr, to]: v::pairwise(paths))
+                    g1path.push_back(travel(fr.back(), to.front()));
+                auto item = new Gi::GcPath{g1path};
+                item->setPen({Qt::magenta, 0.0});
+                itemGroup()->push_back(item);
+            } break;
+            default: break;
+            }
+
+    // Холостые ходы -- поверх всего.
+    for(const Brick brick: view) switch(brick) {
+        case Brick::Rapids:
+            g0path_.clear();
+            g0path_.reserve(gcp.toolPathss.size());
+            for(auto&& [fr, to]: v::pairwise(gcp.toolPathss | v::filter([](const Geo::Polylines& paths) { return !paths.empty(); })))
+                g0path_.push_back(travel(fr.back().back(), to.front().front()));
+            rapids();
+            break;
+        case Brick::RapidsAll: {
+            // Между путями одного набора и от конца набора к началу следующего.
+            // Пустые наборы и пути пропускаются -- им нечего соединять.
+            g0path_.clear();
+            const Geo::Polyline* prevPath{};
+            for(const Geo::Polyline& path: gcp.toolPathss | v::join) {
+                if(path.empty()) continue;
+                if(prevPath) g0path_.push_back(travel(prevPath->back(), path.front()));
+                prevPath = &path;
+            }
+            rapids();
+        } break;
+        default: break;
+        }
 }
+
+void File::createGiPocket() { createGiFrom({Brick::Area, Brick::PathsEach, Brick::Links, Brick::Rapids}); }
+
+void File::createGiProfile() { createGiFrom({Brick::Trace, Brick::Paths}); }
+
+void File::createGiRaster() { createGiFrom({Brick::AreaTrace, Brick::Paths, Brick::RapidsAll}); }
 
 } // namespace GCode

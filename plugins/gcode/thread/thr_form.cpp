@@ -9,7 +9,7 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  *******************************************************************************/
 #include "thr_form.h"
-#include "circle/shape.h"
+#include "abstract_shape.h"
 #include "gi_point.h"
 #include "thr_delegate.h"
 #include "thr_gi_preview.h"
@@ -267,9 +267,10 @@ void Form::on_cbxFileCurrentIndexChanged() {
         using Val = std::vector<Shapes::AbstractShape*>;
         std::map<Key, Val> map;
 
+        // Отверстие -- любая фигура, которая им назвалась (Shapes::AbstractShape::hole).
         for(auto* shape: shapes)
-            if(shape->isVisible())
-                map[Key{shape->name(), std::any_cast<double>(shape->getVal(ShCirc::Shape::Diameter))}].emplace_back(shape);
+            if(const auto hole = shape->hole(); hole && shape->isVisible())
+                map[Key{shape->name(), hole->diameter}].emplace_back(shape);
 
         model = new Model{map.size(), ui->toolTable};
         auto& data = model->data();
@@ -280,11 +281,11 @@ void Form::on_cbxFileCurrentIndexChanged() {
             auto& row = data[i++];
             row.icon = shapes.front()->icon();
             row.name = QString(key.first).split(u'|');
-            row.diameter = std::any_cast<double>(shapes.front()->getVal(ShCirc::Shape::Diameter));
+            row.diameter = key.second;
             row.name.back() += u": Ø%1"_s.arg(row.diameter);
             for(auto* shape: shapes)
                 new Gi::Preview{
-                    Geo::Polyline{Geo::Vertex{std::any_cast<QPointF>(shape->getVal(ShCirc::Shape::Center))}},
+                    Geo::Polyline{Geo::Vertex{shape->hole()->center}},
                     row.diameter,
                     row.toolId,
                     row,

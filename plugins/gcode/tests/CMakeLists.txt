@@ -14,6 +14,11 @@ target_link_libraries(gcode_check PRIVATE Geo::Geo Qt6::Gui)
 # Программа целиком: УП каждого вида строятся командной строкой и проверяются.
 # Весь набор -- check_variants.sh без QUICK.
 find_package(Python3 COMPONENTS Interpreter)
+# Плагины обработок не включают заголовков и не линкуют целей друг друга.
+if(Python3_FOUND)
+    add_test(NAME gcode_plugins_independent
+        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/check_independent.py ${CMAKE_SOURCE_DIR}/plugins)
+endif()
 if(UNIX AND NOT APPLE AND Python3_FOUND)
     add_test(NAME gcode_variants
         COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/check_variants.sh $<TARGET_FILE_DIR:GGEasy> ${CMAKE_CURRENT_BINARY_DIR}/variants)

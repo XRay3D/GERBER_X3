@@ -121,7 +121,12 @@ public:
     Q_INVOKABLE QJSValue getToolPaths(double ox, double oy);
 
     // Return array of cut depths (negative values, deepest last).
+    // Параметр УП по имени ключа (GCode::Params::params): число, строка или
+    // undefined, если такого нет. Свои ключи обработки читаются так.
+    Q_INVOKABLE QJSValue param(const QString& key) const;
     Q_INVOKABLE QJSValue getDepths() const;
+    // Проходы до своей глубины (положительной, от поверхности): шагом фрезы.
+    Q_INVOKABLE QJSValue getDepthsTo(double depth) const;
     // The same for the finishing pass: by the cutting edge length or by steps.
     Q_INVOKABLE QJSValue getFinishDepths() const;
 

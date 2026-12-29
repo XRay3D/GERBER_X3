@@ -10,6 +10,7 @@
  *******************************************************************************/
 #include "hatching.h"
 #include "gc_pathutils.h"
+#include "gc_steps.h"
 #include "gi_point.h"
 #include "project.h"
 
@@ -18,89 +19,73 @@
 
 namespace CrossHatch {
 
-void Creator::create() {
-    createRaster(
-        gcp.tools.front(),
-        gcp.params[GCode::Params::Depth].toDouble(),
-        gcp.params[UseAngle].toDouble(),
-        gcp.params[HathStep].toDouble(),
-        gcp.params[Pass].toInt());
-}
+// Цепочка штриховки: тела -> карман на радиус внутрь -> две змейки под прямым
+// углом (и обход по контуру) -> склейка -> порядок -> чистовой.
+void Creator::create(GCode::Job& job) {
+    using namespace GCode::Steps;
+    using GCode::Bodies, GCode::Cutter, GCode::Finish, GCode::Lines, GCode::Passes, GCode::Region;
 
-void Creator::createRaster(const Tool& tool, const double depth, const double angle, const double hatchStep, int prPass) {
-    toolDiameter = tool.getDiameter(depth);
+    if(job.side() == GCode::On) return;
+
+    const Tool& tool = job.tools().front();
+    const Cutter cutter = job.cutter(tool);
+    const double angle = job.value(UseAngle).toDouble();
+    const double hatchStep = job.value(HathStep).toDouble();
+    int prPass = job.value(Pass).toInt();
 
     // Чистовому нужна ровная стенка с одним припуском, а не гребешки от строк:
     // черновой обход по контуру при нём есть всегда.
-    const bool finishing = takeAllowance(tool, depth);
-    if(finishing) {
-        leaveAllowance();
-        if(prPass == NoProfilePass) prPass = Last;
-    }
+    Finish finish = Finish::take(job, tool, job.depth());
+    const Region source = finish ? finish.leave(job, job.closed()) : job.closed();
+    if(finish && prPass == NoProfilePass) prPass = Last;
 
     // Поле снаружи шире фрезы, иначе вокруг детали она не помещается.
-    switch(gcp.side()) {
-    case GCode::Outer: groupedPaths(GCode::Grouping::Cutoff, toolDiameter + 1.0); break;
-    case GCode::Inner: groupedPaths(GCode::Grouping::Copper); break;
-    case GCode::On   : return;
-    }
+    const Bodies pockets = job.side() == GCode::Outer ? cutouts(source, cutter.diameter + 1.0) : bodies(source);
 
-    dOffset = toolDiameter * 0.5;
-    stepOver = tool.stepover();
+    Lines rows, walls;
 
-    Geo::Polylines profilePaths;
-    Geo::Polylines walled; // обход по стенке: между штрихами металл остаётся
-
-    for(const Geo::Polygon& group: groupedPss) {
-        // Карман -- группа, сжатая на радиус (delta у Inflate -- полная ширина).
-        const Geo::Polygons pocket = toolOffset(Geo::Polygons{group}, -toolDiameter, tool);
+    for(const Geo::Polygon& body: pockets) {
+        // Карман -- тело, сжатое на радиус (delta у offset -- полная ширина).
+        const Region pocket = Region{body} | offset(cutter, -cutter.diameter) | tap(job, "area");
         if(pocket.empty()) continue;
 
-        if(prPass) profilePaths.append_range(pocket.contours());
+        if(prPass) walls.append_range(pocket | contours());
 
         // Штриховка -- два прохода змейки со сдвигом на 90°.
-        returnPs.append_range(Geo::zigzagFill(pocket, hatchStep, angle));
-        returnPs.append_range(Geo::zigzagFill(pocket, hatchStep, angle + 90));
+        rows.append_range(pocket | zigzag(hatchStep, angle));
+        rows.append_range(pocket | zigzag(hatchStep, angle + 90));
     }
 
-    GCode::mergePolylines(returnPs, Geo::exitWeldTolerance);
-    GCode::sortByProximity(returnPs, App::home().pos() + App::zero().pos());
+    rows = std::move(rows) | tap(job, "rows") | merge(Geo::exitWeldTolerance) | nearest(job.start());
 
-    if(!profilePaths.empty() && prPass) {
-        GCode::sortByProximity(profilePaths, App::home().pos() + App::zero().pos());
-        if(gcp.convent())
-            r::for_each(profilePaths, &Geo::Polyline::reverse);
-    }
+    if(!walls.empty() && prPass)
+        walls = std::move(walls) | tap(job, "walls") | nearest(job.start()) | reversed(job.convent());
 
-    if(finishing) walled = profilePaths;
+    // Обход по стенке: между штрихами металл остаётся.
+    const Lines walled = finish ? walls : Lines{};
 
-    returnPss.clear();
+    Passes passes;
     switch(prPass) {
     case NoProfilePass:
-        if(!returnPs.empty()) returnPss.push_back(std::move(returnPs));
+        if(!rows.empty()) passes.push_back(std::move(rows));
         break;
     case First:
-        if(!profilePaths.empty()) returnPss.push_back(std::move(profilePaths));
-        if(!returnPs.empty()) returnPss.push_back(std::move(returnPs));
+        if(!walls.empty()) passes.push_back(std::move(walls));
+        if(!rows.empty()) passes.push_back(std::move(rows));
         break;
     case Last:
-        if(!returnPs.empty()) returnPss.push_back(std::move(returnPs));
-        if(!profilePaths.empty()) returnPss.push_back(std::move(profilePaths));
+        if(!rows.empty()) passes.push_back(std::move(rows));
+        if(!walls.empty()) passes.push_back(std::move(walls));
         break;
     default: break;
     }
 
-    if(finishing) {
-        Geo::Polylines walls = wallContours();
-        GCode::sortByProximity(walls, App::home().pos() + App::zero().pos());
-        finishWalls(std::move(walls), walled.empty() ? Geo::Polygons{} : sweptAlong(std::move(walled), toolDiameter));
-    }
+    if(finish)
+        finish.apply(job, passes, finish.wallContours(job) | nearest(job.start()),
+            walled.empty() ? Region{} : walled | swept(cutter));
 
-    if(returnPss.size()) {
-        gcp.toolPathss = std::move(returnPss);
-        file_ = new File{std::move(gcp)};
-        file_->setFileName(tool.nameEnc());
-    }
+    if(passes.size())
+        deliver(new File{job.result(std::move(passes))}, tool);
 }
 
 /////////////////////////////////////////

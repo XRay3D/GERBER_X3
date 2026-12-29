@@ -14,15 +14,37 @@
 
 #include <QLineF>
 #include <map>
+#include <set>
+#include <tuple>
 
 namespace Voronoi {
 
-void VoronoiJc::jcVoronoi() {
-    const auto tolerance = gcp.params[Tolerance].toDouble();
+namespace {
+
+// Ключ ребра диаграммы -- по КООРДИНАТАМ концов, не по указателям: одно и
+// то же ребро приходит от диаграммы дважды, каждый раз с новыми jcv_point.
+struct Pair {
+    QPointF first;
+    QPointF second;
+    int32_t id{};
+    auto operator<=>(const Pair& b) const {
+        return std::make_tuple(first.x(), first.y(), second.x(), second.y()) <=> std::make_tuple(b.first.x(), b.first.y(), b.second.x(), b.second.y());
+    }
+    bool operator==(const Pair& b) const { return first == b.first && second == b.second; }
+};
+
+using Pairs = std::set<Pair>;
+
+Geo::Polylines toPath(const GCode::Job& job, const Pairs& pairs);
+
+} // namespace
+
+GCode::Lines jcVoronoi(const GCode::Job& job, const GCode::Bodies& groupedPss, const GCode::Lines& openSrcPaths) {
+    GCode::Lines returnPs;
+    const auto tolerance = job.value(Tolerance).toDouble();
 
     std::vector<jcv_point> points;
     points.reserve(100000);
-    groupedPaths(GCode::Grouping::Copper);
     int32_t id{};
 
     // Дробит длинный отрезок на точки не реже tolerance: jc_voronoi строит
@@ -86,7 +108,7 @@ void VoronoiJc::jcVoronoi() {
     std::map<int, Pairs> edges;
     Pairs frame;
     {
-        const double fo = gcp.params[FrameOffset].toDouble();
+        const double fo = job.value(FrameOffset).toDouble();
         jcv_rect bounding_box = {
             {static_cast<jcv_real>(bounds.left() - fo),  static_cast<jcv_real>(bounds.top() - fo)   },
             {static_cast<jcv_real>(bounds.right() + fo), static_cast<jcv_real>(bounds.bottom() + fo)}
@@ -113,20 +135,23 @@ void VoronoiJc::jcVoronoi() {
     }
 
     for(const auto& [key, edge]: edges)
-        returnPs.append_range(toPath(edge));
+        returnPs.append_range(toPath(job, edge));
     // Сшивка групп между собой -- тем же O(n)-склеем по точному совпадению
     // концов, а не Geo::stitch: тот кубичен по числу обрывков.
     returnPs = chainDiagramEdges(std::move(returnPs));
-    returnPs.append_range(toPath(frame));
+    returnPs.append_range(toPath(job, frame));
     for(size_t i{}; i < returnPs.size();) // remove very short paths
         if(returnPs[i].size() < 4 && Geo::distance(returnPs[i].front(), returnPs[i].back()) < tolerance * 0.5)
             returnPs.erase(returnPs.begin() + static_cast<std::ptrdiff_t>(i));
         else
             ++i;
+    return returnPs;
 }
 
-Geo::Polylines VoronoiJc::toPath(const Pairs& pairs) {
-    setMsg(QObject::tr("Merge Segments"));
+namespace {
+
+Geo::Polylines toPath(const GCode::Job& job, const Pairs& pairs) {
+    job.message(QObject::tr("Merge Segments"));
 
     Geo::Polylines segments;
     segments.reserve(pairs.size());
@@ -137,10 +162,11 @@ Geo::Polylines VoronoiJc::toPath(const Pairs& pairs) {
 
     Geo::Polylines paths = chainDiagramEdges(std::move(segments));
 
-    auto clean = [this](Geo::Polyline& path) {
+    const double tolerance = job.value(Tolerance).toDouble();
+    auto clean = [tolerance](Geo::Polyline& path) {
         for(size_t i = 1; i + 2 < path.size(); ++i) {
             QLineF line{path[i], path[i + 1]};
-            if(line.length() < gcp.params[Tolerance].toDouble()) {
+            if(line.length() < tolerance) {
                 path[i] = Geo::Vertex{line.center()};
                 path.erase(path.begin() + static_cast<std::ptrdiff_t>(i + 1));
                 --i;
@@ -152,5 +178,7 @@ Geo::Polylines VoronoiJc::toPath(const Pairs& pairs) {
 
     return paths;
 }
+
+} // namespace
 
 } // namespace Voronoi

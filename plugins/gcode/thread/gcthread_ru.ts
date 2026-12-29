@@ -4,97 +4,97 @@
 <context>
     <name>ThreadForm</name>
     <message>
-        <location filename="thrform.ui" line="20"/>
+        <location filename="thrform.ui" line="14"/>
         <source>Form</source>
         <translation>Форма</translation>
     </message>
     <message>
-        <location filename="thrform.ui" line="44"/>
+        <location filename="thrform.ui" line="38"/>
         <source>File:</source>
         <translation>Файл:</translation>
     </message>
     <message>
-        <location filename="thrform.ui" line="61"/>
+        <location filename="thrform.ui" line="55"/>
         <source>Zoom To Selected</source>
         <translation>Увеличить до выбранных</translation>
     </message>
     <message>
-        <location filename="thrform.ui" line="80"/>
+        <location filename="thrform.ui" line="74"/>
         <source>Type</source>
         <translation>Тип</translation>
     </message>
     <message>
-        <location filename="thrform.ui" line="98"/>
+        <location filename="thrform.ui" line="92"/>
         <source>Right</source>
         <translation>Правая</translation>
     </message>
     <message>
-        <location filename="thrform.ui" line="105"/>
+        <location filename="thrform.ui" line="99"/>
         <source>Left</source>
         <translation>Левая</translation>
     </message>
     <message>
-        <location filename="thrform.ui" line="115"/>
+        <location filename="thrform.ui" line="109"/>
         <source>Start from</source>
         <translation>Начать</translation>
     </message>
     <message>
-        <location filename="thrform.ui" line="133"/>
+        <location filename="thrform.ui" line="127"/>
         <source>Top</source>
         <translation>Сверху</translation>
     </message>
     <message>
-        <location filename="thrform.ui" line="143"/>
+        <location filename="thrform.ui" line="137"/>
         <source>Bottom</source>
         <translation>Снизу</translation>
     </message>
     <message>
-        <location filename="thrform.ui" line="153"/>
+        <location filename="thrform.ui" line="147"/>
         <source>Aligin</source>
         <translation>Сторона</translation>
     </message>
     <message>
-        <location filename="thrform.ui" line="171"/>
+        <location filename="thrform.ui" line="165"/>
         <source>Outside</source>
         <translation>Снаружи</translation>
     </message>
     <message>
-        <location filename="thrform.ui" line="181"/>
+        <location filename="thrform.ui" line="175"/>
         <source>Inside</source>
         <translation>Внутри</translation>
     </message>
     <message>
-        <location filename="thrform.ui" line="193"/>
+        <location filename="thrform.ui" line="187"/>
         <source>Options</source>
         <translation>Параметры</translation>
     </message>
     <message>
-        <location filename="thrform.ui" line="211"/>
+        <location filename="thrform.ui" line="205"/>
         <source>Add a full circle pass at thread bottom before helixing</source>
         <translation>Перед винтовым проходом пройти полную окружность на дне резьбы</translation>
     </message>
     <message>
-        <location filename="thrform.ui" line="214"/>
+        <location filename="thrform.ui" line="208"/>
         <source>Circle at bottom</source>
         <translation>Окружность на дне</translation>
     </message>
     <message>
-        <location filename="thrform.ui" line="221"/>
+        <location filename="thrform.ui" line="215"/>
         <source>Cut a chamfer with the thread mill after threading</source>
         <translation>После резьбы снять фаску резьбовой фрезой</translation>
     </message>
     <message>
-        <location filename="thrform.ui" line="224"/>
+        <location filename="thrform.ui" line="218"/>
         <source>Chamfer</source>
         <translation>Фаска</translation>
     </message>
     <message>
-        <location filename="thrform.ui" line="233"/>
+        <location filename="thrform.ui" line="227"/>
         <source>Starts (N):</source>
         <translation>Заходов (N):</translation>
     </message>
     <message>
-        <location filename="thrform.ui" line="258"/>
+        <location filename="thrform.ui" line="252"/>
         <source>Pick Up Tools</source>
         <translation>Подобрать инструменты</translation>
     </message>
@@ -102,7 +102,7 @@
 <context>
     <name>Threading::Form</name>
     <message>
-        <location filename="thr_form.cpp" line="89"/>
+        <location filename="thr_form.cpp" line="88"/>
         <source>Thread</source>
         <translation>Резьба</translation>
     </message>

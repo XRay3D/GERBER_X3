@@ -10,6 +10,7 @@
  *******************************************************************************/
 #include "pocketraster.h"
 #include "gc_pathutils.h"
+#include "gc_steps.h"
 #include "gi_point.h"
 #include "project.h"
 
@@ -35,110 +36,92 @@ std::optional<Creator::Scan> Creator::spotScan(const Tool& tool, bool mirrored) 
     return Scan{std::abs(angle), tool.stepover() * gain, gain};
 }
 
-void Creator::create() {
-    if(gcp.params[Fast].toBool())
-        createRasterAccLaser(gcp.tools.front(),
-            gcp.params[GCode::Params::Depth].toDouble(),
-            gcp.params[UseAngle].toDouble(),
-            gcp.params[Pass].toInt());
+namespace {
+using namespace GCode::Steps;
+using GCode::Bodies, GCode::Cutter, GCode::Finish, GCode::Job, GCode::Lines, GCode::Passes, GCode::Region;
+
+// Что выбирать: изнутри -- сами тела, снаружи -- вырезы с полем шире фрезы.
+Bodies pockets(const Job& job, const Region& source, const Cutter& cutter) {
+    return job.side() == GCode::Outer ? cutouts(source, cutter.diameter + 1.0) : GCode::Steps::bodies(source);
+}
+} // namespace
+
+void Creator::create(Job& job) {
+    if(job.side() == GCode::On) return;
+    if(job.value(Fast).toBool())
+        createRasterAccLaser(job, job.value(UseAngle).toDouble(), job.value(Pass).toInt());
     else
-        createRaster(gcp.tools.front(),
-            gcp.params[GCode::Params::Depth].toDouble(),
-            gcp.params[UseAngle].toDouble(),
-            gcp.params[Pass].toInt());
+        createRaster(job, job.value(UseAngle).toDouble(), job.value(Pass).toInt());
 }
 
 uint32_t Creator::type() { return POCKET_RASTER; }
 
-void Creator::createRaster(const Tool& tool, const double depth, const double angle, int prPass) {
-    toolDiameter = tool.getDiameter(depth);
-    dOffset = toolDiameter / 2;
-    stepOver = tool.stepover();
+// Цепочка растра: тела -> карман на радиус внутрь -> змейка (и обход по контуру)
+// -> склейка строк -> порядок -> чистовой.
+void Creator::createRaster(Job& job, const double angle, int prPass) {
+    const Tool& tool = job.tools().front();
+    const Cutter cutter = job.cutter(tool);
 
     // Чистовому нужна ровная стенка с одним припуском, а не гребешки от строк:
     // черновой обход по контуру при нём есть всегда.
-    const bool finishing = takeAllowance(tool, depth);
-    if(finishing) {
-        leaveAllowance();
-        if(prPass == NoProfilePass) prPass = Last;
-    }
+    Finish finish = Finish::take(job, tool, job.depth());
+    const Region source = finish ? finish.leave(job, job.closed()) : job.closed();
+    if(finish && prPass == NoProfilePass) prPass = Last;
 
-    switch(gcp.side()) {
-    case GCode::Outer: groupedPaths(GCode::Grouping::Cutoff, toolDiameter + 1.0); break;
-    case GCode::Inner: groupedPaths(GCode::Grouping::Copper); break;
-    case GCode::On   : return;
-    }
+    Lines rows, walls;
+    Bodies milled; // выбранное, для чистового
 
-    Geo::Polylines profilePaths;
-    std::vector<Geo::Polygon> pockets; // выбранное, для чистового
-
-    for(const Geo::Polygon& group: groupedPss) {
-        // Карман -- группа, сжатая на радиус (delta у Inflate -- полная ширина).
-        const Geo::Polygons pocket = toolOffset(Geo::Polygons{group}, -toolDiameter, tool);
+    for(const Geo::Polygon& body: pockets(job, source, cutter)) {
+        // Карман -- тело, сжатое на радиус (delta у offset -- полная ширина).
+        const Region pocket = Region{body} | offset(cutter, -cutter.diameter) | tap(job, "area");
         if(pocket.empty()) continue;
 
-        if(prPass) profilePaths.append_range(pocket.contours());
+        if(prPass) walls.append_range(pocket | contours());
 
-        if(finishing) pockets.append_range(pocket.all());
+        if(finish) milled.append_range(pocket.all());
 
-        returnPs.append_range(Geo::zigzagFill(pocket, stepOver, angle));
+        rows.append_range(pocket | zigzag(cutter.stepOver, angle));
     }
 
-    GCode::mergePolylines(returnPs, Geo::exitWeldTolerance);
+    rows = std::move(rows) | tap(job, "rows") | merge(Geo::exitWeldTolerance) | nearest(job.start());
 
-    GCode::sortByProximity(returnPs, App::home().pos() + App::zero().pos());
+    if(!walls.empty() && prPass)
+        walls = std::move(walls) | tap(job, "walls") | nearest(job.start()) | reversed(job.convent());
 
-    if(!profilePaths.empty() && prPass) {
-        GCode::sortByProximity(profilePaths, App::home().pos() + App::zero().pos());
-        if(gcp.convent())
-            r::for_each(profilePaths, &Geo::Polyline::reverse);
-    }
+    Passes passes;
+    passes.push_back(std::move(rows));
+    if(!walls.empty())
+        passes.insert(prPass == First ? passes.begin() : passes.end(), std::move(walls));
 
-    returnPss.push_back(std::move(returnPs));
-    if(!profilePaths.empty())
-        returnPss.insert(prPass == First ? returnPss.begin() : returnPss.end(), std::move(profilePaths));
+    for(Lines& group: passes) group = std::move(group) | solidLines();
+    std::erase_if(passes, [](const Lines& group) { return group.empty(); });
 
-    for(auto&& paths: returnPss)
-        std::erase_if(paths, [](auto&& path) { return path.size() < 2; });
-    std::erase_if(returnPss, [](auto&& paths) { return paths.empty(); });
+    if(finish)
+        finish.apply(job, passes, finish.wallContours(job) | nearest(job.start()),
+            milled.empty() ? Region{} : join(milled) | offset(cutter.diameter));
 
-    if(finishing) {
-        Geo::Polylines walls = wallContours();
-        GCode::sortByProximity(walls, App::home().pos() + App::zero().pos());
-        finishWalls(std::move(walls), pockets.empty() ? Geo::Polygons{} : Geo::Inflate(Geo::Polygons{std::span<const Geo::Polygon>{pockets}}, toolDiameter));
-    }
-
-    if(returnPss.size()) {
-        gcp.toolPathss = std::move(returnPss);
-        file_ = new File{std::move(gcp)};
-        file_->setFileName(tool.nameEnc());
-    }
+    if(passes.size())
+        deliver(new File{job.result(std::move(passes))}, tool);
 }
 
-void Creator::createRasterAccLaser(const Tool& tool, const double depth, double angle, const int prPass) {
-    toolDiameter = tool.getDiameter(depth);
-    dOffset = toolDiameter / 2;
-    stepOver = tool.stepover();
-    if(gcp.params.contains(SpotScan) && gcp.params[SpotScan].toBool())
-        if(const auto scan = spotScan(tool, gcp.mirrored())) {
+// Быстрая засветка лазером: строки растра вперемежку с ходами разгона и
+// торможения, на которых луч погашен.
+void Creator::createRasterAccLaser(Job& job, double angle, const int prPass) {
+    const Tool& tool = job.tools().front();
+    Cutter cutter = job.cutter(tool);
+    if(job.value(SpotScan).toBool())
+        if(const auto scan = spotScan(tool, job.mirrored())) {
             angle = scan->angle;
-            stepOver = scan->step;
+            cutter.stepOver = scan->step;
         }
 
-    switch(gcp.side()) {
-    case GCode::Outer: groupedPaths(GCode::Grouping::Cutoff, toolDiameter + 1.0); break;
-    case GCode::Inner: groupedPaths(GCode::Grouping::Copper); break;
-    case GCode::On   : return;
-    }
+    // Кадры экспозиции: все тела разом, сжатые на пятно луча, чтобы край
+    // засветки лёг по контуру (delta у offset -- полная ширина).
+    const Region frames = join(pockets(job, job.closed(), cutter)) | offset(cutter, -cutter.diameter) | tap(job, "area");
+    Lines walls = frames | contours();
+    if(walls.empty()) return;
 
-    // Кадры экспозиции: все группы разом, сжатые на пятно луча, чтобы край
-    // засветки лёг по контуру (delta у Inflate -- полная ширина).
-    const Geo::Polygons frames = toolOffset(
-        Geo::Polygons{std::span<const Geo::Polygon>{groupedPss}}, -toolDiameter, tool);
-    Geo::Polylines profilePaths = frames.contours();
-    if(profilePaths.empty()) return;
-
-    Geo::Polylines laserPath{profilePaths};
+    Lines laserPath{walls};
 
     QRectF rect = frames.boundingRect();
     const QPointF center = rect.center();
@@ -156,10 +139,10 @@ void Creator::createRasterAccLaser(const Tool& tool, const double depth, double 
     { // create "snake"
         // Строки симметрично по высоте, как в Geo::zigzagFill: вставшая ровно
         // на границу при резке пропадает, и край остался бы незасвеченным.
-        const int rows = std::max(1, static_cast<int>(std::ceil(rect.height() / stepOver - 1e-9)));
-        const double top = rect.center().y() - (rows - 1) * stepOver / 2;
+        const int rows = std::max(1, static_cast<int>(std::ceil(rect.height() / cutter.stepOver - 1e-9)));
+        const double top = rect.center().y() - (rows - 1) * cutter.stepOver / 2;
         for(int row{}; row < rows; ++row) {
-            const double y = top + row * stepOver;
+            const double y = top + row * cutter.stepOver;
             const bool back = row % 2;
             zPath.emplace_back(back ? rect.right() : rect.left(), y);
             zPath.emplace_back(back ? rect.left() : rect.right(), y);
@@ -167,11 +150,9 @@ void Creator::createRasterAccLaser(const Tool& tool, const double depth, double 
     }
 
     { // calculate
-        const Geo::Polygons region{laserPath};
-        laserPath = Geo::clipOpen(Geo::ClipType_::Intersection, {zPath}, region); // laser on
+        laserPath = Lines{zPath} | clip(Region{laserPath}, Geo::ClipType_::Intersection); // laser on
         if(laserPath.empty()) return;
-        const bool oneWay = gcp.params.contains(OneWay) && gcp.params[OneWay].toBool();
-        addAcc(laserPath, gcp.params[AccDistance].toDouble(), oneWay); // add laser off paths
+        addAcc(laserPath, job.value(AccDistance).toDouble(), job.value(OneWay).toBool()); // add laser off paths
     }
 
     if(!qFuzzyIsNull(angle)) // поворот обратно
@@ -179,21 +160,17 @@ void Creator::createRasterAccLaser(const Tool& tool, const double depth, double 
 
     // Растр здесь всегда первый, и при First тоже: включать ли луч на отрезке,
     // решает чётность его номера в первой группе (см. File::createGiLaser).
-    returnPss.push_back(std::move(laserPath));
+    Passes passes;
+    passes.push_back(std::move(laserPath) | tap(job, "rows"));
 
-    if(!profilePaths.empty() && prPass != NoProfilePass) {
-        GCode::sortByProximity(profilePaths, App::home().pos() + App::zero().pos());
-        returnPss.push_back(std::move(profilePaths));
-    }
+    if(!walls.empty() && prPass != NoProfilePass)
+        passes.push_back(std::move(walls) | tap(job, "walls") | nearest(job.start()));
 
-    if(returnPss.size()) {
-        std::erase_if(returnPss, [](auto& paths) { return paths.empty(); });
-        for(auto& paths: returnPss)
-            std::erase_if(paths, [](auto& path) { return path.empty(); });
-        gcp.toolPathss = std::move(returnPss);
-        file_ = new File{std::move(gcp)};
-        file_->setFileName(tool.nameEnc());
-    }
+    std::erase_if(passes, [](const Lines& group) { return group.empty(); });
+    for(Lines& group: passes)
+        std::erase_if(group, [](const Geo::Polyline& path) { return path.empty(); });
+    if(passes.size())
+        deliver(new File{job.result(std::move(passes))}, tool);
 }
 
 void Creator::addAcc(Geo::Polylines& src, const double accDistance, bool oneWay) {

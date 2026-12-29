@@ -10,6 +10,7 @@
  ********************************************************************************/
 #pragma once
 
+#include "drill_creator.h"
 #include "gc_file.h"
 #include "project.h"
 
@@ -35,6 +36,16 @@ public:
         if(gcp.tools.front().diameter())
             regenerate();
     }
+    // Без текста: УП собрана в рабочем потоке, а генерации нужны движок поста
+    // и буфер обмена -- её сделает GCode::Form::fileHandler в GUI-потоке.
+    enum DeferredTag { Deferred };
+    File(GCode::Params&& newGcp, DeferredTag)
+        : GCode::File{std::move(newGcp)} { }
+    // Отверстия не сверлятся, а фрезеруются: чем именно (Creator::Milling).
+    int holeMilling() const {
+        const auto it = gcp.params.find(Creator::HoleMilling);
+        return it == gcp.params.end() ? Creator::Drill : static_cast<int>(it->second.toInt());
+    }
     // Чем заполнить таблицу при открытии УП на правку. Хранится в самой УП, а
     // не в Params: Variant умеет только числа и UsedItems, строки в него не лягут.
     const std::vector<RowRef>& rows() const { return rows_; }
@@ -47,7 +58,12 @@ public:
     QIcon icon() const override { return QIcon::fromTheme(u"drill-path"_s); }
     uint32_t type() const override { return DRILLING; }
     void createGi() override {
-        gcp.slotMilling() ? createGiProfile() : createGiDrill();
+        if(holeMilling() == Creator::Pocket)
+            createGiPocket();
+        else if(holeMilling() == Creator::Profile || gcp.slotMilling())
+            createGiProfile();
+        else
+            createGiDrill();
         itemGroup()->setVisible(true);
     }
 

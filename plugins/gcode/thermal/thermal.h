@@ -25,10 +25,9 @@ public:
     static inline const QString IgnoreCopper = u"IgnoreCopper"_s;
 
 private:
-    void createThermal(const Tool& tool, const double depth);
 
 protected:
-    void create() override; // Creator interface
+    void create(GCode::Job& job) override; // Creator interface
     uint32_t type() override { return THERMAL; }
 };
 

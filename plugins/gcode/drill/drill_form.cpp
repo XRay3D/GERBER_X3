@@ -9,7 +9,7 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  *******************************************************************************/
 #include "drill_form.h"
-#include "circle/shape.h"
+#include "abstract_shape.h"
 #include "drill_gi_preview.h"
 #include "drill_header.h"
 #include "drill_model.h"
@@ -25,8 +25,6 @@
 // #include "settings.h"
 // #include "tool_pch.h"
 
-#include "pocketoffset/pocketoffset.h"
-#include "profile/profile.h"
 
 #include <QHeaderView>
 #include <QMenu>
@@ -55,7 +53,7 @@ Geo::Polylines slotPaths(const Geo::Polyline& axis, double slack) {
 /////////////////////////////////////////////
 
 Form::Form(GCode::Plugin* plugin)
-    : GCode::Form{plugin, nullptr}
+    : GCode::Form{plugin, new Creator}
     , ui(new Ui::DrillForm) {
     ui->setupUi(content);
     // Файлов в программе по одному на инструмент: имя файла -- по инструменту
@@ -286,9 +284,10 @@ void Form::on_cbxFileCurrentIndexChanged() {
         using Val = std::vector<Shapes::AbstractShape*>;
         std::map<Key, Val> map;
 
+        // Отверстие -- любая фигура, которая им назвалась (Shapes::AbstractShape::hole).
         for(auto* shape: shapes)
-            if(shape->isVisible())
-                map[Key{shape->name(), std::any_cast<double>(shape->getVal(ShCirc::Shape::Diameter))}].emplace_back(shape);
+            if(const auto hole = shape->hole(); hole && shape->isVisible())
+                map[Key{shape->name(), hole->diameter}].emplace_back(shape);
 
         model = new Model{map.size(), ui->toolTable};
         auto& data = model->data();
@@ -299,12 +298,12 @@ void Form::on_cbxFileCurrentIndexChanged() {
             auto& row = data[i++];
             row.icon = shapes.front()->icon();
             row.name = QString(key.first).split(u'|');
-            row.diameter = std::any_cast<double>(shapes.front()->getVal(ShCirc::Shape::Diameter));
+            row.diameter = key.second;
             row.name.back() += u": Ø%1"_s.arg(row.diameter);
             row.isSlot = false;
             for(auto* shape: shapes)
                 new Gi::Preview{
-                    Geo::Polyline{Geo::Vertex{std::any_cast<QPointF>(shape->getVal(ShCirc::Shape::Center))}},
+                    Geo::Polyline{Geo::Vertex{shape->hole()->center}},
                     row.diameter,
                     row.toolId,
                     row,
@@ -496,7 +495,7 @@ void Form::zoomToSelected() {
 
 // Профиль/карман по нескольким инструментам -- по одному прогону на
 // инструмент, строго по очереди: новый запуск останавливает идущий поток
-// (setCreator -> stopWorker), так что запускать их в цикле подряд нельзя --
+// (startCompute -> stopWorker), так что запускать их в цикле подряд нельзя --
 // результат дал бы только последний.
 void Form::startNextJob() {
     jobQueued_ = false;
@@ -506,10 +505,7 @@ void Form::startNextJob() {
     pendingRows_ = std::move(job.rows);
     srcFileId_ = job.srcFileId;
     gcp = std::move(job.gcp);
-    if(job.type == GCType::Profile)
-        setCreator(new Profile::Creator);
-    else
-        setCreator(new PocketOffset::Creator);
+    gcp.params[Creator::HoleMilling] = job.type == GCType::Profile ? Creator::Profile : Creator::Pocket;
     fileCount = 1;
     emit createToolpath(&gcp);
 }
@@ -690,7 +686,7 @@ std::vector<RowRef> Form::rowRefs(const std::vector<int>& indexes) const {
 }
 
 void Form::fileHandler(GCode::File* file_) {
-    // Профиль и карман считает чужой Creator, а строки таблицы -- наши.
+    // Фрезеровку отверстий считает Creator, а строки таблицы -- у формы.
     if(auto* drillFile = dynamic_cast<File*>(file_); drillFile) {
         drillFile->setRows(std::move(pendingRows_));
         drillFile->setWorckType(static_cast<int>(worckType));
@@ -698,8 +694,7 @@ void Form::fileHandler(GCode::File* file_) {
     }
     pendingRows_.clear();
     GCode::Form::fileHandler(file_);
-    // Следующий инструмент -- после возврата из обработчика сигнала текущего
-    // Creator'а: setCreator его удалит.
+    // Следующий инструмент -- после возврата из обработчика сигнала Creator'а.
     if(jobQueued_ = !jobs_.empty(); jobQueued_)
         QTimer::singleShot(0, this, &Form::startNextJob);
 }

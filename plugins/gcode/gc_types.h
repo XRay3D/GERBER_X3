@@ -112,7 +112,8 @@ enum class Grouping {
 
 using UsedItems = std::map<std::vector<int32_t>, std::vector<int32_t>>;
 
-using V = std::variant<qsizetype, double, UsedItems>;
+// QString -- последним: проекты, записанные до него, читаются как прежде.
+using V = std::variant<qsizetype, double, UsedItems, QString>;
 
 struct Variant : V {
     using V::V;
@@ -120,7 +121,7 @@ struct Variant : V {
     qsizetype toInt() const {
         return std::visit([](auto&& val) -> qsizetype {
             using T = std::decay_t<decltype(val)>;
-            if constexpr(std::is_same_v<T, UsedItems>)
+            if constexpr(!std::is_arithmetic_v<T>)
                 return qsizetype{};
             else
                 return qsizetype(val);
@@ -131,7 +132,7 @@ struct Variant : V {
     size_t toUInt() const {
         return std::visit([](auto&& val) -> size_t {
             using T = std::decay_t<decltype(val)>;
-            if constexpr(std::is_same_v<T, UsedItems>)
+            if constexpr(!std::is_arithmetic_v<T>)
                 return size_t{};
             else
                 return size_t(val);
@@ -142,7 +143,7 @@ struct Variant : V {
     bool toBool() const {
         return std::visit([](auto&& val) -> bool {
             using T = std::decay_t<decltype(val)>;
-            if constexpr(std::is_same_v<T, UsedItems>)
+            if constexpr(!std::is_arithmetic_v<T>)
                 return bool{};
             else
                 return bool(val);
@@ -153,13 +154,28 @@ struct Variant : V {
     double toDouble() const {
         return std::visit([](auto&& val) -> double {
             using T = std::decay_t<decltype(val)>;
-            if constexpr(std::is_same_v<T, UsedItems>)
+            if constexpr(!std::is_arithmetic_v<T>)
                 return {};
             else
                 return double(val);
         },
             static_cast<const V&>(*this));
     }
+
+    // Строка как есть, число -- текстом; у UsedItems текста нет.
+    QString toString() const {
+        return std::visit([](auto&& val) -> QString {
+            using T = std::decay_t<decltype(val)>;
+            if constexpr(std::is_same_v<T, QString>)
+                return val;
+            else if constexpr(std::is_arithmetic_v<T>)
+                return QString::number(val);
+            else
+                return {};
+        },
+            static_cast<const V&>(*this));
+    }
+    bool isString() const { return std::holds_alternative<QString>(*this); }
 
     template <class T>
         requires std::is_enum_v<T>
@@ -371,7 +387,7 @@ private:
 
 // Variant — наследник std::variant: рефлексией не взять, поэтому Adapter.
 // Объект с одним ключом-дискриминатором: {"i": целое} | {"f": число} |
-// {"u": UsedItems массивом пар}. Явный тег вместо угадывания по виду
+// {"u": UsedItems массивом пар} | {"s": строка}. Явный тег вместо угадывания по виду
 // значения — JSON размывает int и double (1 против 1.0).
 template <>
 struct Serial::Adapter<GCode::Variant> {
@@ -389,6 +405,10 @@ struct Serial::Adapter<GCode::Variant> {
         case 2:
             sb.append_raw("\"u\":");
             Serial::write(sb, std::get<2>(var));
+            break;
+        case 3:
+            sb.append_raw("\"s\":");
+            Serial::write(sb, std::get<3>(var));
             break;
         }
         sb.end_object();
@@ -414,6 +434,10 @@ struct Serial::Adapter<GCode::Variant> {
                 GCode::UsedItems u;
                 if(auto err = Serial::read(v, u); err) return err;
                 var.emplace<2>(std::move(u));
+            } else if(key == "s") {
+                QString s;
+                if(auto err = Serial::read(v, s); err) return err;
+                var.emplace<3>(std::move(s));
             }
         }
         return simdjson::SUCCESS;

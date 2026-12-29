@@ -12,6 +12,7 @@
 
 #include "gc_creator.h"
 #include "gc_file.h"
+#include "gc_steps.h"
 
 namespace PocketOffset {
 
@@ -35,50 +36,18 @@ public:
     static inline const QString SkipShort = u"SkipShort"_s; // мм, 0 -- дорабатывать всё
 
 private:
-    // Общий хвост всех режимов: разложить петли по группам «одна врезка -- один
-    // проход» и собрать файл. cutArea -- область, заметённая фрезой.
-    void finishPocket(const Tool& tool, Geo::Polygons&& cutArea);
+    // Общий хвост режимов с одной фрезой: разложить петли по врезкам «одна
+    // врезка -- один проход», чистовой, файл. cutArea -- заметённое фрезой.
+    void finishPocket(GCode::Job& job, const GCode::Finish& finish, const GCode::Cutter& cutter, GCode::Lines&& loops, GCode::Region&& cutArea);
 
-    // Чистовой по стенкам кармана; cutArea -- что выбрано, прирастает заметённым.
-    void finishPockets(Geo::Polygons& cutArea);
-
-    // Тела, внутри которых и ходит фреза. Результат живёт в groupedPss.
-    const std::vector<Geo::Polygon>& pocketBodies(const double depth);
-
-    // Силуэт детали -- медь без дырок.
-    Geo::Polygons solidBodies() const;
-
-    // Обход детали по внешнему контуру -- снаружи и не фиксированными шагами.
-    // Петли кладёт в returnPs; swept -- заметённая ими полоса, keepOut --
-    // куда после них нельзя вести центр той же фрезы.
-    struct ContourPass {
-        Geo::Polygons swept;
-        Geo::Polygons keepOut;
-    };
-    ContourPass outerContourPass();
-
-    // Общая область заливки: врезка по телам в несколько потоков, вычет
-    // выбранного одной разностью.
-    Geo::Polygons fillRegion(const std::vector<Geo::Polygon>& bodies, const Geo::Polygons& forbidden, double minFeature);
-
-    // Ровно steps витков текущей фрезой: изнутри -- в глубь тел, снаружи -- от
-    // детали наружу.
-    Geo::Polylines fixedStepLoops(const std::vector<Geo::Polygon>& bodies, int steps);
-
-    // Витки внутрь тела, от его стенки; limit == 0 -- до заполнения.
-    Geo::Polylines innerLoops(const Geo::Polygon& body, int limit = {}) const;
-
-    // Полоса, которую при steps витках должна выбрать эта фреза, не будь в ней
-    // тесных мест.
-    Geo::Polygons stepBand(const Tool& tool, const double depth, int steps) const;
-
-    void createFixedSteps(const Tool& tool, const double depth, int steps);
-    void createStdFull(const Tool& tool, const double depth);
+    // source -- что выбирать: выделенное, а с чистовым -- оно же за вычетом припуска.
+    void createFixedSteps(GCode::Job& job, const GCode::Region& source, const GCode::Finish& finish, int steps);
+    void createStdFull(GCode::Job& job, const GCode::Region& source, const GCode::Finish& finish);
     // steps == 0 -- до заполнения.
-    void createMultiTool(const std::vector<Tool>& tools, double depth, int steps);
+    void createMultiTool(GCode::Job& job, const GCode::Region& source, const GCode::Finish& finish, int steps);
 
 protected:
-    void create() override; // Creator interface
+    void create(GCode::Job& job) override; // Creator interface
     uint32_t type() override { return POCKET_OFFSET; }
     bool possibleTest() const override { return true; }
 };

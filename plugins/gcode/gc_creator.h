@@ -12,6 +12,7 @@
 
 #include "ggcore_export.h"
 
+#include "gc_job.h"
 #include "gc_pathutils.h"
 #include "gc_types.h"
 #include "gi_error.h"
@@ -67,12 +68,6 @@ public:
 
     std::pair<int, int> getProgress();
 
-    // Разбор исходного региона на тела с отверстиями. PolyTree для этого больше
-    // не нужен: Geo::Polygons и ЕСТЬ разобранная вложенность -- медь это его
-    // собственные полигоны, а вырезы -- полигоны того, что осталось от рамки
-    // после вычитания меди.
-    std::vector<Geo::Polygon>& groupedPaths(Grouping group, double margin = 1.0, bool skipFrame = {});
-
     // Весь расчёт целиком. Зовётся из РАБОЧЕГО потока, а token -- его же
     // стоп-токен: под него ставится Geo::CancelScope, и отмена начинает
     // действовать на все операции Geo этого потока, включая те, что идут
@@ -100,15 +95,11 @@ public:
     // последнего fileReady, читает форма после него.
     const QString& error() const { return error_; }
 
+    // Стоп-токен идущего прогона; читает только расчётный поток.
+    std::stop_token stopToken() const { return stopToken_; }
+
     // Идёт проверка фрезеруемости. Ставит расчётный поток, читает GUI.
     std::atomic_bool checkMillingFl{};
-
-private:
-    QRectF sourceExtent() const;
-    void addRawPaths(Geo::Polylines&& paths);
-
-    Params getGcp() const;
-    void setGcp(const Params& gcp);
 
 signals:
     // last -- больше файлов от этого прогона не будет: расчёт кончился или
@@ -117,89 +108,29 @@ signals:
     void errorOccurred(int = 0);
 
 protected:
-    bool checkMilling(SideOfMilling side);
-
-    // Геометрия программы лежит в координатах файла, а снизу УП зеркалится по
-    // X: там поворот пятна лазера берётся встречный, чтобы на станке оно
-    // осталось таким, как задано в инструменте.
-    QPointF spotShift(const Tool& tool) const { return tool.spotShift(gcp.mirrored()); }
-
-    // Где может идти середина инструмента: Geo::Inflate, но у лазера с
-    // вытянутым пятном -- с учётом его длины и поворота. delta -- полная ширина
-    // (toolDiameter с запасами), знак -- наружу или внутрь.
-    Geo::Polygons toolOffset(const Geo::Polygons& region, double delta, const Tool& tool) const {
-        return Geo::InflateSpot(region, delta, spotShift(tool));
-    }
-    Geo::Polygons toolOffset(const Geo::Polylines& lines, double delta, const Tool& tool) const {
-        return Geo::InflateSpot(lines, delta, spotShift(tool));
-    }
-
-    // Раскладывает замкнутые петли по группам «одна врезка -- один проход»:
-    // вложенные друг в друга петли, отстоящие не дальше диаметра инструмента,
-    // идут одной цепочкой и разворачиваются так, чтобы переезд между ними был
-    // кратчайшим. Результат -- в returnPss.
-    void stacking(Geo::Polylines& paths);
-
-    // Чистовой проход по стенкам, общий для всех обработок. Порядок в create():
-    //   1. takeAllowance -- нужен ли он вообще, и какой припуск;
-    //   2. leaveAllowance -- отодвинуть стенки: черновые режимы считают как
-    //      обычно и сами оставляют припуск (профилю незачем, он идёт одной
-    //      линией и отступает сам);
-    //   3. finishWalls -- когда черновое готово и лежит в returnPss.
-
-    // tool -- та фреза, что пойдёт чистовой.
-    bool takeAllowance(const Tool& tool, double depth);
-    void leaveAllowance();
-    // Обход исходных стенок фрезой takeAllowance: обходят её серединой, в
-    // направлении, которое просит пользователь.
-    Geo::Polylines wallContours() const;
-    // Дописывает в returnPss черновой там, куда с припуском фреза не вошла, и
-    // чистовой с подводами. contours -- куда ведёт чистовой, обход уже нужный;
-    // swept -- что к этому времени выбрано. Возвращает заметённое этими путями.
-    Geo::Polygons finishWalls(Geo::Polylines contours, const Geo::Polygons& swept);
-    // Можно ли здесь подвести фрезу (над мостиком -- нельзя).
-    virtual bool canLead(QPointF /*point*/) const { return true; }
-
-    // Полоса, которую фреза сняла вдоль петель. Замкнутый контур для Inflate --
-    // залитая фигура, а при счётных витках середина остаётся нетронутой: петли
-    // размыкаются, повторив первую вершину в конце.
-    // shift -- вытянутость пятна лазера, у фрезы ноль.
-    static Geo::Polygons sweptAlong(Geo::Polylines loops, double diameter, QPointF shift = {});
-
-    double allowance_{};      // припуск; ноль -- чистового нет
-    double finishDiameter_{}; // фреза чистового
-    Geo::Polygons wallSrc;    // closedSrc до leaveAllowance
-
-    virtual void create() { }             /* = 0; */
-    virtual uint32_t type() { return 0; } /* = 0; */
+    // Сам расчёт: цепочка шагов (gc_steps.h) над заданием. Готовую УП цепочка
+    // отдаёт через deliver(); не отдала ничего -- форма получит пустой прогон.
+    virtual void create(Job& /*job*/) { }
+    virtual uint32_t type() { return 0; }
+    // Проверять ли перед расчётом, везде ли инструмент входит.
     virtual bool possibleTest() const { return false; }
 
-    // inline static ClipperBase* clipperPtr_;
-    // inline static bool cancel_;
-    // static inline int //PROG  progressMax_;
-    // static inline int //PROG progressVal_;
+    // УП очередной фрезы. Имя файла -- по инструменту.
+    void deliver(File* file, const Tool& tool);
+    // Фрез несколько: отдать форме посчитанное этой (или то, что ей работы не
+    // осталось) и считать следующую. За последней не зовётся: её файл -- хоть
+    // готовый, хоть пустой -- отправит сам createGc.
+    void next();
+
+private:
+    void checkMilling(const Job& job);
 
     File* file_ = nullptr;
     QString error_;
-    // Замкнутое -- регион в точном домене, открытое -- просто набор линий:
-    // площади у линии нет, и в CGAL ей делать нечего.
-    Geo::Polygons closedSrc;
-    Geo::Polylines openSrcPaths;
-    Geo::Polylines returnPs;
-    std::vector<Geo::Polylines> returnPss;
-    std::vector<Geo::Polylines> supportPss;
-    std::vector<Geo::Polygon> groupedPss;
-
-    double toolDiameter{};
-    QPointF toolShift; // spotShift текущего инструмента
-    double dOffset{};
-    double stepOver{};
-    Params gcp;
     quint64 run_{};
 
     void isContinueCalc();
 
-private:
     // Ожидание ответа на найденные ошибки: расчётный поток спит на cv, GUI
     // будит его из continueCalc. Поля именно ЭТОГО Creator'а, а не общие на
     // всех: форм с расчётом может идти несколько разом.

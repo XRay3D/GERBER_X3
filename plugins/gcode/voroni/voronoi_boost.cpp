@@ -103,10 +103,10 @@ namespace Voronoi {
 // два прилегающих сайта принадлежат разным группам (color1 != color2). Это
 // ровно то, что нужно для изоляционной фрезеровки: разрез посередине между
 // соседними проводниками.
-void VoronoiBoost::boostVoronoi() {
+GCode::Lines boostVoronoi(const GCode::Job& job, const GCode::Bodies& groupedPss) {
     // Нет меди -- нет ни диаграммы, ни рамки (габарит пустого набора -- бесконечность).
-    if(groupedPss.empty()) return;
-    const double tolerance = gcp.params[Tolerance].toDouble();
+    if(groupedPss.empty()) return {};
+    const double tolerance = job.value(Tolerance).toDouble();
 
     double minX = std::numeric_limits<double>::max(),
            minY = std::numeric_limits<double>::max(),
@@ -114,7 +114,7 @@ void VoronoiBoost::boostVoronoi() {
            maxY = std::numeric_limits<double>::lowest();
 
     int32_t id{};
-    setMsg(QObject::tr("Calc BOOST Voronoi"));
+    job.message(QObject::tr("Calc BOOST Voronoi"));
 
     std::vector<Geo::Polylines> bodies;
     bodies.reserve(groupedPss.size());
@@ -126,8 +126,8 @@ void VoronoiBoost::boostVoronoi() {
     }
 
     max = max * 3 / 2;
-    setMax(max);
-    setCurrent();
+    job.setMax(static_cast<int>(max));
+    job.setCurrent();
     std::vector<segment_type> srcSegments;
     srcSegments.reserve(max);
     std::vector<int> vecId;
@@ -151,7 +151,7 @@ void VoronoiBoost::boostVoronoi() {
         ++id; // тег -- тело целиком: между внешним контуром и его же дыркой резать нечего
         for(const Geo::Polyline& path: contours) {
             for(auto&& [from, to]: Geo::segments(path)) {
-                incCurrent();
+                job.incCurrent();
                 Geo::checkCancelled();
                 // Дуга -- хордами: диаграмма понимает только отрезки. Шаг --
                 // по стреле прогиба, чтобы круглый пад остался круглым.
@@ -265,7 +265,7 @@ void VoronoiBoost::boostVoronoi() {
     // Обход строго против часовой стрелки: Geo::Polygons трактует контур с
     // отрицательной площадью как пустоту, а не как тело (в отличие от
     // Clipper2, которому направление рамки-клипа было всё равно).
-    const double fo = gcp.params[FrameOffset].toDouble();
+    const double fo = job.value(FrameOffset).toDouble();
     Geo::Polyline frame{
         Geo::Vertex{minX - fo, minY - fo},
         Geo::Vertex{maxX + fo, minY - fo},
@@ -284,13 +284,13 @@ void VoronoiBoost::boostVoronoi() {
 
     for(Geo::Polyline& path: segments) dropKinks(path);
 
-    returnPs = std::move(segments);
-    returnPs.push_back(frame);
+    segments.push_back(frame);
+    return segments;
 }
 
 } // namespace Voronoi
 #else
 namespace Voronoi {
-void VoronoiBoost::boostVoronoi() { }
+GCode::Lines boostVoronoi(const GCode::Job&, const GCode::Bodies&) { return {}; }
 } // namespace Voronoi
 #endif

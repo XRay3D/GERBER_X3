@@ -1,4 +1,4 @@
-// Drilling gcode generation (peck drilling, slot milling).
+// Drilling gcode generation (peck drilling, slot milling, holes milled as a profile or a pocket).
 // Requires: common_gcode.js
 
 // Slots: one path each -- the slot axis, or a closed contour when the slot is
@@ -17,6 +17,19 @@ function slotTile(file, paths, depths) {
 
 function generate(file) {
     var depths         = file.getDepths();
+    // Holes too large for a drill are milled: 1 -- along the edge, 2 -- as a pocket.
+    var holeMilling = file.param("HoleMilling");
+    if (holeMilling) {
+        forEachTile(file, function(file, pathss) {
+            if (file.laser)
+                laserTile(file, pathss);
+            else if (holeMilling === 2)
+                millingPocketTile(file, pathss, depths);
+            else
+                millingProfileTile(file, pathss, depths);
+        });
+        return;
+    }
     // Plugin setting: lift the drill out of the hole between passes (chip
     // removal), or just hop up a little inside it (chip breaking).
     var fullRetract = file.fullRetract;

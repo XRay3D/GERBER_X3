@@ -159,7 +159,25 @@ static QJSValue toArray(QJSEngine& engine, const std::vector<double>& values) {
     return arr;
 }
 
+QJSValue GcFileProxy::param(const QString& key) const {
+    const auto it = file_->gcp.params.find(key);
+    if(it == file_->gcp.params.end()) return {};
+    return std::visit([](const auto& value) -> QJSValue {
+        using T = std::decay_t<decltype(value)>;
+        if constexpr(std::is_same_v<T, QString>)
+            return value;
+        else if constexpr(std::is_same_v<T, double>)
+            return value;
+        else if constexpr(std::is_same_v<T, qsizetype>)
+            return static_cast<double>(value);
+        else
+            return {};
+    },
+        static_cast<const V&>(it->second));
+}
+
 QJSValue GcFileProxy::getDepths() const { return toArray(*engine_, file_->getDepths()); }
+QJSValue GcFileProxy::getDepthsTo(double depth) const { return toArray(*engine_, file_->depthsTo(depth)); }
 QJSValue GcFileProxy::getFinishDepths() const { return toArray(*engine_, file_->getFinishDepths()); }
 
 void GcFileProxy::startPath(double x, double y) {

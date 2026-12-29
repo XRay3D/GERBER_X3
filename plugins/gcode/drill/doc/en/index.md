@@ -136,6 +136,8 @@ In these modes each hole is machined in the same way as in the [Pocket](help:gcp
 
 Tools are calculated one at a time; each tool gives its own toolpath.
 
+Such a toolpath stays a drilling toolpath: it has the drilling icon in the tree, and editing it opens this form with the table of holes, not the Pocket or Profile form. In projects saved by earlier versions hole milling is stored as Pocket and Profile toolpaths — they open and are edited as before, with their own forms.
+
 ### Finishing pass
 
 In the **Pocket** and **Profile** modes the form has a [**Finishing pass**](help:gcode/form.md#finishing-pass) group. Each cutter makes the finishing pass on its own holes and slots.

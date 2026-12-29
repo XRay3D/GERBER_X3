@@ -14,10 +14,8 @@
 
 namespace Voronoi {
 
-class VoronoiBoost : public virtual GCode::Creator {
-
-protected:
-    void boostVoronoi();
-};
+// Скелет между телами меди: рёбра диаграммы Вороного, по обе стороны от которых
+// разные тела. Последней линией -- рамка вокруг всего.
+GCode::Lines boostVoronoi(const GCode::Job& job, const GCode::Bodies& copper);
 
 } // namespace Voronoi

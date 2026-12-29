@@ -53,6 +53,8 @@ public:
         };
     };
 
+    std::optional<Hole> hole() const override { return Hole{static_cast<QPointF>(handles[Center]), radius_ * 2}; }
+
 public:
     void serialize(Serial::Writer& sb) const override { Serial::writeInto(sb, *this); }
     void deserialize(std::string_view json) override { Serial::loadInto(json, *this); }

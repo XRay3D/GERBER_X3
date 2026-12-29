@@ -44,11 +44,10 @@ public:
 
 protected:
     // Creator interface
-    void create() override; // Creator interface
+    void create(GCode::Job& job) override; // Creator interface
     uint32_t type() override { return CROSS_HATCH; }
 
 private:
-    void createRaster(const Tool& tool, const double depth, const double angle, const double hatchStep, const int prPass);
 };
 
 } // namespace CrossHatch

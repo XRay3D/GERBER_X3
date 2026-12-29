@@ -10,6 +10,7 @@
  *******************************************************************************/
 #include "thermal.h"
 #include "gc_pathutils.h"
+#include "gc_steps.h"
 #include "gi_point.h"
 #include "project.h"
 
@@ -19,70 +20,56 @@ namespace Thermal {
 
 Creator::Creator() { }
 
-void Creator::create() {
-    createThermal(
-        gcp.tools.front(),
-        gcp.params[GCode::Params::Depth].toDouble());
-}
+// Цепочка термобарьеров: кольцо вокруг пада на радиус фрезы -> направление ->
+// вырезать из колец запретную медь и спицы -> порядок.
+void Creator::create(GCode::Job& job) {
+    using namespace GCode::Steps;
+    using GCode::Bodies, GCode::Cutter, GCode::Lines, GCode::Region;
 
-void Creator::createThermal(const Tool& tool, const double depth) {
-    toolDiameter = tool.getDiameter(depth);
+    const Tool& tool = job.tools().front();
+    const Cutter cutter = job.cutter(tool);
 
-    { // create tool path: изоляционное кольцо -- офсет пада на радиус фрезы
-      // (delta у Geo::Inflate -- ПОЛНАЯ ширина, контур уезжает на половину).
-        returnPs = toolOffset(closedSrc, toolDiameter, tool).contours();
+    // Изоляционное кольцо -- офсет пада на радиус фрезы (delta у offset --
+    // ПОЛНАЯ ширина, контур уезжает на половину). Направление -- по стороне и ходу.
+    Lines rings = job.closed() | offset(cutter, cutter.diameter) | contours()
+        | reversed(job.side() == GCode::Outer ? !job.convent() : job.side() == GCode::Inner && job.convent())
+        | tap(job, "contours");
+    if(rings.empty()) return;
 
-        // fix direction
-        if(gcp.side() == GCode::Outer && !gcp.convent())
-            r::for_each(returnPs, &Geo::Polyline::reverse);
-        else if(gcp.side() == GCode::Inner && gcp.convent())
-            r::for_each(returnPs, &Geo::Polyline::reverse);
-
-        if(returnPs.empty()) return;
-    }
-
-    Geo::Polygons frame;
-    { // create frame: то, где резать НЕЛЬЗЯ, -- позитивы файла (а без
-      // IgnoreCopper -- вся медь), раздутые чуть меньше чем на радиус, чтобы
-      // кольцо у соседней меди не задевало её, плюс спицы-мосты из превью.
-      // Офсет ОДИН на объединение: сумма Минковского дистрибутивна, прежний
-      // пообъектный офсет со сборкой давал то же самое, только за N вызовов.
+    Region frame;
+    { // Где резать НЕЛЬЗЯ, -- позитивы файла (а без IgnoreCopper -- вся медь),
+      // раздутые чуть меньше чем на радиус, чтобы кольцо у соседней меди не
+      // задевало её, плюс спицы-мосты из превью. Офсет ОДИН на объединение:
+      // сумма Минковского дистрибутивна, пообъектный офсет со сборкой давал
+      // бы то же самое, только за N вызовов.
       //
-      // keepOut() отдаёт медь в координатах файла, а пады пришли уже
-      // сдвинутыми (getDataForGC): переносим рамку туда же, до офсета --
-      // масштаб файла не должен задевать запас на радиус фрезы.
-        //
-        // Слияние -- ОДНИМ конструктором (параллельное дерево в joinAll), а не
-        // цепочкой |=: та квадратична, на плотном гербере это зависание.
-        const auto copper = std::exchange(gcp.keepOut, {});
-        Geo::Polygons solid{std::span<const Geo::Polygon>{copper}};
-        if(!gcp.keepOutTransform.isIdentity())
-            solid = Geo::transformed(solid, gcp.keepOutTransform);
-        frame = toolOffset(solid, toolDiameter - 0.01, tool);
+      // Медь приходит в координатах файла, а пады -- уже сдвинутыми
+      // (getDataForGC): переносим рамку туда же, до офсета -- масштаб файла
+      // не должен задевать запас на радиус фрезы.
+      //
+      // Слияние -- ОДНИМ вызовом (параллельное дерево в joinAll), а не
+      // цепочкой |=: та квадратична, на плотном гербере это зависание.
+        Region copper = join(job.takeKeepOut());
+        if(!job.keepOutTransform().isIdentity())
+            copper = Geo::transformed(copper, job.keepOutTransform());
+        frame = copper | offset(cutter, cutter.diameter - 0.01);
 
         // Спицы уже в своём размере -- их не раздувать; и тоже одним слиянием.
-        std::vector<Geo::Polygon> spokes;
-        for(const Geo::Polylines& bridges: supportPss)
-            spokes.append_range(Geo::Polygons{bridges}.all());
+        Bodies spokes;
+        for(const Lines& bridges: job.support())
+            spokes.append_range(Region{bridges}.all());
         if(!spokes.empty())
-            frame |= Geo::Polygons{std::span<const Geo::Polygon>{spokes}};
+            frame |= join(spokes) | tap(job, "spokes");
     }
 
-    { // Execute: кольца режутся рамкой КАК ПУТИ (Clipper2::AddOpenSubject) --
-      // разрезанное кольцо возвращается открытыми дугами, целое остаётся
-      // замкнутым как есть.
-        returnPs = Geo::clipOpen(Geo::ClipType_::Difference, returnPs, frame);
-        GCode::sortByProximity(returnPs, App::home().pos() + App::zero().pos());
-    }
+    // Кольца режутся рамкой КАК ПУТИ: разрезанное кольцо возвращается открытыми
+    // дугами, целое остаётся замкнутым как есть.
+    rings = rings | clip(frame, Geo::ClipType_::Difference) | nearest(job.start());
 
-    if(returnPs.size())
-        returnPss.push_back(std::move(returnPs));
-
-    if(returnPss.size()) {
-        gcp.toolPathss = std::move(returnPss);
-        file_ = new File{std::move(gcp)};
-        file_->setFileName(tool.nameEnc());
-    }
+    if(rings.empty()) return;
+    GCode::Passes passes;
+    passes.push_back(std::move(rings));
+    deliver(new File{job.result(std::move(passes))}, tool);
 }
 
 //////////////////////////////////////////////////////

@@ -12,30 +12,10 @@
 
 #include "gc_creator.h"
 
-#include <set>
-#include <tuple>
-
 namespace Voronoi {
 
-class VoronoiJc : public virtual GCode::Creator {
-
-protected:
-    // Ключ ребра диаграммы -- по КООРДИНАТАМ концов, не по указателям: одно и
-    // то же ребро приходит от диаграммы дважды, каждый раз с новыми jcv_point.
-    struct Pair {
-        QPointF first;
-        QPointF second;
-        int32_t id{};
-        auto operator<=>(const Pair& b) const {
-            return std::make_tuple(first.x(), first.y(), second.x(), second.y()) <=> std::make_tuple(b.first.x(), b.first.y(), b.second.x(), b.second.y());
-        }
-        bool operator==(const Pair& b) const { return first == b.first && second == b.second; }
-    };
-
-    using Pairs = std::set<Pair>;
-
-    void jcVoronoi();
-    Geo::Polylines toPath(const Pairs& pairs);
-};
+// То же по точкам (jc_voronoi): в диаграмму идут и тела меди, и открытые линии.
+// Последними линиями -- рамка вокруг всего.
+GCode::Lines jcVoronoi(const GCode::Job& job, const GCode::Bodies& copper, const GCode::Lines& open);
 
 } // namespace Voronoi

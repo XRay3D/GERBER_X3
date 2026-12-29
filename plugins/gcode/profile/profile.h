@@ -75,29 +75,13 @@ public:
     };
 
 private:
-    void createProfile(const Tool& tool, const double depth);
-
-    // Порядок обхода и направление фрезерования -- одни и те же у чернового и
-    // чистового наборов, иначе проходы не будут соответствовать друг другу.
-    Geo::Polylines orderContours(Geo::Polylines contours);
-
     // Куда ведётся середина фрезы: замкнутые контуры и -- отдельно -- проходы
     // вдоль одной стороны открытых линий. allowance -- на сколько не дойти до
     // стенки.
-    std::pair<Geo::Polylines, Geo::Polylines> targetContours(const Tool& tool, double allowance) const;
-
-    // Укорачивает открытые пути на радиус фрезы с каждого конца: инструмент
-    // круглый, и на самом конце линии он бы залез за неё. Путь короче
-    // диаметра после такой обрезки не остался бы вовсе -- он выбрасывается.
-    void trimmingOpenPaths(Geo::Polylines& paths);
-
-    // «Собачьи кости» во внутренних прямых углах: круглая фреза угол не
-    // выбирает, и в него добавляется нырок по биссектрисе.
-    void cornerTrimming(Geo::Polyline& path) const;
+    std::pair<Geo::Polylines, Geo::Polylines> targetContours(const GCode::Job& job, const GCode::Cutter& cutter, double allowance) const;
 
 protected:
-    void create() override; // Creator interface
-    bool canLead(QPointF point) const override;
+    void create(GCode::Job& job) override; // Creator interface
     uint32_t type() override { return PROFILE; }
     bool possibleTest() const override { return true; }
 };
