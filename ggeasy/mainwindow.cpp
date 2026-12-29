@@ -167,13 +167,22 @@ QMenu* MainWindow::createPopupMenu() {
     menu->removeAction(toolpathToolBar->toggleViewAction());
     menu->removeAction(ui.treeDockWidget->toggleViewAction());
 
-    menu->addAction(tr("Icon size = 24"), this, [this]() { setIconSize(QSize(24, 24)); });
-    menu->addAction(tr("Icon size = 48"), this, [this]() { setIconSize(QSize(48, 48)); });
-    menu->addAction(tr("Icon size = 72"), this, [this]() { setIconSize(QSize(72, 72)); });
+    menu->addAction(tr("Icon size = 24"), this, [this]() { setToolBarIconSize(24); });
+    menu->addAction(tr("Icon size = 48"), this, [this]() { setToolBarIconSize(48); });
+    menu->addAction(tr("Icon size = 72"), this, [this]() { setToolBarIconSize(72); });
 
     qDebug() << menu->parent();
 
     return menu;
+}
+
+void MainWindow::setToolBarIconSize(int size) {
+    setIconSize({size, size});
+    // Панель без собственного размера при каждой смене стиля (а её вызывает и
+    // открытие настроек) берёт размер из стиля, хотя у окна он прежний -- и
+    // повторный выбор того же размера до неё уже не доходит.
+    for(auto toolBar: findChildren<QToolBar*>(Qt::FindDirectChildrenOnly))
+        toolBar->setIconSize({size, size});
 }
 
 const QDockWidget* MainWindow::dockWidget() const { return dockWidget_; }
@@ -579,7 +588,7 @@ void MainWindow::loadSettings() {
     lastPath = settings.value(u"lastPath"_s).toString();
     // restoreState() размер иконок не хранит. Границы -- от испорченного конфига.
     if(const int size = settings.value(u"iconSize"_s, 24).toInt(); 16 <= size && size <= 256)
-        setIconSize({size, size});
+        setToolBarIconSize(size);
 
     for(auto toolBar: findChildren<QToolBar*>()) {
         settings.beginReadArray(toolBar->objectName());

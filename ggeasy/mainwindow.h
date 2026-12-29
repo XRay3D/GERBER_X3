@@ -364,6 +364,7 @@ private:
 
     void loadSettings();
     void saveSettings();
+    void setToolBarIconSize(int size);
 
     // Сменить содержимое дока. Формы принадлежат плагинам: прежнюю только
     // отцепляем от дока, иначе её удалит док. Пустышку держим скрытой в доке.
