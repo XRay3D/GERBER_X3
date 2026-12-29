@@ -187,26 +187,104 @@ inline void weldJoint(const Polyline& donor, Polyline& taker) {
     }
 }
 
-// Все куски офсета одной полилинии: тела рёбер плюс диск вокруг КАЖДОЙ
-// вершины. Сам полигон замкнутой полилинии вызывающий добавляет отдельно.
-inline Polylines capsulesFor(const Polyline& poly, double d) {
+// Все куски офсета одной полилинии: тела рёбер плюс диски стыков. Сам
+// полигон замкнутой полилинии вызывающий добавляет отдельно.
+//
+// Диск -- скругление стыка: он заполняет клин, который тела соседей на изломе
+// оставляют между собой. На ГЛАДКОМ стыке (касательные соседей совпали --
+// дуга переходит в отрезок) клина нет, и диск там не просто лишний: его
+// окружность КАСАЕТСЯ рельсов обоих соседей, а касание -- худший вход для
+// свипа, вместо честного пересечения он получает пару почти совпавших точек и
+// плодит на них микрограни. Гладкому стыку диск не ставится, торцы соседей
+// сводятся в один (weldJoint).
+//
+// Диск всё же нужен, когда сосед:
+//   * дуга радиусом не больше d. Её тело -- сектор от центра (см. выше), и
+//     то, что вне углового размаха, держится только на дисках концов;
+//   * короче допуска вывода. Тело строится по хорде, а хорда такой длины
+//     состоит из округления координат: торец на расстоянии d уходит от
+//     соседнего дальше порога сварки, и между телами остаётся щель на весь
+//     радиус. Вылеченный контур таких рёбер не несёт, но полилинию сюда
+//     подают и как есть.
+//
+// `side` -- с какой стороны от хода полоса нужна вызывающему. Когда нужна одна,
+// половина дисков лишняя: на изломе клин открывается только с ВНЕШНЕЙ стороны
+// поворота, а с внутренней тела соседей перекрываются сами. Точка внутренней
+// стороны не дальше d от вершины смотрит на одно из двух рёбер под углом
+// меньше прямого, значит её проекция легла на это ребро, а до него ближе d --
+// она в его теле. Верно это, пока ребро не короче d (иначе проекция уходит за
+// его дальний конец) и пока оба соседа -- отрезки; в прочих случаях диск
+// остаётся. Остаётся он и на изломе в доли микрорадиана: там знак поворота
+// состоит из округления.
+enum class Side {
+    Both,
+    Left,
+    Right
+};
+
+inline Polylines capsulesFor(const Polyline& poly, double d, Side side = Side::Both) {
     Polylines out;
     if(poly.empty()) return out;
-    for(const Vertex& v: poly) out.push_back(disc(v, d));
+    const std::size_t n = poly.size();
 
-    // Тела рёбер собираются отдельно: прежде чем уйти в общий список, соседи
-    // сводят торцы гладких стыков.
+    // Окружность радиусом не больше d: полоса вдоль неё -- сплошной круг.
+    if(const auto circle = fullCircleOf(poly); circle && circle->second - d < 1e-9) {
+        out.push_back(disc(circle->first, circle->second + d));
+        return out;
+    }
+
+    struct Edge {
+        QPointF leave, arrive; // касательные в начале и в конце, по ходу
+        bool rough{true};      // стыку с этим ребром диск нужен всегда
+        bool covers{};         // отрезок не короче d: внутреннюю сторону излома накрывает сам
+    };
+    const std::size_t edges = poly.closed && n > 1 ? n : n - 1;
+    std::vector<Edge> info(edges);
     Polylines bodies;
-    std::vector<bool> fromArc;
-    auto add = [&](const Vertex& from, QPointF to) {
-        for(Polyline& c: capsulesFor(from, to, d)) {
-            bodies.push_back(std::move(c));
+    std::vector<char> fromArc;
+
+    for(std::size_t i{}; i < edges; ++i) {
+        const Vertex& from = poly[i];
+        const QPointF to = poly[(i + 1) % n];
+        const double dx = to.x() - from.x(), dy = to.y() - from.y();
+        const double chord = std::hypot(dx, dy);
+        for(Polyline& body: capsulesFor(from, to, d)) {
+            bodies.push_back(std::move(body));
             fromArc.push_back(from.isArc());
         }
-    };
-    for(std::size_t i = 0; i + 1 < poly.size(); ++i) add(poly[i], poly[i + 1]);
-    if(poly.closed && poly.size() > 1) add(poly.back(), poly.front());
+        if(chord < 1e-4) continue;
 
+        // Касательная дуги -- хорда, повёрнутая на половину размаха: в начале
+        // назад, в конце вперёд. Центр для этого не нужен, а он у пологой
+        // дуги и есть самое шаткое число.
+        const double half = 2.0 * std::atan(from.bulge);
+        const double c = std::cos(half), s = std::sin(half);
+        const QPointF dir{dx / chord, dy / chord};
+        Edge& edge = info[i];
+        edge.leave = {dir.x() * c + dir.y() * s, dir.y() * c - dir.x() * s};
+        edge.arrive = {dir.x() * c - dir.y() * s, dir.y() * c + dir.x() * s};
+        edge.rough = from.isArc() && chord / (2.0 * std::abs(s)) - d < 1e-9;
+        edge.covers = !from.isArc() && chord >= d;
+    }
+
+    for(std::size_t i{}; i < n; ++i) {
+        const bool end = !poly.closed && (i == 0 || i + 1 == n);
+        bool spared{};
+        if(!end && edges > 1) {
+            const Edge& prev = info[(i + edges - 1) % edges];
+            const Edge& next = info[i];
+            const QPointF t0 = prev.arrive, t1 = next.leave;
+            const double turn = t0.x() * t1.y() - t0.y() * t1.x(); // > 0 -- поворот влево
+            const bool smooth = !prev.rough && !next.rough
+                && std::abs(turn) < 1e-9 && t0.x() * t1.x() + t0.y() * t1.y() > 0.0;
+            const bool inner = prev.covers && next.covers
+                && (side == Side::Left ? turn > 1e-6 : side == Side::Right && turn < -1e-6);
+            spared = smooth || inner;
+        }
+        if(!spared) out.push_back(disc(poly[i], d));
+    }
+
+    // Точку стыка отдаёт та капсула, что построена от ДУГИ.
     for(std::size_t i = 0; i + 1 < bodies.size(); ++i)
         if(fromArc[i] && !fromArc[i + 1])
             weldJoint(bodies[i], bodies[i + 1]);

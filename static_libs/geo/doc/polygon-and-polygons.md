@@ -135,7 +135,8 @@ public:
     bool contains(QPointF point) const;
     QPainterPath toPath() const;
 
-    Polygons boundaryBand(double radius) const;
+    enum class Band { Both, Outside, Inside };
+    Polygons boundaryBand(double radius, Band band = Band::Both) const;
 
     Polygons& operator|=(const Polygons&); // объединение
     Polygons& operator&=(const Polygons&); // пересечение
@@ -192,7 +193,8 @@ const Polygons region{std::span<const Polygon>{parts}}; // остров цел
 ### `boundaryBand`
 
 ```cpp
-Polygons boundaryBand(double radius) const;
+enum class Band { Both, Outside, Inside };
+Polygons boundaryBand(double radius, Band band = Band::Both) const;
 ```
 
 Сумма Минковского **границы** региона с кругом радиуса `radius` — полоса
@@ -202,6 +204,13 @@ Polygons boundaryBand(double radius) const;
 вычтенный из него. Точка остаётся в сжатом регионе ровно тогда, когда она в
 регионе и дальше `radius` от его границы, то есть вне полосы, — так что
 вычитание и есть эрозия, без всякого приближения.
+
+`band` — какая сторона полосы нужна вызывающему. С одной стороной строить
+приходится меньше: диск на изломе нужен только с внешней стороны поворота, а
+вырез уже двух радиусов (при `Outside`) или такое же узкое тело (при
+`Inside`) идёт в полосу целиком, без капсул. Вторая сторона при этом **не
+пуста, а не полна**: такая полоса годится только на то, чтобы прибавить её к
+региону (`Outside`) или вычесть из него (`Inside`).
 
 ### `invert()` региона и `isUnbounded()`
 

@@ -4,6 +4,7 @@
 #include "geo/geo_json.h"
 #include "geo/mapping.h"
 #include "geo/util.h"
+#include "offsetcapsules.h"
 
 #include <QPainterPath>
 #include <QTransform>
@@ -471,7 +472,7 @@ Polygons Cgal::parity(std::vector<GPoly> contours) {
     return region;
 }
 
-Polygons Cgal::unite(const Polylines& capsules) {
+Polygons Cgal::unite(const Polylines& capsules, std::vector<GPolyWH> bodies) {
     std::vector<std::optional<GPoly>> exact(capsules.size());
     parallelFor(capsules.size(), [&](std::size_t i) { exact[i] = capsuleToGPoly(capsules[i]); });
 
@@ -482,6 +483,7 @@ Polygons Cgal::unite(const Polylines& capsules) {
 
     Polygons region;
     joinAll(region.impl().edit(), std::move(parts));
+    joinAll(region.impl().edit(), std::move(bodies));
     return region;
 }
 
@@ -527,10 +529,82 @@ QPainterPath Polygons::toPath() const {
     return path;
 }
 
-Polygons Polygons::boundaryBand(double radius) const {
-    Polygons band;
-    if(radius > 0.0) joinAll(band.impl_->edit(), boundaryCapsules(impl_->set(), radius));
-    return band;
+// Полоса строится по ВЫЛЕЧЕННОЙ границе, а не по кривым точного разбиения.
+// У разбиения дуга нарезана по вертикальным касательным, а на местах касаний
+// лежат обрывки в нанометры: тело такого обрывка тоньше порога сварки торцов,
+// и между соседями оставалась щель на весь радиус. В вылеченном контуре дуга
+// одна, обрывков нет, а кусков выходит меньше.
+//
+// Граница при этом отходит от точной не дальше допуска лечения, а полоса
+// накрывает её с запасом в весь радиус -- поэтому допуск и привязан к нему.
+//
+// Контуры региона обходят тело слева от хода (внешняя граница против часовой,
+// дырки по часовой), так что наружная сторона полосы -- правая.
+Polygons Polygons::boundaryBand(double radius, Band band) const {
+    if(!(radius > 0.0)) return {};
+
+    // Контур, от которого по ту сторону ничего не остаётся, полосы не требует
+    // вовсе. Вырез уже двух радиусов при офсете наружу зарастает целиком --
+    // любая его точка ближе радиуса к его же краю, -- и вместо десятка капсул
+    // в полосу идёт сам вырез, точным многоугольником. Так же при офсете
+    // внутрь пропадает целиком узкое тело, вместе со своими вырезами.
+    //
+    // Чужая граница тут не помеха: до края СВОЕГО выреза (или своего тела)
+    // точка всегда не дальше, чем до любого другого, -- отрезок к чужому краю
+    // сперва пересечёт свой.
+    //
+    // Ширина берётся по габариту: вертикаль (или горизонталь) через точку
+    // упирается в край с обеих сторон, и до ближнего не дальше половины
+    // габарита. Оценка с запасом -- повёрнутую узкую щель она не узнает, и та
+    // пойдёт капсулами, как прежде.
+    auto swallowed = [radius](const GPoly& contour) {
+        const CGAL::Bbox_2 box = contour.bbox();
+        return std::min(box.xmax() - box.xmin(), box.ymax() - box.ymin()) <= 2.0 * radius;
+    };
+
+    //
+    // Идут они ТЕЛАМИ, а не голыми контурами: граница тела с перетяжкой в одну
+    // точку проходит через неё дважды, и отдельным многоугольником такой
+    // контур негоден -- разбиение с ним выходит битым, и следующая же
+    // операция падает внутри CGAL. Как внешняя граница тела он законен.
+    std::vector<const GPoly*> contours;
+    std::vector<GPolyWH> whole;
+    for(const Polygon& body: all()) {
+        const GPolyWH& exact = body.impl().exact;
+        if(!exact.is_unbounded()) {
+            if(band == Band::Inside && swallowed(exact.outer_boundary())) {
+                whole.push_back(exact);
+                continue;
+            }
+            contours.push_back(&exact.outer_boundary());
+        }
+        for(auto it = exact.holes_begin(); it != exact.holes_end(); ++it)
+            if(band == Band::Outside && swallowed(*it)) {
+                GPoly filled = *it;
+                filled.reverse_orientation();
+                whole.emplace_back(std::move(filled));
+            } else
+                contours.push_back(&*it);
+    }
+
+    const Offset::Side side = band == Band::Both ? Offset::Side::Both
+        : band == Band::Outside                  ? Offset::Side::Right
+                                                 : Offset::Side::Left;
+    const Healing how{.tolerance = std::min(exitWeldTolerance, radius * 0.01), .keepStart = false};
+    std::vector<Polylines> pieces(contours.size());
+    auto capsulesOf = [&](std::size_t i) {
+        const Polyline raw = rawPolyline(*contours[i]);
+        Polyline contour = raw;
+        heal(contour, how);
+        // Контур тоньше допуска лечение отдаёт пустым, но в точном регионе он
+        // есть, и без полосы пережил бы сжатие: такой идёт как есть.
+        pieces[i] = Offset::capsulesFor(contour.empty() ? raw : contour, radius, side);
+    };
+    Cgal::parallelFor(contours.size(), capsulesOf, 64);
+
+    Polylines capsules;
+    for(Polylines& mine: pieces) capsules.append_range(std::move(mine));
+    return Cgal::unite(capsules, std::move(whole));
 }
 
 // Отмена проверяется ПЕРЕД операцией: сам свип CGAL прервать нечем, он

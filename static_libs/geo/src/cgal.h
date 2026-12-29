@@ -57,8 +57,9 @@ std::vector<GPoly> toValidParts(const Polyline& contour);
 // больше чем на exitWeldTolerance. std::nullopt -- только у капсулы без площади.
 std::optional<GPoly> capsuleToGPoly(const Polyline& capsule);
 
-// Объединение капсул. Живёт в polygon.cpp, как и parity.
-Polygons unite(const Polylines& capsules);
+// Объединение капсул, а с ними -- готовых точных тел. Живёт в polygon.cpp, как
+// и parity.
+Polygons unite(const Polylines& capsules, std::vector<GPolyWH> bodies = {});
 
 // Параллельный обход [0, count): body(i) вызывается ровно раз для каждого
 // i, в неопределённом порядке и из разных потоков. Тело обязано писать
@@ -171,16 +172,5 @@ double perimeter(const GPolyWH& pwh); // вся граница: внешняя �
 // кривыми (x-монотонными, отсюда не больше одного пересечения на кривую).
 bool insideContour(const GPoly& pgn, QPointF point);
 bool contains(const GPolyWH& pwh, QPointF point);
-
-// Куски суммы Минковского ВСЕЙ границы региона (и внешней, и границ
-// отверстий) с кругом радиуса d: тело каждой кривой -- прямоугольник у
-// отрезка, кольцевой сектор у дуги -- плюс диск вокруг каждого стыка.
-// Объединение кусков (joinAll) и есть полоса толщиной 2d вдоль границы.
-//
-// Здесь ЕДИНСТВЕННОЕ место, где офсет региона касается точного
-// представления: сами капсулы строятся обычной арифметикой, зато регион, к
-// которому их потом прибавляют или из которого вычитают, точным и
-// остаётся.
-std::vector<GPoly> boundaryCapsules(const PolySet& region, double d);
 
 } // namespace Geo::Cgal

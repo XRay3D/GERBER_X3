@@ -89,6 +89,8 @@ private slots:
     void spotGrowsLineAndBody();
     void rectangleSweepsHexagon();
     void rectangleSweepsJointAndPoint();
+    void oneSidedBandMatchesFull();
+    void swallowedHolesAndBodies();
 };
 
 // Прямоугольник, проведённый по отрезку, заметает шестиугольник: сам
@@ -403,6 +405,57 @@ void InflateTest::inwardOffsetLeavesNoNeedle() {
             for(const Vertex& v: contour)
                 QVERIFY2(closestPoint(body, v).distance > shift - 1e-4, qPrintable(u"отступ %1: %2 %3"_s.arg(shift).arg(v.x()).arg(v.y())));
     }
+}
+
+// Офсету полоса нужна с одной стороны границы, и строит он её не всю: без
+// дисков на внутренней стороне изломов. Результат обязан совпасть с тем, что
+// даёт полная полоса, -- на фигуре с выпуклыми и вогнутыми углами, дугами и
+// сторонами короче радиуса.
+void InflateTest::oneSidedBandMatchesFull() {
+    const double k = std::tan(std::numbers::pi / 8.0);
+    Polyline body{{-8, -6}, {8, -6}, {8, 0}, {7.9, 0}, {7.9, 0.1}, {8, 0.1}, {8, 6, k}, {6, 8}, {1, 8}, {1, 2}, {-1, 2}, {-1, 8}, {-8, 8}};
+    body.closed = true;
+    Polyline hole{{-5, -4}, {-5, -1}, {-2, -1, -k}, {-1, -2}, {-1, -4}};
+    hole.closed = true;
+    const Polygons region{Polylines{body, hole}};
+
+    for(double d: {0.05, 0.3, 0.9}) {
+        const Polygons band = region.boundaryBand(d);
+        const Polygons grown = Inflate(region, 2 * d), shrunk = Inflate(region, -2 * d);
+        QVERIFY(std::abs(((region | band) ^ grown).area()) < 1e-9);
+        QVERIFY(std::abs(((region - band) ^ shrunk).area()) < 1e-9);
+    }
+}
+
+// Вырез уже двух радиусов зарастает целиком, узкое тело целиком пропадает --
+// в полосу они идут как есть, без капсул. Тело с перетяжкой в одну точку при
+// этом не должно ронять вычитание: его граница проходит через точку дважды.
+void InflateTest::swallowedHolesAndBodies() {
+    Polylines sieve{rectangle(-10, -10, 10, 10, true)};
+    for(int x{-8}; x <= 8; x += 2)
+        for(int y{-8}; y <= 8; y += 2)
+            sieve.push_back(rectangle(x - 0.3, y - 0.2, x + 0.3, y + 0.2, false));
+    const Polygons region{sieve};
+    QCOMPARE(region.all().front().holes().size(), std::size_t{81});
+
+    const Polygons grown = Inflate(region, 0.5);
+    QCOMPARE(grown.size(), std::size_t{1});
+    QVERIFY(grown.all().front().holes().empty());
+    QVERIFY(std::abs(grown.area() - (400.0 + 4 * 20 * 0.25 + std::numbers::pi * 0.0625)) < 1e-6);
+
+    // Щель шире двух радиусов остаётся, и ровно на свою ширину.
+    const Polygons slot = Inflate(region, 0.3);
+    QCOMPARE(slot.all().front().holes().size(), std::size_t{81});
+    QVERIFY(std::abs(slot.area() - (400.0 + 4 * 20 * 0.15 + std::numbers::pi * 0.0225 - 81 * 0.3 * 0.1)) < 1e-6);
+
+    // Два квадрата углом к углу и полоска между двумя кругами.
+    Polygons knot{Polylines{rectangle(0, 0, 1, 1, true)}};
+    knot |= Polygons{Polylines{rectangle(1, 1, 2, 2, true)}};
+    knot |= Polygons{Polylines{rectangle(5, 5, 9, 9, true)}};
+    const Polygons left = Inflate(knot, -1.5);
+    QCOMPARE(left.size(), std::size_t{1});
+    QVERIFY(std::abs(left.area() - 2.5 * 2.5) < 1e-9);
+    QVERIFY(Inflate(knot, -4.5).empty());
 }
 
 QTEST_APPLESS_MAIN(InflateTest)

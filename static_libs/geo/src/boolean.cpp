@@ -100,8 +100,11 @@ Polygons Inflate_::operator()(const Polygons& region, double delta) const {
     // прирастает к региону, изнутри съедается из него. Во втором случае
     // остаются ровно те точки региона, что дальше d от его границы, --
     // эрозия без всякого приближения.
-    const Polygons band = region.boundaryBand(d);
-    return delta > 0.0 ? region | band : region - band;
+    // Полоса нужна с одной стороны границы, и половину дисков на изломах можно
+    // не строить вовсе -- см. Offset::capsulesFor.
+    return delta > 0.0
+        ? region | region.boundaryBand(d, Polygons::Band::Outside)
+        : region - region.boundaryBand(d, Polygons::Band::Inside);
 }
 
 namespace {
