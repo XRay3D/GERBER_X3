@@ -13,6 +13,8 @@
 #
 # All the holes are made through from the top. Only the outline is cut in two halves.
 #
+# All the walls, chamfers and threads are cut by climb milling, for a clean surface.
+#
 # The names of the views are translated: "3D Left (YZ)", "3D слева (YZ)". The masks
 # below fit both languages.
 
@@ -29,14 +31,14 @@ drilling holes=2.459,3 tool.2.459="Drill 2.5" tool.3="Drill 3" depth=board name=
 # The rest is one end mill. The grooves are open at the ends: the mill runs out.
 step-layers only="3D [Lс][eл]* (YZ) 1.500"
 select plate.stp
-toolpath script=groove tool="Mill 4 Z3" depth=1.5 top=yes bottom=yes name="top 02 rail grooves"
+toolpath script=groove tool="Mill 4 Z3" depth=1.5 top=yes bottom=yes direction=climb name="top 02 rail grooves"
 
 step-layers only="3D [Lс][eл]* (YZ) 3.000"
 select plate.stp
-toolpath script=groove tool="Mill 4 Z3" depth=3 top=yes bottom=yes name="top 03 middle groove"
+toolpath script=groove tool="Mill 4 Z3" depth=3 top=yes bottom=yes direction=climb name="top 03 middle groove"
 
 step-layers only="3D [Lс][eл]* (YZ)"
-drilling operation=pocket holes=7,9 tool="Mill 4 Z3" depth=8 name="top 04 counterbores"
+drilling operation=pocket holes=7,9 tool="Mill 4 Z3" depth=8 direction=climb name="top 04 counterbores"
 
 # 4.134 (for M5) and 5 mm holes: first a plunge in the centre at the plunge feed,
 # then a lap along the wall. A helix alone would not do: its turn in the 4.134 hole
@@ -44,17 +46,17 @@ drilling operation=pocket holes=7,9 tool="Mill 4 Z3" depth=8 name="top 04 counte
 # Right through, 0.2 mm past the plate. The two outer 4.134 holes start at the surface
 # and are deeper than the 11 mm cutting edge: the shank must be no thicker than 4 mm.
 drilling holes=4.134,5 tool="Mill 4 Z3" depth=12.2 name="top 05 holes plunge"
-drilling operation=profile side=inside holes=4.134,5 tool="Mill 4 Z3" depth=12.2 name="top 06 holes wall"
+drilling operation=profile side=inside holes=4.134,5 tool="Mill 4 Z3" depth=12.2 direction=climb name="top 06 holes wall"
 
-# The outline is cut a little deeper than the middle: 6.5 + 6.5 of 12 mm.
+# The outline is cut a little deeper than the middle: 6.5 + 6.5 of 12 mm. The laps going
+# down leave 0.2 mm on the wall, the finishing lap takes it off at the full depth.
 select plate.stp
-toolpath script=outline tool="Mill 4 Z3" depth=6.5 name="top 07 outline"
+toolpath script=outline tool="Mill 4 Z3" depth=6.5 direction=climb finish=yes allowance=0.2 name="top 07 outline"
 
 # M3 starts at the floor of the groove, 1.5 mm. The thread mill reaches 8 mm, so the
-# thread is 7.5 mm long. The depth of a thread must be a multiple of its pitch, or
-# the pitch is stretched.
+# thread is 7.5 mm long. From the bottom up: that is climb milling for a right-hand thread.
 step-layers only="3D [Lс][eл]* (YZ)"
-threading holes=2.459 tool="Thread M3x0.5" hole=2.459 correction=0.541 depth=9 name="top 08 thread M3"
+threading holes=2.459 tool="Thread M3x0.5" hole=2.459 correction=0.541 depth=9 start=bottom name="top 08 thread M3"
 
 # Chamfers, 45°, after the thread: the cone also takes off the burr of its first turn.
 # The depth is the level the edges lie at. At the top surface these are all its edges:
@@ -63,11 +65,11 @@ threading holes=2.459 tool="Thread M3x0.5" hole=2.459 correction=0.541 depth=9 n
 # The 4.134 holes in the middle groove have none: the cone would hit the wall.
 step-layers only="3D [Lс][eл]* (YZ) 0.000"
 select plate.stp
-toolpath script=chamfer tool="V 90" side=outside depth=0 width=0.5 name="top 09 chamfers"
+toolpath script=chamfer tool="V 90" side=outside depth=0 width=0.5 direction=climb name="top 09 chamfers"
 
 step-layers only="3D [Lс][eл]* (YZ) 1.500"
 select plate.stp
-toolpath script=chamfer tool="V 90" side=outside edges=holes depth=1.5 width=0.4 name="top 10 chamfers M3"
+toolpath script=chamfer tool="V 90" side=outside edges=holes depth=1.5 width=0.4 direction=climb name="top 10 chamfers M3"
 
 # =============================== BOTTOM ===============================
 
@@ -78,24 +80,24 @@ step-layers bottom="3D [Rс][iп]* (YZ)"
 
 step-layers only="3D [Rс][iп]* (YZ) 1.500"
 select plate.stp
-toolpath script=groove tool="Mill 4 Z3" depth=1.5 left=yes right=yes top=yes name="bottom 01 carriage grooves"
+toolpath script=groove tool="Mill 4 Z3" depth=1.5 left=yes right=yes top=yes direction=climb name="bottom 01 carriage grooves"
 
 step-layers only="3D [Rс][iп]* (YZ)"
-threading holes=4.134 tool="Thread M5x0.8" hole=4.134 correction=0.866 depth=10.4 name="bottom 02 thread M5"
+threading holes=4.134 tool="Thread M5x0.8" hole=4.134 correction=0.866 depth=10.4 start=bottom name="bottom 02 thread M5"
 
 step-layers only="3D [Rс][iп]* (YZ) 0.000"
 select plate.stp
-toolpath script=chamfer tool="V 90" side=outside depth=0 width=0.5 name="bottom 03 chamfers"
+toolpath script=chamfer tool="V 90" side=outside depth=0 width=0.5 direction=climb name="bottom 03 chamfers"
 
 step-layers only="3D [Rс][iп]* (YZ) 1.500"
 select plate.stp
-toolpath script=chamfer tool="V 90" side=outside edges=holes depth=1.5 width=0.4 name="bottom 04 chamfers in grooves"
+toolpath script=chamfer tool="V 90" side=outside edges=holes depth=1.5 width=0.4 direction=climb name="bottom 04 chamfers in grooves"
 
 # The last one: it parts the plate from the blank, and there are no bridges. By now
 # the plate must be held by itself, not by the margins of the blank.
 step-layers only="3D [Rс][iп]* (YZ)"
 select plate.stp
-toolpath script=outline tool="Mill 4 Z3" depth=6.5 name="bottom 05 outline"
+toolpath script=outline tool="Mill 4 Z3" depth=6.5 direction=climb finish=yes allowance=0.2 name="bottom 05 outline"
 
 save-gcode gcode
 save-project plate.g2g
