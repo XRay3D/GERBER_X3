@@ -19,7 +19,7 @@ class Drill final : public Item {
     using Item::update;
 
 public:
-    Drill(const QPolygonF& path, double diameter, AbstractFile* file, Tool::ID toolId);
+    Drill(const Geo::Polyline& path, double diameter, AbstractFile* file, Tool::ID toolId);
     ~Drill() override { }
 
     // QGraphicsItem interface
@@ -33,7 +33,7 @@ public:
     bool isSlot() const;
     double diameter() const { return diameter_; }
     void setDiameter(double diameter);
-    void updatePath(const QPolygonF& path, double diameter);
+    void updatePath(const Geo::Polyline& path, double diameter);
 
     Tool::ID toolId() const { return toolId_; }
     void setToolId(Tool::ID newToolId);
@@ -41,8 +41,7 @@ public:
 private:
     void create();
     double diameter_{};
-    QPolygonF path_;
-    // QPolygonF fillPolygon;
+    Geo::Polyline path_; // ось: точка у отверстия, проход у паза
     Tool::ID toolId_ = Tool::ID::Null;
 };
 

@@ -9,10 +9,10 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  *******************************************************************************/
 #pragma once
+#include "geo/geo_json.h"
 #include "md5.h"
 #include "plugintypes.h"
 #include "tool.h"
-#include <QPolygonF>
 #include <numbers>
 #include <type_traits>
 
@@ -196,6 +196,9 @@ struct State {
         wm = DrillMode;
     }
     void updatePos();
+    void rebuildPath(); // path заново по rawPosList
+    // Ось прохода: паз -- его путь, сверление -- одна точка.
+    Geo::Polyline axis() const { return path.empty() ? Geo::Polyline{Geo::Vertex{pos}} : path; }
 
     // Сдвиги кадра повтора R#X#Y#: сколько раз и на сколько, как в файле.
     struct Step {
@@ -259,14 +262,14 @@ struct State {
     };
 
     Pos rawPos;
-    QList<Pos> rawPosList; // опорные точки path: у дуги -- только её конец
+    QList<Pos> rawPosList; // вершины path, как в файле
     Format* format = nullptr;
     GCode gCode = G05 /*G_NULL*/;
     MCode mCode = M_NULL;
     WorkMode wm = DrillMode;
     unsigned toolId{};
     QPointF pos;
-    QPolygonF path;
+    Geo::Polyline path; // дуги точные, прогибом
 };
 
 class Hole {

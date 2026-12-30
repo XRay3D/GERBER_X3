@@ -33,9 +33,7 @@ void File::setFormat(const Format& value) {
     (format_ = value).file = this;
     for(Hole& hole: *this) {
         hole.state.updatePos();
-        hole.item->updatePath(hole.state.path.size() ? hole.state.path
-                                                     : QPolygonF{hole.state.pos},
-            hole.state.currentToolDiameter());
+        hole.item->updatePath(hole.state.axis(), hole.state.currentToolDiameter());
     }
 }
 
@@ -71,8 +69,7 @@ Geo::Polygons File::merge() const {
 void File::createGi() {
     for(Hole& hole: *this)
         itemGroup()->push_back(hole.item = new Gi::Drill{
-                                   hole.state.path.size() ? hole.state.path
-                                                          : QPolygonF{hole.state.pos},
+                                   hole.state.axis(),
                                    hole.state.currentToolDiameter(),
                                    this,
                                    static_cast<Tool::ID>(hole.state.toolId)});
@@ -101,12 +98,11 @@ std::vector<GraphicObject> File::getDataForGC(std::span<Criteria> criterias, GCT
         // сам, а сырой tools_ отдал бы дюймы, и сверло уехало бы в 25.4 раза.
         const double diam = tool(hole.state.toolId);
         GraphicObject go;
+        go.path = hole.state.axis();
         if(hole.state.path.size() < 2) { // сверление
             go.pos = hole.state.pos;
-            go.path = Geo::Polyline{Geo::Vertex{go.pos}};
             go.fill = Geo::Polygons{Geo::Polylines{Geo::circle(diam, go.pos)}};
         } else { // паз: полоса вдоль прохода шириной ровно в диаметр сверла
-            go.path = Geo::Polyline{hole.state.path};
             go.fill = Geo::Inflate(Geo::Polylines{go.path}, diam);
         }
         // Заливку растянет go * t, а эти двое от него не меняются.

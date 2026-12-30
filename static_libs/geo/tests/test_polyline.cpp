@@ -1,5 +1,6 @@
 // Плоский bulge-вид: развороты, площади, габариты.
 
+#include "geo/geo_json.h"
 #include "geo/polyline.h"
 
 #include <QTest>
@@ -18,7 +19,32 @@ private slots:
     void signedAreaTellsBodyFromHole();
     void boundingRectFollowsArcNotChord();
     void appendCarriesJunctionBulge();
+    void readsBareListOfPoints();
 };
+
+// Старые проекты: на месте полилинии лежит QPolygonF -- массив точек.
+void PolylineTest::readsBareListOfPoints() {
+    auto read = [](std::string_view json) {
+        simdjson::padded_string padded{json};
+        simdjson::ondemand::parser parser;
+        simdjson::ondemand::document doc;
+        Polyline out;
+        simdjson::ondemand::value value;
+        if(parser.iterate(padded).get(doc) || doc.get_value().get(value)
+            || Serial::Adapter<Polyline>::read(value, out)) out.clear();
+        return out;
+    };
+    const Polyline bare = read("[[1,2],[3,4.5]]");
+    QCOMPARE(bare.size(), std::size_t(2));
+    QVERIFY(!bare.closed);
+    QCOMPARE(QPointF{bare[1]}, QPointF(3.0, 4.5));
+
+    const Polyline full = read(R"({"c":true,"v":[[1,2,0.5],[3,4]]})");
+    QCOMPARE(full.size(), std::size_t(2));
+    QVERIFY(full.closed);
+    QCOMPARE(full[0].bulge, 0.5);
+    QVERIFY(read("[]").empty());
+}
 
 void PolylineTest::reversePreservesShapeAndFlipsBulgeSign() {
     Polyline poly;

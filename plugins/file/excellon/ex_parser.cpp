@@ -12,6 +12,7 @@
 #include "ex_file.h"
 
 #include "geo/cancel.h"
+#include "geo/util.h"
 
 #include <ctre.hpp>
 
@@ -217,14 +218,14 @@ bool Parser::parseMCode(const QString& line) {
                 state_.mCode = M15;
                 state_.wm = RouteMode;
                 state_.rawPosList = {state_.rawPos};
-                state_.path = QPolygonF({state_.pos});
+                state_.path = {Geo::Vertex{state_.pos}};
                 break;
             case M16:
             case M17: // то же без прижима: паз так же закончен
                 state_.mCode = static_cast<MCode>(CtreCapTo(c1).toInt());
                 state_.wm = RouteMode;
                 state_.rawPosList.append(state_.rawPos);
-                state_.path.append(state_.pos);
+                state_.path.emplace_back(state_.pos);
                 file->append(Hole(state_, file));
                 state_.path.clear();
                 state_.rawPosList.clear();
@@ -307,7 +308,7 @@ bool Parser::parsePos(const QString& line) {
             switch(state_.gCode) {
             case G00:
             case G01:
-                state_.path.append(state_.pos);
+                state_.path.emplace_back(state_.pos);
                 state_.rawPosList.append(state_.rawPos);
                 break;
             case G02:
@@ -348,12 +349,12 @@ bool Parser::parseSlot(const QString& line) {
         moveTo(CtreCapTo(X1).toString(), CtreCapTo(Y1).toString());
 
         state_.rawPosList.append(state_.rawPos);
-        state_.path.append(state_.pos);
+        state_.path.emplace_back(state_.pos);
 
         moveTo(CtreCapTo(X2).toString(), CtreCapTo(Y2).toString());
 
         state_.rawPosList.append(state_.rawPos);
-        state_.path.append(state_.pos);
+        state_.path.emplace_back(state_.pos);
 
         file->append(Hole(state_, file));
         state_.path.clear();
@@ -478,57 +479,21 @@ bool Parser::parseNumber(QString Str, double& val) {
     return flag;
 }
 
-void Parser::arcTo(QPolygonF& path, QPointF end, double radius, GCode gCode) {
-    if(path.isEmpty()) { // дуге не от чего начаться
-        path.append(end);
+void Parser::arcTo(Geo::Polyline& path, QPointF end, double radius, GCode gCode) {
+    if(path.empty()) { // дуге не от чего начаться
+        path.emplace_back(end);
         return;
     }
 
-    const QPointF start = path.last();
-    const QLineF chord{start, end};
-    // Радиус в файле округлён, и у полуокружности он бывает чуть короче
-    // половины хорды: корень из отрицательного дал бы NaN вместо дуги.
-    const double l = chord.length() * 0.5;
-    const double d = std::sqrt(std::max(radius * radius - l * l, 0.0));
-    if(qFuzzyIsNull(l)) return;
+    // Дуга в Excellon не больше полуокружности, поэтому центр не нужен: размах
+    // следует из хорды и радиуса. Радиус в файле округлён, и у полуокружности
+    // он бывает чуть короче половины хорды -- тогда это она и есть.
+    const double half = Geo::distance(path.back(), end) * 0.5;
+    if(qFuzzyIsNull(half)) return;
+    const double theta = 2.0 * std::asin(half / std::max(std::abs(radius), half));
 
-    // Перпендикуляр к хорде: центр лежит на нём по одну или другую сторону.
-    const QPointF n = QLineF(QPointF(), start - end).normalVector().unitVector().p2();
-    const QPointF center = chord.center() + n * (gCode == G03 ? d : -d);
-
-    path.append(arc(start, end, center, gCode));
-    path.last() = end;
-}
-
-QPolygonF Parser::arc(QPointF p1, QPointF p2, QPointF center, GCode gCode) {
-    double radius = sqrt(pow((center.x() - p1.x()), 2) + pow((center.y() - p1.y()), 2));
-    double start = atan2(p1.y() - center.y(), p1.x() - center.x());
-    double stop = atan2(p2.y() - center.y(), p2.x() - center.x());
-    auto arc = [gCode](const QPointF& center, double radius, double start, double stop) {
-        const double da_sign[4]{0, 0, -1.0, +1.0};
-        QPolygonF points;
-
-        // Радиус здесь уже в миллиметрах: dScale в этом месте остался от
-        // времён, когда дуга считалась в целых единицах Clipper.
-        const int intSteps = App::settings().clpCircleSegments(radius); // MinStepsPerCircle;
-
-        if(gCode == G02 && stop >= start)
-            stop -= 2.0 * pi;
-        else if(gCode == G03 && stop <= start)
-            stop += 2.0 * pi;
-
-        double angle = qAbs(stop - start);
-        double steps = std::max(static_cast<int>(ceil(angle / (2.0 * pi) * intSteps)), 2);
-        double delta_angle = da_sign[gCode] * angle * 1.0 / steps;
-        for(int i{}; i < steps; i++) {
-            double theta = start + delta_angle * (i + 1);
-            points.push_back(QPointF(
-                center.x() + radius * cos(theta),
-                center.y() + radius * sin(theta)));
-        }
-        return points;
-    };
-    return arc(center, radius, start, stop);
+    path.back().bulge = Geo::bulgeOf(gCode == G03 ? theta : -theta);
+    path.emplace_back(end);
 }
 
 double Parser::parseNumber(QString Str, const State& state) {

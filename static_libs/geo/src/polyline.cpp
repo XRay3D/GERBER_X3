@@ -352,11 +352,33 @@ void Serial::Adapter<Geo::Polyline>::write(simdjson::builder::string_builder& sb
 }
 
 simdjson::error_code Serial::Adapter<Geo::Polyline>::read(simdjson::ondemand::value& val, Geo::Polyline& polyline) {
-    simdjson::ondemand::object obj;
-    if(auto err = val.get_object().get(obj); err) return err;
     polyline.clear();
     polyline.closed = false;
     polyline.width = 0.0;
+    auto readVertices = [&polyline](simdjson::ondemand::array arr) -> simdjson::error_code {
+        // Не resize: Vertex по умолчанию не создаётся вовсе -- прогиб без
+        // точки ничего не значит, и «пустая» вершина типу не нужна.
+        for(auto elem: arr) {
+            simdjson::ondemand::value v;
+            if(auto err = elem.get(v); err) return err;
+            Vertex vertex{0.0, 0.0};
+            if(auto err = Adapter<Geo::Vertex>::read(v, vertex); err)
+                return polyline.clear(), err;
+            polyline.push_back(vertex);
+        }
+        return simdjson::SUCCESS;
+    };
+    simdjson::ondemand::json_type type;
+    if(auto err = val.type().get(type); err) return err;
+    // Голый список точек -- так писался QPolygonF, на месте которого в старых
+    // проектах теперь полилиния.
+    if(type == simdjson::ondemand::json_type::array) {
+        simdjson::ondemand::array arr;
+        if(auto err = val.get_array().get(arr); err) return err;
+        return readVertices(arr);
+    }
+    simdjson::ondemand::object obj;
+    if(auto err = val.get_object().get(obj); err) return err;
     for(auto field: obj) { // один проход, порядок записи известен: c, w, v
         std::string_view key;
         if(auto err = field.unescaped_key().get(key); err) return err;
@@ -367,16 +389,7 @@ simdjson::error_code Serial::Adapter<Geo::Polyline>::read(simdjson::ondemand::va
         } else if(key == "v") {
             simdjson::ondemand::array arr;
             if(auto err = field.value().get_array().get(arr); err) return err;
-            // Не resize: Vertex по умолчанию не создаётся вовсе -- прогиб без
-            // точки ничего не значит, и «пустая» вершина типу не нужна.
-            for(auto elem: arr) {
-                simdjson::ondemand::value v;
-                if(auto err = elem.get(v); err) return err;
-                Vertex vertex{0.0, 0.0};
-                if(auto err = Adapter<Geo::Vertex>::read(v, vertex); err)
-                    return polyline.clear(), err;
-                polyline.push_back(vertex);
-            }
+            if(auto err = readVertices(arr); err) return err;
         }
     }
     return simdjson::SUCCESS;

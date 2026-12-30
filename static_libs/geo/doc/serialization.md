@@ -26,7 +26,7 @@ template <> struct Adapter<Geo::Polygons> { /* … */ };
 | Тип | JSON |
 |---|---|
 | `Vertex` | `[x, y]` или `[x, y, bulge]` (третий элемент — только если `bulge != 0`) |
-| `Polyline` | `{"c": true?, "w": width?, "v": [Vertex...]}` (`"c"`/`"w"` — только если не по умолчанию) |
+| `Polyline` | `{"c": true?, "w": width?, "v": [Vertex...]}` (`"c"`/`"w"` — только если не по умолчанию); читается и голый `[Vertex...]` — так старые проекты хранили `QPolygonF` |
 | `Polygon` | `{"o": Polyline, "h": [Polyline...]?, "i": true?}` (`"h"`/`"i"` — только если непусто/`true`) |
 | `Polygons` | `[Polygon...]` |
 

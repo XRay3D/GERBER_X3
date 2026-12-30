@@ -13,6 +13,7 @@
 #include "ex_types.h"
 
 #include "abstract_file.h"
+#include "geo/util.h"
 
 namespace Excellon {
 
@@ -47,6 +48,9 @@ public:
         for(Hole& hole: *this) {
             hole.file = this;
             hole.state.format = &format_;
+            // Прежние версии писали дугу ломаной, но помнили и сам кадр.
+            if(r::any_of(hole.state.rawPosList, &State::Pos::arc) && !Geo::hasArcs(hole.state.path))
+                hole.state.rebuildPath();
         }
         AbstractFile::postLoad();
     }

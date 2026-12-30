@@ -14,27 +14,33 @@
 
 namespace Excellon {
 
-void State::updatePos() {
-    auto toPoint = [this](const Pos& raw) {
-        QPointF point{Parser::parseNumber(raw.x, *this), Parser::parseNumber(raw.y, *this)};
-        for(const Step& step: raw.steps)
-            point += QPointF{Parser::parseNumber(step.x, *this), Parser::parseNumber(step.y, *this)} * step.count;
-        return point;
+static QPointF toPoint(const State::Pos& raw, const State& state) {
+    auto parse = [&](const QString& x, const QString& y) {
+        return QPointF{Parser::parseNumber(x, state), Parser::parseNumber(y, state)};
     };
+    QPointF point = parse(raw.x, raw.y);
+    for(const State::Step& step: raw.steps)
+        point += parse(step.x, step.y) * step.count;
+    return point;
+}
 
-    pos = toPoint(rawPos);
+void State::updatePos() {
+    pos = toPoint(rawPos, *this);
+    rebuildPath();
+}
 
+void State::rebuildPath() {
     // Проекты прежних версий хранили лишь концы маршрута. Восстановить по ним
     // середину нельзя -- такой путь остаётся каким был.
-    if(const bool hasArc = r::any_of(rawPosList, &Pos::arc); !hasArc && rawPosList.size() != path.size())
+    if(const bool hasArc = r::any_of(rawPosList, &Pos::arc); !hasArc && rawPosList.size() != std::ssize(path))
         return;
 
     path.clear();
     for(const Pos& raw: rawPosList)
         if(raw.arc)
-            Parser::arcTo(path, toPoint(raw), Parser::parseNumber(raw.a, *this), static_cast<GCode>(raw.arc));
+            Parser::arcTo(path, toPoint(raw, *this), Parser::parseNumber(raw.a, *this), static_cast<GCode>(raw.arc));
         else
-            path.append(toPoint(raw));
+            path.emplace_back(toPoint(raw, *this));
 }
 
 double State::currentToolDiameter() const {

@@ -24,8 +24,8 @@ public:
     explicit Parser(class AbstractFilePlugin* const afp);
     AbstractFile* parseFile(const QString& fileName);
     static double parseNumber(QString Str, const State& state);
-    // Дуга радиуса radius от последней точки path до end, ломаной.
-    static void arcTo(QPolygonF& path, QPointF end, double radius, GCode gCode);
+    // Дуга радиуса radius от последней точки path до end.
+    static void arcTo(Geo::Polyline& path, QPointF end, double radius, GCode gCode);
 
 private:
     bool parseComment(QString line);
@@ -40,8 +40,6 @@ private:
     // Координаты кадра, отсутствующая -- пустая строка: в абсолютном режиме
     // (G90) это место, в относительном (G91) -- сдвиг от текущего.
     void moveTo(const QString& x, const QString& y);
-
-    static QPolygonF arc(QPointF p1, QPointF p2, QPointF center, GCode gCode);
 
     // Список "; Holesize" задаёт инструменты без команд T: отверстия идут по
     // порядку списка, а M00 между ними переходит к следующему.

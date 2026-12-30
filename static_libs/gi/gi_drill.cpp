@@ -20,7 +20,7 @@
 
 namespace Gi {
 
-Drill::Drill(const QPolygonF& path, double diameter, AbstractFile* file, Tool::ID toolId)
+Drill::Drill(const Geo::Polyline& path, double diameter, AbstractFile* file, Tool::ID toolId)
     : Item{file}
     , diameter_{diameter}
     , path_{path}
@@ -65,7 +65,7 @@ void Drill::setDiameter(double diameter) {
     update();
 }
 
-void Drill::updatePath(const QPolygonF& path, double diameter) {
+void Drill::updatePath(const Geo::Polyline& path, double diameter) {
     diameter_ = diameter;
     path_ = path;
     create();
@@ -124,9 +124,9 @@ void Drill::create() {
         shape_.addEllipse(path_.front(), diameter_ * 0.5, diameter_ * 0.5);
         curves_.emplace_back(Geo::circle(diameter_, path_.front()));
     } else {
-        // Паз: полоса вдоль ломаной прохода шириной ровно в диаметр сверла --
+        // Паз: полоса вдоль прохода шириной ровно в диаметр сверла --
         // delta у Geo::Inflate это ПОЛНАЯ ширина, а не радиус офсета.
-        curves_ = Geo::Inflate(Geo::Polylines{Geo::Polyline{path_}}, diameter_).contours();
+        curves_ = Geo::Inflate(Geo::Polylines{path_}, diameter_).contours();
         shape_ = Geo::toPath(curves_);
     }
 
