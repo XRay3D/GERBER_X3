@@ -153,6 +153,8 @@ GraphicsView::GraphicsView(QWidget* parent)
         this, &GraphicsView::updateRuler);
     connect(verticalScrollBar(), &QScrollBar::valueChanged,
         this, &GraphicsView::updateRuler);
+    for(auto* bar: {horizontalScrollBar(), verticalScrollBar()}) // только рукой, не из программы
+        connect(bar, &QScrollBar::actionTriggered, this, [this] { fitted_ = false; });
 
     {
         QSettings settings;
@@ -195,6 +197,7 @@ bool isGuide(const QGraphicsItem* item) { return item->type() == Gi::Type::Guide
 } // namespace
 
 void GraphicsView::zoom100() {
+    fitted_ = false;
     double x = 1.0, y = 1.0;
 
     const double m11 = QGraphicsView::transform().m11(), m22 = QGraphicsView::transform().m22();
@@ -228,6 +231,7 @@ void GraphicsView::zoomToSelected() {
 }
 
 void GraphicsView::zoomIn() {
+    fitted_ = false;
     if(getScale() > 100000.0) return;
     App::settings().guiSmoothScSh()
         ? animate(this, "scale"_ba, getScale(), getScale() * zoomFactorAnim)
@@ -235,6 +239,7 @@ void GraphicsView::zoomIn() {
 }
 
 void GraphicsView::zoomOut() {
+    fitted_ = false;
     if(getScale() < 1.0) return;
     App::settings().guiSmoothScSh()
         ? animate(this, "scale"_ba, getScale(), getScale() * (1.0 / zoomFactorAnim))
@@ -243,6 +248,7 @@ void GraphicsView::zoomOut() {
 
 void GraphicsView::fitInView(QRectF dstRect, bool withBorders) {
     if(dstRect.isNull()) return;
+    fitted_ = false;
     if(withBorders) {
         const auto padding = dstRect.size() / 5; // 5 mm
         dstRect += QMarginsF{
@@ -655,30 +661,30 @@ void GraphicsView::dropEvent(QDropEvent* event) {
     event->accept();
 }
 
-void GraphicsView::setViewRectDeferred(QRectF rect) {
-    if(rect.isNull()) return;
-    pendingViewRect_ = rect;
-    // Следующим тактом цикла событий, а не сразу: проект грузится из
-    // loadSettings() -- до show(), -- и на этот момент viewport ещё имеет
-    // начальный размер. Раскладка досчитывается уже после показа, а очередь
-    // событий заведомо разбирается после неё.
-    QTimer::singleShot(0, this, &GraphicsView::applyPendingViewRect);
+void GraphicsView::keepFitted() {
+    fitted_ = true;
+    QTimer::singleShot(0, this, &GraphicsView::fitContents);
 }
 
-void GraphicsView::applyPendingViewRect() {
-    if(pendingViewRect_.isNull()) return;
-    // Без анимации: восстановление -- не переход из осмысленного вида, а
-    // установка нужного, и анимировать её не от чего.
-    setViewRect(std::exchange(pendingViewRect_, {}));
+void GraphicsView::fitContents() {
+    if(!fitted_) return;
+    QRectF rect = App::layoutFrames().boundingRect();
+    for(const QGraphicsItem* item: scene()->items())
+        if(auto* gi = dynamic_cast<const Gi::Item*>(item); gi && gi->isVisible() && !isGuide(item)) rect |= gi->contentRect();
+    if(rect.isEmpty()) return;
+    const double gap = std::max(rect.width(), rect.height()) * 0.05;
+    setViewRect(rect.adjusted(-gap, -gap, +gap, +gap)); // без анимации: это не переход из прежнего вида
     onTransformChanged();
 }
 
 void GraphicsView::resizeEvent(QResizeEvent* event) {
     QGraphicsView::resizeEvent(event);
     onTransformChanged();
+    if(fitted_) keepFitted();
 }
 
 void GraphicsView::wheelEvent(QWheelEvent* event) {
+    fitted_ = false;
     const auto delta = event->angleDelta();
     // Зум по щелчкам колеса. Высокоточные колёса и тачпады шлют доли щелчка:
     // раньше учитывался только ровно 120, и они не зумили вовсе.
@@ -740,6 +746,7 @@ void GraphicsView::mousePressEvent(QMouseEvent* event) {
     pressViewPos = event->position();
     toScenePos(event);
     if(event->buttons() & Qt::MiddleButton) {
+        fitted_ = false;
         event->accept();
         setDragMode(ScrollHandDrag);
         setInteractive(false);

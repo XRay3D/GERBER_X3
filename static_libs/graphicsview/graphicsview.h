@@ -61,13 +61,10 @@ public:
     void zoomOut();
     void fitInView(QRectF destRect, bool withBorders = true);
 
-    // Показать этот участок сцены, когда виджет получит НАСТОЯЩИЙ размер.
-    // Проект грузится из loadSettings() -- до show(), -- и обычный fitInView
-    // считает трансформацию по начальной геометрии viewport'а, а следующий
-    // resize её уже не пересчитывает: масштаб и положение остаются чужими.
-    // Применяется следующим тактом цикла событий -- к тому моменту раскладка
-    // досчитана и viewport имеет настоящий размер.
-    void setViewRectDeferred(QRectF rect);
+    // Вписать всё, что на поле, и держать вписанным, пока пользователь не
+    // тронул вид сам: проект открывают и до показа окна, а разворачивается оно
+    // ещё позже -- масштаб, взятый по первому размеру, оставался бы мелким.
+    void keepFitted();
 
     void setRuler(bool ruller);
 
@@ -231,9 +228,8 @@ protected:
     void timerEvent(QTimerEvent* event) override;
 
 private:
-    // Отложенный вид: пуст, пока восстанавливать нечего.
-    QRectF pendingViewRect_;
-    void applyPendingViewRect();
+    bool fitted_{}; // см. keepFitted
+    void fitContents();
 };
 
 #include "app.h"

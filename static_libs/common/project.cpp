@@ -440,10 +440,8 @@ bool Project::open(const QString& fileName, bool background) {
         if(read.canceled) throw tr("Opening was canceled");
         if(!read.ok) throw read.error;
 
-        QRectF sceneRect;
         if(read.header) {
             applyHeader(*read.header);
-            sceneRect = read.header->viewRect;
         }
 
         for(auto& [filePtr, isFilePlugin, index]: read.files) {
@@ -507,7 +505,7 @@ bool Project::open(const QString& fileName, bool background) {
 
         isModified_ = false;
 
-        App::grView().setViewRectDeferred(sceneRect);
+        App::grView().keepFitted();
 
         return true;
     } catch(const QString& ex) {

@@ -5,8 +5,7 @@ A project is a `*.g2g` file that stores all your work:
 - the open board files together with their text, visibility, side, type, color and transform;
 - the created toolpaths with the settings they were created with;
 - the shapes you have drawn;
-- the positions of the **G-Code Zero Point** and **G-Code Home Point** markers and the pins, the work area of the board, and the G-code properties of the project;
-- the visible part of the canvas: after opening, the project looks the same as when it was saved.
+- the positions of the **G-Code Zero Point** and **G-Code Home Point** markers and the pins, the work area of the board, and the G-code properties of the project.
 
 The project file is text in JSON format. Projects in the old binary format cannot be opened: “The file is not a JSON project (the old binary format is not supported) or is corrupted.”
 

@@ -936,6 +936,32 @@ struct Settings {
     QString text(int row) const { return view->model()->index(row, GCode::OptionsView::Value).data().toString(); }
 };
 
+// Открытый проект вписан в поле и остаётся вписанным, пока вид не тронули.
+void checkFitted() {
+    auto& view = App::grView();
+    auto share = [&view] { // какую часть поля занимает содержимое по тесной стороне
+        QTest::qWait(100);
+        QRectF rect;
+        for(auto* item: view.scene()->items())
+            if(auto* gi = dynamic_cast<Gi::Item*>(item); gi && gi->isVisible() && gi->type() != Gi::Type::Guide) rect |= gi->contentRect();
+        const QRectF shown = view.getViewRect();
+        CHECK(!rect.isEmpty() && shown.contains(rect));
+        return std::max(rect.width() / shown.width(), rect.height() / shown.height());
+    };
+    QWidget* main = view.window();
+    CHECK(share() > 0.7);
+    main->resize(700, 500);
+    CHECK(share() > 0.7);
+    main->resize(1300, 900);
+    CHECK(share() > 0.7);
+    view.zoomIn(); // тронули -- размер окна масштаба больше не меняет
+    QTest::qWait(600);
+    const double scale = view.getScale();
+    main->resize(1000, 700);
+    QTest::qWait(100);
+    CHECK(std::abs(view.getScale() - scale) < 1e-9);
+}
+
 void testOptions() {
     // Списки прежних версий стали параметрами скриптов: выбранное перенесено (см. gui_test.sh).
     CHECK(GCode::Generator::optionValues(u"Drilling"_s).value(u"retract"_s).toString() == u"short");
@@ -1311,7 +1337,7 @@ void run() {
     const QString name = qEnvironmentVariable("GUI_TEST");
     WAIT(program(u"two"_s));
     QTest::qWait(300);
-    if(name == u"program") testProgram();
+    if(name == u"program") checkFitted(), testProgram();
     else if(name == u"scriptapi") testScriptApi();
     else if(name == u"scriptdocs") testScriptDocs();
     else if(name == u"examples") testExamples();
