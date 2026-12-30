@@ -120,6 +120,22 @@
         <translation>&amp;Select Tool</translation>
     </message>
     <message>
+        <location filename="drill_form.cpp"/>
+        <source>%1 mm deep</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="drill_form.cpp"/>
+        <source>no depth</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="drill_form.cpp"/>
+        <source>Each hole has its own depth; without one it is the thickness of the board.
+Depths of the holes, mm: %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location filename="drill_form.cpp" line="816"/>
         <source>Hole Pocket</source>
         <translation type="unfinished"></translation>

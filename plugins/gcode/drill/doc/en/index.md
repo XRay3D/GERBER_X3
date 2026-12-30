@@ -29,11 +29,12 @@ The **File:** list contains all project files in which holes were found and, if 
 | Excellon | Holes and slots, by the tools in the file (`T1`, `T2`, …) | Tool diameter from the file |
 | Gerber | Aperture flashes (pads), by aperture (`D10`, `D11`, …) | The aperture hole if it is defined; otherwise the smallest dimension of the aperture |
 | DXF | Circles and other closed “stamp” objects on visible layers | The shorter side of the object's bounding box |
+| STEP | Round holes of the visible views of the model, see [Holes](help:file_step/index.md#holes) | Hole diameter |
 | Circle | Circles drawn in the project (see [Circle](help:shcircle/index.md)); hidden ones are not included | Circle diameter |
 
 If the file is scaled, the diameter is recalculated with the scale. Mirroring does not change the size.
 
-Selecting another file rebuilds the table.
+Selecting another file rebuilds the table. The table also follows the file tree: showing or hiding a layer changes the list of holes at once.
 
 ## Hole table
 <!-- help-widget: Drilling::Form/toolTable -->
@@ -107,6 +108,20 @@ How tools are picked:
 - if the difference is the same, a drill is preferred to an end mill.
 
 The tool diameter is taken at the given **Depth**: for a tapered tool it depends on the depth.
+
+## Depth
+
+Besides the usual [ways to set the depth](help:gcode/form.md#depth), drilling has **A** — auto: each row is machined to its own depth.
+
+| Hole | Depth with **A** |
+|---|---|
+| [STEP](help:file_step/index.md) model | To the bottom of the hole; a through hole goes to where it leaves the part |
+| DXF circle drawn below the surface | The height it is drawn at |
+| The rest: Excellon, Gerber, circles on the surface and in the project | The board thickness from the [G-code properties](help:gcode/properties.md) |
+
+- Each depth gives a toolpath of its own. If there are several depths, the depth goes into the name: `Drilling_5mm_...`.
+- Equal holes of different depths are separate rows of the table.
+- The field shows the greatest depth of the checked rows, its tooltip lists them all.
 
 ## Work Type
 <!-- help-widget: Drilling::Form/groupBox -->

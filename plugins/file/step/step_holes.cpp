@@ -93,7 +93,7 @@ std::vector<Hole> openHoles(const M3d::Model& mesh, const std::vector<Solid::Hol
     for(const Shaft& shaft: open) {
         // Глубина -- до конца цилиндра: конус под сверлом в неё не входит.
         const bool through = r::all_of(shaft.floor, [](double h) { return std::isinf(h); });
-        result.push_back({shaft.center, M3d::roundDepth(shaft.radius * 2), through ? NoDepth : M3d::roundDepth(std::max(zero - shaft.bottom, 0.0))});
+        result.push_back({shaft.center, M3d::roundDepth(shaft.radius * 2), M3d::roundDepth(std::max(zero - shaft.bottom, 0.0)), through});
     }
     return result;
 }

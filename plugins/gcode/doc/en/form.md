@@ -43,7 +43,7 @@ If objects at different depths are selected, **Create** makes a toolpath for eac
 - Objects on the surface and objects without a depth are skipped, and the program tells how many there were.
 - Editing any of these toolpaths brings back the whole selection and **A**; **Update** recalculates all the depths.
 
-The drilling, thread and thermal operations do not have this button: they process the holes and pads from their own lists, not the selected objects.
+In [drilling](help:gcdrill/index.md#depth) **A** takes the depth of the holes in the table, not of the selection. Threading and thermal reliefs do not have this switch.
 
 ## Tool
 <!-- help-widget: Profile::Form/toolHolder PocketRaster::Form/toolHolder1 -->

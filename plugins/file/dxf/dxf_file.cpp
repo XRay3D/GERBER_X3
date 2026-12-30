@@ -474,6 +474,7 @@ std::vector<GraphicObject> File::getDataForGC(std::span<Criteria> criterias, GCT
                         drillDiameter = std::min(rect.width(), rect.height());
                         // name += QObject::tr(", drill Ø%1mm").arg(drillDiameter);
                         g.raw = drillDiameter /** go.scaleX()*/;
+                        g.depth = go.depth();
                         g.name = /*u"С Ø"_s +*/ QString::number(drillDiameter);
                     } break;
                     default: break;

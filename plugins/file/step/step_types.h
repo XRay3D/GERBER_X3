@@ -52,7 +52,8 @@ struct Line {
 struct Hole {
     QPointF pos;
     double diameter{};
-    double depth{NoDepth}; // от поверхности, где считается ноль; NaN -- сквозное
+    double depth{}; // от поверхности, где считается ноль
+    bool through{};
 };
 
 // Слой -- вид модели с одной стороны либо площадка или эскиз этого вида.

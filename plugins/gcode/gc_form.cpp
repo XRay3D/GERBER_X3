@@ -538,7 +538,7 @@ void Form::create() {
     jobs_.clear();
     notes_.clear();
     runDepth_.clear();
-    if(!dsbxDepth->isAuto()) return computePaths();
+    if(!dsbxDepth->isAuto() || ownDepths()) return computePaths();
 
     std::set<int64_t> depths;
     int flat{};
@@ -1125,7 +1125,7 @@ void Form::setDefaultName(const QString& name) {
 
 int32_t Form::placeFile(File* gcode, NameVars vars, int32_t reuseId, bool editTaken) {
     QString name = fileNameFormat_;
-    name.replace(u"{name}"_s, fileName_);
+    name.replace(u"{name}"_s, fileName_ + gcode->params().depthTag());
     for(const auto& [key, value]: vars)
         name.replace(u'{' + key + u'}', value);
     // Пустое поле «Имя» не должно оставлять висящих разделителей.

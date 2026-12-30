@@ -120,6 +120,23 @@
         <translation>&amp;Выбрать инструмент</translation>
     </message>
     <message>
+        <location filename="drill_form.cpp"/>
+        <source>%1 mm deep</source>
+        <translation>глубина %1 мм</translation>
+    </message>
+    <message>
+        <location filename="drill_form.cpp"/>
+        <source>no depth</source>
+        <translation>без глубины</translation>
+    </message>
+    <message>
+        <location filename="drill_form.cpp"/>
+        <source>Each hole has its own depth; without one it is the thickness of the board.
+Depths of the holes, mm: %1.</source>
+        <translation>У каждого отверстия своя глубина, а где её нет — толщина платы.
+Глубины отверстий, мм: %1.</translation>
+    </message>
+    <message>
         <location filename="drill_form.cpp" line="816"/>
         <source>Hole Pocket</source>
         <translation>Карман отверстий</translation>

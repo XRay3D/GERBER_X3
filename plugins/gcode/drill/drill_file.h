@@ -20,11 +20,13 @@ constexpr auto DRILLING = "Drilling"_hash32;
 
 // Строка таблицы инструментов, из которой посчитана УП. Ключ -- ИМЯ: индекс
 // строки зависит от порядка апертур в файле и от того, какой файл выбран в
-// combobox'е, а имя переживает и то, и другое.
+// combobox'е, а имя переживает и то, и другое. Имя с глубиной написано на языке
+// программы: на другом языке строку узнают по диаметру и глубине.
 struct RowRef {
     QString name;
     Tool::ID toolId{};
     bool useForCalc{};
+    double diameter{}, depth{}; // ноль -- в проекте не записаны
 };
 
 class[[= Serial::name("Drilling")]] File final : public GCode::File {

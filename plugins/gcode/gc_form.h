@@ -68,7 +68,9 @@ protected:
     // Глубина элемента, мкм: столько знаков и у поля. Ноль -- глубины нет.
     static int64_t depthOf(const class ::Gi::Item* gi);
     // Глубина выделенного -- в поле «Глубина», пока выбрано «Авто».
-    void updateAutoDepth();
+    virtual void updateAutoDepth();
+    // Глубины «Авто» форма раздаёт сама, строкам своей таблицы, а не выделенному.
+    virtual bool ownDepths() const { return false; }
     // Выделенное на сцене в порядке файлов и элементов. Сцена отдаёт его как
     // придётся, а ход линии, сшитой из кусков, зависит от того, кто первый.
     static std::vector<class ::Gi::Item*> selectedItems();

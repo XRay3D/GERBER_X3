@@ -68,7 +68,7 @@ private:
     // тот же worckType) считают НЕЗАВИСИМЫЕ pathsMap и могут за один клик дать
     // по файлу на один toolId из каждой; смешивать их id в одном ключе нельзя.
     // Сбрасываются в showEvent() -- после закрытия/переоткрытия формы снова add-new.
-    using CreatedFiles = std::map<std::pair<int32_t, Tool::ID>, int32_t>;
+    using CreatedFiles = std::map<std::tuple<int32_t, Tool::ID, double>, int32_t>; // и глубине, если она «Авто»
     CreatedFiles createdSlotFileIds_;
     CreatedFiles createdDrillFileIds_;
 
@@ -84,6 +84,7 @@ private:
     std::vector<Tool::Type> suitableTools(bool slot) const;
 
     void pickUpTool();
+    double rowDepth(const struct Row& row) const;
     void updateState();
     //////////
     void errorOccurred();
@@ -95,6 +96,8 @@ private:
 protected:
     // FormsUtil interface
     void computePaths() override;
+    void updateAutoDepth() override;
+    bool ownDepths() const override { return true; }
     double finishDiameter() const override;
     void updateName() override;
     GCode::FormParams ownParams() override;

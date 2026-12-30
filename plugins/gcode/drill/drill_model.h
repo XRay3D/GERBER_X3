@@ -35,6 +35,7 @@ struct Row {
     /*const*/ QStringList name;
     /*const*/ double diameter{};
     /*const*/ bool isSlot{};
+    /*const*/ double depth{std::numeric_limits<double>::quiet_NaN()}; // своя глубина отверстий; NaN -- файл не знает
     bool useForCalc{};
     Tool::ID toolId{};
     std::vector<Gi::Preview*> items;

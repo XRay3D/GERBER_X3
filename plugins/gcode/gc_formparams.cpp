@@ -40,7 +40,7 @@ FormParam depth(DepthForm* form, double min) {
         {.name = u"depth"_s,
          .value = canAuto ? u"<mm>|copper|board|auto"_s : u"<mm>|copper|board"_s,
          .help = canAuto
-             ? u"cutting depth; copper and board take the thickness from the project, auto - the depth of the selected items, a toolpath for each depth"_s
+             ? u"cutting depth; copper and board take the thickness from the project, auto - the depth of the selected items or holes, a toolpath for each depth"_s
              : u"cutting depth; copper and board take the thickness from the project"_s,
          .required = true}
     };

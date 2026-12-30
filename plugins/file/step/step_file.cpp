@@ -270,9 +270,13 @@ std::vector<GraphicObject> File::getDataForGC(std::span<Criteria> criterias, GCT
             const double diameter = M3d::roundDepth(hole.diameter * scale);
             go.raw = diameter;
             // Диаметр -- в имени: строки таблицы сверловки различаются именами.
-            go.name = u"Ø%1|%2"_s.arg(diameter).arg(std::isnan(hole.depth)
+            go.name = u"Ø%1|%2"_s.arg(diameter).arg(hole.through
                     ? StepObj::tr("through")
                     : StepObj::tr("%1 mm deep").arg(hole.depth));
+            // В GGEasy 1.0.0 глубины у отверстия ещё нет, а модуль собирается и с ней.
+            [&](auto& go) {
+                if constexpr(requires { go.depth; }) go.depth = hole.depth;
+            }(go);
             if(r::none_of(criterias, [&](const Criteria& criterion) { return criterion.test(go); })) continue;
             objects.push_back(go * t);
             if(test) return objects;
