@@ -199,9 +199,6 @@ namespace {
 constexpr qint64 noDepth = std::numeric_limits<qint64>::min();
 qint64 depthKey(double depth) { return std::isnan(depth) ? noDepth : std::llround(depth * 1e3); }
 
-// Без хвоста от сложения и перевода единиц: глубина уходит в поле формы и в УП.
-double roundDepth(double depth) { return std::round(depth * 1e6) / 1e6; }
-
 } // namespace
 
 void File::assignDepths() {
@@ -220,63 +217,35 @@ void File::assignDepths() {
     if(!(bottom < zero_ - 1e-3)) return;
     for(auto& [name, layer]: layers_)
         for(DxfGo& go: layer->graphicObjects_)
-            if(const double depth = zero_ - go.z_; depth > -1e-6) go.setDepth(roundDepth(std::max(depth, 0.0)));
+            if(const double depth = zero_ - go.z_; depth > -1e-6) go.setDepth(M3d::roundDepth(std::max(depth, 0.0)));
 }
 
 void File::createProjectionLayers() {
     if(mesh_.empty()) return;
-    modelHeight_ = roundDepth(mesh_.extent(View::Top).height());
+    modelHeight_ = M3d::roundDepth(mesh_.extent(View::Top).height());
 
     Timer t{__FUNCTION__};
 
-    for(int i{}; i < int(View::Count); ++i) {
-        auto view = View(i);
-        if(!(settings_.views & viewBit(view))) continue;
-
-        Geo::Polygons silhouette = mesh_.project(view);
-        if(silhouette.empty()) continue;
-
-        const auto extent = mesh_.extent(view);
-        // Ноль вида сверху общий с плоскими объектами; у прочих видов своих
-        // объектов нет, и считать остаётся от ближней точки модели.
-        const double zero = view == View::Top ? zero_ : extent.top;
-        auto depthOf = [zero](double height) {
-            const double depth = zero - height;
-            return depth < -1e-6 ? std::numeric_limits<double>::quiet_NaN() : roundDepth(std::max(depth, 0.0));
-        };
-
-        const QRectF rect = silhouette.boundingRect();
-        const QString name = viewName(view);
-        Layer* l = layer(name);
-        l->setColor(viewColor(view));
-        // Силуэт -- то, что останется, если обойти модель насквозь, так что
-        // глубина его -- до самого низа. Контуры модели тела не ограничивают,
-        // и регион слоя -- один силуэт.
-        l->groupedCurves_ = silhouette;
-        l->addGraphicObject(DxfGo{-1, Geo::Polyline{}, std::move(silhouette)});
-        l->graphicObjects_.back().setDepth(depthOf(extent.bottom));
-        for(Model3D::Wire& wire: mesh_.wires(view)) {
-            l->addGraphicObject(DxfGo{-1, std::move(wire.path)});
-            if(wire.height) l->graphicObjects_.back().setDepth(depthOf(*wire.height));
+    // Ноль вида сверху общий с плоскими объектами.
+    for(M3d::Projection& projection: mesh_.projections(settings_.views, zero_)) {
+        Layer* l = layer(projection.name);
+        l->setColor(projection.color);
+        // Контуры модели тела не ограничивают, и регион слоя -- один силуэт.
+        l->groupedCurves_ = projection.silhouette;
+        l->addGraphicObject(DxfGo{-1, Geo::Polyline{}, std::move(projection.silhouette)});
+        l->graphicObjects_.back().setDepth(projection.depth);
+        for(auto& [depth, path]: projection.lines) {
+            l->addGraphicObject(DxfGo{-1, std::move(path)});
+            l->graphicObjects_.back().setDepth(depth);
         }
-
-        const auto levels = mesh_.levels(view);
-        qInfo("Dxf: %s - %zu contours, %g x %g x %g mm, %zu wires, %zu levels",
-            qPrintable(name), l->groupedCurves_.size(),
-            rect.width(), rect.height(), extent.height(),
-            l->graphicObjects_.size() - 1, levels.size());
-
-        for(const Model3D::Level& level: levels) {
-            const double depth = depthOf(level.height);
-            Layer* floor = layer(u"%1 %2"_s.arg(name).arg(std::isnan(depth) ? level.height : depth, 0, 'f', 3));
-            floor->parent_ = name;
-            // Чем глубже, тем темнее.
-            const double share = extent.height() > 0 ? (extent.top - level.height) / extent.height() : 0.0;
-            floor->setColor(viewColor(view).lighter(int(140 - 80 * share)));
+        for(const auto& level: projection.floors) {
+            Layer* floor = layer(level.name);
+            floor->parent_ = projection.name;
+            floor->setColor(level.color);
             floor->groupedCurves_ |= level.region;
             for(Geo::Polyline& contour: level.region.contours()) {
                 floor->addGraphicObject(DxfGo{-1, std::move(contour)});
-                floor->graphicObjects_.back().setDepth(depth);
+                floor->graphicObjects_.back().setDepth(level.depth);
             }
         }
     }

@@ -28,6 +28,9 @@ target_link_libraries(${PROJECT_NAME} PUBLIC Qt6::Widgets common geometry)
 
 target_setup_translations(${PROJECT_NAME} ${HEADERS} ${SOURCES} ${UIS})
 
+# Общее у DXF и STEP.
+add_subdirectory(model3d)
+
 foreach(SUBDIRECTORY ${FILE_PLUGINS})
   add_subdirectory(${SUBDIRECTORY})
   target_link_ggcore(file_${SUBDIRECTORY})

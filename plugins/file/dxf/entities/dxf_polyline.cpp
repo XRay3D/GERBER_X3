@@ -64,8 +64,8 @@ std::optional<double> PolyLine::elevation() const {
 }
 
 DxfGo PolyLine::toGo() const {
-    // Сети рисуются не как контур: их геометрия собирается в Model3D файла
-    // и превращается в проекционные слои. См. Dxf::Model3D.
+    // Сети рисуются не как контур: их геометрия собирается в M3d::Model файла
+    // и превращается в проекционные слои. См. dxf_model3d.h.
     if(isMesh()) return {};
 
 #if 1

@@ -66,7 +66,7 @@ public:
     // Настройки на момент создания файла -- одни на весь его разбор.
     const SettingsData& settings() const { return settings_; }
 
-    Model3D& mesh() { return mesh_; }
+    M3d::Model& mesh() { return mesh_; }
     // Создаёт по слою на каждый включённый в настройках вид: силуэт 3D-модели с
     // этой стороны и её видимые контуры, -- и под ним по слою на каждую глубину,
     // где есть площадка. Вызывается один раз после разбора файла; при загрузке
@@ -86,7 +86,7 @@ private:
     // всё, что нужно дальше, уже разложено по слоям. Сетка 3D тоже транзиент --
     // createProjectionLayers превращает её в слои и очищает.
     [[= Serial::skip]] Sections sections_;
-    [[= Serial::skip]] Model3D mesh_;
+    [[= Serial::skip]] M3d::Model mesh_;
     [[= Serial::skip]] Blocks blocks_;
     [[= Serial::skip]] Styles styles_;
     [[= Serial::skip]] SettingsData settings_{Settings::data()};

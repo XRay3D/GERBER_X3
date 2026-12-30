@@ -56,12 +56,12 @@ void SectionENTITIES::parse() {
             ++hidden;
             continue;
         }
-        // 3D-геометрия не рисуется в слой напрямую: она копится в Model3D файла
+        // 3D-геометрия не рисуется в слой напрямую: она копится в модели файла
         // и превращается в проекционные слои-силуэты (File::createProjectionLayers).
         if(auto pl = dynamic_cast<PolyLine*>(entity); pl && pl->isMesh())
-            file->mesh_.addPolyLine(*pl);
+            addPolyLine(file->mesh_, *pl);
         else if(auto face = dynamic_cast<Face3D*>(entity); face && face->is3D())
-            file->mesh_.addFace3D(*face);
+            addFace3D(file->mesh_, *face);
         else
             entity->draw();
     }
