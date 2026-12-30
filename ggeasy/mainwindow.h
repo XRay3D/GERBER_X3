@@ -82,7 +82,34 @@ public:
         // Системные палитра и стиль -- снимок при первом вызове (до любой темы):
         // к ним возвращаемся, уходя со своей темы.
         static const QPalette systemPalette = qApp->palette();
-        static const QString style = qApp->style()->name();
+        // Под таблицей стилей (размер шрифта) имя стиля пустое -- снимаем её.
+        static const QString style = [] {
+            const QString sheet = qApp->styleSheet();
+            qApp->setStyleSheet({});
+            const QString name = qApp->style()->name();
+            qApp->setStyleSheet(sheet);
+            return name;
+        }();
+
+        // Таблица стилей приложения (ею задан размер шрифта) убирает отступы
+        // внутри поля с числом, и оно выходит ниже кнопок и текстовых полей.
+        // Высота -- как у текстового поля.
+        class FusionStyle : public QProxyStyle {
+        public:
+            FusionStyle()
+                : QProxyStyle{u"Fusion"_s} { }
+
+            QSize sizeFromContents(ContentsType type, const QStyleOption* option, const QSize& size, const QWidget* widget) const override {
+                QSize result = QProxyStyle::sizeFromContents(type, option, size, widget);
+                if(type != CT_SpinBox || !option || !widget) return result;
+                QStyleOptionFrame edit;
+                edit.initFrom(widget);
+                edit.lineWidth = pixelMetric(PM_DefaultFrameWidth, &edit, widget);
+                const QSize text{size.width(), option->fontMetrics.height() + 2};
+                result.setHeight(qMax(result.height(), QProxyStyle::sizeFromContents(CT_LineEdit, &edit, text, widget).height()));
+                return result;
+            }
+        };
 
         if(App::settings().theme()) {
 
@@ -162,11 +189,8 @@ public:
                 "    ##    ",
             };
 
-            class Style : public QProxyStyle {
+            class Style : public FusionStyle {
             public:
-                Style()
-                    : QProxyStyle{u"Fusion"_s} { }
-
                 QPixmap getPixmap(StandardPixmap standardPixmap) const {
                     switch(standardPixmap) {
                     case SP_TitleBarNormalButton : return QPixmap{dwRestoreXpm};
@@ -269,7 +293,7 @@ public:
             qApp->setPalette(palette);
             qApp->setStyle(new Style);
         } else {
-            qApp->setStyle(QStyleFactory::create(style));
+            qApp->setStyle(style.compare(u"Fusion"_s, Qt::CaseInsensitive) ? QStyleFactory::create(style) : new FusionStyle);
             qApp->setPalette(systemPalette);
         }
 
