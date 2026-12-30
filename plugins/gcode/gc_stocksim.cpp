@@ -230,6 +230,8 @@ float cutDepth(sampler2D map, vec2 uv) {
 
 // Сколько текселей карты приходится на пиксель экрана у точки грани. Зависит
 // только от места точки: у соседних патчей на общем ребре выходит одно и то же.
+// Берётся направление, которое ракурс сжал меньше всего: по площади плита,
+// видимая почти с ребра, сошла бы за далёкую, и её рельеф расплылся бы.
 float texelsPerPixel(vec2 xy, float z) {
     vec2 span = uRect.zw / uMapSize * 8.0;
     vec4 a = uMvp * vec4(xy, z, 1.0);
@@ -237,14 +239,30 @@ float texelsPerPixel(vec2 xy, float z) {
     vec4 c = uMvp * vec4(xy + vec2(0.0, span.y), z, 1.0);
     if(a.w < 1e-4 || b.w < 1e-4 || c.w < 1e-4) return 1.0;
     vec2 pa = a.xy / a.w, pb = b.xy / b.w - pa, pc = c.xy / c.w - pa;
-    float area = abs(pb.x * pc.y - pb.y * pc.x) * uViewport.x * uViewport.y * 0.25 / 64.0;
-    return inversesqrt(max(area, 1e-12));
+    pb *= uViewport * 0.5;
+    pc *= uViewport * 0.5;
+    float bb = dot(pb, pb), cc = dot(pc, pc), bc = dot(pb, pc);
+    float longest = 0.5 * (bb + cc) + sqrt(0.25 * (bb - cc) * (bb - cc) + bc * bc); // квадрат, пикселей на 8 текселей
+    return 8.0 * inversesqrt(max(longest, 1e-12));
 }
 
 // Средняя глубина по окрестности, мм; срезанное насквозь -- во всю толщину.
 float farDepth(sampler2D pyramid, vec2 uv, float lod) {
     vec2 t = textureLod(pyramid, uv * uPyramidScale, lod).rg;
     return (t.r + t.g) * uThickness;
+}
+
+// Глубины точной карты -- к усреднённым, по доле дальнего вида.
+void blendFar(vec2 uv, float share, float lod, inout float dt, inout float db) {
+    vec2 top = textureLod(uTopPyramid, uv * uPyramidScale, lod).rg;
+    vec2 bot = textureLod(uBotPyramid, uv * uPyramidScale, lod).rg;
+    float through = top.g;
+    float ft = through >= 0.5 ? uThickness : top.r / (1.0 - through) * uThickness;
+    // У сквозного места снизу остаётся своя глубина: с нулём полусмешанная
+    // вершина переставала быть сквозной и вытягивалась шипом до самой грани.
+    float fb = through >= 0.5 ? db : bot.r / (1.0 - through) * uThickness;
+    dt = mix(dt, ft, share);
+    db = mix(db, fb, share);
 }
 
 // Глубины реза сверху и снизу у точки грани. Издалека -- по усреднённой карте,
@@ -261,17 +279,44 @@ void depths(vec2 uv, vec2 xy, out float dt, out float db, out float share, out f
     share = clamp(rho - 1.0, 0.0, 1.0);
     if(share <= 0.0) return;
     lod = max(log2(max(rho * uLod.x, uLod.y)) - 1.0, 0.0);
-    vec2 top = textureLod(uTopPyramid, uv * uPyramidScale, lod).rg;
-    vec2 bot = textureLod(uBotPyramid, uv * uPyramidScale, lod).rg;
-    float through = top.g;
-    float ft = through >= 0.5 ? uThickness : top.r / (1.0 - through) * uThickness;
-    float fb = through >= 0.5 ? 0.0 : bot.r / (1.0 - through) * uThickness;
-    dt = mix(dt, ft, share);
-    db = mix(db, fb, share);
+    blendFar(uv, share, lod, dt, db);
 }
 
-// Точка грани: верх опускается на свой рез, низ поднимается, и ни один не
-// заходит за другой -- у сквозного реза они сходятся; open -- сошлись ли.
+// Высота, на которой у сквозного реза сходятся верх и низ. Она общая для обеих
+// граней и не выходит за материал рядом: иначе стенка, взятая выше или ниже
+// кромки, торчала бы воротником -- из фаски, снятой с другой стороны, или со дна
+// цековки. Если насквозь прошёл рез одной стороны, вся стенка достаётся ей:
+// середина -- только там, где резали обе.
+// stride -- шаг сетки в текселях: на таком расстоянии стоит соседняя вершина.
+float meeting(vec2 uv, float stride, float share, float lod, float dt, float db) {
+    const vec2 around[8] = vec2[8](vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0),
+        vec2(0.7, 0.7), vec2(-0.7, 0.7), vec2(0.7, -0.7), vec2(-0.7, -0.7));
+    ivec2 hi = ivec2(uMapSize) - 1;
+    float step = max(stride, share > 0.0 ? exp2(lod + 1.0) : 1.0);
+    float roof = 0.0, floor_ = -uThickness; // общее для соседей: ниже верхних граней, выше нижних
+    bool found = false;
+    for(int ring = 1; ring <= 4 && !found; ring *= 2)
+        for(int k = 0; k < 8; ++k) {
+            vec2 at = uv + around[k] * step * float(ring) / uMapSize;
+            ivec2 t = clamp(ivec2(floor(at * uMapSize)), ivec2(0), hi);
+            float top = (1.0 - texelFetch(uTopDepth, t, 0).r) * uThickness;
+            float bot = (1.0 - texelFetch(uBotDepth, t, 0).r) * uThickness;
+            if(share > 0.0) blendFar(at, share, lod, top, bot);
+            if(top + bot >= uThickness - 1e-4) continue;
+            found = true;
+            roof = min(roof, -top);
+            floor_ = max(floor_, bot - uThickness);
+        }
+    if(!found) { // кромка далеко -- по своим резам
+        roof = -dt;
+        floor_ = db - uThickness;
+    }
+    if(abs(dt - db) < uThickness * 0.1) return (roof + floor_) * 0.5;
+    return dt > db ? floor_ : roof;
+}
+
+// Точка грани: верх опускается на свой рез, низ поднимается, а у сквозного реза
+// они сходятся на одной высоте (meeting); open -- сошлись ли.
 //
 // Издалека, где на пиксель приходится больше текселя карты, точка берётся по
 // усреднённой карте того уровня, что отвечает шагу сетки: выборка карты реже
@@ -281,7 +326,7 @@ void depths(vec2 uv, vec2 xy, out float dt, out float db, out float share, out f
 // выходит во всю толщину. share -- доля дальнего вида, normal -- наклон
 // усреднённой грани (не нормирован): на нём дальний вид и освещается, гладко и
 // без оглядки на то, как грань разбита на треугольники.
-vec3 place(vec2 uv, float w, out float open, out float share, out vec3 normal) {
+vec3 place(vec2 uv, float w, float stride, out float open, out float share, out vec3 normal) {
     vec2 xy = uRect.xy + uv * uRect.zw;
     open = 0.0;
     share = 0.0;
@@ -301,7 +346,8 @@ vec3 place(vec2 uv, float w, out float open, out float share, out vec3 normal) {
                              farDepth(uBotPyramid, uv + hy, lod) - farDepth(uBotPyramid, uv - hy, lod)) / mm;
     }
     open = dt + db >= uThickness - 1e-4 ? 1.0 : 0.0;
-    return vec3(xy, uFace == 0 ? -min(dt, uThickness - db) : -uThickness + min(db, uThickness - dt));
+    if(open > 0.5) return vec3(xy, meeting(uv, stride, share, lod, dt, db));
+    return vec3(xy, uFace == 0 ? -dt : db - uThickness);
 }
 )";
 
@@ -317,7 +363,7 @@ uniform vec2 uPatches;
 void main() {
     vUv = aPos.xy;
     vStride = uMapSize.x / uPatches.x;
-    vWorld = place(aPos.xy, aPos.z, vOpen, vFar, vNormal);
+    vWorld = place(aPos.xy, aPos.z, vStride, vOpen, vFar, vNormal);
     gl_Position = uMvp * vec4(vWorld, 1.0);
 })";
 
@@ -352,9 +398,9 @@ void main() {
     oDepth = vec4(sum * 0.25, through * 0.25, 0.0, 1.0);
 })";
 
-// Разбиение патча. Патч, которого не коснулся ни один ход (uRelief -- отметки
-// клеток, их ведёт flush), остаётся одним четырёхугольником; патч с рельефом
-// дробится по экранной длине рёбер до
+// Разбиение патча. Ровный патч -- нетронутый или дно выборки (uRelief -- отметки
+// клеток, их ведёт markRelief) -- остаётся одним четырёхугольником; патч с рельефом
+// дробится по длине рёбер на экране до
 // полутора пикселей на отрезок -- стенки резов выходят гладкими, а треугольники
 // не тратятся на ровную медь. Общее ребро соседи делят одинаково (мелко, если
 // рельеф хотя бы у одного), щелей нет. Патч целиком за кадром отбрасывается.
@@ -372,11 +418,15 @@ bool relief(ivec2 cell) {
     return texelFetch(uRelief, clamp(cell, ivec2(0), ivec2(uPatches) - 1), 0).r > 0.5;
 }
 
-float edge(vec4 a, vec4 b, bool fine) {
+// Длина ребра -- без ракурса: сжатое им ребро дробилось бы крупнее, чем стоят
+// друг от друга резы, а выступ над плоскостью ракурс не сжимает.
+float edge(int i, int k, bool fine) {
     if(!fine) return 1.0;
-    if(a.w < 1e-4 || b.w < 1e-4) return uMaxLevel;
-    vec2 pa = a.xy / a.w * uViewport * 0.5, pb = b.xy / b.w * uViewport * 0.5;
-    return clamp(distance(pa, pb) / 1.5, 1.0, uMaxLevel);
+    float z = uFace == 1 ? -uThickness : 0.0;
+    vec2 a = tPos[i].xy, b = tPos[k].xy;
+    if(clipAt(tPos[i], z).w < 1e-4 || clipAt(tPos[k], z).w < 1e-4) return uMaxLevel;
+    float pixels = distance(a * uMapSize, b * uMapSize) / texelsPerPixel(uRect.xy + (a + b) * 0.5 * uRect.zw, z);
+    return clamp(pixels / 1.5, 1.0, uMaxLevel);
 }
 
 void main() {
@@ -403,16 +453,11 @@ void main() {
         bool f2 = own || relief(cell + ivec2(1, 0)), f3 = own || relief(cell + ivec2(0, 1));
         if(left || right || below || above) {
             l0 = l1 = l2 = l3 = 0.0;
-        } else if(uFace == 0) {
-            l0 = edge(top[0], top[3], f0); l1 = edge(top[0], top[1], f1);
-            l2 = edge(top[1], top[2], f2); l3 = edge(top[3], top[2], f3);
-            i0 = max(edge(top[0], top[1], own), edge(top[3], top[2], own));
-            i1 = max(edge(top[0], top[3], own), edge(top[1], top[2], own));
         } else {
-            l0 = edge(bot[0], bot[3], f0); l1 = edge(bot[0], bot[1], f1);
-            l2 = edge(bot[1], bot[2], f2); l3 = edge(bot[3], bot[2], f3);
-            i0 = max(edge(bot[0], bot[1], own), edge(bot[3], bot[2], own));
-            i1 = max(edge(bot[0], bot[3], own), edge(bot[1], bot[2], own));
+            l0 = edge(0, 3, f0); l1 = edge(0, 1, f1);
+            l2 = edge(1, 2, f2); l3 = edge(3, 2, f3);
+            i0 = max(edge(0, 1, own), edge(3, 2, own));
+            i1 = max(edge(0, 3, own), edge(1, 2, own));
         }
     }
     gl_TessLevelOuter[0] = l0;
@@ -435,6 +480,7 @@ out vec3 vNormal;
 uniform vec2 uPatches;
 void main() {
     vStride = uMapSize.x / uPatches.x / max(min(gl_TessLevelInner[0], gl_TessLevelInner[1]), 1.0);
+    // Шаг для place -- по месту точки, а не из vStride: тот у соседей разный.
     // Вершина на общем ребре должна выйти у обоих соседей бит в бит: на стенке
     // реза разница в последнем разряде -- уже волосяная щель. Поэтому веса
     // углов явные (на ребре два из них -- точные нули), а вычисление -- precise:
@@ -443,7 +489,7 @@ void main() {
     precise vec3 p = tcPos[0] * ((1.0 - tx) * (1.0 - ty)) + tcPos[1] * (tx * (1.0 - ty))
                    + tcPos[2] * (tx * ty) + tcPos[3] * ((1.0 - tx) * ty);
     vUv = p.xy;
-    vWorld = place(p.xy, p.z, vOpen, vFar, vNormal);
+    vWorld = place(p.xy, p.z, max(1.5 * texelsPerPixel(uRect.xy + p.xy * uRect.zw, 0.0), 1.0), vOpen, vFar, vNormal);
     gl_Position = uMvp * vec4(vWorld, 1.0);
 })";
 
@@ -537,10 +583,21 @@ void main() {
                 int stride = int(max(1.0, ceil(vStride * 0.75)));
                 vec2 side = uFace == 0 ? wallSide(uTopDepth, vUv, stride) : wallSide(uBotDepth, vUv, stride);
                 float len = length(side);
+                // Сквозную стенку мог оставить рез с другой стороны: верим той
+                // карте, где перепад больше, -- и ей же, а не наклону своей в точке.
+                bool foreign = false;
+                if(vOpen > 0.0) {
+                    vec2 other = uFace == 0 ? wallSide(uBotDepth, vUv, stride) : wallSide(uTopDepth, vUv, stride);
+                    if(length(other) > len) {
+                        side = other;
+                        len = length(side);
+                        foreign = true;
+                    }
+                }
                 // На гребне и в узкой канавке окрестность видит обе стенки сразу, и
                 // её наклон выходит слабым против наклона в самой точке (у одной
                 // стенки высотой h он около 42 h): там верим точке.
-                bool sure = len * uThickness > 20.0 * slope * uRect.z / uMapSize.x;
+                bool sure = foreign || len * uThickness > 20.0 * slope * uRect.z / uMapSize.x;
                 if(len > 1e-6 && (slope <= 1e-6 || sure)) {
                     side /= len;
                     vec2 blend = mix(dir, side, w);
@@ -549,8 +606,11 @@ void main() {
                     dir = normalize(ng.xy);
                 }
             }
-            if(slope > 1e-6) n = normalize(vec3(dir * slope, up));
-            else if(steep && dot(dir, dir) > 0.5) n = vec3(dir, 0.0);
+            // Крутой треугольник -- стенка, даже если карта под его точкой уже
+            // ровная: он шире самой кромки. Сквозная стенка отвесна: её верх и низ
+            // рисуют разные грани, и наклон свет выдал бы их стык.
+            if(steep && dot(dir, dir) > 0.5) n = normalize(vec3(dir, slope > 1.5 && vOpen <= 0.0 ? up / slope : 0.0));
+            else if(slope > 1e-6) n = normalize(vec3(dir * slope, up));
             else n = vec3(0.0, 0.0, up);
             wall = w > 0.5;
             z = mix(uFace == 0 ? zTop : zBot, vWorld.z, w);
@@ -564,23 +624,34 @@ void main() {
 
     vec3 color = (-z < uCopper + 1e-5 || z + uThickness < uCopper + 1e-5) ? uCopperColor : uSubstrateColor;
 
-    // Кто снял материал: на грани -- свой тексель, у стенки -- сосед со стороны пустоты.
+    // Кто снял материал: на грани -- свой тексель; у стенки -- сосед со стороны
+    // пустоты, чей рез дошёл до этой высоты. Сквозную стенку мог оставить и рез с
+    // другой стороны: фаска в кромке отверстия сняла только саму кромку. Резьба
+    // шире отверстия под неё, поэтому она -- раньше прочих.
     vec4 aux = vec4(0.0), program = vec4(0.0);
     if(uFace != 2) {
         ivec2 hi = ivec2(uMapSize) - 1;
-        // Издалека стенка в сетке шире: и шаг поиска -- по шагу сетки.
-        vec2 shift = wall && dot(n.xy, n.xy) > 1e-6 ? normalize(n.xy) * max(1.5, vStride * 0.5 * vFar) / uMapSize : vec2(0.0);
+        // У редкой сетки стенка шире: и шаг поиска -- по шагу сетки.
+        vec2 shift = wall && dot(n.xy, n.xy) > 1e-6 ? normalize(n.xy) * max(1.5, vStride * 0.5) / uMapSize : vec2(0.0);
         int tries = wall ? 4 : 1;
+        float slack = uThickness * 0.01;
         for(int k = 0; k < tries; ++k) {
             ivec2 t = clamp(ivec2((vUv + shift * float(k)) * uMapSize), ivec2(0), hi);
-            if(uFace == 0) {
-                aux = texelFetch(uTopAux, t, 0);
-                program = texelFetch(uTopColor, t, 0);
-            } else {
-                aux = texelFetch(uBotAux, t, 0);
-                program = texelFetch(uBotColor, t, 0);
+            vec4 topAux = texelFetch(uTopAux, t, 0), botAux = texelFetch(uBotAux, t, 0);
+            vec4 own = uFace == 0 ? topAux : botAux;
+            if(aux.a < 0.5 && own.a > 0.5) { // ничего лучше может и не найтись
+                aux = own;
+                program = uFace == 0 ? texelFetch(uTopColor, t, 0) : texelFetch(uBotColor, t, 0);
             }
-            if(aux.a > 0.5) break;
+            if(!wall) break;
+            bool byTop = topAux.a > 0.5 && (1.0 - texelFetch(uTopDepth, t, 0).r) * uThickness >= -vWorld.z - slack;
+            bool byBottom = botAux.a > 0.5 && (1.0 - texelFetch(uBotDepth, t, 0).r) * uThickness >= vWorld.z + uThickness - slack;
+            if(!byTop && !byBottom) continue;
+            bool topThread = (int(topAux.g * 255.0 + 0.5) & 4) != 0, botThread = (int(botAux.g * 255.0 + 0.5) & 4) != 0;
+            bool top = byTop && (!byBottom || (topThread == botThread ? uFace == 0 : topThread));
+            aux = top ? topAux : botAux;
+            program = top ? texelFetch(uTopColor, t, 0) : texelFetch(uBotColor, t, 0);
+            break;
         }
     }
     if(aux.a > 0.5) {
@@ -873,12 +944,13 @@ void StockSim::createMaps() {
 
     // Число клеток сетки по сторонам: у тесселяции -- редкие патчи.
     if(!mapSize_.isEmpty()) {
-        const int longCells = level_ == Tessellation ? 64 : std::min(1024, std::max(mapSize_.width(), mapSize_.height()));
+        const int longCells = level_ == Tessellation ? 128 : std::min(1024, std::max(mapSize_.width(), mapSize_.height()));
         const double scale = double(longCells) / std::max(mapSize_.width(), mapSize_.height());
         patches_ = {std::max(1, int(std::lround(mapSize_.width() * scale))), std::max(1, int(std::lround(mapSize_.height() * scale)))};
     }
     if(!mapSize_.isEmpty() && level_ == Tessellation) {
         relief_.assign(size_t(patches_.width()) * patches_.height(), 0);
+        for(auto& cells: cells_) cells.assign(relief_.size(), {});
         glGenTextures(1, &reliefTex_);
         glBindTexture(GL_TEXTURE_2D, reliefTex_);
         glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
@@ -893,11 +965,15 @@ void StockSim::createMaps() {
     clear_ = reliefDirty_ = true;
 }
 
-// Патчи, которых коснулся ход: только их тесселяция дробит. Отметки ведёт
+// Клетки с рельефом: только их тесселяция дробит. Клетка, целиком накрытая
+// ровным резом, снова ровная, пока её не заденет рез глубже. Отметки ведёт
 // процессор -- искать рельеф по самой карте после каждого реза стоило видеокарте
 // десятков и сотен миллисекунд на кадр, а проигрывание режет каждый кадр.
-void StockSim::markRelief(const Sweep& sweep, float radius) {
+void StockSim::markRelief(const Sweep& sweep, float d0, float d1) {
     if(relief_.empty()) return;
+    const Side side = sweep.side == Bottom ? Bottom : Top;
+    const float radius = cutters_[sweep.cutter].radius, thickness = float(stock_.thickness);
+    d0 = std::clamp(d0, 0.f, thickness), d1 = std::clamp(d1, 0.f, thickness);
     const int nx = patches_.width(), ny = patches_.height();
     const double cellX = mapSize_.width() * texel_ / nx, cellY = mapSize_.height() * texel_ / ny;
     const double pad = radius + 3.0 * texel_; // кромка сглажена на тексель, сетка смотрит на соседей
@@ -905,15 +981,34 @@ void StockSim::markRelief(const Sweep& sweep, float radius) {
     const double dx = sweep.to.x() - sweep.from.x(), dy = sweep.to.y() - sweep.from.y();
     // Длинный ход -- кусками в клетку: прямоугольник вокруг косого хода целиком
     // отметил бы пол-платы.
+    // Накрыта ли клетка целиком: фигура хода выпуклая, хватает четырёх углов.
+    const bool level = flatCutter_[sweep.cutter] && std::abs(d0 - d1) < 1e-5f;
+    const double length2 = dx * dx + dy * dy, margin = 3.0 * texel_, inner = radius - margin;
+    auto inside = [&](double x, double y) {
+        const double t = length2 > 0.0 ? std::clamp(((x - x0) * dx + (y - y0) * dy) / length2, 0.0, 1.0) : 0.0;
+        const double ox = x - x0 - dx * t, oy = y - y0 - dy * t;
+        return ox * ox + oy * oy < inner * inner;
+    };
+    auto covered = [&](int i, int j) {
+        const double left = i * cellX, right = left + cellX, below = j * cellY, above = below + cellY;
+        return inner > 0.0 && inside(left, below) && inside(right, below) && inside(left, above) && inside(right, above);
+    };
     const int steps = std::clamp(int(std::ceil(std::max(std::abs(dx) / cellX, std::abs(dy) / cellY))), 1, nx + ny);
     for(int k{}; k < steps; ++k) {
         const double ax = x0 + dx * k / steps, bx = x0 + dx * (k + 1) / steps;
         const double ay = y0 + dy * k / steps, by = y0 + dy * (k + 1) / steps;
         const int i0 = std::max(int(std::floor((std::min(ax, bx) - pad) / cellX)), 0), i1 = std::min(int(std::floor((std::max(ax, bx) + pad) / cellX)), nx - 1);
         const int j0 = std::max(int(std::floor((std::min(ay, by) - pad) / cellY)), 0), j1 = std::min(int(std::floor((std::max(ay, by) + pad) / cellY)), ny - 1);
+        const float depth = std::max(d0 + (d1 - d0) * k / steps, d0 + (d1 - d0) * (k + 1) / steps);
         for(int j{j0}; j <= j1; ++j)
-            for(int i{i0}; i <= i1; ++i)
-                if(quint8& cell = relief_[size_t(j) * nx + i]; !cell) cell = 255, reliefDirty_ = true;
+            for(int i{i0}; i <= i1; ++i) {
+                const size_t at = size_t(j) * nx + i;
+                Cell& cell = cells_[side][at];
+                if(level && depth > cell.cover && covered(i, j)) cell.cover = depth;
+                cell.touch = std::max(cell.touch, depth);
+                const quint8 mark = cells_[Top][at].flat() && cells_[Bottom][at].flat() ? 0 : 255;
+                if(relief_[at] != mark) relief_[at] = mark, reliefDirty_ = true;
+            }
     }
 }
 
@@ -1095,6 +1190,7 @@ void StockSim::flush(bool everything) {
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
             if(side == Top && !relief_.empty()) {
                 std::ranges::fill(relief_, quint8{});
+                for(auto& cells: cells_) std::ranges::fill(cells, Cell{});
                 reliefDirty_ = true;
             }
             dirty_ = QRect{QPoint{}, mapSize_};
@@ -1118,7 +1214,7 @@ void StockSim::flush(bool everything) {
                 {quint8(std::clamp(std::lround(std::abs(sweep.lead) / leadStep), 0l, 255l)), sweep.flags, sweep.starts, 255},
                 {cap(sweep.capFrom), cap(sweep.capTo), quint8(flatCutter_[sweep.cutter] ? 255 : 0), 0},
             });
-            markRelief(sweep, radius);
+            markRelief(sweep, d0, d1);
             const double reach = radius + texel_;
             { // что изменилось в карте -- для пирамид
                 const double x0 = std::min(sweep.from.x(), sweep.to.x()) - reach - stock_.rect.x(), x1 = std::max(sweep.from.x(), sweep.to.x()) + reach - stock_.rect.x();

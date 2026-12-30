@@ -163,7 +163,7 @@ private:
     void uploadTools();
     void buildMesh();
     void flush(bool everything = false);
-    void markRelief(const Sweep& sweep, float radius);
+    void markRelief(const Sweep& sweep, float d0, float d1);
     void uploadRelief();
     void updatePyramids();
     void drawFace(QOpenGLShaderProgram& program, int face);
@@ -190,8 +190,14 @@ private:
     GLuint profileTex_{};
     int profileRows_{};
 
-    // Тесселяция: патчи, которых коснулся ход. Нетронутый патч не дробится,
-    // тронутый дробится мелко -- треугольники уходят туда, где стенки.
+    // Тесселяция дробит мелко только клетки, где рельеф: стенка, скос, кромка.
+    // Нетронутая клетка и ровное дно остаются одним четырёхугольником.
+    struct Cell {
+        float cover{}; // самый глубокий ровный рез, накрывший клетку целиком, мм
+        float touch{}; // самый глубокий из задевших её
+        bool flat() const { return touch <= cover + 1e-4f; }
+    };
+    std::vector<Cell> cells_[2]; // по сторонам, построчно
     QSize patches_;
     std::vector<quint8> relief_; // отметки клеток, построчно
     GLuint reliefTex_{};
