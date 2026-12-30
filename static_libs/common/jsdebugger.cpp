@@ -27,6 +27,7 @@
 #include <map>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <unordered_map>
 
 #ifdef GG_JS_DEBUGGER
@@ -109,7 +110,7 @@ public:
         lastLine_ = line;
         lastInstruction_ = frame->instructionPointer;
         if(!arrived) return;
-        bool stop = pointsOf(path).contains(line);
+        bool stop = pointsOf(frame->v4Function, path).contains(line);
         if(!stop && step_ != Continue) {
             const int now = depth();
             stop = step_ == Into || (step_ == Over && now <= stepDepth_) || (step_ == Out && now < stepDepth_);
@@ -265,14 +266,31 @@ private:
             if(const QString path = QUrl{frame->source()}.toLocalFile(); QFileInfo{path}.isAbsolute()) at->second = QDir::cleanPath(path);
         return at->second;
     }
-    const QSet<int>& pointsOf(const QString& path) {
+    // Точка на строке, где выполнять нечего (комментарий, пустая), -- на
+    // ближайшей ниже, где есть.
+    const QSet<int>& pointsOf(const QV4::Function* function, const QString& path) {
         auto& common = state();
         if(const int version = common.version; version != pointsVersion_) {
             const std::lock_guard lock{common.mutex};
             points_ = common.breakpoints;
             pointsVersion_ = version;
+            placed_.clear();
         }
-        return points_[path];
+        const auto* unit = function->executableCompilationUnit();
+        const auto [at, fresh] = placed_.try_emplace(unit);
+        if(const auto points = points_.find(path); fresh && points != points_.end()) {
+            std::set<int> lines;
+            for(const QV4::Function* each: unit->runtimeFunctions) {
+                const auto* table = each->compiledFunction->lineAndStatementNumberTable();
+                uint count = each->compiledFunction->nLineAndStatementNumbers;
+                // Скобка после return: туда не доходят. Возврат -- с отрицательным номером.
+                if(count > 2 && table[count - 3].line < 0) --count;
+                for(uint i{}; i < count; ++i) lines.insert(std::abs(int(table[i].line)) - 1);
+            }
+            for(int point: points->second)
+                if(const auto line = lines.lower_bound(point); line != lines.end()) at->second << *line;
+        }
+        return at->second;
     }
 
     Value describe(const QString& name, const QJSValue& value) {
@@ -387,6 +405,7 @@ private:
     std::vector<QJSValue> values_; // то, что можно раскрыть на этой остановке
     std::unordered_map<const void*, QString> paths_;
     std::map<QString, QSet<int>> points_;
+    std::unordered_map<const void*, QSet<int>> placed_; // по единицам компиляции
     int pointsVersion_{-1};
     const QV4::CppStackFrame* lastFrame_{};
     int lastLine_{-1}, lastInstruction_{-1};

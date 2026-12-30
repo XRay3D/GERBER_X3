@@ -864,6 +864,7 @@ void ScriptEditor::debuggingChanged(bool on) {
     const auto* open = buffer(current_);
     print(open && open->kind->run ? tr("Debugging is on. “Run Again” (Ctrl+F5) runs the script on what is in the project.")
                                   : tr("Debugging is on. Start the calculation in the form of the operation: the script stops at the breakpoints."));
+    if(open && (!open->exists || open->document->isModified())) print(tr("%1 is not saved: the program runs the file from the disk.").arg(QFileInfo{current_}.fileName()));
 }
 
 void ScriptEditor::updateDebugActions() {

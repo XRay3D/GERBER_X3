@@ -927,5 +927,9 @@ effect after restarting the application.</source>
         <source>Debugging is on. Start the calculation in the form of the operation: the script stops at the breakpoints.</source>
         <translation>Отладка включена. Запустите расчёт в форме обработки: скрипт остановится на точках останова.</translation>
     </message>
+    <message>
+        <source>%1 is not saved: the program runs the file from the disk.</source>
+        <translation>Файл %1 не сохранён: программа выполняет то, что на диске.</translation>
+    </message>
 </context>
 </TS>

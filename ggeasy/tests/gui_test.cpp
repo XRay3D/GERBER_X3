@@ -628,6 +628,10 @@ void testDebugger() {
         for(auto* item: App::grView().items())
             if(auto* gi = dynamic_cast<Gi::Item*>(item); gi && gi->file() && gi->file()->name().endsWith(u"outline.gbr")) gi->setSelected(true);
     };
+    // Карандаш открывает выбранный в списке, а не новый с похожим именем.
+    window->showScript(post);
+    form->findChild<QToolButton*>(u"pbEdit"_s)->click();
+    CHECK(window->currentPath() == scripts + u"/toolpaths/profile.js"_s);
     choose();
     const int programs = int(App::project().files<GCode::File>().size());
     const int source = lineOf(window->currentPath(), "var contours = tp.side");
@@ -665,13 +669,29 @@ void testDebugger() {
     WAIT(stops.empty() && int(App::project().files<GCode::File>().size()) == programs + 1);
     WAIT(create->text() != u"Cancel");
 
+    // «Обновить» той же УП; точки -- на верхнем уровне файла, на заголовке
+    // функции и на комментарии: с него остановка съезжает на строку ниже.
+    const QString path = window->currentPath();
+    const int uses = lineOf(path, "var uses ="), build = lineOf(path, "function build(p, tp)"), comment = lineOf(path, "// Open lines are followed");
+    debugger.setBreakpoints(path, {uses, build, comment});
+    auto stopAt = [&](int line) {
+        return [&, line] {
+            if(text->currentLine() != line) fail(u"stopped at %1, not %2"_s.arg(text->currentLine() + 1).arg(line + 1), __LINE__);
+            press("Continue");
+        };
+    };
+    stops = {stopAt(uses), stopAt(build), stopAt(comment + 1)};
+    answer(u"Replace"_s);
+    create->click();
+    WAIT(stops.empty() && create->text() != u"Cancel");
+    CHECK(int(App::project().files<GCode::File>().size()) == programs + 1);
+    debugger.setBreakpoints(path, {source});
+
     // «Стоп» -- без программы и без сообщений, «Отмена» в форме -- тоже.
     for(const bool stop: {true, false}) {
         debugger.setEnabled(true);
         choose();
         stops = {[&] { stop ? press("Stop") : create->click(); }};
-        auto* name = form->findChild<QLineEdit*>(u"leName"_s);
-        if(name) name->setText(u"another"_s);
         create->click();
         WAIT(stops.empty() && create->text() != u"Cancel" && !debugger.isPaused());
         QTest::qWait(300);

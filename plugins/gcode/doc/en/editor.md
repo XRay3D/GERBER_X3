@@ -65,8 +65,8 @@ A syntax error is underlined as soon as you stop typing. Its line number and mes
 
 You can stop a script at a line and see what is going on in it, in a real run with real data.
 
-1. Click to the left of the line number or press `F9`: a red breakpoint appears. The **Debug** mode turns on by itself.
-2. Run the script. A toolpath script or a hook is run by the **Create** button of the form. A post, a generation script or a shape is run by the **Run Again** button: it builds the text of all toolpaths again or rebuilds the selected shapes.
+1. Click to the left of the line number or press `F9`: a red breakpoint appears. The **Debug** mode turns on by itself. If there is nothing to execute at this line — it is a comment or an empty line — the script stops at the nearest line below.
+2. Save the file, because the version on the disk is executed, and run the script. A toolpath script or a hook is run by the **Create** or **Update** button of the form. A post, a generation script or a shape is run by the **Run Again** button: it builds the text of all toolpaths again or rebuilds the selected shapes.
 3. When the script reaches the breakpoint, the window comes up by itself. The arrow shows the line that has not been executed yet.
 
 ![A script stopped by the debugger](images/gcode-debugger.png)

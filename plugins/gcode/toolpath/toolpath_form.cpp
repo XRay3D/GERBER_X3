@@ -130,8 +130,7 @@ Form::Form(GCode::Plugin* plugin)
     connect(cbxScript, &QComboBox::currentIndexChanged, this, &Form::loadScript);
     connect(pbReload, &QToolButton::clicked, this, &Form::loadScript);
     connect(pbEdit, &QToolButton::clicked, this, [this] {
-        const QString name = cbxScript->currentText();
-        ScriptEditor::open(name.isEmpty() ? QString{} : GCode::toolpathsDir() + u'/' + name + u".js"_s);
+        ScriptEditor::open(script().isEmpty() ? QString{} : GCode::toolpathsDir() + u'/' + script());
     });
     connect(pbFolder, &QToolButton::clicked, this, [] { QDesktopServices::openUrl(QUrl::fromLocalFile(GCode::toolpathsDir())); });
     connect(toolHolder, &ToolSelectorForm::updateName, this, &Form::updateName);
