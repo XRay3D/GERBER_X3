@@ -23,6 +23,7 @@
 
 #include "dxf_node.h"
 #include "geo/boolean.h"
+#include "geo/path.h"
 #include "gi_datapath.h"
 #include "gi_datasolid.h"
 #include "utils.h"
@@ -261,6 +262,79 @@ static Geo::Polygons fillOf(const std::vector<const DxfGo*>& objects) {
     return fill;
 }
 
+// Объекты одной глубины, чьи контуры друг другу дырки: сама глубина и номер
+// объекта другой глубины, внутри которого они лежат (-1 -- такого нет).
+using Nest = std::pair<qint64, ptrdiff_t>;
+
+// Контур в контуре той же глубины -- дырка, но только пока между ними нет
+// заливки другой глубины. Остров на Z = 0 внутри кармана рамке на Z = 0 не
+// дырка, а площадка в самом кармане.
+static std::map<Nest, std::vector<const DxfGo*>> nestsOf(const std::map<qint64, std::vector<const DxfGo*>>& byDepth) {
+    struct Outline {
+        const DxfGo* go;
+        qint64 key;
+        Geo::Polylines contours;
+        QRectF box;
+        double area{}, slack{}; // slack -- площадь каймы в 10 мкм: ближе контуры считаются совпавшими
+    };
+    std::vector<Outline> outlines;
+    for(const auto& [key, objects]: byDepth)
+        for(const DxfGo* go: objects) {
+            Outline o{go, key, go->path.isClosed() ? Geo::Polylines{go->path} : go->fill.contours()};
+            for(const Geo::Polyline& c: o.contours) o.box |= c.boundingRect(), o.slack += c.perimeter() * 0.01;
+            o.area = go->path.isClosed() ? go->path.area() : go->fill.area();
+            outlines.push_back(std::move(o));
+        }
+    r::stable_sort(outlines, {}, &Outline::area);
+
+    auto isInside = [](const Outline& in, const Outline& out) {
+        constexpr double eps = 1e-3;
+        if(!(out.area - in.area > in.slack) || !out.box.adjusted(-eps, -eps, eps, eps).contains(in.box)) return false;
+        // Вершины на самой границе ничего не говорят: остров может касаться стенки.
+        for(const Geo::Polyline& contour: in.contours)
+            for(size_t i{}; i < contour.size(); i += contour.size() / 8 + 1)
+                if(r::none_of(out.contours, [&](const Geo::Polyline& c) { return Geo::closestPoint(c, contour[i]).distance < eps; })
+                    && !Geo::encloses(out.contours, contour[i])) return false;
+        return true;
+    };
+
+    std::map<Nest, std::vector<const DxfGo*>> nests;
+    std::vector<ptrdiff_t> around(outlines.size(), -1);
+    // От больших к меньшим: окружение внешнего нужно вложенному.
+    for(size_t i = outlines.size(); i--;) {
+        const Outline& o = outlines[i];
+        std::vector<size_t> between; // объекты другой глубины вокруг, от ближнего
+        size_t same = i + 1;         // ближайший снаружи на той же глубине
+        for(; same < outlines.size(); ++same)
+            if(isInside(o, outlines[same])) {
+                if(outlines[same].key == o.key) break;
+                between.push_back(same);
+            }
+        if(same < outlines.size()) {
+            around[i] = around[same];
+            // Чем залито место вокруг: контуры своей группы -- по чётности, готовые
+            // заливки -- поверх, как в fillOf().
+            struct Cover {
+                size_t nearest, last;
+                bool odd{}, solid{};
+            };
+            std::map<Nest, Cover> covers;
+            for(size_t k: between) {
+                const Outline& b = outlines[k];
+                if(!isInside(b, outlines[same])) continue;
+                auto [it, fresh] = covers.try_emplace(Nest{b.key, around[k]}, k, k);
+                Cover& cover = it->second;
+                if(!b.go->path.isClosed()) cover.solid = true;
+                else if(fresh || b.area - outlines[cover.last].area > b.slack) cover.odd = !cover.odd, cover.last = k; // иначе обведён дважды
+            }
+            auto filled = covers | v::values | v::filter([](const Cover& c) { return c.odd || c.solid; }) | v::transform(&Cover::nearest);
+            if(!filled.empty()) around[i] = ptrdiff_t(r::min(filled));
+        }
+        nests[{o.key, around[i]}].push_back(o.go);
+    }
+    return nests;
+}
+
 void Layer::buildFill() {
     std::map<qint64, std::vector<const DxfGo*>> byDepth;
     std::vector<const DxfGo*> all;
@@ -283,32 +357,36 @@ void Layer::buildFill() {
         qint64 key;
     };
     std::vector<Body> bodies;
-    for(const auto& [key, objects]: byDepth)
+    for(const auto& [nest, objects]: nestsOf(byDepth))
         for(const Geo::Polygon& p: fillOf(objects))
-            bodies.push_back({Geo::Polygons{p}, p.boundingRect(), p.outer().area(), key});
+            bodies.push_back({Geo::Polygons{p}, p.boundingRect(), p.outer().area(), nest.first});
     r::stable_sort(bodies, [](const Body& l, const Body& r) {
         const double lk = std::round(std::log(l.area) * 1e6), rk = std::round(std::log(r.area) * 1e6);
         return lk != rk ? lk < rk : l.key > r.key;
     });
     std::map<qint64, std::vector<Geo::Polygon>> levels, pits;
     for(size_t i{}; i < bodies.size(); ++i) {
-        Geo::Polygons rest = bodies[i].region, solid; // solid -- вместе с ямами
-        bool deeper{};
-        for(bool pit: {false, true})
-            for(size_t k{}; k < i; ++k) {
-                if(bodies[k].key == bodies[i].key || bodies[k].key > bodies[i].key != pit || !bodies[k].box.intersects(bodies[i].box)) continue;
-                if(pit && !std::exchange(deeper, true)) solid = rest;
-                rest -= bodies[k].region;
-            }
-        if(deeper)
-            for(const Geo::Polygon& p: solid - rest)
+        // Вычитать разом: по одному большая рамка с тысячами площадок стоит минут.
+        std::vector<Geo::Polygon> higher, deeper;
+        for(const Body& b: bodies | v::take(i))
+            if(b.key != bodies[i].key && b.box.intersects(bodies[i].box)) (b.key > bodies[i].key ? deeper : higher).append_range(b.region.all());
+        Geo::Polygons rest = bodies[i].region;
+        if(!higher.empty()) rest -= Geo::Polygons{std::span<const Geo::Polygon>{higher}};
+        if(!deeper.empty()) {
+            const Geo::Polygons below{std::span<const Geo::Polygon>{deeper}};
+            for(const Geo::Polygon& p: rest & below)
                 if(p.area() > 1e-4) pits[bodies[i].key].push_back(p);
+            rest -= below;
+        }
         for(const Geo::Polygon& p: rest)
             if(p.area() > 1e-4) levels[bodies[i].key].push_back(p);
     }
-    for(auto& [key, polygons]: levels)
-        levels_.push_back({byDepth.at(key).front()->depth(), Geo::Polygons{std::span<const Geo::Polygon>{polygons}},
-            Geo::Polygons{std::span<const Geo::Polygon>{pits[key]}}});
+    for(auto& [key, polygons]: levels) {
+        Level& level = levels_.emplace_back(byDepth.at(key).front()->depth(), Geo::Polygons{std::span<const Geo::Polygon>{polygons}},
+            Geo::Polygons{std::span<const Geo::Polygon>{pits[key]}});
+        // Остров той же глубины в яме -- материал, а не пустота.
+        if(!level.pits.empty()) level.pits -= level.region;
+    }
 }
 
 void File::createGi() {

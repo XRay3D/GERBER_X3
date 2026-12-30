@@ -157,4 +157,9 @@ fill: a smaller contour is cut out of a larger one instead of alternating with
 it as usual. Two equal contours one above the other are the upper and the lower
 edge of the same wall, and the fill gets the depth of the lower one.
 
+A contour inside a contour of the same height is a hole, as usual. But if a fill
+of another depth lies between them, it is a separate floor: a circle at Z = 0
+inside a pocket is an island, even if the frame of the part is also at Z = 0, and
+the pocket goes around it.
+
 A project saved by an earlier version has no depths: open the drawing again.
