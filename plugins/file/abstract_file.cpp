@@ -21,10 +21,11 @@ bool& AbstractFile::deferGraphics() {
 
 void AbstractFile::setTransform(const Transform& transform) {
     transform_ = transform;
-    QTransform t{transform};
-    for(auto&& ig: itemGroups_)
+    for(size_t group{}; auto&& ig: itemGroups_) {
+        const QTransform t = groupTransform(group++);
         for(auto&& gi: *ig)
             gi->setTransform(t);
+    }
     // Сдвинутый файл мог уйти за край сцены, а дальше края вид не прокрутить.
     if(auto* view = App::grViewPtr()) view->scheduleSceneRectUpdate();
 }

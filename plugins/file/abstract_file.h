@@ -162,6 +162,8 @@ public:
     // Виртуальный: у УП сторона живёт не только здесь, и смена её значит
     // больше, чем поле (см. GCode::File::setSide).
     virtual void setSide(Side side);
+    // Сторона элемента: у модели, разложенной на виды, она у каждого вида своя.
+    virtual Side sideOf(const Gi::Item& /*item*/) const { return side_; }
 
     virtual std::vector<GraphicObject> getDataForGC(
         std::span<Criteria> /*criterias*/,
@@ -212,6 +214,9 @@ protected:
     std::vector<ItemEdit> itemEdits_; // перечитанный с диска файл начинает без них
     [[= Serial::skip]] int itemsVersion_{};
     void applyItemEdits();
+    // Как группа лежит на поле: преобразование файла, а у своей для каждого вида
+    // стороны -- ещё и зеркало.
+    virtual QTransform groupTransform(size_t /*group*/) const { return transform_; }
     // QTransform transform_;
     Transform transform_;
 };

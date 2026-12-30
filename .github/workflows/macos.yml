@@ -27,7 +27,7 @@ permissions:
 jobs:
   build:
     runs-on: macos-15
-    # Чтобы положить собранный Qt в служебный выпуск.
+    # Чтобы положить собранные Qt и Open CASCADE в служебные выпуски.
     permissions:
       contents: write
     env:
@@ -109,6 +109,10 @@ jobs:
             ~/qt-ccache
           key: qt-macos-unfinished-${{ github.run_id }}-${{ github.run_attempt }}
 
+      # Для модуля STEP; готовая берётся из служебного выпуска, как и Qt.
+      - name: Open CASCADE
+        run: packaging/occt/get-occt.sh macos-arm64 "$PWD/occt"
+
       - name: Configure
         run: |
           gcc=$(brew --prefix gcc)/bin
@@ -117,6 +121,7 @@ jobs:
             -DCMAKE_C_COMPILER="$gcc/gcc-16" \
             -DCMAKE_CXX_COMPILER="$gcc/g++-16" \
             -DCMAKE_PREFIX_PATH="$HOME/qt;$(brew --prefix)" \
+            -DOpenCASCADE_DIR="$PWD/occt/lib/cmake/opencascade" \
             -DICU_ROOT="$(brew --prefix icu4c)" \
             -DGERBER_NATIVE_MARCH=OFF \
             -DGEO_BUILD_TESTS=ON \
@@ -161,6 +166,13 @@ jobs:
           gh release view "$TAG" --json assets --jq '.assets[].name' | while read -r old; do
             [[ $old == "$FILE" ]] || gh release delete-asset "$TAG" "$old" --yes
           done
+
+      # После сборки и упаковки: эта Open CASCADE точно годится.
+      - name: Keep Open CASCADE
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: packaging/occt/keep-occt.sh macos-arm64 occt
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4

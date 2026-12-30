@@ -166,6 +166,36 @@ void File::setLayerColor(const QString& name, const QColor& color) {
     App::project().setChanged();
 }
 
+void File::setLayerSide(const QString& name, Side side) {
+    const QString& parent = layers_.at(name).parent;
+    M3d::withFloors(layers_, parent.isEmpty() ? name : parent, &parentOf, [side](const QString&, Layer& layer) { layer.side = side; });
+    sidesChanged();
+}
+
+void File::setSide(Side side) {
+    r::for_each(layers_ | v::values, [side](Layer& layer) { layer.side = side; });
+    sidesChanged();
+}
+
+void File::sidesChanged() {
+    // У строки файла -- «Низ», когда снизу все виды.
+    side_ = !layers_.empty() && r::all_of(layers_ | v::values, [](const Layer& layer) { return layer.side == Bottom; }) ? Bottom : Top;
+    mergedCurves_ = {};
+    setTransform(transform_);
+    rowsChanged();
+}
+
+Side File::sideOf(const Gi::Item& item) const {
+    const auto layer = r::find_if(layers_ | v::values, [group = item.group()](const Layer& layer) { return layer.fill == group || layer.contours == group; });
+    return layer == (layers_ | v::values).end() ? side_ : (*layer).side;
+}
+
+// Групп у слоя две, и идут они в порядке слоёв -- см. createGi().
+QTransform File::groupTransform(size_t group) const {
+    const size_t layer = group / 2;
+    return layer < layers_.size() ? std::next(layers_.begin(), ptrdiff_t(layer))->second.laid() * transform_.toQTransform() : transform_.toQTransform();
+}
+
 void File::rowsChanged() {
     App::project().setChanged();
     if(node_) static_cast<Node*>(node_)->rowsChanged();
@@ -195,12 +225,16 @@ void File::initFrom(AbstractFile* file) {
         if(auto it = old.find(name); it != old.end()) {
             layer.visible = it->second.visible;
             layer.itemsType = it->second.itemsType;
+            layer.side = it->second.side;
             layer.setColor(it->second.lineColor);
-        } else if(it = old.find(layer.parent); it != old.end() && !layer.sketch) {
+        } else if(it = old.find(layer.parent); it != old.end()) {
+            layer.side = it->second.side;
+            if(layer.sketch) continue;
             layer.visible = it->second.visible;
             layer.itemsType = it->second.itemsType;
         }
     }
+    setTransform(transform_); // стороны у слоёв теперь прежние
     setVisible(visible_);
 }
 
@@ -242,7 +276,7 @@ void File::createGi() {
 Geo::Polygons File::merge() const {
     Geo::Polygons all;
     for(const auto& [_, layer]: layers_)
-        if(layer.parent.isEmpty()) all |= layer.region;
+        if(layer.parent.isEmpty()) all |= Geo::transformed(layer.region, layer.laid());
     return all;
 }
 
@@ -250,7 +284,7 @@ std::vector<Geo::Polygon> File::keepOut(bool ignoreCopper) const {
     std::vector<Geo::Polygon> body;
     if(ignoreCopper || !visible_) return body;
     for(const auto& [_, layer]: layers_)
-        if(layer.visible) body.append_range(layer.region.all());
+        if(layer.visible) body.append_range(Geo::transformed(layer.region, layer.laid()).all());
     return body;
 }
 
@@ -261,6 +295,7 @@ std::vector<GraphicObject> File::getDataForGC(std::span<Criteria> criterias, GCT
     const QTransform t = transform_.toQTransform();
     for(const auto& [_, layer]: layers_) {
         if(!layer.visible) continue;
+        const QTransform place = layer.laid() * t;
         for(const Hole& hole: layer.holes) {
             GraphicObject go;
             go.type = GraphicObject::Type(GraphicObject::Circle | GraphicObject::FlStamp);
@@ -273,12 +308,12 @@ std::vector<GraphicObject> File::getDataForGC(std::span<Criteria> criterias, GCT
             go.name = u"Ø%1|%2"_s.arg(diameter).arg(hole.through
                     ? StepObj::tr("through")
                     : StepObj::tr("%1 mm deep").arg(hole.depth));
-            // В GGEasy 1.0.0 глубины у отверстия ещё нет, а модуль собирается и с ней.
-            [&](auto& go) {
-                if constexpr(requires { go.depth; }) go.depth = hole.depth;
-            }(go);
+            // Сквозное видно и сверху, и снизу: строки у сторон разные.
+            if(layer.side == Bottom) go.name += u'|' + StepObj::tr("from below");
+            go.depth = hole.depth;
+            go.side = layer.side;
             if(r::none_of(criterias, [&](const Criteria& criterion) { return criterion.test(go); })) continue;
-            objects.push_back(go * t);
+            objects.push_back(go * place);
             if(test) return objects;
         }
     }

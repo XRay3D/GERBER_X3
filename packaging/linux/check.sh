@@ -57,4 +57,8 @@ done
 kill $pid 2>/dev/null || true
 wait $pid 2>/dev/null || true
 grep -hE '^G0?1|X' "$out"/gcode/* | head -n 5 || { echo "УП нет"; tail -n 40 "$out/log.txt"; exit 1; }
+# Пример целиком, без окна: модель STEP, все обработки, запись УП.
+cp -r "$app/examples/plate" "$out/plate"
+(cd "$out/plate" && timeout 300 "$app/GGEasy" --batch --script plate.txt) > "$out/plate.log" 2>&1 || { tail -n 40 "$out/plate.log"; exit 1; }
+[[ $(find "$out/plate/gcode" -type f | wc -l) -eq 16 ]] || { echo "пример: УП не все"; tail -n 40 "$out/plate.log"; exit 1; }
 echo "== архив работает"

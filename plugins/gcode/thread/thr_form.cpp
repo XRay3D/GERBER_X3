@@ -275,6 +275,7 @@ void Form::on_cbxFileCurrentIndexChanged() {
             row.name = key.split(u'|');
             row.name.back() += u": Ø"_s + QString::number(std::any_cast<double>(val.front()->raw));
             row.diameter = std::any_cast<double>(val.front()->raw);
+            row.side = val.front()->side;
             for(auto* go: val)
                 new Gi::Preview{
                     (go->path.size() > 1 ? Geo::Polyline{go->path} : Geo::Polyline{Geo::Vertex{go->pos}}),
@@ -468,7 +469,10 @@ void Form::computePaths() {
         std::vector<int> toolsApertures;
     };
 
-    std::map<Tool::ID, Data> pathsMap;
+    // УП -- на каждый инструмент и сторону.
+    using Key = std::pair<Tool::ID, Side>;
+    std::map<Key, Data> pathsMap;
+    auto keyOf = [file = sourceFile()](const Row& row) { return Key{row.toolId, row.side != NullSide ? row.side : file ? file->side() : Top}; };
 
     // Each thread mark is encoded as a 3-point path: {center, center + (M/2, 0),
     // center + (0, holeD/2)}. The threading.js script derives the hole/rod
@@ -477,7 +481,7 @@ void Form::computePaths() {
     for(int i{}; auto&& row: *model) {
         const int rowIndex = i++; // счётчик строк -- по каждой строке, не только по отмеченным
         if(row.toolId > Tool::ID{} && row.useForCalc) {
-            pathsMap[row.toolId].toolsApertures.push_back(rowIndex);
+            pathsMap[keyOf(row)].toolsApertures.push_back(rowIndex);
             int skipped{};
             for(auto& item: row.items) {
                 if(!item->isUsed()) continue;
@@ -488,7 +492,7 @@ void Form::computePaths() {
                 const QPointF center{item->pos()};
                 const double radius{(item->sourceDiameter() + row.correction) * 0.5}; // поправка -- на диаметр
                 const double holeRadius{row.holeDiameter * 0.5};
-                pathsMap[row.toolId].paths.push_back(Geo::Polyline{
+                pathsMap[keyOf(row)].paths.push_back(Geo::Polyline{
                     Geo::Vertex{center},
                     Geo::Vertex{QPointF{center.x() + radius, center.y()}},
                     Geo::Vertex{QPointF{center.x(), center.y() + holeRadius}}
@@ -499,7 +503,8 @@ void Form::computePaths() {
         }
     }
 
-    for(auto& [usedToolId, data]: pathsMap) {
+    for(auto& [used, data]: pathsMap) {
+        const auto [usedToolId, boardSide] = used;
         if(data.paths.size()) {
             GCode::Params gcp{App::toolHolder().tool(usedToolId), dsbxDepth->value(), std::move(data.paths)};
             gcp.setSide(ui->rbInside->isChecked() ? GCode::Inner : GCode::Outer);
@@ -514,13 +519,13 @@ void Form::computePaths() {
             gcp.setStarts(ui->sbxStarts->value());
 
             GCode::File* gcode = new File{std::move(gcp)};
-            if(auto* file = sourceFile()) gcode->setSide(file->side());
+            gcode->setSide(boardSide);
 
             // Повторный Create для уже пересчитанного в этом показе формы
             // инструмента -- заменить его УП на месте (тот же id/узел дерева),
             // а не плодить дубли; при правке -- встать на место правящейся,
             // если её ещё не занял другой инструмент этого прогона.
-            const std::pair key{sourceId(), usedToolId};
+            const std::tuple key{sourceId(), usedToolId, boardSide};
             const auto it = createdFileIds_.find(key);
             createdFileIds_[key] = placeFile(gcode,
                 {{u"tool", App::toolHolder().tool(usedToolId).nameEnc()}, {u"rows", indexes(data.toolsApertures)}},

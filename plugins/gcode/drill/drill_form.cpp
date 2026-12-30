@@ -299,6 +299,7 @@ void Form::on_cbxFileCurrentIndexChanged() {
             row.name.back() += u": Ø"_s + QString::number(std::any_cast<double>(val.front()->raw));
             row.diameter = std::any_cast<double>(val.front()->raw);
             row.isSlot = slot;
+            row.side = val.front()->side;
             for(auto* go: val)
                 new Gi::Preview{
                     (go->path.size() > 1 ? Geo::Polyline{go->path} : Geo::Polyline{Geo::Vertex{go->pos}}),
@@ -590,6 +591,10 @@ void Form::computePaths() {
         if(dsbxDepth->isAuto()) params.params[GCode::Params::DepthAuto] = depths.size() < 2 && !tagged ? QString{} : u"_%1mm"_s.arg(params.getDepth());
     };
 
+    // УП -- на каждый инструмент, глубину и сторону.
+    using Key = std::tuple<Tool::ID, double, Side>;
+    auto keyOf = [&](const Row& row) { return Key{row.toolId, rowDepth(row), row.side != NullSide ? row.side : file ? file->side() : Top}; };
+
     if(worckType == GCType::Drill) { // slots only
         struct Data {
             Geo::Polylines paths;
@@ -597,22 +602,22 @@ void Form::computePaths() {
             std::vector<int> toolsApertures;
         };
 
-        std::map<std::pair<Tool::ID, double>, Data> pathsMap; // по инструменту и глубине
+        std::map<Key, Data> pathsMap;
 
         // i -- номер строки модели: растёт на КАЖДОЙ строке, не только на
         // посчитанной, иначе ссылки на строки и снятые галочки съезжают.
         for(int i{}; auto&& row: *model) {
             if(row.toolId > Tool::ID::Null && row.useForCalc && row.isSlot) {
-                pathsMap[{row.toolId, rowDepth(row)}].toolsApertures.push_back(i);
+                pathsMap[keyOf(row)].toolsApertures.push_back(i);
                 for(auto& item: row.items) {
                     if(!item->isUsed()) continue;
                     const Geo::Polyline axis = item->paths().front();
                     const Tool& tool = App::toolHolder().tool(row.toolId);
                     if(tool.type() == Tool::Drill) {
-                        pathsMap[{row.toolId, rowDepth(row)}].drillPath.emplace_back(QPointF{axis.front()});
-                        pathsMap[{row.toolId, rowDepth(row)}].drillPath.emplace_back(QPointF{axis.back()});
+                        pathsMap[keyOf(row)].drillPath.emplace_back(QPointF{axis.front()});
+                        pathsMap[keyOf(row)].drillPath.emplace_back(QPointF{axis.back()});
                     } else
-                        pathsMap[{row.toolId, rowDepth(row)}].paths.append_range(slotPaths(axis, item->sourceDiameter() - tool.diameter()));
+                        pathsMap[keyOf(row)].paths.append_range(slotPaths(axis, item->sourceDiameter() - tool.diameter()));
                 }
                 model->setCreate(i, false);
             }
@@ -620,7 +625,7 @@ void Form::computePaths() {
         }
 
         for(auto& [key, data]: pathsMap) {
-            const auto [usedToolId, depth] = key;
+            const auto [usedToolId, depth, boardSide] = key;
             const bool milling = data.paths.size();
             if(milling || data.drillPath.size()) {
                 GCode::Params params{
@@ -634,7 +639,7 @@ void Form::computePaths() {
                 gcode->setRows(rowRefs(data.toolsApertures));
                 gcode->setWorckType(static_cast<int>(worckType));
                 gcode->setSrcFileId(file ? file->id() : ShapesId);
-                if(file) gcode->setSide(file->side());
+                gcode->setSide(boardSide);
 
                 storeFile(gcode, createdSlotFileIds_, indexes(data.toolsApertures));
             }
@@ -648,12 +653,12 @@ void Form::computePaths() {
             std::vector<int> toolsApertures;
         };
 
-        std::map<std::pair<Tool::ID, double>, Data> pathsMap; // по инструменту и глубине
+        std::map<Key, Data> pathsMap;
 
         for(int i{}; auto&& row: *model) {
             bool created{};
             if(row.toolId > Tool::ID::Null && row.useForCalc) {
-                pathsMap[{row.toolId, rowDepth(row)}].toolsApertures.push_back(i);
+                pathsMap[keyOf(row)].toolsApertures.push_back(i);
                 for(auto& item: row.items) {
                     if(!item->isUsed()) continue;
                     // if (item->isSlot())
@@ -664,21 +669,21 @@ void Form::computePaths() {
                         // паза paths() отдаёт осевую, и «Поверху» вело фрезу по
                         // ней, а не по краю паза.
                         if(App::toolHolder().tool(row.toolId).type() != Tool::Drill) {
-                            pathsMap[{row.toolId, rowDepth(row)}].paths.append_range(item->offset());
+                            pathsMap[keyOf(row)].paths.append_range(item->offset());
                             created = true;
                         }
                         break;
                     case GCType::Pocket:
                         if(App::toolHolder().tool(row.toolId).type() != Tool::Drill) {
                             // if (App::toolHolder().tool(row.toolId).type() != Tool::Drill && item->fit(dsbxDepth->value())) {
-                            pathsMap[{row.toolId, rowDepth(row)}].paths.append_range(item->offset());
+                            pathsMap[keyOf(row)].paths.append_range(item->offset());
                             created = true;
                             // }
                         }
                         break;
                     case GCType::Drill:
                         if(const auto type = App::toolHolder().tool(row.toolId).type(); type != Tool::Engraver && type != Tool::Laser) {
-                            pathsMap[{row.toolId, rowDepth(row)}].drillPath.emplace_back(item->pos());
+                            pathsMap[keyOf(row)].drillPath.emplace_back(item->pos());
                             created = true;
                         }
                         break;
@@ -692,7 +697,7 @@ void Form::computePaths() {
         }
 
         for(auto& [key, val]: pathsMap) {
-            const auto [toolId, depth] = key;
+            const auto [toolId, depth, boardSide] = key;
             if(val.drillPath.size()) {
                 GCode::sortByProximity(val.drillPath, App::home().pos());
                 // Центры отверстий едут одной полилинией: saveDrill читает их
@@ -705,7 +710,7 @@ void Form::computePaths() {
                 gcode->setRows(rowRefs(val.toolsApertures));
                 gcode->setWorckType(static_cast<int>(worckType));
                 gcode->setSrcFileId(file ? file->id() : ShapesId);
-                if(file) gcode->setSide(file->side());
+                gcode->setSide(boardSide);
 
                 storeFile(gcode, createdDrillFileIds_, indexes(val.toolsApertures));
             }
@@ -716,7 +721,7 @@ void Form::computePaths() {
                 job.gcp.tools = {App::toolHolder().tool(toolId)};
                 job.gcp.params[GCode::Params::Depth] = depth;
                 markDepth(job.gcp);
-                if(file) job.gcp.params[GCode::Params::FileSide].setValue(file->side());
+                job.gcp.params[GCode::Params::FileSide].setValue(boardSide);
                 job.gcp.closedCurves = Geo::Polygons{val.paths};
                 setFinishing(job.gcp);
                 jobs_.push_back(std::move(job));
@@ -730,7 +735,7 @@ void Form::computePaths() {
 
 void Form::storeFile(File* gcode, CreatedFiles& created, const QString& rows) {
     const GCode::Params& params = gcode->params();
-    const CreatedFiles::key_type key{sourceId(), params.tool().id(), params.params.contains(GCode::Params::DepthAuto) ? params.getDepth() : 0.0};
+    const CreatedFiles::key_type key{sourceId(), params.tool().id(), params.params.contains(GCode::Params::DepthAuto) ? params.getDepth() : 0.0, gcode->side()};
     const auto it = created.find(key);
     // Занятую в этом же прогоне не трогаем: инструментов могло стать больше,
     // чем было файлов, и второй затёр бы первый.

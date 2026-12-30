@@ -15,6 +15,7 @@
 // строка файла каждого из них.
 
 #include "ft_node.h"
+#include "plugintypes.h"
 
 #include <QColor>
 #include <optional>
@@ -31,6 +32,7 @@ struct LayerState {
     int itemsType; // номер в AbstractFile::displayedTypes()
     QColor color;
     QString title{}; // чем строка подписана, если не именем и не глубиной
+    std::optional<Side> side{}; // пусто -- своей стороны нет, она у всего файла
 };
 
 // Сделать со слоем и с площадками под ним: вид и его площадки прячут,
@@ -56,6 +58,7 @@ public:
     virtual void setLayerVisible(const QString& name, bool visible) = 0;
     virtual void setLayerItemsType(const QString& name, int type) = 0;
     virtual void setLayerColor(const QString& name, const QColor& color) = 0;
+    virtual void setLayerSide(const QString& /*name*/, Side /*side*/) { }
 
     AbstractFile* file() const { return file_; }
     // Обновить строки на экране, вложенные в том числе.

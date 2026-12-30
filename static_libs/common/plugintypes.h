@@ -71,6 +71,12 @@ enum class GCType {
     THread
 };
 
+enum Side {
+    NullSide = -1,
+    Top,
+    Bottom
+};
+
 struct GraphicObject {
 
     // clang-format off
@@ -106,6 +112,8 @@ struct GraphicObject {
     [[= Serial::skip]] std::any raw; // транзиент
     // Глубина отверстия, мм от поверхности; NaN -- файл её не знает.
     [[= Serial::skip]] double depth{std::numeric_limits<double>::quiet_NaN()};
+    // С какой стороны его делают; NullSide -- с той, что у всего файла.
+    [[= Serial::skip]] Side side{NullSide};
 
     inline bool isType(uint32_t t) const { return (t & 0xFF) ? (type & 0xFF) == (t & 0xFF) : true; }
     inline bool isFlags(uint32_t f) const { return (f & ~0xFF) ? (type & ~0xFF) & f : true; }
@@ -147,12 +155,6 @@ struct Criteria {
             fl &= area(go.fill.area());
         return fl;
     }
-};
-
-enum Side {
-    NullSide = -1,
-    Top,
-    Bottom
 };
 
 struct LayerType {

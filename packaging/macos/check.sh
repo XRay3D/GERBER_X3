@@ -12,6 +12,7 @@ mount=$(mktemp -d)
 hdiutil attach -quiet -nobrowse -readonly -mountpoint "$mount" "$dmg"
 ls -l "$mount"
 cp -R "$mount/GGEasy.app" "$out/"
+cp -R "$mount/examples/plate" "$out/"
 hdiutil detach -quiet "$mount" || true
 app=$out/GGEasy.app
 exe=$app/Contents/MacOS/GGEasy
@@ -59,5 +60,8 @@ grep -v 'dyld\[' "$out/log.txt" | head -n 40 || true
 [[ $(grep -c 'PlugIns/lib' "$out/log.txt") -ge 10 ]] || { echo "плагины не загрузились"; exit 1; }
 grep -hE '^G0?1|X' "$out"/gcode/* | head -n 5 || { echo "УП нет"; exit 1; }
 ls "$HOME/Library/Application Support/XrSoft/GGEasy/scripts/posts"
+# Пример целиком, без окна: модель STEP, все обработки, запись УП.
+(cd "$out/plate" && "$exe" --batch --script plate.txt) > "$out/plate.log" 2>&1 || { tail -n 40 "$out/plate.log"; exit 1; }
+[[ $(find "$out/plate/gcode" -type f | wc -l) -eq 16 ]] || { echo "пример: УП не все"; tail -n 40 "$out/plate.log"; exit 1; }
 rm -rf "$app"
 echo "== программа работает"

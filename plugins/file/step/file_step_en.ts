@@ -62,6 +62,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location filename="step_file.cpp" line="312"/>
+        <source>from below</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location filename="step_node.cpp" line="50"/>
         <source>Sketch above zero</source>
         <translation type="unfinished"></translation>

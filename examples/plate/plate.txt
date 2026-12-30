@@ -1,0 +1,101 @@
+# Aluminium plate, 101 x 170 x 12 mm, machined from both sides.
+#
+# Run it from this folder:
+#   GGEasy --batch --script plate.txt     without a window
+#   GGEasy --script plate.txt             the same, the window stays open
+#
+# Top    -- the side with the rail grooves and the counterbores (left view).
+# Bottom -- the side with the carriage grooves (right view).
+# The origin is the same on both sides: X is the middle of the plate, Y is the end
+# without the cutout, Z is the surface. The plate is turned over about the Y axis.
+# The 3 mm through holes at X±42.2, Y-3.5 and Y-108.5 are symmetrical: use them to
+# find the origin again.
+#
+# All the holes are made through from the top. Only the outline is cut in two halves.
+#
+# The names of the views are translated: "3D Left (YZ)", "3D слева (YZ)". The masks
+# below fit both languages.
+
+tools file=tools.json
+open plate.stp
+set board=12 zero=0,0 home=0,0
+
+# ================================ TOP =================================
+
+# Holes up to 3 mm are drilled through: 8 for M3 and 18 of 3 mm.
+step-layers only="3D [Lс][eл]* (YZ)"
+drilling holes=2.459,3 tool.2.459="Drill 2.5" tool.3="Drill 3" depth=board name="top 01 drill"
+
+# The rest is one end mill. The grooves are open at the ends: the mill runs out.
+step-layers only="3D [Lс][eл]* (YZ) 1.500"
+select plate.stp
+toolpath script=groove tool="Mill 4 Z3" depth=1.5 top=yes bottom=yes name="top 02 rail grooves"
+
+step-layers only="3D [Lс][eл]* (YZ) 3.000"
+select plate.stp
+toolpath script=groove tool="Mill 4 Z3" depth=3 top=yes bottom=yes name="top 03 middle groove"
+
+step-layers only="3D [Lс][eл]* (YZ)"
+drilling operation=pocket holes=7,9 tool="Mill 4 Z3" depth=8 name="top 04 counterbores"
+
+# 4.134 (for M5) and 5 mm holes: first a plunge in the centre at the plunge feed,
+# then a lap along the wall. A helix alone would not do: its turn in the 4.134 hole
+# is 0.42 mm long, so the mill would go down almost at the full cutting feed.
+# Right through, 0.2 mm past the plate. The two outer 4.134 holes start at the surface
+# and are deeper than the 11 mm cutting edge: the shank must be no thicker than 4 mm.
+drilling holes=4.134,5 tool="Mill 4 Z3" depth=12.2 name="top 05 holes plunge"
+drilling operation=profile side=inside holes=4.134,5 tool="Mill 4 Z3" depth=12.2 name="top 06 holes wall"
+
+# The outline is cut a little deeper than the middle: 6.5 + 6.5 of 12 mm.
+select plate.stp
+toolpath script=outline tool="Mill 4 Z3" depth=6.5 name="top 07 outline"
+
+# M3 starts at the floor of the groove, 1.5 mm. The thread mill reaches 8 mm, so the
+# thread is 7.5 mm long. The depth of a thread must be a multiple of its pitch, or
+# the pitch is stretched.
+step-layers only="3D [Lс][eл]* (YZ)"
+threading holes=2.459 tool="Thread M3x0.5" hole=2.459 correction=0.541 depth=9 name="top 08 thread M3"
+
+# Chamfers, 45°, after the thread: the cone also takes off the burr of its first turn.
+# The depth is the level the edges lie at. At the top surface these are all its edges:
+# the outline, the walls of the grooves, the holes. At the floor of a groove only the
+# holes: its outer edge is a wall.
+# The 4.134 holes in the middle groove have none: the cone would hit the wall.
+step-layers only="3D [Lс][eл]* (YZ) 0.000"
+select plate.stp
+toolpath script=chamfer tool="V 90" side=outside depth=0 width=0.5 name="top 09 chamfers"
+
+step-layers only="3D [Lс][eл]* (YZ) 1.500"
+select plate.stp
+toolpath script=chamfer tool="V 90" side=outside edges=holes depth=1.5 width=0.4 name="top 10 chamfers M3"
+
+# =============================== BOTTOM ===============================
+
+# This view is machined from below: it is laid mirrored, as seen through the plate, and
+# the toolpaths get the "Bottom" side. The G-code is mirrored back about the middle of
+# the work area, that is about the axis the plate is turned over.
+step-layers bottom="3D [Rс][iп]* (YZ)"
+
+step-layers only="3D [Rс][iп]* (YZ) 1.500"
+select plate.stp
+toolpath script=groove tool="Mill 4 Z3" depth=1.5 left=yes right=yes top=yes name="bottom 01 carriage grooves"
+
+step-layers only="3D [Rс][iп]* (YZ)"
+threading holes=4.134 tool="Thread M5x0.8" hole=4.134 correction=0.866 depth=10.4 name="bottom 02 thread M5"
+
+step-layers only="3D [Rс][iп]* (YZ) 0.000"
+select plate.stp
+toolpath script=chamfer tool="V 90" side=outside depth=0 width=0.5 name="bottom 03 chamfers"
+
+step-layers only="3D [Rс][iп]* (YZ) 1.500"
+select plate.stp
+toolpath script=chamfer tool="V 90" side=outside edges=holes depth=1.5 width=0.4 name="bottom 04 chamfers in grooves"
+
+# The last one: it parts the plate from the blank, and there are no bridges. By now
+# the plate must be held by itself, not by the margins of the blank.
+step-layers only="3D [Rс][iп]* (YZ)"
+select plate.stp
+toolpath script=outline tool="Mill 4 Z3" depth=6.5 name="bottom 05 outline"
+
+save-gcode gcode
+save-project plate.g2g

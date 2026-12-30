@@ -128,7 +128,16 @@ Qt::ItemFlags FileRow::flags(const QModelIndex& index) const {
     }
 }
 
-// Ячейка «Тип» -- у файла и у слоя одинаковая.
+// Ячейки «Сторона» и «Тип» -- у файла и у слоя одинаковые.
+static QVariant sideData(Side side, int role) {
+    switch(role) {
+    case Qt::DisplayRole:
+    case Qt::ToolTipRole: return FileTree::Node::sideStr(side);
+    case Qt::EditRole   : return static_cast<bool>(side);
+    default             : return {};
+    }
+}
+
 static QVariant typeData(const AbstractFile* file, int type, int role) {
     const LayerType& shown = file->displayedTypes().at(type);
     switch(role) {
@@ -150,13 +159,7 @@ QVariant FileRow::data(const QModelIndex& index, int role) const {
         case Qt::DecorationRole: return file_->icon();
         default                : return {};
         }
-    case FileTree::Column::Side:
-        switch(role) {
-        case Qt::DisplayRole:
-        case Qt::ToolTipRole: return sideStr(file_->side());
-        case Qt::EditRole   : return static_cast<bool>(file_->side());
-        default             : return {};
-        }
+    case FileTree::Column::Side     : return sideData(file_->side(), role);
     case FileTree::Column::ItemsType: return typeData(file_, file_->itemsType(), role);
     default                         : return {};
     }
@@ -180,6 +183,10 @@ bool LayerRow::setData(const QModelIndex& index, const QVariant& value, int role
         if(role != Qt::EditRole) return false;
         owner_->setLayerItemsType(name_, value.toInt());
         return true;
+    case FileTree::Column::Side:
+        if(role != Qt::EditRole) return false;
+        owner_->setLayerSide(name_, static_cast<Side>(value.toBool()));
+        return true;
     default: return false;
     }
 }
@@ -193,6 +200,10 @@ Qt::ItemFlags LayerRow::flags(const QModelIndex& index) const {
         // Эскиз -- одни линии, выбирать ему не из чего.
         const auto state = owner_->layer(name_);
         return state && state->title.isEmpty() ? flags | Qt::ItemIsEditable : flags;
+    }
+    case FileTree::Column::Side: {
+        const auto state = owner_->layer(name_);
+        return state && state->side ? flags | Qt::ItemIsEditable : flags;
     }
     default: return flags;
     }
@@ -214,6 +225,7 @@ QVariant LayerRow::data(const QModelIndex& index, int role) const {
         case Qt::DecorationRole: return decoration(state->color);
         default                : return {};
         }
+    case FileTree::Column::Side     : return state->side ? sideData(*state->side, role) : QVariant{};
     case FileTree::Column::ItemsType: return typeData(owner_->file(), state->itemsType, role);
     default                         : return {};
     }

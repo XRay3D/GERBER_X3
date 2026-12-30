@@ -142,6 +142,8 @@ std::vector<Cli::Command> Plugin::commands() {
             {.name = u"hide"_s, .value = layer, .help = u"hide these layers"_s, .many = true},
             {.name = u"areas"_s, .value = layer, .help = u"take these layers as areas"_s, .many = true},
             {.name = u"lines"_s, .value = layer, .help = u"take the bare edges of these layers"_s, .many = true},
+            {.name = u"top"_s, .value = layer, .help = u"machine these views from the top side"_s, .many = true},
+            {.name = u"bottom"_s, .value = layer, .help = u"machine these views from the bottom side: they are laid mirrored, as seen through the part"_s, .many = true},
         },
         [this, matching, printOnly](const Cli::Values& values) {
             auto* file = static_cast<File*>(findFile(values.value(u"file"_s)));
@@ -149,17 +151,20 @@ std::vector<Cli::Command> Plugin::commands() {
             if(printOnly(values)) {
                 static constexpr QStringView views[]{u"areas", u"lines", u"both"};
                 for(const auto& [name, layer]: file->layers())
-                    Cli::print(u"%1\t%2\t%3"_s.arg(file->isVisible() && layer.visible ? u"shown"_s : u"hidden"_s, views[int(layer.itemsType)], name));
+                    Cli::print(u"%1\t%2\t%3\t%4"_s.arg(file->isVisible() && layer.visible ? u"shown"_s : u"hidden"_s, views[int(layer.itemsType)], layer.side == Bottom ? u"bottom"_s : u"top"_s, name));
                 return;
             }
             auto of = [&](const QString& param) { return matching(values, param, names, u"layer"_s); };
-            const auto only = of(u"only"_s), show = of(u"show"_s), hide = of(u"hide"_s), areas = of(u"areas"_s), lines = of(u"lines"_s);
+            const auto only = of(u"only"_s), show = of(u"show"_s), hide = of(u"hide"_s), areas = of(u"areas"_s), lines = of(u"lines"_s),
+                       top = of(u"top"_s), bottom = of(u"bottom"_s);
             for(int i{}; const QString& name: names) {
                 if(!only.empty()) file->setLayerVisible(name, only.contains(i));
                 if(show.contains(i)) file->setLayerVisible(name, true);
                 if(hide.contains(i)) file->setLayerVisible(name, false);
                 if(areas.contains(i)) file->setLayerItemsType(name, ItemsType::Normal);
                 if(lines.contains(i)) file->setLayerItemsType(name, ItemsType::Paths);
+                if(top.contains(i)) file->setLayerSide(name, Top);
+                if(bottom.contains(i)) file->setLayerSide(name, Bottom);
                 ++i;
             }
         }

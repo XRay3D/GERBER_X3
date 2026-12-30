@@ -12,11 +12,13 @@
 
 #include "model3d.h"
 #include "md5.h"
+#include "plugintypes.h"
 #include "serial.h"
 #include "utils.h"
 
 #include <QColor>
 #include <QCoreApplication>
+#include <QTransform>
 
 #include <limits>
 #include <mutex>
@@ -67,7 +69,12 @@ struct Layer {
     std::vector<Hole> holes;
     ItemsType itemsType{ItemsType::Normal};
     bool visible{true};
+    Side side{Top}; // с какой стороны обрабатывают; одна у вида и всего, что под ним
     QColor fillColor, lineColor; // на них смотрят элементы сцены
+
+    // Геометрия слоя -- как её видно с этой стороны. Вид «Низ» лежит на поле, как
+    // нижний слой платы, -- на просвет: УП потом зеркалится обратно.
+    QTransform laid() const { return side == Bottom ? QTransform::fromScale(-1.0, 1.0) : QTransform{}; }
 
     [[= Serial::skip]] Gi::Group* fill{};
     [[= Serial::skip]] Gi::Group* contours{};

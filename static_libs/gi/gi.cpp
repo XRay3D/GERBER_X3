@@ -206,7 +206,7 @@ void Item::setDepth(double depth) {
     setToolTip(toolTip().isEmpty() ? text : toolTip() + u'\n' + text);
 }
 
-Side Item::side() const { return file_ ? file_->side() : Side::Top; }
+Side Item::side() const { return file_ ? file_->sideOf(*this) : Side::Top; }
 
 double Item::scaleFactor() const {
     // Раньше здесь был обход scene() -> views() -> front() -> transform() на

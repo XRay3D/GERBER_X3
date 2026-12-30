@@ -1,0 +1,8 @@
+{"tools": [
+  {"angle": 140, "autoName": false, "cuttingSpeed": 0, "diameter": 3, "feedRate": 720, "flutes": 2, "id": 1, "lenght": 16, "name": "Drill 3", "note": "", "oneTurnCut": 0.03, "passDepth": 3, "plungeRate": 720, "spindleSpeed": 12000, "stepover": 1.5, "type": 0},
+  {"angle": 140, "autoName": false, "cuttingSpeed": 0, "diameter": 2.5, "feedRate": 600, "flutes": 2, "id": 2, "lenght": 14, "name": "Drill 2.5", "note": "", "oneTurnCut": 0.025, "passDepth": 2.5, "plungeRate": 600, "spindleSpeed": 12000, "stepover": 1.25, "type": 0},
+  {"angle": 0, "autoName": false, "cuttingSpeed": 0, "diameter": 4, "feedRate": 1080, "flutes": 3, "id": 3, "lenght": 11, "name": "Mill 4 Z3", "note": "", "oneTurnCut": 0.03, "passDepth": 0.8, "plungeRate": 220, "spindleSpeed": 12000, "stepover": 1.6, "type": 1},
+  {"angle": 3, "autoName": false, "cuttingSpeed": 0, "diameter": 2.35, "feedRate": 90, "flutes": 1, "id": 4, "lenght": 8, "name": "Thread M3x0.5", "note": "", "oneTurnCut": 0.055, "passDepth": 0.5, "plungeRate": 60, "spindleSpeed": 12000, "stepover": 1.175, "type": 4},
+  {"angle": 5, "autoName": false, "cuttingSpeed": 0, "diameter": 3.9, "feedRate": 155, "flutes": 1, "id": 5, "lenght": 12, "name": "Thread M5x0.8", "note": "", "oneTurnCut": 0.09, "passDepth": 0.8, "plungeRate": 150, "spindleSpeed": 12000, "stepover": 1.95, "type": 4},
+  {"angle": 90, "autoName": false, "cuttingSpeed": 0, "diameter": 0.5, "feedRate": 600, "flutes": 1, "id": 6, "lenght": 1.3375, "name": "V 90", "note": "", "oneTurnCut": 0.05, "passDepth": 2, "plungeRate": 100, "spindleSpeed": 12000, "stepover": 0.25, "type": 2}
+]}

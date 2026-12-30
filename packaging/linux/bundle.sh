@@ -34,7 +34,7 @@ cp "$bin/GGEasy" "$bin/libggcore.so" "$out/"
 cp -r "$bin/scripts" "$bin/translations" "$out/"
 # Только *.so: рядом лежат ещё проверочные программы, им в архиве не место.
 cp "$bin"/plugins/*.so "$out/plugins/"
-cp -r "$root/LICENSE" "$root/LICENSES" "$root/THIRD-PARTY.md" "$out/"
+cp -r "$root/LICENSE" "$root/LICENSES" "$root/THIRD-PARTY.md" "$root/examples" "$out/"
 
 # Плагины Qt -- в тот же plugins/, что и плагины программы; дорогу к ним
 # показывает qt.conf. Свои программа грузит по явному пути, подкаталоги Qt им
@@ -78,7 +78,7 @@ cp -r "$root/packaging/linux/icons" "$out/share/"
 cp "$root/packaging/linux/install-desktop.sh" "$out/"
 
 for file in lib/libQt6Core.so.6 lib/libstdc++.so.6 lib/libgcc_s.so.1 plugins/platforms/libqxcb.so \
-  plugins/iconengines/libqsvgicon.so plugins/libgcprofile.so; do
+  plugins/iconengines/libqsvgicon.so plugins/libgcprofile.so plugins/libfile_step.so; do
   [[ -e $out/$file ]] || { echo "в архиве нет $file" >&2; exit 1; }
 done
 newest=$(elves | while read -r file; do readelf -VW "$file" | grep -oE 'GLIBC_2\.[0-9]+' | sort -u | sed "s|$|  $file|"; done | sort -V | tail -n 1)

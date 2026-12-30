@@ -59,7 +59,7 @@ private:
     // из cbxFile) и инструменту, чтобы
     // повторный "Create" ЗАМЕНЯЛ их, а не плодил дубли. Сбрасывается в
     // showEvent() -- после закрытия/переоткрытия формы снова add-new.
-    std::map<std::pair<int32_t, Tool::ID>, int32_t> createdFileIds_;
+    std::map<std::tuple<int32_t, Tool::ID, Side>, int32_t> createdFileIds_;
 
     void initToolTable();
 

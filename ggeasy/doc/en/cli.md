@@ -158,6 +158,8 @@ save-gcode out
 save-project board.g2g
 ```
 
+A bigger example is the `examples/plate` folder in the program archive and in the sources: a plate from a STEP model, machined from both sides, from drilling to threads. Copy the folder to a place you can write to and run `GGEasy --batch --script plate.txt` in it. It needs the [STEP](help:file_step/index.md) module.
+
 ### In Windows and macOS
 
 In Windows the program is a windowed one: the `cmd` command line does not wait for it to finish. To wait and get the exit code, start it with `start /wait GGEasy.exe --batch ...`. In macOS the program is called by its full path, see [GGEasy on Mac](macos.md).

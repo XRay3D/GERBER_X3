@@ -34,6 +34,11 @@ set_target_properties(step_reader PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
 target_include_directories(step_reader SYSTEM PRIVATE ${OpenCASCADE_INCLUDE_DIR})
 target_link_libraries(step_reader
     PRIVATE TKDESTEP TKXSBase TKMesh TKTopAlgo TKBRep TKG3d TKGeomBase TKMath TKernel)
+# Собранной статически (packaging/occt) в Windows нужно знать, что импорта из DLL нет.
+get_target_property(OCCT_LIBRARY_TYPE TKernel TYPE)
+if(OCCT_LIBRARY_TYPE STREQUAL "STATIC_LIBRARY")
+  target_compile_definitions(step_reader PRIVATE OCCT_STATIC_BUILD)
+endif()
 
 file(GLOB HEADERS CONFIGURE_DEPENDS *.h)
 file(GLOB SOURCES CONFIGURE_DEPENDS *.cpp)

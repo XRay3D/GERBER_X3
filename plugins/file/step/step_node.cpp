@@ -48,7 +48,9 @@ std::optional<M3d::LayerState> Node::layer(const QString& name) const {
     const Layer& layer = it->second;
     QString title;
     if(layer.sketch) title = std::isnan(layer.depth) ? StepObj::tr("Sketch above zero") : StepObj::tr("Sketch, depth %1 mm").arg(layer.depth, 0, 'f', 3);
-    return M3d::LayerState{layer.parent, layer.depth, file()->isVisible() && layer.visible, int(layer.itemsType), layer.color(), title};
+    M3d::LayerState state{layer.parent, layer.depth, file()->isVisible() && layer.visible, int(layer.itemsType), layer.color(), title};
+    if(layer.parent.isEmpty()) state.side = layer.side;
+    return state;
 }
 
 void Node::setLayerVisible(const QString& name, bool visible) { file()->setLayerVisible(name, visible); }
@@ -56,6 +58,8 @@ void Node::setLayerVisible(const QString& name, bool visible) { file()->setLayer
 void Node::setLayerItemsType(const QString& name, int type) { file()->setLayerItemsType(name, ItemsType(type)); }
 
 void Node::setLayerColor(const QString& name, const QColor& color) { file()->setLayerColor(name, color); }
+
+void Node::setLayerSide(const QString& name, Side side) { file()->setLayerSide(name, side); }
 
 void Node::rebuildRows() {
     // Ветка тел остаётся прежней, пока их столько же: в ней щёлкают флажками, и

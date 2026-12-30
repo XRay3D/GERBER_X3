@@ -68,7 +68,7 @@ private:
     // тот же worckType) считают НЕЗАВИСИМЫЕ pathsMap и могут за один клик дать
     // по файлу на один toolId из каждой; смешивать их id в одном ключе нельзя.
     // Сбрасываются в showEvent() -- после закрытия/переоткрытия формы снова add-new.
-    using CreatedFiles = std::map<std::tuple<int32_t, Tool::ID, double>, int32_t>; // и глубине, если она «Авто»
+    using CreatedFiles = std::map<std::tuple<int32_t, Tool::ID, double, Side>, int32_t>; // и глубине, если она «Авто», и стороне
     CreatedFiles createdSlotFileIds_;
     CreatedFiles createdDrillFileIds_;
 

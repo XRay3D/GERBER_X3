@@ -12,6 +12,7 @@
 
 #include <array>
 
+#include "plugintypes.h"
 #include "tool.h"
 #include <QAbstractTableModel>
 #include <QIcon>
@@ -34,6 +35,7 @@ struct Row {
     /*const*/ QIcon icon;
     /*const*/ QStringList name;
     /*const*/ double diameter{};
+    /*const*/ Side side{NullSide}; // своя сторона; NullSide -- та, что у файла
     bool useForCalc{};
     Tool::ID toolId{};
     double correction{};

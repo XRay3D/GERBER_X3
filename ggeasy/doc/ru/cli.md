@@ -158,6 +158,8 @@ save-gcode out
 save-project board.g2g
 ```
 
+Пример посложнее — папка `examples/plate` в архиве программы и в исходниках: плита из модели STEP, обработка с двух сторон, от сверловки до резьбы. Скопируйте папку туда, где можно писать, и запустите в ней `GGEasy --batch --script plate.txt`. Нужен модуль [STEP](help:file_step/index.md).
+
 ### В Windows и macOS
 
 В Windows программа оконная: командная строка `cmd` не ждёт её конца. Чтобы дождаться и получить код возврата, запускайте через `start /wait GGEasy.exe --batch ...`. В macOS программа вызывается полным путём, см. [GGEasy на Mac](macos.md).

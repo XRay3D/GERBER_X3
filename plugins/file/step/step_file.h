@@ -35,6 +35,8 @@ public:
     void setLayerVisible(const QString& name, bool visible);
     void setLayerItemsType(const QString& name, ItemsType type);
     void setLayerColor(const QString& name, const QColor& color);
+    // Сторона -- у вида целиком, чей бы слой ни назвали.
+    void setLayerSide(const QString& name, Side side);
     // Обновляет строки файла в дереве, вложенные в том числе.
     void rowsChanged();
 
@@ -45,6 +47,8 @@ public:
     uint32_t type() const override { return STEP; }
     void createGi() override;
     void setItemType(int type) override;
+    void setSide(Side side) override; // у всех видов разом
+    Side sideOf(const Gi::Item& item) const override;
     bool isVisible() const override { return visible_; }
     void setVisible(bool visible) override;
     bool backgroundDisposal() const override { return true; }
@@ -55,8 +59,11 @@ public:
 
 protected:
     Geo::Polygons merge() const override;
+    QTransform groupTransform(size_t group) const override;
 
 private:
+    void sidesChanged();
+
     double modelHeight_{}; // отмеченных тел, мм
     Bodies bodies_;
     Layers layers_;

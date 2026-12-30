@@ -61,6 +61,9 @@ jobs:
   build-windows:
     needs: help-pdf
     runs-on: windows-latest
+    # Чтобы положить собранную Open CASCADE в служебный выпуск (packaging/occt).
+    permissions:
+      contents: write
     defaults:
       run:
         shell: msys2 {0}
@@ -91,9 +94,15 @@ jobs:
             git
             zip
 
+      # Для модуля STEP. Готовая берётся из служебного выпуска, без неё сборка
+      # идёт до получаса.
+      - name: Open CASCADE
+        run: packaging/occt/get-occt.sh windows-x64 "$PWD/occt"
+
       - name: Configure
         run: |
           cmake -S . -B build -G Ninja \
+            -DOpenCASCADE_DIR="$(cygpath -m "$PWD/occt/lib/cmake/opencascade")" \
             -DCMAKE_BUILD_TYPE=Release \
             -DGERBER_NATIVE_MARCH=OFF \
             -DGIT_REF_NAME=${{ github.ref_name }} \
@@ -117,7 +126,7 @@ jobs:
 
           mkdir -p "$OUT"
           cp -r "$BIN_DIR"/* "$OUT"/
-          cp -r LICENSE LICENSES THIRD-PARTY.md GGEasy-help-*.pdf "$OUT"/
+          cp -r LICENSE LICENSES THIRD-PARTY.md examples GGEasy-help-*.pdf "$OUT"/
 
           # Qt-плагины (platforms/, styles/, imageformats/, iconengines/) и
           # сами Qt6*.dll. Плагины приложения передаём windeployqt явно, иначе
@@ -171,6 +180,15 @@ jobs:
               exit 1
             fi
           done
+          # Без Open CASCADE модуль STEP из сборки выпадает молча.
+          ls "$OUT"/plugins/*file_step.dll
+
+          # Пример целиком: модель STEP, все обработки, запись УП. PATH -- только
+          # системный: рантайм MSYS2 программа должна найти рядом с собой.
+          cp -r examples/plate check-plate
+          EXE="$PWD/$OUT/GGEasy.exe"
+          (cd check-plate && PATH=/c/Windows/System32:/c/Windows /usr/bin/timeout 300 "$EXE" --batch --script plate.txt)
+          [ "$(find check-plate/gcode -type f | wc -l)" = 16 ]
 
           echo "Файлов в архиве: $(find "$OUT" -type f | wc -l), размер: $(du -sh "$OUT" | cut -f1)"
           zip -r "${OUT}.zip" "$OUT"
@@ -181,6 +199,14 @@ jobs:
           name: GGEasy-windows-zip
           path: GGEasy-*-windows-x64.zip
           if-no-files-found: error
+
+      # После сборки и упаковки: эта Open CASCADE точно годится.
+      - name: Keep Open CASCADE
+        shell: bash # здесь есть gh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: packaging/occt/keep-occt.sh windows-x64 occt
 
   # Linux-сборка (amd64) из пакетов conda-forge.
   #
@@ -198,6 +224,9 @@ jobs:
   build-linux:
     needs: help-pdf
     runs-on: ubuntu-latest
+    # Чтобы положить собранную Open CASCADE в служебный выпуск (packaging/occt).
+    permissions:
+      contents: write
     env:
       GLIBC: "2.28"
     defaults:
@@ -224,6 +253,10 @@ jobs:
             libboost-devel icu tbb-devel gmp mpfr
             libgl-devel libegl-devel libopengl-devel
 
+      # Для модуля STEP; компилятор и glibc -- те же, что у программы.
+      - name: Open CASCADE
+        run: packaging/occt/get-occt.sh linux-x64 "$PWD/occt"
+
       # Флаги, которые выставляет пакет компилятора, не нужны: у проекта свои,
       # а -fvisibility-inlines-hidden разорвал бы общие для ядра и плагинов
       # статические переменные. Остаются только пути к окружению.
@@ -240,6 +273,7 @@ jobs:
             -DCMAKE_FIND_ROOT_PATH="$CONDA_PREFIX;$CONDA_BUILD_SYSROOT" \
             -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY \
             -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=ONLY \
+            -DOpenCASCADE_DIR="$PWD/occt/lib/cmake/opencascade" \
             -DGERBER_NATIVE_MARCH=OFF \
             -DGIT_REF_NAME=${{ github.ref_name }} \
             -DGIT_SHA=${{ github.sha }}
@@ -269,6 +303,13 @@ jobs:
           name: GGEasy-linux-targz
           path: GGEasy-*-linux-x64.tar.gz
           if-no-files-found: error
+
+      # После сборки и упаковки: эта Open CASCADE точно годится.
+      - name: Keep Open CASCADE
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: packaging/occt/keep-occt.sh linux-x64 occt
 
   # Готовый архив на чистых системах, от самой старой, где он обязан работать,
   # до самой новой: сборочная машина не показывает, чего не хватит на чужой.

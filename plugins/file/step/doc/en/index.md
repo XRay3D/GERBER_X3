@@ -44,6 +44,22 @@ checkboxes in the tree.
 Circles and arcs of the model that lie in the plane of a view stay arcs and get
 into the program as `G2`/`G3` blocks. Other curves become short segments.
 
+### Side of a view
+
+A part machined from both sides is turned over. For the view that is machined from
+below, choose **Bottom** in the **Side** column. The view is then laid on the canvas
+mirrored, the way that side lies under the part when you look through it, and it
+matches the view from the top. The same happens to the areas, sketches and holes of
+the view.
+
+Operations on such a view get the **Bottom** side: their programs are mirrored back,
+and the [preview](help:gcode/machining.md) cuts the workpiece from below. The part is
+turned over about the vertical line through the middle of the work area.
+
+The usual pair is two opposite views: top and bottom, front and back, right and left.
+A through hole seen from both sides has two rows in the drilling table, and the lower
+one is marked “from below”.
+
 ### Areas
 
 The flat areas of the model that face the viewer are separate layers under the row
@@ -132,7 +148,7 @@ the choice as it was.
 |---|---|---|
 | Checkbox at the name | Show or hide the whole file | Show or hide the layer. A view is hidden and shown together with its areas |
 | Icon | — | Color of the layer |
-| **Side** | **Top** / **Bottom**, a click opens the list | — |
+| **Side** | **Top** / **Bottom** for all the views at once, a click opens the list | [Side of the view](#side-of-a-view); areas and sketches share it with their view |
 | **Type** | Display type for all the layers at once | Display type of this layer |
 
 Display types:
@@ -208,7 +224,8 @@ GGEasy --batch assembly.step \
 
 Without parameters the commands print the layers and the bodies of the file. `only`
 leaves just the named ones, `show` and `hide` change only the named ones. `areas`
-takes a layer as areas, `lines` — as bare edges. `*` and `?` are allowed in the
+takes a layer as areas, `lines` — as bare edges. `bottom` and `top` set the
+[side of a view](#side-of-a-view). `*` and `?` are allowed in the
 names. If there are several STEP files, the one you need is named in `file`.
 
 `GGEasy --help step-layers` and `GGEasy --help step-bodies` print the full lists of

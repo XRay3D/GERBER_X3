@@ -40,6 +40,7 @@ public:
     void setLayerVisible(const QString& name, bool visible) override;
     void setLayerItemsType(const QString& name, int type) override;
     void setLayerColor(const QString& name, const QColor& color) override;
+    void setLayerSide(const QString& name, Side side) override;
     void menu(QMenu& menu, FileTree::View* tv) override;
 };
 

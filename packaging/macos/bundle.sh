@@ -111,7 +111,7 @@ codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
 
 for file in Frameworks/libstdc++.6.dylib Frameworks/libQt6Core.6.dylib PlugIns/platforms/libqcocoa.dylib \
-  PlugIns/iconengines/libqsvgicon.dylib PlugIns/libgcprofile.dylib Resources/translations/GGEasy_ru.qm; do
+  PlugIns/iconengines/libqsvgicon.dylib PlugIns/libgcprofile.dylib PlugIns/libfile_step.dylib Resources/translations/GGEasy_ru.qm; do
   [[ -e $contents/$file ]] || { echo "в программе нет $file" >&2; exit 1; }
 done
 # Система новее обещанной: на обещанной такой файл не загрузится.
@@ -124,6 +124,7 @@ done < <(machos)
 ln -s /Applications "$stage/Applications"
 cp "$@" "$stage/"
 cp "$root/packaging/macos/README.txt" "$stage/"
+cp -R "$root/examples" "$stage/"
 # hdiutil на раннерах изредка отвечает "Resource busy".
 for try in 1 2 3 4 5; do
   hdiutil create -quiet -volname GGEasy -srcfolder "$stage" -fs HFS+ -format ULFO -ov "$dmg" && break

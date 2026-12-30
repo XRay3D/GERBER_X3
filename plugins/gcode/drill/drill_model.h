@@ -12,6 +12,7 @@
 
 #include <array>
 
+#include "plugintypes.h"
 #include "tool.h"
 #include <QAbstractTableModel>
 #include <QIcon>
@@ -36,6 +37,7 @@ struct Row {
     /*const*/ double diameter{};
     /*const*/ bool isSlot{};
     /*const*/ double depth{std::numeric_limits<double>::quiet_NaN()}; // своя глубина отверстий; NaN -- файл не знает
+    /*const*/ Side side{NullSide}; // своя сторона; NullSide -- та, что у файла
     bool useForCalc{};
     Tool::ID toolId{};
     std::vector<Gi::Preview*> items;
