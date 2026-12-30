@@ -4,22 +4,22 @@
 //  КОНТРАКТ СКРИПТА ФИГУРЫ
 // ============================================================================
 //
-// Скрипт лежит в <папка GGEasy>/scripts/shapes/*.js и обязан объявить две вещи:
+// Скрипт лежит в <папка GGEasy>/scripts/shapes/*.js и обязан объявить функцию build:
 //
-//   var params = { ... };            // объект параметров (значения по умолчанию)
+//   var options = [ ... ];           // параметры фигуры, можно без них
 //   function build(p, sh) { ... }    // построение геометрии
 //
-// params -- ключ = имя параметра, значение либо число, либо дескриптор:
-//   { value:       число,     -- значение по умолчанию (обязательно)
-//     min:         число,     -- нижняя граница спинбокса      (по умолчанию -1e6)
-//     max:         число,     -- верхняя граница спинбокса     (по умолчанию +1e6)
-//     step:        число,     -- шаг спинбокса                 (по умолчанию 1)
-//     decimals:    целое,     -- знаков после запятой          (по умолчанию 3)
-//     description: строка }   -- подпись строки в таблице редактора; если нет,
-//                                показывается имя параметра (имя -- в тултипе)
-//   Параметры только числовые (bool -- как 0/1). Порядок строк в таблице
-//   = порядок объявления. Последние введённые значения запоминаются по имени
-//   скрипта и подставляются новым фигурам на нём вместо value.
+// options -- такой же список, как у сценариев обработки и постов:
+//   { name:     "teeth",      -- имя: под ним значение придёт в p
+//     type:     "number",     -- число; "bool" -- флажок, в p он true/false
+//     default:  число,        -- значение по умолчанию
+//     min, max: числа,        -- границы            (по умолчанию 0 и 1000000)
+//     step:     число,        -- шаг спинбокса      (по умолчанию 1)
+//     decimals: целое,        -- знаков после точки (по умолчанию 3)
+//     label:    подпись,      -- строка либо { en: "Teeth", ru: "Число зубьев" }
+//     tip:      подсказка }   -- так же
+//   Порядок строк в таблице = порядок в списке. Последние введённые значения
+//   запоминаются по имени скрипта и подставляются новым фигурам на нём.
 //
 // build(p, sh) вызывается при каждом пересчёте фигуры (смена параметра,
 // перемещение, правка файла скрипта):
@@ -95,65 +95,42 @@
 //   Все методы, кроме close/end, возвращают построитель -- можно писать цепочкой:
 //   sh.begin(0, 0).lineTo(10, 0).arcTo(10, 10, 0.5).lineTo(0, 10).close();
 //
-// Утилиты:
+// Готовое -- из объекта geo, который есть во всех скриптах программы, кроме постов:
 //
-//   sh.bulge(x1, y1, x2, y2, cx, cy, ccw = true)
+//   sh.add(what)
+//       Регион, линии или путь из geo либо их массив. Регион отдаёт границы
+//       тел и отверстий.
+//       var plate = geo.region(geo.rectangle(0, 0, 60, 40));
+//       sh.add(plate.subtract(geo.circle(-20, 0, 6), geo.circle(20, 0, 6)));
+//
+//   geo.bulge(x1, y1, x2, y2, cx, cy, ccw = true)
 //       Прогиб дуги из первой точки во вторую по центру и направлению --
 //       чтобы собирать массивы для sh.polyline().
-//   sh.polar(r, deg)              -> {x, y}  точка на радиусе r под углом deg
-//   sh.deg2rad(deg), sh.rad2deg(rad)         перевод углов
+//   geo.polar(r, deg)              -> {x, y}  точка на радиусе r под углом deg
+//   geo.deg2rad(deg), geo.rad2deg(rad)        перевод углов
+//   Всё остальное -- в справке, раздел «Скрипты».
 //
 // Отладка: console.log(...) пишет в лог GGEasy.
 //
 // ============================================================================
 
-var params = {
-    module: {
-        value: 2,
-        min: 0.1,
-        max: 50,
-        step: 0.5,
-        decimals: 2,
-        description: "Module, mm"
-    },
-    teeth: {
-        value: 20,
-        min: 4,
-        max: 500,
-        step: 1,
-        decimals: 0,
-        description: "Teeth"
-    },
-    pressureAngle: {
-        value: 20,
-        min: 10,
-        max: 30,
-        step: 0.5,
-        decimals: 1,
-        description: "Pressure angle, deg"
-    },
-    bore: {
-        value: 6,
-        min: 0,
-        max: 1000,
-        step: 0.5,
-        decimals: 2,
-        description: "Bore diameter, mm"
-    },
-    involuteSteps: {
-        value: 8,
-        min: 2,
-        max: 64,
-        step: 1,
-        decimals: 0,
-        description: "Involute segments"
-    }
-};
+var options = [
+    { name: "module", type: "number", min: 0.1, max: 50, step: 0.5, decimals: 2, default: 2,
+      label: { en: "Module, mm", ru: "Модуль, мм" } },
+    { name: "teeth", type: "number", min: 4, max: 500, step: 1, decimals: 0, default: 20,
+      label: { en: "Teeth", ru: "Число зубьев" } },
+    { name: "pressureAngle", type: "number", min: 10, max: 30, step: 0.5, decimals: 1, default: 20,
+      label: { en: "Pressure angle, deg", ru: "Угол давления, °" } },
+    { name: "bore", type: "number", min: 0, max: 1000, step: 0.5, decimals: 2, default: 6,
+      label: { en: "Bore diameter, mm", ru: "Диаметр отверстия, мм" } },
+    { name: "involuteSteps", type: "number", min: 2, max: 64, step: 1, decimals: 0, default: 8,
+      label: { en: "Involute segments", ru: "Отрезков на эвольвенту" } },
+];
 
 function build(p, sh) {
     var m = p.module;
     var z = Math.max(4, Math.round(p.teeth));
-    var alpha = sh.deg2rad(p.pressureAngle);
+    var alpha = geo.deg2rad(p.pressureAngle);
     var steps = Math.max(2, Math.round(p.involuteSteps));
 
     var rp = m * z / 2;            // делительный радиус

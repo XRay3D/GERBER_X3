@@ -34,16 +34,16 @@ var eps = 1e-3;
 function build(p, tp) {
     var floors = tp.source().solid();
     if (floors.empty) tp.error("select the floor of the groove");
-    if (p.straight) floors = tp.join(floors.bodies().map(function (body) { return hull(body, tp); }));
+    if (p.straight) floors = geo.unite(floors.bodies().map(hull));
 
     var overrun = p.overrun > 0 ? p.overrun : tp.tool.diameter;
     // One after another: the second side stretches what the first one has added, so
     // the corner between them is covered too.
     [["left", "x", -1], ["right", "x", 1], ["bottom", "y", -1], ["top", "y", 1]].forEach(function (side) {
-        if (p[side[0]]) floors = stretch(floors, side[1], side[2], overrun, tp);
+        if (p[side[0]]) floors = stretch(floors, side[1], side[2], overrun);
     });
 
-    var fill = tp.lines();
+    var fill = geo.lines();
     floors.bodies().forEach(function (body) { fill.add(body.innerLoops()); });
     if (fill.empty) tp.error("the tool does not fit into the groove");
     tp.setPasses(fill.stack());                     // nested loops -- one plunge, from inside out
@@ -58,7 +58,7 @@ function pointsOf(region) {
 }
 
 // Convex hull, Andrew's monotone chain.
-function hull(region, tp) {
+function hull(region) {
     var points = pointsOf(region).sort(function (a, b) { return a.x - b.x || a.y - b.y; });
     function chain(list) {
         var out = [];
@@ -73,12 +73,12 @@ function hull(region, tp) {
         out.pop();                                  // the first point of the other chain
         return out;
     }
-    return tp.region([{ closed: true, points: chain(points).concat(chain(points.reverse())) }]);
+    return geo.region(geo.path(chain(points).concat(chain(points.reverse()))));
 }
 
 // Add a strip of the overrun to every body that reaches the edge: axis is "x" or
 // "y", sign -- which way.
-function stretch(region, axis, sign, overrun, tp) {
+function stretch(region, axis, sign, overrun) {
     var across = axis == "x" ? "y" : "x";
     function far(points) { return Math.max.apply(null, points.map(function (v) { return v[axis] * sign; })); }
     var edge = far(pointsOf(region));
@@ -88,8 +88,8 @@ function stretch(region, axis, sign, overrun, tp) {
         if (ends.length < 2) return;
         var from = Math.min.apply(null, ends), to = Math.max.apply(null, ends);
         var inner = (edge - 0.01) * sign, outer = (edge + overrun) * sign; // a little overlap, to unite for sure
-        region = region.unite(tp.region([{ closed: true, points: [[inner, from], [outer, from], [outer, to], [inner, to]]
-            .map(function (c) { return axis == "x" ? { x: c[0], y: c[1], bulge: 0 } : { x: c[1], y: c[0], bulge: 0 }; }) }]));
+        region = region.unite(geo.path([[inner, from], [outer, from], [outer, to], [inner, to]]
+            .map(function (c) { return axis == "x" ? c : [c[1], c[0]]; })));
     });
     return region;
 }

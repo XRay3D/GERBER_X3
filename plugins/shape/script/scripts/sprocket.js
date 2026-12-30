@@ -1,13 +1,18 @@
 // Звёздочка для роликовой цепи (профиль зуба по ISO 606, упрощённо).
 // См. описание API в gear.js.
 
-var params = {
-    teeth:  { value: 18,   min: 5,   max: 300,  step: 1,    decimals: 0, description: "Teeth" },
-    pitch:  { value: 12.7, min: 1,   max: 200,  step: 0.5,  decimals: 3, description: "Chain pitch, mm" },
-    roller: { value: 7.75, min: 0.5, max: 100,  step: 0.25, decimals: 3, description: "Roller diameter, mm" },
-    bore:   { value: 10,   min: 0,   max: 1000, step: 0.5,  decimals: 2, description: "Bore diameter, mm" },
-    chamfer:{ value: 0.5,  min: 0,   max: 50,   step: 0.1,  decimals: 2, description: "Tip chamfer, mm" },
-};
+var options = [
+    { name: "teeth", type: "number", min: 5, max: 300, step: 1, decimals: 0, default: 18,
+      label: { en: "Teeth", ru: "Число зубьев" } },
+    { name: "pitch", type: "number", min: 1, max: 200, step: 0.5, decimals: 3, default: 12.7,
+      label: { en: "Chain pitch, mm", ru: "Шаг цепи, мм" } },
+    { name: "roller", type: "number", min: 0.5, max: 100, step: 0.25, decimals: 3, default: 7.75,
+      label: { en: "Roller diameter, mm", ru: "Диаметр ролика, мм" } },
+    { name: "bore", type: "number", min: 0, max: 1000, step: 0.5, decimals: 2, default: 10,
+      label: { en: "Bore diameter, mm", ru: "Диаметр отверстия, мм" } },
+    { name: "chamfer", type: "number", min: 0, max: 50, step: 0.1, decimals: 2, default: 0.5,
+      label: { en: "Tip chamfer, mm", ru: "Фаска на вершине, мм" } },
+];
 
 // Пересечение окружностей (c1, r1) и (c2, r2); возвращает массив точек (0..2).
 function circleIntersect(c1, r1, c2, r2) {
@@ -32,7 +37,7 @@ function build(p, sh) {
     var D = pt / Math.sin(Math.PI / z);          // делительный диаметр
     var R = D / 2;
     var ri = 0.505 * dr + 0.069 * Math.pow(dr, 1 / 3);           // радиус впадины (посадки ролика)
-    var alpha = sh.deg2rad(140 - 90 / z);                        // угол посадки ролика
+    var alpha = geo.deg2rad(140 - 90 / z);                       // угол посадки ролика
     var re = 0.12 * dr * (z + 2);                                // радиус рабочего профиля
     var Da = D + pt * (1 - 1.6 / z) - dr;                        // диаметр вершин (минимальный)
     var Ra = Da / 2;

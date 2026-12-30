@@ -536,4 +536,21 @@ Normalized normalize(Polylines polylines, double glue) {
     return result;
 }
 
+Polygons silhouette(const Polygons& region) {
+    Polylines outers;
+    for(const Polygon& body: region.all())
+        outers.push_back(body.outer());
+    return Polygons{outers};
+}
+
+Polygons withoutSmall(const Polygons& region, double size) {
+    const double minArea = size * size * std::numbers::pi;
+    const double minPerimeter = size * 4.0;
+    std::vector<Polygon> kept;
+    for(const Polygon& body: region.all())
+        if(std::abs(body.area()) >= minArea || body.perimeter() >= minPerimeter)
+            kept.push_back(body);
+    return kept.empty() ? Polygons{} : Polygons{std::span<const Polygon>{kept}};
+}
+
 } // namespace Geo

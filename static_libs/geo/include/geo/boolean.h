@@ -246,4 +246,14 @@ struct Normalized {
 // регион, остальное -- в open.
 Normalized normalize(Polylines polylines, double glue);
 
+// Силуэт: тела без дырок. Деталь снаружи -- это её силуэт: дырка границей детали
+// не является, а остров в дырке -- не наружный контур. Объединение сплошных
+// границ разбирает и то, и другое разом: контуры острова и его носителя сливаются
+// в один.
+Polygons silhouette(const Polygons& region);
+
+// Без мелочи: обрывок, у которого и площадь меньше круга радиусом size, и
+// периметр короче четырёх size, -- шум офсета.
+Polygons withoutSmall(const Polygons& region, double size);
+
 } // namespace Geo

@@ -1,14 +1,17 @@
 // Common utilities shared by all GCode generation scripts.
 // Loaded automatically before the plugin script (see GCode::File::runJsScript).
 //
-// The `file` object (GCode::GcFileProxy):
-//   file.tool         - tool snapshot (diameter, feedRate, passDepth, ...)
+// What the script gets is described in the help, "Scripts". In short, the `file`
+// object (GCode::GcFileProxy):
+//   file.tool         - tool (type, diameter at the depth of cut, length, stepOver, ...)
 //   file.properties   - project properties (GCode::Properties form) as one object:
-//                       safeZ, clearence, plunge, boardThickness, copperThickness, glue,
-//                       tailing{spacingX, spacingY, stepsX, stepsY},
+//                       safeZ, clearance, plunge, boardThickness, copperThickness, glue,
+//                       tiling{spacingX, spacingY, stepsX, stepsY},
 //                       workRect{x, y, width, height}, home{x, y}, zero{x, y}, pins[]
-//   file.laser, file.spiralRamp, file.notTile, file.toolDiameter, ...
-//   file.getDepths(), file.getToolPaths(ox, oy), file.savePathLines(...),
+//   file.laser, file.spiralRamp, file.notTile, ...
+//   file.getDepths(), file.getToolPaths(ox, oy) - groups of paths {closed, points[], length}
+//   file.pathLines(path) - lines of a path at the current depth,
+//   file.pathLines(path, depth) - the same, ramping down to the depth along the path
 //   file.finishFrom, file.getFinishDepths() - finishing pass: first group and levels
 //   file.linkIsFree(i, x1, y1, x2, y2) - a straight move at depth cuts nothing extra
 //   file.drillCycle(points, depths, fullRetract) - holes by the cycle of the post; false - it has none
@@ -31,22 +34,19 @@ function appendLines(file, lines) {
 // finishingTile() unless the script passes its own.
 function forEachTile(file, callback, finishCallback) {
     var props      = file.properties;
-    var stepsX     = props.tailing.stepsX;
-    var stepsY     = props.tailing.stepsY;
+    var stepsX     = props.tiling.stepsX;
+    var stepsY     = props.tiling.stepsY;
     var workWidth  = props.workRect.width;
     var workHeight = props.workRect.height;
-    var spaceX     = props.tailing.spacingX;
-    var spaceY     = props.tailing.spacingY;
+    var spaceX     = props.tiling.spacingX;
+    var spaceY     = props.tiling.spacingY;
 
     for (var xi = 0; xi < stepsX; xi++) {
         for (var yi = 0; yi < stepsY; yi++) {
             var ox     = (workWidth  + spaceX) * xi;
             var oy     = (workHeight + spaceY) * yi;
             var pathss = file.getToolPaths(ox, oy);
-            // A Profile script from before the finishing pass knows nothing of the last
-            // argument: it gets all the groups, as finishingTile() would cut the bridges.
-            var whole  = !finishCallback && file.ext && file.ext.hasBridges;
-            var from   = whole ? pathss.length : Math.min(file.finishFrom, pathss.length);
+            var from   = Math.min(file.finishFrom, pathss.length);
             if (from > 0)
                 callback(file, from < pathss.length ? pathss.slice(0, from) : pathss, ox, oy);
             if (from < pathss.length)
@@ -83,12 +83,12 @@ function laserTile(file, pathss) {
         var paths = pathss[i];
         for (var j = 0; j < paths.length; j++) {
             var path = paths[j];
-            var start = path[0];
+            var start = path.points[0];
             if (!end || Math.abs(end.x - start.x) > 1e-6 || Math.abs(end.y - start.y) > 1e-6)
                 file.startPath(start.x, start.y);
-            appendLines(file, file.savePathLines(i, j, false, 0, 0));
+            appendLines(file, file.pathLines(path));
             file.endPath();
-            end = path.closed ? start : path[path.length - 1];
+            end = path.closed ? start : path.points[path.points.length - 1];
         }
     }
 }
@@ -100,11 +100,12 @@ function finishingTile(file, pathss, from) {
     var depths = file.getFinishDepths();
     for (var i = from; i < pathss.length; i++) {
         for (var j = 0; j < pathss[i].length; j++) {
-            var start = pathss[i][j][0];
+            var path  = pathss[i][j];
+            var start = path.points[0];
             for (var d = 0; d < depths.length; d++) {
                 file.startPath(start.x, start.y);
                 plungeTo(file, depths[d]);
-                appendLines(file, file.savePathLines(i, j, false, 0, 0));
+                appendLines(file, file.pathLines(path));
                 file.endPath();
             }
         }
@@ -119,32 +120,32 @@ function millingProfileTile(file, pathss, levels) {
         var depths = depthsOf(levels, i);
         if (paths.length === 1) {
             var path  = paths[0];
-            var perim = path.perimeter;
-            file.startPath(path[0].x, path[0].y);
+            var back  = path.closed ? null : path.reversed();
+            file.startPath(path.points[0].x, path.points[0].y);
             if (path.closed) {
                 if (file.spiralRamp) {
                     // Spiral: ramp down through each depth pass, then one flat finishing pass
                     for (var d = 0; d < depths.length; d++)
-                        appendLines(file, file.savePathLines(i, 0, false, perim, depths[d]));
-                    appendLines(file, file.savePathLines(i, 0, false, 0, 0));
+                        appendLines(file, file.pathLines(path, depths[d]));
+                    appendLines(file, file.pathLines(path));
                 } else {
                     // Plunge straight down at each step; no spiral step left to clean up
                     for (var d = 0; d < depths.length; d++) {
                         plungeTo(file, depths[d]);
-                        appendLines(file, file.savePathLines(i, 0, false, 0, 0));
+                        appendLines(file, file.pathLines(path));
                     }
                 }
             } else {
                 if (file.spiralRamp) {
                     // Zigzag: alternate direction on each depth pass
                     for (var d = 0; d < depths.length; d++)
-                        appendLines(file, file.savePathLines(i, 0, (d & 1) !== 0, perim, depths[d]));
-                    appendLines(file, file.savePathLines(i, 0, (depths.length & 1) !== 0, 0, 0));
+                        appendLines(file, file.pathLines(d & 1 ? back : path, depths[d]));
+                    appendLines(file, file.pathLines(depths.length & 1 ? back : path));
                 } else {
                     // Still alternate: plunging where the tool already stands is cheaper
                     for (var d = 0; d < depths.length; d++) {
                         plungeTo(file, depths[d]);
-                        appendLines(file, file.savePathLines(i, 0, (d & 1) !== 0, 0, 0));
+                        appendLines(file, file.pathLines(d & 1 ? back : path));
                     }
                 }
             }
@@ -155,9 +156,9 @@ function millingProfileTile(file, pathss, levels) {
             // between them goes above the board: at Z0 the tool would drag over copper.
             for (var d = 0; d < depths.length; d++) {
                 for (var j = 0; j < paths.length; j++) {
-                    file.startPath(paths[j][0].x, paths[j][0].y);
+                    file.startPath(paths[j].points[0].x, paths[j].points[0].y);
                     plungeTo(file, depths[d]);
-                    appendLines(file, file.savePathLines(i, j, false, 0, 0));
+                    appendLines(file, file.pathLines(paths[j]));
                     file.endPath();
                 }
             }
@@ -177,8 +178,8 @@ function millingProfileTile(file, pathss, levels) {
 // An open path (Voronoi bridges) is cut back and forth on alternate depth
 // passes: returning to its start in a straight line would cut across the copper.
 function millingPocketTile(file, pathss, levels) {
-    var toolDiameter = file.toolDiameter;
-    var prevPt = pathss[0][0][0];
+    var toolDiameter = file.tool.diameter;
+    var prevPt = pathss[0][0].points[0];
     var prevI = 0;
     file.startPath(prevPt.x, prevPt.y);
 
@@ -188,9 +189,10 @@ function millingPocketTile(file, pathss, levels) {
         for (var d = 0; d < depths.length; d++) {
             for (var j = 0; j < paths.length; j++) {
                 var path = paths[j];
-                var last = path[path.length - 1];
+                var first = path.points[0];
+                var last = path.points[path.points.length - 1];
                 var back = !path.closed && (d & 1) !== 0;
-                var pt = back ? last : path[0];
+                var pt = back ? last : first;
                 var dx = pt.x - prevPt.x;
                 var dy = pt.y - prevPt.y;
                 if (i !== prevI || Math.sqrt(dx * dx + dy * dy) > toolDiameter * 3
@@ -198,11 +200,11 @@ function millingPocketTile(file, pathss, levels) {
                     file.endPath();
                     file.startPath(pt.x, pt.y);
                 }
-                prevPt = path.closed ? pt : (back ? path[0] : last); // where the tool ends up
+                prevPt = path.closed ? pt : (back ? first : last); // where the tool ends up
                 prevI = i;
                 file.addLine(file.formatted([file.g1(), file.fmtX(pt.x), file.fmtY(pt.y)]));
                 plungeTo(file, depths[d]);
-                appendLines(file, file.savePathLines(i, j, back, 0, 0));
+                appendLines(file, file.pathLines(back ? path.reversed() : path));
             }
         }
     }
@@ -216,9 +218,9 @@ function millingRasterTile(file, pathss, levels) {
         var depths = depthsOf(levels, i);
         for (var d = 0; d < depths.length; d++) {
             for (var j = 0; j < paths.length; j++) {
-                file.startPath(paths[j][0].x, paths[j][0].y);
+                file.startPath(paths[j].points[0].x, paths[j].points[0].y);
                 plungeTo(file, depths[d]);
-                appendLines(file, file.savePathLines(i, j, false, 0, 0));
+                appendLines(file, file.pathLines(paths[j]));
                 file.endPath();
             }
         }

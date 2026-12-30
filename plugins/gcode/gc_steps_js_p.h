@@ -14,6 +14,8 @@
 // см. prelude в gc_steps_js.cpp). Отдельным заголовком ради moc: в самой
 // привязке рефлексия, которую ему разбирать незачем.
 
+#include "tool.h"
+
 #include <QJSValue>
 #include <QObject>
 
@@ -38,14 +40,6 @@ public:
 
     Q_INVOKABLE QJSValue source();
     Q_INVOKABLE QJSValue open();
-    // Значения из сырых данных и обратно.
-    Q_INVOKABLE QJSValue lines(const QJSValue& array);
-    Q_INVOKABLE QJSValue region(const QJSValue& array);
-    Q_INVOKABLE QJSValue toArray(const QJSValue& handle);
-    Q_INVOKABLE QJSValue flatten(const QJSValue& handle, double tolerance);
-    Q_INVOKABLE void append(const QJSValue& to, const QJSValue& from);
-    Q_INVOKABLE int count(const QJSValue& handle);
-    Q_INVOKABLE QJSValue measure(const QJSValue& value);
 
     // Результат обработки.
     // depth -- своя глубина врезки; undefined -- глубина из формы.
@@ -54,11 +48,21 @@ public:
     Q_INVOKABLE void finish(const QJSValue& lines);
     Q_INVOKABLE QJSValue passes();
     Q_INVOKABLE void setPasses(const QJSValue& array, const QJSValue& depths);
-    Q_INVOKABLE double toolDiameter(double depth) const; // на высоте depth от кончика
     Q_INVOKABLE void area(const QJSValue& region);
 
     Q_INVOKABLE void message(const QString& text);
     Q_INVOKABLE void progress(int value, int max);
+};
+
+// diameterAt() инструмента: его профиль -- диаметр на высоте от кончика.
+class ToolProfile final : public QObject {
+    Q_OBJECT
+    const Tool tool_;
+
+public:
+    explicit ToolProfile(const Tool& tool)
+        : tool_{tool} { }
+    Q_INVOKABLE double diameterAt(double depth) const { return tool_.getDiameter(depth); }
 };
 
 } // namespace GCode

@@ -23,6 +23,7 @@
 #include <vector>
 
 struct QMetaObject;
+class QJSEngine;
 class QJSValue;
 
 // Что программа даёт скриптам: виды скриптов, их объекты и члены этих объектов.
@@ -34,7 +35,7 @@ class QJSValue;
 // список после строки
 //     <!-- script-api: Тип -->
 // описывает члены этого типа, код в первой ячейке -- подпись, остальное --
-// пояснение. Полноту проверяет тест common_scriptapi_help.
+// пояснение. Полноту проверяет тест gui_scriptapi.
 //
 // Тип -- имя из Kind::types либо number, string, bool, function, any, void.
 // «T[]» -- массив: его члены -- у типа Array, где T -- тип элемента.
@@ -47,6 +48,7 @@ struct Member {
     QString argument{}; // функция берёт функцию: тип первого параметра той
     QString signature{}; // «offset(delta)»; пусто -- из справки, нет и там -- имя
     QString text{};      // пояснение; пусто -- из справки
+    QString topic{};     // раздел справки, где оно взято
 };
 
 struct GGCORE_EXPORT Kind {
@@ -75,8 +77,9 @@ struct GGCORE_EXPORT Kind {
     // Методы типа, доступные и функциями другого: tp.offset(region, d) -- это
     // region.offset(d). Тип -- чьи пояснения подойдут.
     std::map<QString, QStringList> bases;
-    // Описания в скрипте: options = [{…}] -- «Option[]», params = { a: {…} } --
-    // «Param{}», post = {…} -- «Post».
+    // Тип с добавкой к другому: остальные пояснения -- у того.
+    std::map<QString, QString> parents;
+    // Описания в скрипте: options = [{…}] -- «Option[]», post = {…} -- «Post».
     std::map<QString, QString> literals;
     // Общий файл, чьи функции видны скрипту (common_gcode.js рядом).
     QString common;
@@ -103,8 +106,33 @@ GGCORE_EXPORT const Kind* kindOf(const QString& path);
 
 // Член типа с подписью и пояснением. «T[]» разбирается здесь же.
 GGCORE_EXPORT QList<Member> members(const Kind& kind, const QString& type);
+// Раздел справки, где описан тип; пусто -- нигде.
+GGCORE_EXPORT QString topicOf(const Kind& kind, const QString& type);
 // Члены, о которых в справке ничего нет, и описанные, которых нет в программе.
 GGCORE_EXPORT QStringList problems(const Kind& kind);
+
+////////////////////////////////////////////////////////////////////////////////
+// То, чего в API больше нет. Скрипт, написанный под прежние имена, должен
+// остановиться с понятной ошибкой, а не написать NaN в УП.
+
+struct Removed {
+    QString type;   // у кого было: Tool, Path, File...
+    QString object; // как это пишут в скрипте: tool, path, file
+    QString name;
+    QString now; // чем заменено
+};
+GGCORE_EXPORT const std::vector<Removed>& removed();
+GGCORE_EXPORT bool isRemoved(const QString& type, const QString& name);
+// Страница справки об этом; пусто -- имя не убирали.
+GGCORE_EXPORT QString removedTopic(const QString& type, const QString& name);
+// Обращение к убранному члену -- ошибка с новым именем.
+GGCORE_EXPORT void trapRemoved(QJSEngine& engine, const QJSValue& object, const QString& type);
+
+// Имя «файла» у обёрток самой программы на JS.
+inline const QString Prelude = QStringLiteral("prelude");
+// Ошибка скрипта: «файл:строка: текст». Строка -- самого скрипта: ошибка,
+// родившаяся внутри обёртки, относится к тому, кто её позвал.
+GGCORE_EXPORT QString errorText(const QJSValue& error, const QString& file);
 
 ////////////////////////////////////////////////////////////////////////////////
 // Разбор текста скрипта. Скрипт не исполняется и может быть недописан.
@@ -133,6 +161,8 @@ public:
     std::optional<Hint> hint(int position) const;
     // Что за имя под курсором.
     std::optional<Member> at(int position) const;
+    // Где о нём написано: «help:scripting/region.md#…»; пусто -- нигде.
+    QString topic(int position) const;
     // Имена, которые даёт программа: их красит подсветка.
     static QSet<QString> apiNames(const Kind& kind);
 

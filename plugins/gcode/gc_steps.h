@@ -119,6 +119,7 @@ GGCORE_EXPORT Lines reversed(Lines lines, bool on = true);
 GGCORE_EXPORT Lines trimEnds(Lines lines, const Cutter& cutter);
 // «Собачьи кости» во внутренних прямых углах: нырок по биссектрисе.
 GGCORE_EXPORT Lines dogBones(Lines lines, const Cutter& cutter, bool convent);
+GGCORE_EXPORT Lines dogBones(Lines lines, const Cutter& cutter, const Job& job); // по ходу задания
 // Без линий короче двух вершин.
 GGCORE_EXPORT Lines solidLines(Lines lines);
 

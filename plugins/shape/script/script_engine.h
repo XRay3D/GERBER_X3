@@ -12,6 +12,8 @@
 
 #include "geo/polyline.h"
 
+#include "scriptgeo.h"
+
 #include <QFileSystemWatcher>
 #include <QJSEngine>
 #include <QJSValue>
@@ -56,14 +58,15 @@ class ShapeApi final : public QObject {
     Q_OBJECT
     friend class PathBuilder;
     QJSEngine* engine_;
+    ScriptGeo& geo_;
     Geo::Polylines polylines_;
 
-    bool add(Geo::Polyline&& path);
+    bool push(Geo::Polyline&& path);
 
     static Geo::Vertex::Dir dirOf(bool ccw) { return ccw ? Geo::Vertex::Ccw : Geo::Vertex::Cw; }
 
 public:
-    explicit ShapeApi(QJSEngine* engine);
+    ShapeApi(QJSEngine* engine, ScriptGeo& geo);
 
     Geo::Polylines take() { return std::exchange(polylines_, {}); }
 
@@ -79,13 +82,11 @@ public:
     Q_INVOKABLE void polyline(const QJSValue& pts, bool closed = false);
     Q_INVOKABLE QJSValue begin(double x, double y);
 
-    // утилиты
-    Q_INVOKABLE double bulge(double x1, double y1, double x2, double y2, double cx, double cy, bool ccw = true) const;
-    Q_INVOKABLE double deg2rad(double deg) const;
-    Q_INVOKABLE double rad2deg(double rad) const;
-    Q_INVOKABLE QJSValue polar(double radius, double deg) const;
+    /// Готовое: регион (граница тел и дырок), линии, путь либо их массив.
+    Q_INVOKABLE void add(const QJSValue& what);
 };
 
+/// Число или флажок (0/1) из списка options скрипта.
 struct ParamDef {
     QString name;
     QString description; // подпись в таблице; пусто -- показывается name
@@ -94,6 +95,8 @@ struct ParamDef {
     double max{+1e6};
     double step{1.0};
     int decimals{3};
+    bool flag{};
+    QString tip{};
 
     const QString& label() const { return description.isEmpty() ? name : description; }
 };
@@ -104,6 +107,8 @@ struct Script {
     QString name;
     QString path;
     std::unique_ptr<QJSEngine> engine; // свой движок на скрипт: глобалы не текут между ними
+    std::unique_ptr<ScriptGeo> geo;    // объект geo в нём; уходит раньше движка
+    int kept{};                        // что в geo создано при загрузке, а не в build()
     QJSValue buildFn;
     std::vector<ParamDef> params;
     QString error; // пусто -- скрипт годен

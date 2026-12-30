@@ -14,33 +14,31 @@
 #include "app.h"
 #include "project.h"
 
+#include "gc_steps_js.h"
+#include "scriptapi.h"
+#include "scriptgeo.h"
 #include "serial.h"
 #include <QJSEngine>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRegularExpression>
 
 namespace GCode {
 
-GcFileProxy::GcFileProxy(File* file, QJSEngine* engine, QObject* parent)
+GcFileProxy::GcFileProxy(File* file, QJSEngine* engine, ScriptGeo* geo, QObject* parent)
     : QObject{parent}
     , file_{file}
-    , engine_{engine} {
+    , engine_{engine}
+    , geo_{geo} {
 }
 
 QJSValue GcFileProxy::toolObject() const {
-    // Tool::write обходит поля рефлексией (см. tool.cpp), ключи -- имена самих
-    // членов. Наружу уходит снимок: писать в него из скрипта смысла нет.
-    QJsonObject json;
-    file_->gcp.tool().write(json);
-    return engine_->toScriptValue(json.toVariantMap());
+    return toolValue(*engine_, file_->gcp.tool(), file_->gcp.getToolDiameter());
 }
 
 bool GcFileProxy::laser() const { return file_->toolType() == Tool::Laser; }
 bool GcFileProxy::spiralRamp() const { return file_->gcp.spiralRamp(); }
 bool GcFileProxy::fullRetract() const { return App::gcSettings().drillRetract_ != Settings::ShortRetract; }
-double GcFileProxy::toolDiameter() const { return file_->gcp.getToolDiameter(); }
-double GcFileProxy::toolLength() const { return file_->gcp.tool().lenght(); }
-double GcFileProxy::toolOneTurnCut() const { return file_->gcp.tool().oneTurnCut(); }
 double GcFileProxy::feedRate() const { return file_->feedRate(); }
 double GcFileProxy::plungeRate() const { return file_->plungeRate(); }
 int GcFileProxy::spindleSpeed() const { return file_->spindleSpeed(); }
@@ -102,6 +100,8 @@ QJSValue GcFileProxy::propertiesValue(QJSEngine& engine) {
         return engine.newObject();
     }
     QVariantMap map = doc.object().toVariantMap();
+    map[u"clearance"_s] = map.take(u"clearence"_s);
+    map[u"tiling"_s] = map.take(u"tailing"_s);
     for(const QString& key: {u"home"_s, u"zero"_s})
         if(map.contains(key)) map[key] = asPoint(map[key]);
     for(const QString& key: {u"workRect"_s, u"viewRect"_s})
@@ -111,7 +111,9 @@ QJSValue GcFileProxy::propertiesValue(QJSEngine& engine) {
         for(QVariant& pin: pins) pin = asPoint(pin);
         map[u"pins"_s] = pins;
     }
-    return engine.toScriptValue(map);
+    const QJSValue out = engine.toScriptValue(map);
+    ScriptApi::trapRemoved(engine, out, u"Properties"_s);
+    return out;
 }
 bool GcFileProxy::arcTurns() const { return file_->arcTurns(); }
 double GcFileProxy::zVal() const { return file_->z_; }
@@ -121,35 +123,18 @@ QJSValue GcFileProxy::getToolPaths(double ox, double oy) {
     offset_ = {ox, oy};
     cachedPathss_ = file_->mirrorAndOffsetCurves(offset_);
 
-    QJSValue outerArr = engine_->newArray(static_cast<uint>(cachedPathss_.size()));
+    QJSValue groups = engine_->newArray(uint(cachedPathss_.size()));
     for(uint i{}; i < cachedPathss_.size(); ++i) {
         const Geo::Polylines& paths = cachedPathss_[i];
-        QJSValue pathsArr = engine_->newArray(static_cast<uint>(paths.size()));
+        QJSValue group = engine_->newArray(uint(paths.size()));
         for(uint j{}; j < paths.size(); ++j) {
-            const Geo::Polyline& curve = paths[j];
-            QJSValue curveArr = engine_->newArray(static_cast<uint>(curve.size()));
-            curveArr.setProperty(u"closed"_s, curve.isClosed());
-            curveArr.setProperty(u"perimeter"_s, curve.perimeter());
-            for(uint k{}; k < curve.size(); ++k) {
-                const Geo::Vertex& v = curve[k];
-                QJSValue vtx = engine_->newObject();
-                vtx.setProperty(u"x"_s, v.x());
-                vtx.setProperty(u"y"_s, v.y());
-                vtx.setProperty(u"bulge"_s, v.bulge);
-                // type/cx/cy описывают сегмент, ПРИХОДЯЩИЙ в вершину -- так их
-                // и видели скрипты, когда дуга хранилась центром на конечной
-                // вершине; менять контракт из-за смены внутреннего вида нельзя
-                auto arc = k ? Geo::arcOf(curve[k - 1], curve[k], curve[k - 1].bulge) : std::nullopt;
-                vtx.setProperty(u"type"_s, arc ? int(arc->dir()) : 0);
-                vtx.setProperty(u"cx"_s, arc ? arc->center.x() : 0.0);
-                vtx.setProperty(u"cy"_s, arc ? arc->center.y() : 0.0);
-                curveArr.setProperty(k, vtx);
-            }
-            pathsArr.setProperty(j, curveArr);
+            QJSValue path = geo_->toJs(paths[j]);
+            if(file_->isIdle(i, j)) path.setProperty(u"idle"_s, true);
+            group.setProperty(j, path);
         }
-        outerArr.setProperty(i, pathsArr);
+        groups.setProperty(i, group);
     }
-    return outerArr;
+    return groups;
 }
 
 static QJSValue toArray(QJSEngine& engine, const std::vector<double>& values) {
@@ -189,6 +174,11 @@ void GcFileProxy::endPath() {
 }
 
 void GcFileProxy::addLine(const QString& line) {
+    // Опечатка в имени -- это undefined, а арифметика с ним -- NaN: станку такое
+    // слово уходить не должно.
+    static const QRegularExpression broken{uR"(^[^;(]*[A-Z]\s*[-+]?(NaN|undefined|null|Infinity)\b)"_s};
+    if((line.contains(u"NaN") || line.contains(u"undefined") || line.contains(u"null") || line.contains(u"Infinity")) && broken.match(line).hasMatch())
+        return engine_->throwError(u"addLine: not a number in \"%1\""_s.arg(line));
     // formatted() может дать дугу несколькими строками, а нумерация и фильтры
     // работают по одной.
     file_->lines_.append_range(line.split(u'\n'));
@@ -200,13 +190,19 @@ QString GcFileProxy::spindleOff() const { return App::gcSettings().post().spindl
 QString GcFileProxy::laserOn(bool dynamic) const { return App::gcSettings().post().laserOn(file_->postContext(), dynamic); }
 QString GcFileProxy::laserOff() const { return App::gcSettings().post().laserOff(file_->postContext()); }
 
-QJSValue GcFileProxy::savePathLines(int pi, int ci, bool rev, double perimeter, double depth) {
-    if(pi < 0 || pi >= static_cast<int>(cachedPathss_.size())) return {};
-    const Geo::Polylines& paths = cachedPathss_[static_cast<size_t>(pi)];
-    if(ci < 0 || ci >= static_cast<int>(paths.size())) return {};
+QJSValue GcFileProxy::pathLines(const QJSValue& path) { return linesOf(path, 0.0); }
 
-    const Geo::Polyline& orig = paths[static_cast<size_t>(ci)];
-    return linesFor(rev ? orig.reversed() : orig, perimeter, depth, file_->isIdle(pi, ci));
+QJSValue GcFileProxy::pathLines(const QJSValue& path, double depth) { return linesOf(path, depth); }
+
+QJSValue GcFileProxy::linesOf(const QJSValue& value, double depth) {
+    return geo_->guard([&]() -> QJSValue {
+        const Geo::Polyline path = geo_->path(value);
+        if(path.empty()) return engine_->newArray();
+        const auto lines = file_->savePath(path, depth != 0.0 ? path.perimeter() : 0.0, depth, value.property(u"idle"_s).toBool());
+        QJSValue out = engine_->newArray(uint(lines.size()));
+        for(uint i{}; i < lines.size(); ++i) out.setProperty(i, lines[i]);
+        return out;
+    });
 }
 
 bool GcFileProxy::linkIsFree(int pi, double x1, double y1, double x2, double y2) const {
@@ -248,14 +244,6 @@ bool GcFileProxy::drillCycle(const QJSValue& points, const QJSValue& depths, boo
     for(uint i{}; i < depths.property(u"length"_s).toUInt(); ++i)
         levels.push_back(depths.property(i).toNumber());
     return file_->drillCycle(holes, levels, fullRetract);
-}
-
-QJSValue GcFileProxy::linesFor(const Geo::Polyline& curve, double perimeter, double depth, bool idle) {
-    auto lines = file_->savePath(curve, perimeter, depth, idle);
-    QJSValue arr = engine_->newArray(static_cast<uint>(lines.size()));
-    for(uint i{}; i < lines.size(); ++i)
-        arr.setProperty(i, lines[i]);
-    return arr;
 }
 
 QString GcFileProxy::formatted(const QJSValue& parts) {

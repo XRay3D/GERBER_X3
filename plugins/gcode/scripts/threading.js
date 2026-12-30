@@ -12,8 +12,8 @@
 
 function generate(file) {
     var pitch   = file.threadPitch > 0 ? file.threadPitch : 1;        // P (single start)
-    var toolR   = file.toolDiameter / 2;                               // R
-    var stepMax = file.toolOneTurnCut > 0 ? file.toolOneTurnCut : 0.1; // mh
+    var toolR   = file.tool.diameter / 2;                               // R
+    var stepMax = file.tool.feedPerTurn > 0 ? file.tool.feedPerTurn : 0.1; // mh
     var inside  = file.inside;
     var starts  = Math.max(1, Math.round(file.starts));                // N
 
@@ -42,7 +42,7 @@ function generate(file) {
 
     forEachTile(file, function(file, pathss) {
         for (var pi = 0; pi < pathss.length; pi++) {
-            var curves = pathss[pi];
+            var curves = pathss[pi].map(function(path) { return path.points; });
             for (var ci = 0; ci < curves.length; ci++) {
                 var curve = curves[ci];
                 if (curve.length < 2) continue;
@@ -191,7 +191,7 @@ function cutExternal(file, cx, cy, nomD, toolR, room, steps, stepReal, starts, t
             var ax = cx + approachR * Math.cos(a0), ay = cy + approachR * Math.sin(a0);
             var sx = cx + r * Math.cos(a0), sy = cy + r * Math.sin(a0);
 
-            emit(file, [file.g0(), file.fmtZ(file.properties.clearence)]);
+            emit(file, [file.g0(), file.fmtZ(file.properties.clearance)]);
             emit(file, [file.g0(), file.fmtX(ax), file.fmtY(ay)]);
             emit(file, [file.g1(), file.fmtZ(zStart), file.strPlungeFeed]);
             emit(file, [file.g1(), file.fmtX(sx), file.fmtY(sy), file.fmtF(file.feedRate / 10)]);
@@ -207,7 +207,7 @@ function cutExternal(file, cx, cy, nomD, toolR, room, steps, stepReal, starts, t
             emit(file, [file.g0(), file.fmtX(ax), file.fmtY(ay)]);
         }
     }
-    emit(file, [file.g0(), file.fmtZ(file.properties.clearence)]);
+    emit(file, [file.g0(), file.fmtZ(file.properties.clearance)]);
 
     if (file.chamfer) {
         // Down beside the rod, like the thread passes: at the radius of the first
@@ -223,5 +223,5 @@ function cutExternal(file, cx, cy, nomD, toolR, room, steps, stepReal, starts, t
         emit(file, [file.g0(), file.fmtX(cx + approachR), file.fmtY(cy)]);
     }
 
-    emit(file, [file.g0(), file.fmtZ(file.properties.clearence)]);
+    emit(file, [file.g0(), file.fmtZ(file.properties.clearance)]);
 }

@@ -120,8 +120,9 @@ const QStringList keywords{u"break"_s, u"case"_s, u"catch"_s, u"const"_s, u"cont
 struct Doc {
     QString signature;
     QString text;
+    QString topic; // раздел справки
 };
-using Docs = std::map<QString, std::map<QString, Doc>>; // тип -> член
+using Docs = std::map<QString, std::map<QString, Doc>>; // тип -> член; «» -- сам тип
 
 std::map<QString, Docs>& docsCache() {
     static std::map<QString, Docs> cache;
@@ -136,22 +137,34 @@ QString plain(QString text) {
     return text.trimmed();
 }
 
-void parseDocs(const QString& markdown, Docs& docs) {
+// page -- «help:модуль/страница.md».
+void parseDocs(const QString& markdown, const QString& page, Docs& docs) {
     // «Tp, tp.tool: TpTool» -- члены Tp, а записанные как tp.tool.… -- TpTool.
     static const QRegularExpression marker{uR"(^\s*<!--\s*script-api:\s*(\S.*\S)\s*-->\s*$)"_s};
     static const QRegularExpression code{u"`([^`]+)`"_s};
     static const QRegularExpression name{uR"(^(?:([\w.]+)\.)?([A-Za-z_]\w*)\s*(\(.*\))?$)"_s};
-    QString type;
+    QString type, own, topic = page;
     std::map<QString, QString> prefixes;
+    // Подробности функции -- раздел с её подписью: «### offset(delta)».
+    std::map<QString, QString> details;
+    auto described = [&](const QString& type) { docs[type].try_emplace(QString{}, Doc{.text = {}, .topic = topic}); };
     for(const QString& line: markdown.split(u'\n')) {
         if(const auto match = marker.match(line); match.hasMatch()) {
             prefixes.clear();
             for(const QString& item: match.captured(1).split(u','))
                 if(const qsizetype colon = item.indexOf(u':'); colon < 0) type = item.trimmed();
                 else prefixes[item.first(colon).trimmed()] = item.sliced(colon + 1).trimmed();
+            described(type);
+            for(const auto& [prefix, special]: prefixes) described(special);
+            if(own.isEmpty()) own = type;
             continue;
         }
-        if(line.startsWith(u'#')) type.clear();
+        if(line.startsWith(u'#')) {
+            type.clear();
+            const QString title = line.sliced(line.indexOf(u' ') + 1).trimmed();
+            topic = line.startsWith(u"# ") ? page : page + u'#' + Help::headingAnchor(title);
+            if(const auto parts = name.match(title); line.startsWith(u"### ") && parts.hasMatch() && !parts.captured(3).isEmpty()) details[parts.captured(2)] = topic;
+        }
         if(type.isEmpty()) continue;
         QString head, text;
         if(line.startsWith(u'|')) {
@@ -182,9 +195,12 @@ void parseDocs(const QString& markdown, Docs& docs) {
             const auto parts = name.match(signature);
             if(!parts.hasMatch()) continue;
             const auto special = prefixes.find(parts.captured(1));
-            docs[special == prefixes.end() ? type : special->second].try_emplace(parts.captured(2), Doc{parts.captured(2) + parts.captured(3), plain(text)});
+            docs[special == prefixes.end() ? type : special->second].try_emplace(parts.captured(2), Doc{parts.captured(2) + parts.captured(3), plain(text), topic});
         }
     }
+    if(const auto members = docs.find(own); members != docs.end())
+        for(const auto& [name, where]: details)
+            if(const auto doc = members->second.find(name); doc != members->second.end()) doc->second.topic = where;
 }
 
 const Docs& docsOf(const Kind& kind) {
@@ -198,9 +214,17 @@ const Docs& docsOf(const Kind& kind) {
         const auto* module = registry.module(address.section(u'/', 0, 0));
         if(!module) continue;
         if(QFile file{registry.pageFile(*module, address.section(u'/', 1))}; file.open(QFile::ReadOnly))
-            parseDocs(QString::fromUtf8(file.readAll()), docs);
+            parseDocs(QString::fromUtf8(file.readAll()), topic.section(u'#', 0, 0), docs);
     }
     return cache.emplace(key, std::move(docs)).first->second;
+}
+
+const Doc* findDoc(const Kind& kind, const QString& type, const QString& name) {
+    const Docs& docs = docsOf(kind);
+    if(const auto own = docs.find(type); own != docs.end())
+        if(const auto found = own->second.find(name); found != own->second.end()) return &found->second;
+    const auto parent = kind.parents.find(type);
+    return parent == kind.parents.end() ? nullptr : findDoc(kind, parent->second, name);
 }
 
 using Provider = std::pair<int, std::function<void()>>;
@@ -274,9 +298,14 @@ void Kind::addObject(const QString& type, const QMetaObject& object, const std::
 }
 
 void Kind::addFields(const QString& type, const QJSValue& object) {
-    auto nested = [this, &type](const QString& name, const QJSValue& value) -> QString {
+    // Ловушки на месте убранных имён (trapRemoved) -- не поля.
+    auto gone = [](const QJSValue& owner, const QString& name) {
+        return r::contains(removed(), name, &Removed::name) && !owner.property(u"propertyIsEnumerable"_s).callWithInstance(owner, {name}).toBool();
+    };
+    auto nested = [this, &type, &gone](const QString& name, const QJSValue& value) -> QString {
         QStringList fields;
-        for(QJSValueIterator it{value}; it.next();) fields << it.name();
+        for(QJSValueIterator it{value}; it.next();)
+            if(!gone(value, it.name())) fields << it.name();
         fields.sort();
         for(const auto& [known, members]: types) {
             QStringList names;
@@ -289,8 +318,9 @@ void Kind::addFields(const QString& type, const QJSValue& object) {
     };
     QStringList list;
     for(QJSValueIterator it{object}; it.next();) {
-        const QJSValue value = it.value();
         const QString name = it.name();
+        if(gone(object, name)) continue;
+        const QJSValue value = it.value();
         if(value.isCallable()) list << name + u"() any"_s;
         else if(value.isNumber()) list << name + u" number"_s;
         else if(value.isBool()) list << name + u" bool"_s;
@@ -335,20 +365,13 @@ QList<Member> members(const Kind& kind, const QString& type) {
     QList<Member> members;
     if(const auto own = kind.types.find(owner); own != kind.types.end()) {
         members = own->second;
-        const Docs& docs = docsOf(kind);
-        auto find = [&docs](const QString& type, const QString& name) -> const Doc* {
-            const auto typeDocs = docs.find(type);
-            if(typeDocs == docs.end()) return {};
-            const auto found = typeDocs->second.find(name);
-            return found == typeDocs->second.end() ? nullptr : &found->second;
-        };
         const auto bases = kind.bases.find(owner);
         for(Member& member: members) {
-            const Doc* doc = find(owner, member.name);
+            const Doc* doc = findDoc(kind, owner, member.name);
             QString signature = doc ? doc->signature : QString{};
             if(!doc && bases != kind.bases.end())
                 for(const QString& base: bases->second) {
-                    if(doc = find(base, member.name); !doc) continue;
+                    if(doc = findDoc(kind, base, member.name); !doc) continue;
                     // offset(delta) -> offset(region, delta)
                     signature = doc->signature;
                     const qsizetype open = signature.indexOf(u'(') + 1;
@@ -356,6 +379,7 @@ QList<Member> members(const Kind& kind, const QString& type) {
                     break;
                 }
             if(!doc) continue;
+            member.topic = doc->topic;
             if(member.text.isEmpty()) member.text = doc->text;
             if(member.function && signature.contains(u'(')) member.signature = signature;
         }
@@ -374,6 +398,14 @@ QList<Member> members(const Kind& kind, const QString& type) {
     return members;
 }
 
+QString topicOf(const Kind& kind, const QString& type) {
+    const Doc* doc = findDoc(kind, type, {});
+    if(!doc) return {};
+    // О самом типе -- вся его страница, а не первая таблица на ней.
+    const QString page = doc->topic.section(u'#', 0, 0);
+    return page.endsWith(u'/' + type.toLower() + u".md") ? page : doc->topic;
+}
+
 QStringList problems(const Kind& kind) {
     static const QStringList obvious{u"x"_s, u"y"_s, u"width"_s, u"height"_s, u"left"_s, u"right"_s, u"top"_s, u"bottom"_s};
     QStringList problems;
@@ -381,14 +413,100 @@ QStringList problems(const Kind& kind) {
     for(const auto& [type, list]: kind.types)
         for(const QList<Member> described = members(kind, type); const Member& own: list)
             if(const auto member = r::find(described, own.name, &Member::name); member->text.isEmpty() && !obvious.contains(own.name)) problems << kind.id + u": no description of "_s + type + u'.' + own.name;
-    for(const auto& [type, list]: docs) {
-        // Страница может описывать и то, что этим скриптам не даётся.
-        const auto own = kind.types.find(type);
-        if(own == kind.types.end()) continue;
+    // Страница одна на все виды скриптов: лишнее -- то, чего нет ни у одного.
+    auto exists = [](const QString& type, const QString& name) {
+        return r::any_of(registered(), [&](const auto& kind) {
+            const auto own = kind->types.find(type);
+            return own != kind->types.end() && (name.isEmpty() || r::contains(own->second, name, &Member::name));
+        });
+    };
+    for(const auto& [type, list]: docs)
         for(const auto& [name, doc]: list)
-            if(!r::contains(own->second, name, &Member::name)) problems << kind.id + u": the help describes "_s + type + u'.' + name + u", but there is no such thing"_s;
-    }
+            if(type != u"Common" && !exists(type, name)) problems << kind.id + u": the help describes "_s + type + u'.' + name + u", but there is no such thing"_s;
     return problems;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Убранное
+
+const std::vector<Removed>& removed() {
+    // Та же таблица -- в справке, help:scripting/renames.md: их сверяет gui_scriptapi.
+    static const std::vector<Removed> list{
+        {u"Tool"_s, u"tool"_s, u"lenght"_s, u"tool.length"_s},
+        {u"Tool"_s, u"tool"_s, u"stepover"_s, u"tool.stepOver"_s},
+        {u"Tool"_s, u"tool"_s, u"oneTurnCut"_s, u"tool.feedPerTurn"_s},
+        {u"Properties"_s, u"properties"_s, u"clearence"_s, u"properties.clearance"_s},
+        {u"Properties"_s, u"properties"_s, u"tailing"_s, u"properties.tiling"_s},
+        {u"File"_s, u"file"_s, u"toolDiameter"_s, u"file.tool.diameter"_s},
+        {u"File"_s, u"file"_s, u"toolLength"_s, u"file.tool.length"_s},
+        {u"File"_s, u"file"_s, u"toolOneTurnCut"_s, u"file.tool.feedPerTurn"_s},
+        {u"File"_s, u"file"_s, u"savePathLines"_s, u"file.pathLines(path, depth)"_s},
+        {u"Bridges"_s, u"ext"_s, u"lines"_s, u"file.pathLines(path, depth)"_s},
+        {u"Bridges"_s, u"ext"_s, u"reverse"_s, u"path.reversed()"_s},
+        {u"Bridges"_s, u"ext"_s, u"perimeter"_s, u"path.length"_s},
+        {u"Path"_s, u"path"_s, u"0"_s, u"path.points[0]"_s},
+        {u"Path"_s, u"path"_s, u"perimeter"_s, u"path.length"_s},
+        {u"Point"_s, u"point"_s, u"cx"_s, u"geo.arcCenter(a, b)"_s},
+        {u"Point"_s, u"point"_s, u"cy"_s, u"geo.arcCenter(a, b)"_s},
+        {u"Point"_s, u"point"_s, u"type"_s, u"point.bulge"_s},
+        {u"Region"_s, u"region"_s, u"union"_s, u"region.unite(other)"_s},
+        {u"Lines"_s, u"lines"_s, u"reverse"_s, u"lines.reversed()"_s},
+        {u"Lines"_s, u"lines"_s, u"clip"_s, u"lines.subtract(region), lines.intersect(region)"_s},
+        {u"Tp"_s, u"tp"_s, u"toolDiameter"_s, u"tp.tool.diameter"_s},
+        {u"Tp"_s, u"tp"_s, u"convent"_s, u"tp.direction"_s},
+        {u"Tp"_s, u"tp"_s, u"region"_s, u"geo.region(paths)"_s},
+        {u"Tp"_s, u"tp"_s, u"lines"_s, u"geo.lines(paths)"_s},
+        {u"Tp"_s, u"tp"_s, u"join"_s, u"geo.unite(regions)"_s},
+        {u"Tp"_s, u"tp"_s, u"unite"_s, u"geo.unite(a, b)"_s},
+        {u"Tp"_s, u"tp"_s, u"subtract"_s, u"geo.subtract(a, b)"_s},
+        {u"Tp"_s, u"tp"_s, u"intersect"_s, u"geo.intersect(a, b)"_s},
+        {u"Tp"_s, u"tp"_s, u"polar"_s, u"geo.polar(radius, deg)"_s},
+        {u"Tp"_s, u"tp"_s, u"bulge"_s, u"geo.bulge(x1, y1, x2, y2, cx, cy, ccw)"_s},
+        {u"Tp"_s, u"tp"_s, u"deg2rad"_s, u"geo.deg2rad(deg)"_s},
+        {u"Tp"_s, u"tp"_s, u"rad2deg"_s, u"geo.rad2deg(rad)"_s},
+        {u"Shape"_s, u"sh"_s, u"polar"_s, u"geo.polar(radius, deg)"_s},
+        {u"Shape"_s, u"sh"_s, u"bulge"_s, u"geo.bulge(x1, y1, x2, y2, cx, cy, ccw)"_s},
+        {u"Shape"_s, u"sh"_s, u"deg2rad"_s, u"geo.deg2rad(deg)"_s},
+        {u"Shape"_s, u"sh"_s, u"rad2deg"_s, u"geo.rad2deg(rad)"_s},
+        {u"Script"_s, u"var"_s, u"params"_s, u"var options"_s},
+    };
+    return list;
+}
+
+QString removedTopic(const QString& type, const QString& name) {
+    return isRemoved(type, name) ? u"help:scripting/renames.md"_s : QString{};
+}
+
+bool isRemoved(const QString& type, const QString& name) {
+    return r::any_of(removed(), [&](const Removed& item) { return item.type == type && item.name == name; });
+}
+
+void trapRemoved(QJSEngine& engine, const QJSValue& object, const QString& type) {
+    const QJSValue trap = engine.evaluate(uR"js((function (object, name, text) {
+        Object.defineProperty(object, name, { configurable: true, enumerable: false, get: function () { throw new Error(text); } });
+    }))js"_s, Prelude);
+    for(const Removed& item: removed()) {
+        if(item.type != type) continue;
+        const QString old = item.object + (item.name == u"0" ? u"[0]"_s : u'.' + item.name);
+        const QJSValue set = trap.call({object, QJSValue{item.name}, QJSValue{QString{old + u" is gone, use "_s + item.now}}});
+        if(set.isError()) qWarning().noquote() << "ScriptApi:" << old << set.toString();
+    }
+}
+
+QString errorText(const QJSValue& error, const QString& file) {
+    int line = error.property(u"lineNumber"_s).toInt();
+    QString name = file;
+    for(const QString& frame: error.property(u"stack"_s).toString().split(u'\n')) { // имя@файл:строка
+        const qsizetype at = frame.lastIndexOf(u'@'), colon = frame.lastIndexOf(u':');
+        if(at < 0 || colon < at) continue;
+        QString source = frame.sliced(at + 1, colon - at - 1);
+        if(source.startsWith(u"file:")) source.remove(0, 5); // так движок пишет имя у замыканий
+        if(source == Prelude) continue;
+        line = frame.sliced(colon + 1).toInt();
+        if(!source.isEmpty()) name = QFileInfo{source}.fileName(); // бывает и common_gcode.js
+        break;
+    }
+    return name + (line > 0 ? u':' + QString::number(line) : QString{}) + u": "_s + error.toString();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -648,6 +766,8 @@ struct Script::Impl {
             for(QString& line: comment) line = line.sliced(2).trimmed();
             comment.removeIf([](const QString& line) { return line.startsWith(u"---"); });
             commonFunctions << Member{.name = match.captured(2), .type = u"any"_s, .function = true, .signature = match.captured(2) + u'(' + match.captured(3) + u')', .text = comment.join(u' ')};
+            // Пояснение на языке справки лучше комментария в файле.
+            if(const Doc* doc = findDoc(kind, u"Common"_s, match.captured(2))) commonFunctions.back().text = doc->text, commonFunctions.back().topic = doc->topic;
         }
     }
 
@@ -656,8 +776,7 @@ struct Script::Impl {
         return word.size() < 2 ? QString{} : word.sliced(1).chopped(1).toString();
     }
 
-    // Свои параметры скрипта: список options -- у обработок, вставок и постов,
-    // объект params -- у фигур. Становятся членами типа Params.
+    // Свои параметры скрипта: список options. Становятся членами типа Params.
     void readOptions() {
         const QString language = Help::Registry::instance().language();
         // Подпись: строка или { en: "…", ru: "…" }.
@@ -696,16 +815,6 @@ struct Script::Impl {
                     if(!r::contains(options, option.name, &Member::name)) options << option;
                 }
             }
-            if(at(i) == u"params" && at(open) == u"{")
-                for(int k = open + 1; k + 2 < close; ++k) {
-                    if((isName(k) || tokens[k].type == Token::String) && at(k + 1) == u":") {
-                        Member option{.name = tokens[k].type == Token::String ? stringAt(k) : at(k).toString(), .type = u"number"_s};
-                        if(at(k + 2) == u"{") option.text = label(k + 2, std::min(tokens[k + 2].pair, close), u"description"_s);
-                        options << option;
-                    }
-                    if(tokens[k].pair > k) k = tokens[k].pair;
-                    else if(tokens[k + 2].pair > k) k = tokens[k + 2].pair;
-                }
         }
         for(Member& option: options) option.signature = option.name;
         local[u"Params"_s] = options;
@@ -760,9 +869,8 @@ struct Script::Impl {
             return found == kind.literals.end() ? QString{} : found->second;
         };
         const QString own = named(open), outer = named(enclosing(open));
-        if(!own.isEmpty() && !own.endsWith(u'}') && !own.endsWith(u']')) return own;
+        if(!own.isEmpty() && !own.endsWith(u']')) return own;
         if(at(enclosing(open)) == u"[" && outer.endsWith(u"[]")) return outer.chopped(2);
-        if(at(open - 1) == u":" && outer.endsWith(u"{}")) return outer.chopped(2);
         return {};
     }
 
@@ -1138,6 +1246,34 @@ std::optional<Member> Script::at(int position) const {
     for(const Member& member: s.globalMembers())
         if(member.name == name) return member;
     return {};
+}
+
+QString Script::topic(int position) const {
+    const Impl& s = *impl_;
+    int token = s.tokenBefore(position + 1);
+    if(token > 0 && s.tokens[token].type != Token::Name && s.tokens[token].begin == position) --token;
+    if(token < 0 || s.tokens[token].type != Token::Name || s.tokens[token].end < position) return {};
+    const QString name = s.at(token).toString();
+    QString type;
+    if(s.at(token - 1) == u".") {
+        type = s.ownerType(token - 1);
+        const QString page = removedTopic(type, name);
+        if(!page.isEmpty()) return page;
+    } else if(s.at(token + 1) == u":") { // поле описания
+        type = s.literalType(s.enclosing(token));
+    } else if(s.at(token + 1) == u"=" && isRemoved(u"Script"_s, name)) {
+        return removedTopic(u"Script"_s, name);
+    } else if(const auto literal = s.kind.literals.find(name); literal != s.kind.literals.end()) {
+        type = literal->second;
+    }
+    if(const auto member = type.isEmpty() ? std::nullopt : s.memberOf(type, name); member && !member->topic.isEmpty()) return member->topic;
+    if(type.isEmpty())
+        if(const auto variable = at(position)) {
+            if(!variable->topic.isEmpty()) return variable->topic;
+            type = variable->type;
+        }
+    while(type.endsWith(u"[]")) type.chop(2);
+    return topicOf(s.kind, type);
 }
 
 QSet<QString> Script::apiNames(const Kind& kind) {

@@ -13,6 +13,7 @@
 #include "jsdebugger.h"
 #include "paths.h"
 #include "scriptapi.h"
+#include "scriptoptions.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -66,10 +67,6 @@ public:
     bool expired() const { return expired_; }
     static QString message() { return u"stopped: no result in %1 s"_s.arg(limit.count()); }
 };
-
-QString errorText(const QJSValue& error) {
-    return u"line "_s + QString::number(error.property(u"lineNumber"_s).toInt()) + u": "_s + error.toString();
-}
 
 } // namespace
 
@@ -140,10 +137,11 @@ void PathBuilder::end() { /* путь и так уже в результате *
 //////////////////////////////////////////
 /// ShapeApi
 
-ShapeApi::ShapeApi(QJSEngine* engine)
-    : engine_{engine} { }
+ShapeApi::ShapeApi(QJSEngine* engine, ScriptGeo& geo)
+    : engine_{engine}
+    , geo_{geo} { }
 
-bool ShapeApi::add(Geo::Polyline&& path) {
+bool ShapeApi::push(Geo::Polyline&& path) {
     // Цикл без выхода за время сторожа набрал бы гигабайты.
     constexpr size_t limit = 200'000;
     if(polylines_.size() >= limit) {
@@ -155,7 +153,7 @@ bool ShapeApi::add(Geo::Polyline&& path) {
 }
 
 void ShapeApi::line(double x1, double y1, double x2, double y2) {
-    add(Geo::Polyline{
+    push(Geo::Polyline{
         Geo::Vertex{x1, y1},
         Geo::Vertex{x2, y2}
     });
@@ -163,31 +161,31 @@ void ShapeApi::line(double x1, double y1, double x2, double y2) {
 
 void ShapeApi::circle(double cx, double cy, double diameter) {
     if(diameter <= 0) return;
-    add(Geo::circle(diameter, {cx, cy}));
+    push(Geo::circle(diameter, {cx, cy}));
 }
 
 void ShapeApi::rectangle(double cx, double cy, double width, double height, double angleDeg) {
     if(width <= 0 || height <= 0) return;
     auto rect = Geo::rectangle(width, height, {cx, cy});
     if(!qFuzzyIsNull(angleDeg)) Geo::rotate(rect, angleDeg, {cx, cy});
-    add(std::move(rect));
+    push(std::move(rect));
 }
 
 void ShapeApi::arc(double cx, double cy, double radius, double startDeg, double sweepDeg) {
     if(radius <= 0 || qFuzzyIsNull(sweepDeg)) return;
-    add(Geo::arc({cx, cy}, radius, deg2rad(startDeg), deg2rad(sweepDeg)));
+    push(Geo::arc({cx, cy}, radius, startDeg * std::numbers::pi / 180.0, sweepDeg * std::numbers::pi / 180.0));
 }
 
 void ShapeApi::arcBulge(double x1, double y1, double x2, double y2, double bulge) {
-    add(Geo::Polyline{
+    push(Geo::Polyline{
         Geo::Vertex{x1, y1, bulge},
         Geo::Vertex{x2, y2}
     });
 }
 
 void ShapeApi::arcC(double x1, double y1, double x2, double y2, double cx, double cy, bool ccw) {
-    add(Geo::Polyline{
-        Geo::Vertex{QPointF{x1, y1}, this->bulge(x1, y1, x2, y2, cx, cy, ccw)},
+    push(Geo::Polyline{
+        Geo::Vertex{QPointF{x1, y1}, Geo::bulgeOf({x1, y1}, {x2, y2}, {cx, cy}, dirOf(ccw))},
         Geo::Vertex{x2, y2}
     });
 }
@@ -219,27 +217,20 @@ void ShapeApi::polyline(const QJSValue& pts, bool closed) {
     }
     if(poly.empty()) return;
     poly.closed = closed;
-    add(std::move(poly));
+    push(std::move(poly));
 }
 
 QJSValue ShapeApi::begin(double x, double y) {
-    if(!add({Geo::Vertex{x, y}})) return {};
+    if(!push({Geo::Vertex{x, y}})) return {};
     return engine_->newQObject(new PathBuilder{this, polylines_.size() - 1});
 }
 
-double ShapeApi::bulge(double x1, double y1, double x2, double y2, double cx, double cy, bool ccw) const {
-    return Geo::bulgeOf({x1, y1}, {x2, y2}, {cx, cy}, dirOf(ccw));
-}
-
-double ShapeApi::deg2rad(double deg) const { return deg * std::numbers::pi / 180.0; }
-double ShapeApi::rad2deg(double rad) const { return rad * 180.0 / std::numbers::pi; }
-
-QJSValue ShapeApi::polar(double radius, double deg) const {
-    const double a = deg2rad(deg);
-    auto obj       = engine_->newObject();
-    obj.setProperty(u"x"_s, radius * std::cos(a));
-    obj.setProperty(u"y"_s, radius * std::sin(a));
-    return obj;
+void ShapeApi::add(const QJSValue& what) {
+    geo_.guard([&]() -> QJSValue {
+        for(Geo::Polyline& path: geo_.lines(what))
+            if(!push(std::move(path))) break;
+        return {};
+    });
 }
 
 //////////////////////////////////////////
@@ -275,22 +266,24 @@ const bool described = (ScriptApi::provide([] {
     kind.id = u"shapes"_s;
     kind.title = [] { return QCoreApplication::translate("ShScript::ScriptRegistry", "Shapes"); };
     kind.dir = u"shapes"_s;
-    kind.topic = u"help:shscript/api.md"_s;
-    kind.pages = {kind.topic};
+    kind.topic = u"help:scripting/shapes.md"_s;
+    kind.pages = {u"help:scripting/shape.md"_s, u"help:scripting/builder.md"_s, u"help:scripting/geo.md"_s, u"help:scripting/region.md"_s, u"help:scripting/lines.md"_s, u"help:scripting/path.md"_s, u"help:scripting/option.md"_s};
     kind.sample = uR"js(// Shown in the "Script" list of the shape under the name of this file.
 
-var params = {
-    width:  { value: 20, min: 0.1, max: 1000, step: 1, decimals: 2, description: "Width, mm" },
-    height: { value: 10, min: 0.1, max: 1000, step: 1, decimals: 2, description: "Height, mm" }
-};
+var options = [
+    { name: "width", type: "number", min: 0.1, max: 1000, step: 1, decimals: 2, default: 20,
+      label: { en: "Width, mm", ru: "Ширина, мм" } },
+    { name: "height", type: "number", min: 0.1, max: 1000, step: 1, decimals: 2, default: 10,
+      label: { en: "Height, mm", ru: "Высота, мм" } },
+];
 
 function build(p, sh) {
     sh.rectangle(0, 0, p.width, p.height);
 }
 )js"_s;
+    ScriptGeo::describe(kind);
     kind.addObject(u"Shape"_s, ShapeApi::staticMetaObject, {
-        {u"begin"_s, u"Builder"_s},
-        {u"polar"_s, u"Point"_s  }
+        {u"begin"_s, u"Builder"_s}
     });
     kind.addObject(u"Builder"_s, PathBuilder::staticMetaObject, {
         {u"lineTo"_s, u"Builder"_s},
@@ -298,10 +291,9 @@ function build(p, sh) {
         {u"arcToC"_s, u"Builder"_s},
         {u"arcToR"_s, u"Builder"_s}
     });
-    kind.add(u"Point"_s, {u"x number"_s, u"y number"_s});
     kind.entries[u"build"_s] = {u"Params"_s, u"Shape"_s};
-    kind.add(u"Param"_s, {u"value number"_s, u"min number"_s, u"max number"_s, u"step number"_s, u"decimals number"_s, u"description string"_s});
-    kind.literals[u"params"_s] = u"Param{}"_s;
+    kind.add(u"Option"_s, {u"name string"_s, u"type string"_s, u"default any"_s, u"min number"_s, u"max number"_s, u"step number"_s, u"decimals number"_s, u"label string"_s, u"tip string"_s, u"group string"_s, u"options any[]"_s});
+    kind.literals[u"options"_s] = u"Option[]"_s;
     kind.names = {
         {u"p"_s,  u"Params"_s},
         {u"sh"_s, u"Shape"_s }
@@ -378,8 +370,10 @@ void ScriptRegistry::watchFile(const QString& path) {
 }
 
 void ScriptRegistry::load(Script& script) {
+    script.geo.reset();
     script.engine = std::make_unique<QJSEngine>();
     script.engine->installExtensions(QJSEngine::ConsoleExtension);
+    script.geo = std::make_unique<ScriptGeo>(*script.engine, App::project().glue());
     if(debuggable_) JsDebugger::attach(*script.engine);
     script.debugged = JsDebugger::enabled();
     script.buildFn = {};
@@ -396,7 +390,7 @@ void ScriptRegistry::load(Script& script) {
     const Watchdog watchdog{*script.engine};
     auto result = script.engine->evaluate(QString::fromUtf8(f.readAll()), script.path);
     if(result.isError()) {
-        script.error = watchdog.expired() ? Watchdog::message() : errorText(result);
+        script.error = watchdog.expired() ? Watchdog::message() : ScriptApi::errorText(result, script.name);
         return;
     }
     auto global    = script.engine->globalObject();
@@ -405,31 +399,30 @@ void ScriptRegistry::load(Script& script) {
         script.error = u"no build(p, sh) function"_s;
         return;
     }
-    auto paramsObj = global.property(u"params"_s);
-    if(paramsObj.isObject()) {
-        QJSValueIterator it{paramsObj};
-        while(it.hasNext()) {
-            it.next();
-            ParamDef def{.name = it.name(), .description = {}};
-            const QJSValue v = it.value();
-            if(v.isNumber() || v.isBool()) {
-                def.value = v.toNumber();
-            } else if(v.isObject()) {
-                auto num = [&](const char* key, double fallback) {
-                    const auto p = v.property(QLatin1StringView{key});
-                    return p.isNumber() || p.isBool() ? p.toNumber() : fallback;
-                };
-                def.value    = num("value", 0.0);
-                def.min      = num("min", def.min);
-                def.max      = num("max", def.max);
-                def.step     = num("step", def.step);
-                def.decimals = int(num("decimals", def.decimals));
-                if(const auto d = v.property(u"description"_s); d.isString()) def.description = d.toString();
-            } else
-                continue;
-            script.params.push_back(std::move(def));
-        }
+    if(!global.hasProperty(u"options"_s) && global.property(u"params"_s).isObject()) { // скрипт до версии 1.0.2
+        script.error = script.name + u": var params is gone, use var options"_s;
+        return;
     }
+    for(const ScriptApi::Option& option: ScriptApi::readOptions(global.property(u"options"_s), script.name)) {
+        // В проекте параметры фигуры -- числа: выбор из списка и текст сохранить нечем.
+        if(option.type != ScriptApi::Option::Number && option.type != ScriptApi::Option::Bool) {
+            script.error = script.name + u": option \"%1\": a shape takes only \"number\" and \"bool\""_s.arg(option.name);
+            return;
+        }
+        const bool flag = option.type == ScriptApi::Option::Bool;
+        script.params.push_back({
+            .name = option.name,
+            .description = option.label,
+            .value = option.byDefault.toDouble(),
+            .min = flag ? 0.0 : option.min,
+            .max = flag ? 1.0 : option.max,
+            .step = flag ? 1.0 : option.step,
+            .decimals = flag ? 0 : option.decimals,
+            .flag = flag,
+            .tip = option.tip,
+        });
+    }
+    script.kept = script.geo->mark();
     if(watchdog.expired()) script.error = Watchdog::message();
 }
 
@@ -497,11 +490,17 @@ Geo::Polylines ScriptRegistry::run(Script& script, const Params& params, QString
         return {};
     }
     auto& engine = *script.engine;
-    ShapeApi api{&engine};
+    // То, что построил прошлый вызов, больше не нужно.
+    script.geo->rewind(script.kept);
+    ShapeApi api{&engine, *script.geo};
     QJSEngine::setObjectOwnership(&api, QJSEngine::CppOwnership);
     auto apiVal = engine.newQObject(&api);
+    ScriptApi::trapRemoved(engine, apiVal, u"Shape"_s);
     auto p      = engine.newObject();
-    for(const auto& [name, value]: params) p.setProperty(name, value);
+    for(const auto& [name, value]: params) {
+        const ParamDef* def = script.param(name);
+        p.setProperty(name, def && def->flag ? QJSValue{value != 0.0} : QJSValue{value});
+    }
 
     const Watchdog watchdog{engine};
     auto result = script.buildFn.call({p, apiVal});
@@ -511,7 +510,7 @@ Geo::Polylines ScriptRegistry::run(Script& script, const Params& params, QString
         return {};
     }
     if(result.isError()) {
-        if(error) *error = errorText(result);
+        if(error) *error = ScriptApi::errorText(result, script.name);
         return {};
     }
     if(error) error->clear();

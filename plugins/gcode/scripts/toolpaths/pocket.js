@@ -11,11 +11,11 @@ function build(p, tp) {
 
     // Outside: first a lap around the part, and the fill starts behind the strip
     // it has swept.
-    var lap = tp.side == "outer" ? source.outline() : { loops: tp.lines(), swept: tp.region(), keepOut: tp.region() };
+    var lap = tp.side == "outer" ? source.outline() : { loops: geo.lines(), swept: geo.region(), keepOut: geo.region() };
     var result = lap.loops, cutArea = lap.swept, forbidden = lap.keepOut;
 
     var bodies = source.pocketBodies(tp.side);
-    var fill = tp.lines();
+    var fill = geo.lines();
     if (forbidden.empty) {
         bodies.forEach(function (body) { fill.add(body.innerLoops()); });
     } else {

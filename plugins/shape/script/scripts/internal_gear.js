@@ -26,53 +26,24 @@
 // зубьев -- не меньше ~4 высот зуба (4 * 2.25m), иначе кольцо ведёт при
 // обработке. Параметр rimWidth оставлен свободным, по умолчанию -- 4h.
 
-var params = {
-    module: {
-        value: 2,
-        min: 0.1,
-        max: 50,
-        step: 0.5,
-        decimals: 2,
-        description: "Module, mm"
-    },
-    teeth: {
-        value: 40,
-        min: 8,
-        max: 500,
-        step: 1,
-        decimals: 0,
-        description: "Teeth"
-    },
-    pressureAngle: {
-        value: 20,
-        min: 10,
-        max: 30,
-        step: 0.5,
-        decimals: 1,
-        description: "Pressure angle, deg"
-    },
-    rimWidth: {
-        value: 18,
-        min: 0.5,
-        max: 200,
-        step: 0.5,
-        decimals: 2,
-        description: "Rim width beyond root, mm (>= 4 tooth heights)"
-    },
-    involuteSteps: {
-        value: 8,
-        min: 2,
-        max: 64,
-        step: 1,
-        decimals: 0,
-        description: "Involute segments"
-    }
-};
+var options = [
+    { name: "module", type: "number", min: 0.1, max: 50, step: 0.5, decimals: 2, default: 2,
+      label: { en: "Module, mm", ru: "Модуль, мм" } },
+    { name: "teeth", type: "number", min: 8, max: 500, step: 1, decimals: 0, default: 40,
+      label: { en: "Teeth", ru: "Число зубьев" } },
+    { name: "pressureAngle", type: "number", min: 10, max: 30, step: 0.5, decimals: 1, default: 20,
+      label: { en: "Pressure angle, deg", ru: "Угол давления, °" } },
+    { name: "rimWidth", type: "number", min: 0.5, max: 200, step: 0.5, decimals: 2, default: 18,
+      label: { en: "Rim width beyond root, mm", ru: "Ширина обода за впадиной, мм" },
+      tip: { en: "At least 4 tooth heights", ru: "Не меньше 4 высот зуба" } },
+    { name: "involuteSteps", type: "number", min: 2, max: 64, step: 1, decimals: 0, default: 8,
+      label: { en: "Involute segments", ru: "Отрезков на эвольвенту" } },
+];
 
 function build(p, sh) {
     var m = p.module;
     var z = Math.max(8, Math.round(p.teeth));
-    var alpha = sh.deg2rad(p.pressureAngle);
+    var alpha = geo.deg2rad(p.pressureAngle);
     var steps = Math.max(2, Math.round(p.involuteSteps));
 
     var rp = m * z / 2;              // делительный радиус

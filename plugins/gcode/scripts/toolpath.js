@@ -7,8 +7,6 @@ function generate(file) {
     // The script gave the groups depths of their own: tp.cut(lines, depth).
     var own = file.param("Depths");
     if (own) {
-        if (typeof depthsOf !== "function")
-            throw new Error("common_gcode.js is older than toolpath.js: delete it, the program will unpack a new one");
         var list = String(own).split(" ").map(Number);
         var cache = {};
         depths = function(i) {

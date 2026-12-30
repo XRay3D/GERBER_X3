@@ -80,12 +80,6 @@ QString File::getLastDir() {
     return lastDir + u'/';
 }
 
-// Текст ошибки: и в журнал, и в саму УП (regenerate пишет его комментарием).
-static QString jsErrorText(const QJSValue& err, const QString& path) {
-    return QFileInfo{path}.fileName() + u':' + QString::number(err.property(u"lineNumber"_s).toInt())
-        + u": "_s + err.toString();
-}
-
 static bool jsEvalFile(QJSEngine& engine, const QString& path, QString& error) {
     QFile f{path};
     if(!f.open(QIODevice::ReadOnly | QIODevice::Text)) {
@@ -95,7 +89,7 @@ static bool jsEvalFile(QJSEngine& engine, const QString& path, QString& error) {
     }
     auto result = engine.evaluate(QString::fromUtf8(f.readAll()), path);
     if(result.isError()) {
-        error = jsErrorText(result, path);
+        error = ScriptApi::errorText(result, QFileInfo{path}.fileName());
         qWarning() << "GCode JS error:" << error;
         return false;
     }
@@ -105,11 +99,13 @@ static bool jsEvalFile(QJSEngine& engine, const QString& path, QString& error) {
 bool File::runJsScript(const QString& scriptPath) {
     QJSEngine engine;
     engine.installExtensions(QJSEngine::ConsoleExtension);
+    ScriptGeo geo{engine, App::project().glue()};
     JsDebugger::attach(engine);
-    GcFileProxy proxy{this, &engine};
+    GcFileProxy proxy{this, &engine, &geo};
     // Объекты живут на стеке C++: сборщику движка их не отдавать.
     QJSEngine::setObjectOwnership(&proxy, QJSEngine::CppOwnership);
     auto proxyVal = engine.newQObject(&proxy);
+    ScriptApi::trapRemoved(engine, proxyVal, u"File"_s);
 
     // Load common_gcode.js from the same directory before the plugin script
     const QString commonPath = QFileInfo{scriptPath}.dir().filePath(u"common_gcode.js"_s);
@@ -129,12 +125,14 @@ bool File::runJsScript(const QString& scriptPath) {
     std::unique_ptr<QObject> ext{createJsExtension(proxy, engine)};
     if(ext) {
         QJSEngine::setObjectOwnership(ext.get(), QJSEngine::CppOwnership);
-        proxyVal.setProperty(u"ext"_s, engine.newQObject(ext.get()));
+        const QJSValue extVal = engine.newQObject(ext.get());
+        ScriptApi::trapRemoved(engine, extVal, u"Bridges"_s);
+        proxyVal.setProperty(u"ext"_s, extVal);
     }
 
     auto callResult = generateFn.call({proxyVal});
     if(callResult.isError()) {
-        jsError_ = jsErrorText(callResult, scriptPath);
+        jsError_ = ScriptApi::errorText(callResult, QFileInfo{scriptPath}.fileName());
         qWarning() << "GCode JS generate() error:" << jsError_;
         return false;
     }
@@ -375,9 +373,7 @@ Post::Context File::postContext() {
     ctx.spindleSpeed = spindleSpeed();
     ctx.feedRate = feedRate();
     ctx.plungeRate = plungeRate();
-    QJsonObject json;
-    gcp.tool().write(json);
-    ctx.tool = post.engine().toScriptValue(json.toVariantMap());
+    ctx.tool = toolValue(post.engine(), gcp.tool(), gcp.getToolDiameter());
     ctx.properties = GcFileProxy::propertiesValue(post.engine());
     return ctx;
 }

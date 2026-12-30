@@ -193,15 +193,7 @@ Region offset(const Region& region, double delta) { return Geo::Inflate(region, 
 
 Region offset(const Lines& lines, double delta) { return Geo::Inflate(lines, delta); }
 
-// Деталь снаружи -- это её силуэт: дырка границей детали не является, а остров
-// в дырке -- не наружный контур. Объединение сплошных границ разбирает и то, и
-// другое разом: контуры острова и его носителя сливаются в один.
-Region solid(const Region& region) {
-    Lines outers;
-    for(const Geo::Polygon& body: region.all())
-        outers.push_back(body.outer());
-    return Region{outers};
-}
+Region solid(const Region& region) { return Geo::silhouette(region); }
 
 // Разбор региона на тела с отверстиями. Дерево вложенности для этого не нужно:
 // Geo::Polygons и ЕСТЬ разобранная вложенность.
@@ -236,18 +228,7 @@ Bodies cutouts(const Region& region, double margin, bool keepFrame) {
 
 Region join(const Bodies& bodies) { return Region{std::span<const Geo::Polygon>{bodies}}; }
 
-// Мелочь, ради которой фрезу не опускают: обрывок, у которого и площадь меньше
-// круга радиусом minFeature, и периметр короче четырёх minFeature, -- шум офсета.
-Region removeSmall(Region region, double minFeature) {
-    const double minArea = minFeature * minFeature * std::numbers::pi;
-    const double minPerimeter = minFeature * 4.0;
-    std::vector<Geo::Polygon> kept;
-    for(const Geo::Polygon& polygon: region.all())
-        if(std::abs(polygon.area()) >= minArea || polygon.perimeter() >= minPerimeter)
-            kept.push_back(polygon);
-    return kept.empty() ? Region{} : Region{std::span<const Geo::Polygon>{kept}};
-}
-
+Region removeSmall(Region region, double minFeature) { return Geo::withoutSmall(region, minFeature); }
 
 // Что выбирает фреза: изнутри -- саму медь, снаружи -- всё, что медью НЕ
 // занято, то есть поле вокруг детали ВМЕСТЕ с дырками в ней. Отсюда и общий
@@ -534,6 +515,8 @@ Lines trimEnds(Lines paths, const Cutter& cutter) {
     return paths;
 }
 
+
+Lines dogBones(Lines lines, const Cutter& cutter, const Job& job) { return dogBones(std::move(lines), cutter, job.convent()); }
 
 Lines dogBones(Lines lines, const Cutter& cutter, bool convent) {
     for(Geo::Polyline& path: lines) dogBone(path, cutter.diameter, convent);

@@ -21,7 +21,7 @@ function build(p, tp) {
     // Outside the field is wider than the tool, or it would not fit around the part.
     var pockets = tp.side == "outer" ? source.cutouts(d + 1) : source.bodies();
 
-    var rows = tp.lines(), walls = tp.lines();
+    var rows = geo.lines(), walls = geo.lines();
     pockets.forEach(function (body) {
         var pocket = body.offset(-d);              // where the tool centre may go
         if (pocket.empty) return;

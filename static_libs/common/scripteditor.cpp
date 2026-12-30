@@ -155,6 +155,16 @@ public:
         common_ = common;
         closeHints();
     }
+    // Справка о том, что под текстовым курсором (F1) или под мышью («?»).
+    static QString topicAt(QWidget* widget, QPoint globalPos) {
+        auto* edit = dynamic_cast<ScriptEdit*>(widget);
+        const bool focused = edit;
+        if(!edit && widget) edit = dynamic_cast<ScriptEdit*>(widget->parentWidget());
+        if(!edit || !edit->kind_ || (!focused && widget != edit->viewport())) return {};
+        const QTextCursor cursor = focused ? edit->textCursor() : edit->cursorForPosition(widget->mapFromGlobal(globalPos));
+        const QString topic = edit->script().topic(cursor.position());
+        return topic.isEmpty() ? edit->kind_->topic : topic;
+    }
     void closeHints() {
         completer_->popup()->hide();
         hint_->hide();
@@ -331,7 +341,8 @@ ScriptEditor::ScriptEditor(QWidget* parent)
     setObjectName(u"ScriptEditor"_s);
     setWindowTitle(tr("Script Editor"));
     setWindowIcon(QIcon::fromTheme(u"text-x-script"_s));
-    Help::setTopic(this, u"help:gcode/editor.md"_s);
+    Help::setTopic(this, u"help:scripting/editor.md"_s);
+    [[maybe_unused]] static const bool resolved = (Help::addResolver(&ScriptEdit::topicAt), true);
 
     auto* tools = new QToolBar{this};
     tools->setIconSize({24, 24});
@@ -356,7 +367,7 @@ ScriptEditor::ScriptEditor(QWidget* parent)
     });
     action(u"help-contents"_s, tr("Help on These Scripts"), {}, [this] {
         const auto* open = buffer(current_);
-        Help::show(open ? open->kind->topic : u"help:gcode/editor.md"_s, window());
+        Help::show(open ? open->kind->topic : u"help:scripting/editor.md"_s, window());
     });
 
     if(JsDebugger::available()) {

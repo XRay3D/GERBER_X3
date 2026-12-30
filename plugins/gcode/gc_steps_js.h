@@ -18,8 +18,8 @@
 //   - вставки: scripts/hooks/<обработка>.js правит значения в именованных
 //     точках встроенных цепочек (Steps::tap).
 // В обоих сценарий получает объект tp и значения-обёртки: регион и линии с теми
-// же шагами методами -- region.offset(d).contours().order(). Сами данные лежат
-// в C++ и в сценарий не копируются, пока он не попросит их сырыми (toArray).
+// же шагами методами -- region.offset(d).contours().order(). Сами типы и всё, что
+// инструмента не требует, -- общие у всех скриптов (ScriptGeo).
 //
 // Шаги привязаны рефлексией по объявлениям Steps::Fn: новый шаг в gc_steps.h
 // становится методом в JS сам, вместе с умолчаниями и именами перечислений.
@@ -34,6 +34,7 @@
 #include "gc_job.h"
 #include "gc_options.h"
 #include "scriptapi.h"
+#include "scriptgeo.h"
 
 #include <QVariantMap>
 
@@ -60,6 +61,12 @@ GGCORE_EXPORT QVariantMap adjustOptions(const QString& path, const std::vector<O
 
 // Значения и шаги сценариев -- для подсказок редактора: типы Region, Lines, Tp...
 GGCORE_EXPORT void describeSteps(ScriptApi::Kind& kind);
+
+// Инструмент для скрипта -- один и тот же объект в генерации, постах, сценариях и
+// вставках: поля Tool рефлексией (length, stepOver, type строкой) и функция
+// diameterAt(depth). diameter -- на глубине обработки, где она известна.
+GGCORE_EXPORT QJSValue toolValue(QJSEngine& engine, const Tool& tool, double diameter);
+GGCORE_EXPORT void describeTool(ScriptApi::Kind& kind);
 
 // Папки сценариев -- в Paths::scripts().
 GGCORE_EXPORT QString toolpathsDir(); // scripts/toolpaths

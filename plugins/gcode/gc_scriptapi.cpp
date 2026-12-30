@@ -18,14 +18,17 @@
 
 #include "app.h"
 #include "scriptapi.h"
+#include "scriptgeo.h"
 
 #include <QFileInfo>
 #include <QJSEngine>
-#include <QJsonObject>
 
 namespace GCode {
 
 namespace {
+
+// Справка об объектах сценариев и вставок -- одна.
+const QStringList StepPages{u"help:scripting/tp.md"_s, u"help:scripting/geo.md"_s, u"help:scripting/region.md"_s, u"help:scripting/lines.md"_s, u"help:scripting/path.md"_s, u"help:scripting/tool.md"_s, u"help:scripting/option.md"_s};
 
 QString tr(const char* text) { return QCoreApplication::translate("GCode::ScriptEditor", text); }
 
@@ -44,12 +47,10 @@ void regenerate() {
 
 // Инструмент -- как он лежит в базе; свойства проекта -- форма «Параметры G-кода».
 void addProject(ScriptApi::Kind& kind) {
-    kind.add(u"Point"_s, {u"x number"_s, u"y number"_s});
+    describeTool(kind);
+    kind.add(u"Position"_s, {u"x number"_s, u"y number"_s});
     kind.add(u"Rect"_s, {u"x number"_s, u"y number"_s, u"width number"_s, u"height number"_s});
     QJSEngine engine;
-    QJsonObject json;
-    Tool{}.write(json);
-    kind.addFields(u"RawTool"_s, engine.toScriptValue(json.toVariantMap()));
     kind.addFields(u"Properties"_s, GcFileProxy::propertiesValue(engine));
 }
 
@@ -64,8 +65,8 @@ void registerToolpaths() {
     kind.id = u"toolpaths"_s;
     kind.title = [] { return tr("Toolpath scripts"); };
     kind.dir = u"toolpaths"_s;
-    kind.topic = u"help:gctoolpath/scripting.md"_s;
-    kind.pages = {kind.topic, u"help:gcode/posts.md"_s};
+    kind.topic = u"help:scripting/toolpaths.md"_s;
+    kind.pages = StepPages;
     kind.sample = uR"js(// Shown in the list of the "Scripted" form under the name of this file.
 
 var uses = ["direction"];
@@ -101,8 +102,8 @@ void registerHooks() {
     kind.id = u"hooks"_s;
     kind.title = [] { return tr("Hook scripts"); };
     kind.dir = u"hooks"_s;
-    kind.topic = u"help:gcode/hooks.md"_s;
-    kind.pages = {u"help:gctoolpath/scripting.md"_s, u"help:gcode/posts.md"_s};
+    kind.topic = u"help:scripting/hooks.md"_s;
+    kind.pages = StepPages;
     kind.sample = uR"js(// The name of the file is the name of the operation: profile.js, pocketoffset.js...
 // Points and what they get are described in the help.
 
@@ -147,8 +148,8 @@ void registerPosts() {
     kind.id = u"posts"_s;
     kind.title = [] { return tr("Postprocessors"); };
     kind.dir = u"posts"_s;
-    kind.topic = u"help:gcode/posts.md#свой-постпроцессор"_s;
-    kind.pages = {u"help:gcode/posts.md"_s, u"help:gcode/scripts.md"_s};
+    kind.topic = u"help:scripting/postprocessor.md"_s;
+    kind.pages = {u"help:scripting/post.md"_s, u"help:scripting/ctx.md"_s, u"help:scripting/option.md"_s, u"help:scripting/tool.md"_s, u"help:scripting/properties.md"_s};
     kind.sample = uR"js(var post = {
     name: "My machine",
     description: "",
@@ -170,7 +171,7 @@ void registerPosts() {
 };
 )js"_s;
     addProject(kind);
-    kind.add(u"Ctx"_s, {u"laser bool"_s, u"name string"_s, u"programName string"_s, u"spindleSpeed number"_s, u"feedRate number"_s, u"plungeRate number"_s, u"tool RawTool"_s, u"properties Properties"_s, u"options Params"_s});
+    kind.add(u"Ctx"_s, {u"laser bool"_s, u"name string"_s, u"programName string"_s, u"spindleSpeed number"_s, u"feedRate number"_s, u"plungeRate number"_s, u"tool Tool"_s, u"properties Properties"_s, u"options Params"_s});
     kind.add(u"Holes"_s, {u"points Hole[]"_s, u"depths string[]"_s, u"retract string"_s, u"peck string"_s, u"feed string"_s, u"fullRetract bool"_s});
     kind.add(u"Hole"_s, {u"x string"_s, u"y string"_s});
     kind.add(u"Post"_s, {u"name string"_s, u"description string"_s, u"extension string"_s, u"comment string"_s, u"arcs string"_s, u"arcTolerance number"_s, u"format any"_s, u"lineNumbers any"_s, u"header() string[]"_s, u"footer() string[]"_s, u"spindleOn() string"_s, u"spindleOff() string"_s, u"laserOn() string"_s, u"laserOff() string"_s, u"options any[]"_s, u"helix string"_s, u"drill() string[]"_s});
@@ -197,8 +198,9 @@ void registerGenerate() {
     ScriptApi::Kind kind;
     kind.id = u"generate"_s;
     kind.title = [] { return tr("G-code generation"); };
-    kind.topic = u"help:gcode/scripts.md"_s;
-    kind.pages = {kind.topic};
+    kind.topic = u"help:scripting/generate.md"_s;
+    kind.pages = {u"help:scripting/file.md"_s, u"help:scripting/bridges.md"_s, u"help:scripting/common.md"_s, u"help:scripting/tool.md"_s, u"help:scripting/properties.md"_s,
+        u"help:scripting/geo.md"_s, u"help:scripting/region.md"_s, u"help:scripting/lines.md"_s, u"help:scripting/path.md"_s};
     kind.common = u"common_gcode.js"_s;
     kind.sample = uR"js(// Set this file for an operation in the settings of G-code.
 // Functions of common_gcode.js are available here.
@@ -210,26 +212,25 @@ function generate(file) {
     });
 }
 )js"_s;
+    ScriptGeo::describe(kind);
     addProject(kind);
     kind.addObject(u"File"_s, GcFileProxy::staticMetaObject, {
-        {u"tool"_s,            u"RawTool"_s   },
+        {u"tool"_s,            u"Tool"_s      },
         {u"properties"_s,      u"Properties"_s},
-        {u"getToolPaths"_s,    u"Curve[][]"_s },
+        {u"getToolPaths"_s,    u"Path[][]"_s  },
         {u"param"_s,           u"any"_s       },
         {u"getDepths"_s,       u"number[]"_s  },
         {u"getDepthsTo"_s,     u"number[]"_s  },
         {u"getFinishDepths"_s, u"number[]"_s  },
-        {u"savePathLines"_s,   u"string[]"_s  }
+        {u"pathLines"_s,       u"string[]"_s  }
     });
-    kind.add(u"Curve"_s, {u"closed bool"_s, u"perimeter number"_s});
-    kind.add(u"Vertex"_s, {u"x number"_s, u"y number"_s, u"bulge number"_s, u"type number"_s, u"cx number"_s, u"cy number"_s});
-    kind.items[u"Curve"_s] = u"Vertex"_s;
+    kind.add(u"Path"_s, {u"idle bool"_s});
     kind.entries[u"generate"_s] = {u"File"_s};
     kind.names = {
-        {u"file"_s,   u"File"_s     },
-        {u"pathss"_s, u"Curve[][]"_s},
-        {u"paths"_s,  u"Curve[]"_s  },
-        {u"path"_s,   u"Curve"_s    }
+        {u"file"_s,   u"File"_s    },
+        {u"pathss"_s, u"Path[][]"_s},
+        {u"paths"_s,  u"Path[]"_s  },
+        {u"path"_s,   u"Path"_s    }
     };
     kind.check = [](const QString& path) { return checkFor(path, path.endsWith(u"/common_gcode.js") ? QString{} : u"generate"_s); };
     kind.saved = regenerate;

@@ -6,10 +6,11 @@
 function slotTile(file, paths, depths) {
     for (var j = 0; j < paths.length; j++) {
         var path = paths[j];
-        file.startPath(path[0].x, path[0].y);
+        file.startPath(path.points[0].x, path.points[0].y);
+        var back = path.closed ? path : path.reversed();
         for (var d = 0; d < depths.length; d++) {
             plungeTo(file, depths[d]);
-            appendLines(file, file.savePathLines(0, j, !path.closed && (d & 1) !== 0, 0, 0));
+            appendLines(file, file.pathLines(d & 1 ? back : path));
         }
         file.endPath();
     }
@@ -35,7 +36,7 @@ function generate(file) {
     var fullRetract = file.fullRetract;
     var plunge      = file.properties.plunge;
     // Rapids must stop short of the bottom that is ALREADY drilled.
-    var gap = file.toolOneTurnCut > 0 ? file.toolOneTurnCut * 4 : 0.5;
+    var gap = file.tool.feedPerTurn > 0 ? file.tool.feedPerTurn * 4 : 0.5;
 
     forEachTile(file, function(file, pathss) {
         if (file.slotMilling) {
@@ -45,11 +46,11 @@ function generate(file) {
                 slotTile(file, pathss[0], depths);
             return;
         }
-        var path = pathss[0][0]; // drill points are in the first Geo::Polyline of the first Geo::Polygons
-        if (file.drillCycle(path, depths, fullRetract)) // canned cycles, if the post has them
+        var points = pathss[0][0].points; // drill points are in the first Geo::Polyline of the first Geo::Polygons
+        if (file.drillCycle(points, depths, fullRetract)) // canned cycles, if the post has them
             return;
-        for (var k = 0; k < path.length; k++) {
-            var pt = path[k];
+        for (var k = 0; k < points.length; k++) {
+            var pt = points[k];
             file.startPath(pt.x, pt.y);
             for (var d = 0; d < depths.length; d++) {
                 file.addLine(file.formatted([file.g1(), file.fmtZ(depths[d]), file.strPlungeFeed]));

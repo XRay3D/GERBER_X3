@@ -61,6 +61,11 @@ const ParamDef* Model::defAt(int row) const {
     return row > Center && size_t(row - 1) < defs_.size() ? &defs_[size_t(row - 1)] : nullptr;
 }
 
+Qt::ItemFlags Model::flags(const QModelIndex& index) const {
+    if(auto* def = defAt(index.row()); def && def->flag) return Qt::ItemIsUserCheckable | Qt::ItemIsEnabled;
+    return Qt::ItemIsEditable | Qt::ItemIsEnabled;
+}
+
 QVariant Model::data(const QModelIndex& index, int role) const {
     auto sh = selected(shapes);
     static const std::array getter{&QPointF::x, &QPointF::y};
@@ -78,6 +83,13 @@ QVariant Model::data(const QModelIndex& index, int role) const {
         }
         return set;
     };
+
+    if(auto* def = defAt(index.row()); def && def->flag) {
+        if(role != Qt::CheckStateRole) return {};
+        const auto values = set();
+        if(values.size() > 1) return Qt::PartiallyChecked;
+        return values.contains(0.0) ? Qt::Unchecked : Qt::Checked;
+    }
 
     if(role == Qt::DisplayRole) {
         QString ret;
@@ -105,7 +117,7 @@ QVariant Model::headerData(int section, Qt::Orientation orientation, int role) c
         return section ? u"Y"_s : u"X"_s;
     }
     if(role == Qt::ToolTipRole && orientation == Qt::Vertical)
-        if(auto* def = defAt(section)) return def->name;
+        if(auto* def = defAt(section)) return def->tip.isEmpty() ? def->name : def->name + u"\n"_s + def->tip;
     return QAbstractTableModel::headerData(section, orientation, role);
 }
 
@@ -113,9 +125,11 @@ bool Model::setData(const QModelIndex& index, const QVariant& value, int role) {
     auto sh = selected(shapes);
     static const std::array setter{&Shapes::Handle::setX, &Shapes::Handle::setY};
 
-    if(role != Qt::EditRole || r::empty(sh)) return {};
+    const auto* checked = defAt(index.row());
+    const bool flag = checked && checked->flag;
+    if(role != (flag ? Qt::CheckStateRole : Qt::EditRole) || r::empty(sh)) return {};
 
-    const double val = value.toDouble();
+    const double val = flag ? double(value.toInt() != Qt::Unchecked) : value.toDouble();
     if(index.row() == Center) {
         for(auto* shape: sh) {
             (shape->handles[Center].*setter[index.column()])(val);

@@ -15,6 +15,7 @@
 #include <QObject>
 
 class QJSEngine;
+class ScriptGeo;
 
 namespace GCode {
 
@@ -23,21 +24,13 @@ class File;
 class GcFileProxy : public QObject {
     Q_OBJECT
 
-    // Инструмент целиком, полями как они лежат в Tool: name, note, angle,
-    // diameter, feedRate, oneTurnCut, passDepth, plungeRate, spindleSpeed,
-    // stepover, lenght, id, type, autoName. Список берётся рефлексией, так что
-    // новое поле у Tool появляется здесь само.
-    //
-    // Это СЫРЫЕ поля, и они не заменяют свойства ниже: toolDiameter -- это
-    // эффективный диаметр на глубине (у гравера конус), а threadPitch и
-    // threadHoleDiam -- переиспользованные passDepth и angle.
+    // Инструмент целиком (toolValue в gc_steps_js.h): diameter -- эффективный, на
+    // глубине реза (у гравера конус). threadPitch и threadHoleDiam ниже --
+    // переиспользованные passDepth и angle.
     Q_PROPERTY(QJSValue tool READ toolObject CONSTANT FINAL)
 
     // Tool and feed properties
     Q_PROPERTY(bool laser READ laser CONSTANT FINAL)
-    Q_PROPERTY(double toolDiameter READ toolDiameter CONSTANT FINAL)
-    Q_PROPERTY(double toolLength READ toolLength CONSTANT FINAL)
-    Q_PROPERTY(double toolOneTurnCut READ toolOneTurnCut CONSTANT FINAL)
     Q_PROPERTY(double feedRate READ feedRate CONSTANT FINAL)
     Q_PROPERTY(double plungeRate READ plungeRate CONSTANT FINAL)
     Q_PROPERTY(int spindleSpeed READ spindleSpeed CONSTANT FINAL)
@@ -59,8 +52,8 @@ class GcFileProxy : public QObject {
     Q_PROPERTY(int starts READ starts CONSTANT FINAL)                    // number of thread starts N (multi-start thread)
 
     // Свойства проекта (форма GCode::Properties) одним объектом -- снимок
-    // Project::Header рефлексией: safeZ, clearence, plunge, boardThickness,
-    // copperThickness, glue, tailing{spacingX, spacingY, stepsX, stepsY},
+    // Project::Header рефлексией: safeZ, clearance, plunge, boardThickness,
+    // copperThickness, glue, tiling{spacingX, spacingY, stepsX, stepsY},
     // workRect{x, y, width, height}, home{x, y}, zero{x, y}, pins[], pinsUsed[].
     // Новое поле шапки проекта появляется здесь само.
     Q_PROPERTY(QJSValue properties READ properties CONSTANT FINAL)
@@ -82,15 +75,12 @@ class GcFileProxy : public QObject {
     Q_PROPERTY(double z READ zVal WRITE setZ FINAL)
 
 public:
-    explicit GcFileProxy(File* file, QJSEngine* engine, QObject* parent = nullptr);
+    GcFileProxy(File* file, QJSEngine* engine, ScriptGeo* geo, QObject* parent = nullptr);
 
     QJSValue toolObject() const;
     bool laser() const;
     bool spiralRamp() const;
     bool fullRetract() const;
-    double toolDiameter() const;
-    double toolLength() const;
-    double toolOneTurnCut() const;
     double feedRate() const;
     double plungeRate() const;
     int spindleSpeed() const;
@@ -116,8 +106,9 @@ public:
     void setZ(double z);
 
     // Return all tool paths transformed for tile offset (ox, oy).
-    // Result: array[pathssIdx][pathIdx][vertexIdx] = {x, y, type, cx, cy}
-    // Each inner array also has .closed (bool) and .perimeter (double) properties.
+    // Result: array[group][index] of paths -- the same { closed, points } as in all
+    // the other scripts (ScriptGeo). An idle one (run-up of a fast raster) has
+    // .idle = true: it is written with S0.
     Q_INVOKABLE QJSValue getToolPaths(double ox, double oy);
 
     // Return array of cut depths (negative values, deepest last).
@@ -146,12 +137,11 @@ public:
     Q_INVOKABLE QString laserOn(bool dynamic) const;
     Q_INVOKABLE QString laserOff() const;
 
-    // Generate gcode lines for one curve from the last getToolPaths() result.
-    // pathssIdx / pathIdx select the Geo::Polygons[i][j] curve.
-    // reversed = true uses the curve in reverse direction (zigzag alternate pass).
-    // perimeter > 0 && depth != 0 enables spiral ramp; otherwise flat cut.
-    // Returns JS array of strings.
-    Q_INVOKABLE QJSValue savePathLines(int pathssIdx, int pathIdx, bool reversed, double perimeter, double depth);
+    // G-code lines of a path: one of getToolPaths(), edited or built by the script.
+    // Without depth -- at the current one (z); with it -- ramps down to it along the
+    // path. Formatting, arcs of the post and the axes skew are applied.
+    Q_INVOKABLE QJSValue pathLines(const QJSValue& path);
+    Q_INVOKABLE QJSValue pathLines(const QJSValue& path, double depth);
 
     // May the tool go from (x1, y1) to (x2, y2) in a straight line without lifting?
     // True when its whole track lies within what the paths of the group cut anyway.
@@ -180,11 +170,9 @@ public:
     Q_INVOKABLE QString fmtS(int v);
     Q_INVOKABLE QString fmtF(double v);
 
-    // Для расширений (file.ext): траектории последнего getToolPaths(), его
-    // смещение тайла и вывод произвольной полилинии тем же savePath.
-    const std::vector<Geo::Polylines>& cachedPathss() const { return cachedPathss_; }
+    // Для расширений (file.ext): смещение тайла последнего getToolPaths() и пути.
     QPointF offset() const { return offset_; }
-    QJSValue linesFor(const Geo::Polyline& curve, double perimeter, double depth, bool idle = {});
+    ScriptGeo& geo() const { return *geo_; }
     File* file() const { return file_; }
     QJSEngine* engine() const { return engine_; }
 
@@ -192,8 +180,11 @@ public:
     static QJSValue propertiesValue(QJSEngine& engine);
 
 private:
+    QJSValue linesOf(const QJSValue& path, double depth);
+
     File* file_;
     QJSEngine* engine_;
+    ScriptGeo* geo_;
     QPointF offset_;
     std::vector<Geo::Polylines> cachedPathss_;
 };
