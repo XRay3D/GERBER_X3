@@ -77,7 +77,11 @@ endforeach()
 # Qt-модули — INTERFACE: $<COMPILE_ONLY:...> выше отдаёт только заголовки,
 # а плагины собираются с -z,defs и обязаны долинковать Qt-DSO сами. libdl --
 # dladdr() из заголовков boost::stacktrace: в самой libc он только с glibc 2.34.
+# Перед stdc++exp -- сама libstdc++: иначе GNU ld с LTO не находит её функций,
+# которых просит stdc++exp (модуль STEP). Ключом, а не именем: библиотеку с тем
+# же именем приводит Open CASCADE, и CMake оставил бы одну, в конце.
 target_link_libraries(${PROJECT_NAME} INTERFACE ctre ${CMAKE_DL_LIBS}
+    $<$<AND:$<CXX_COMPILER_ID:GNU>,$<PLATFORM_ID:Linux>>:-lstdc++>
     $<$<CXX_COMPILER_ID:GNU>:stdc++exp>
     Qt6::Widgets Qt6::Qml Qt6::OpenGL Qt6::OpenGLWidgets)
 
