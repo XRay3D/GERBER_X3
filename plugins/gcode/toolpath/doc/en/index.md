@@ -3,7 +3,7 @@
 
 The **Scripted** operation builds the toolpath with a JavaScript program. The script takes what is selected on the canvas and puts the paths together from the same steps the built-in operations are made of: offset, contours, loops, zigzag, order of travel. This is how you make an operation the program does not have: several isolation passes, a chamfer on an edge, a fill of your own.
 
-Seven scripts are included, and you can add your own — see [Writing a script](scripting.md). The script does not write the G-code text: it names a ready output strategy, and the [postprocessor](help:gcode/posts.md) chooses the words.
+Seven scripts are included, and you can add your own — see [Writing a script](help:scripting/toolpaths.md). The script does not write the G-code text: it names a ready output strategy, and the [postprocessor](help:gcode/posts.md) chooses the words.
 
 To open the form, use **Toolpaths → Scripted**, the **Scripted** button on the toolbar, or **Ctrl+Shift+J**.
 
@@ -24,13 +24,13 @@ The fields common to all operations (**Tool**, **Depth**, **Name**, the **Create
 
 | Item | What it does |
 |---|---|
-| **Script:** | The list of the `*.js` files in `toolpaths` in the [scripts folder](help:gcode/scripts.md#where-they-are) |
-| **Edit the script** (button) | Opens the script in the [script editor](help:gcode/editor.md) |
+| **Script:** | The list of the `*.js` files in `toolpaths` in the [scripts folder](help:scripting/index.md#where-the-scripts-are) |
+| **Edit the script** (button) | Opens the script in the [script editor](help:scripting/editor.md) |
 | **Read the script again** (button) | Reads the selected file again. Usually you do not need it: the form itself notices that the file has changed or that a new one has appeared in the folder |
 | **Open the folder of toolpath scripts** (button) | Opens the folder in the file manager |
 | Red line | A script error: the file name, the line number and the text. While it is shown, the **Create** button is disabled |
 
-GGEasy updates the built-in scripts [by the same rules](help:gcode/scripts.md#where-they-are) as the generation scripts: your edits are not lost. The [script editor](help:gcode/editor.md) restores an original script.
+GGEasy updates the built-in scripts [by the same rules](help:scripting/index.md#where-the-scripts-are) as the generation scripts: your edits are not lost. The [script editor](help:scripting/editor.md) restores an original script.
 
 ## Side and direction
 <!-- help-widget: Toolpath::Form/grbxSide Toolpath::Form/grbxDirection -->
@@ -70,7 +70,7 @@ The `profile.js` script follows the contour of the selection, as the [profile](h
 | **Overcut, mm** | How much farther to dive than the geometry requires |
 | **A bone that does not fit** | A wall at the corner is shorter than the bone — for example, at the end of a slot 2 mm wide made with a 1.9 mm cutter. `sideways` — dive sideways: along the short wall, into the long one, no farther than the cutter radius; this makes a “T” at the end of the slot. `skip` — leave the corner as it is |
 
-With **On** the cutter follows the lines themselves, and there are no bones: a line has no side to dive to. The same bones can be added to the built-in profile with a [hook script](help:gcode/hooks.md#example-dog-bones-in-profile-corners).
+With **On** the cutter follows the lines themselves, and there are no bones: a line has no side to dive to. The same bones can be added to the built-in profile with a [hook script](help:scripting/hooks.md#example-dog-bones-in-profile-corners).
 
 ### Chamfer
 

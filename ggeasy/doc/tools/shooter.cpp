@@ -354,7 +354,10 @@ void runSteps() {
             if(tries >= step.maxTries) {
                 QStringList windows;
                 for(auto w: QApplication::topLevelWidgets())
-                    if(w->isVisible()) windows << QString::fromLatin1(w->metaObject()->className()) + u'/' + w->objectName();
+                    if(w->isVisible()) {
+                        windows << QString::fromLatin1(w->metaObject()->className()) + u'/' + w->objectName();
+                        if(auto* box = qobject_cast<QMessageBox*>(w)) windows.last() += u" «"_s + box->text() + u'»';
+                    }
                 log(u"step %1 timed out; windows: %2"_s.arg(stepIndex).arg(windows.join(u' ')));
             }
             ++stepIndex;
@@ -1147,7 +1150,7 @@ void editorSteps() {
             QWidget* names{};
             for(auto* w: QApplication::allWidgets())
                 if(w->objectName() == u"scriptNames") names = w;
-            shoot(u"gcode-editor"_s, {names});
+            shoot(u"scripting-editor"_s, {names});
             names->hide();
             while(text()->document()->isModified()) text()->undo();
             open(u"/posts/generic.js"_s);
@@ -1163,7 +1166,7 @@ void editorSteps() {
                 if(a->shortcut() == QKeySequence{Qt::Key_F10}) trigger(a);
         }),
         pause(3),
-        once([] { shoot(u"gcode-debugger"_s); }),
+        once([] { shoot(u"scripting-debugger"_s); }),
     });
 }
 

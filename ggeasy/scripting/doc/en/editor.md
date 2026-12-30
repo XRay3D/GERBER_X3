@@ -1,21 +1,21 @@
 # Script editor
 <!-- help-widget: ScriptEditor -->
 
-One window for all the scripts of the program: [toolpath scripts](help:gctoolpath/scripting.md), [postprocessors](posts.md), [hooks](hooks.md), [generation scripts](scripts.md) and [shapes](help:shscript/api.md). It suggests what is available at this place of the script, shows an error without waiting for a run, and lets you [stop the script](#debugging) at any line.
+One window for all the scripts of the program: [toolpath scripts](toolpaths.md), [postprocessors](postprocessor.md), [hooks](hooks.md), [generation scripts](generate.md) and [shapes](shapes.md). It suggests what is available at this place of the script, shows an error without waiting for a run, and lets you [stop the script](#debugging) at any line.
 
 To open it, choose **Service → Script Editor**. The button with a pencil next to a list of scripts opens the window at the chosen one:
 
 - in the [Scripted Toolpath](help:gctoolpath/index.md#script) form;
 - in the editor of a [script shape](help:shscript/index.md#editor);
 - in the [hook](hooks.md#in-the-operation-form) row of any operation;
-- in the [G-code settings](settings.md), next to the postprocessor and to the script of each operation. While the settings are open, you can use the editor on top of them.
+- in the [G-code settings](help:gcode/settings.md), next to the postprocessor and to the script of each operation. While the settings are open, you can use the editor on top of them.
 
-![The script editor with the list of suggestions](images/gcode-editor.png)
+![The script editor with the list of suggestions](images/scripting-editor.png)
 
 ## List of scripts
 <!-- help-widget: ScriptEditor/scripts -->
 
-On the left are all the scripts from the [scripts folder](scripts.md#where-they-are) by kind. A click opens a script on the right. You can keep any number of them open: each has its own changes, place in the text and undo history.
+On the left are all the scripts from the [scripts folder](index.md#where-the-scripts-are) by kind. A click opens a script on the right. You can keep any number of them open: each has its own changes, place in the text and undo history.
 
 | State | What it means |
 |---|---|
@@ -46,10 +46,10 @@ Only what exists at this place is offered:
 
 - after `tp.source().offset(d).` — the region steps, and after `.contours().` — the line steps;
 - after `p.` and `ctx.options.` — the options declared by the same script;
-- inside `options`, `params` and `post` — the fields of the description that are not there yet;
+- inside `options` and `post` — the fields of the description that are not there yet;
 - without a dot — the variables and functions visible at this place, what the program gives, the functions of `common_gcode.js` and the language itself.
 
-After an opening bracket the signature of the function is shown above the line, with the parameter you are typing in bold. To show it again, press `Ctrl+Shift+Space`. Hold the mouse over a name to see its explanation.
+After an opening bracket the signature of the function is shown above the line, with the parameter you are typing in bold. To show it again, press `Ctrl+Shift+Space`. Hold the mouse over a name to see its explanation. `F1` opens the help page about what the cursor is on: a class, a function or a field.
 
 The editor finds out the type of a value from the text of the script, without running it. Where the text does not tell the type, there are no suggestions after the dot.
 
@@ -69,7 +69,7 @@ You can stop a script at a line and see what is going on in it, in a real run wi
 2. Save the file, because the version on the disk is executed, and run the script. A toolpath script or a hook is run by the **Create** or **Update** button of the form. A post, a generation script or a shape is run by the **Run Again** button: it builds the text of all toolpaths again or rebuilds the selected shapes.
 3. When the script reaches the breakpoint, the window comes up by itself. The arrow shows the line that has not been executed yet.
 
-![A script stopped by the debugger](images/gcode-debugger.png)
+![A script stopped by the debugger](images/scripting-debugger.png)
 
 | Button | What it does |
 |---|---|

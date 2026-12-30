@@ -1,7 +1,7 @@
 # Script
 <!-- help-widget: ShScript::Editor -->
 
-A scripted shape is built by a JavaScript program: the script gets numeric parameters and draws contours. This is the way to make parts that are hard to draw by hand: gears, sprockets, flanges with holes around a circle. Three scripts are included, and you can write your own, see [Writing a script](api.md).
+A scripted shape is built by a JavaScript program: the script gets parameters and draws contours. This is the way to make parts that are hard to draw by hand: gears, sprockets, flanges with holes around a circle. Three scripts are included, and you can write your own, see [Writing a script](help:scripting/shapes.md).
 
 The button on the **Graphics Items** toolbar is **Script**. In the project tree the shape is labeled with the script file name without `.js`, for example “gear”; until a script is chosen, it is “Script”. For what all shapes have in common, see [Shapes: general](help:shape/index.md).
 
@@ -22,12 +22,12 @@ Operations use the closed contours of a script as areas and the open ones as lin
 | Item | What it does |
 |---|---|
 | **Script:** | List of scripts from the [scripts folder](#scripts-folder). Choosing one changes the script of the selected shapes and sets the script for new ones |
-| **Edit the script** (button) | Opens the script in the [script editor](help:gcode/editor.md) |
+| **Edit the script** (button) | Opens the script in the [script editor](help:scripting/editor.md) |
 | **Reload scripts** (button) | Updates the list and rereads all loaded scripts from disk |
 | **Open scripts folder** (button) | Opens the scripts folder in the file manager |
 | Red line | Script error of the selected shape: the script name and the error text. The line is shown only when there is an error |
 | **Center** | X and Y coordinates of the shape center, mm, ±10,000 |
-| Parameter rows | One row for each script parameter, in the order they are declared. The script sets the label and limits; the parameter name is in the tooltip of the label |
+| Parameter rows | One row for each script parameter, in the order they are declared. The script sets the label and limits; the explanation and the name of the parameter are in the tooltip of the label. A yes-or-no parameter is a checkbox |
 
 A new value is applied to all selected shapes at once. If the selected shapes use different scripts, the parameter rows are taken from the first of them.
 
@@ -41,7 +41,7 @@ The **Apply**, **Add New** and **Close** buttons are described in [Shapes: gener
 
 ## Scripts folder
 
-Scripts are `*.js` files in `shapes` in the [scripts folder](help:gcode/scripts.md#where-they-are). The **Open scripts folder** button opens this very folder. The [built-in scripts](#built-in-scripts) are there too; you can edit them or copy them as a starting point.
+Scripts are `*.js` files in `shapes` in the [scripts folder](help:scripting/index.md#where-the-scripts-are). The **Open scripts folder** button opens this very folder. The [built-in scripts](#built-in-scripts) are there too; you can edit them or copy them as a starting point.
 
 The program watches the folder and the files: a new file appears in the list, and a changed script is reread and its shapes are rebuilt automatically. If this does not happen, press **Reload scripts**.
 
@@ -52,8 +52,6 @@ The program watches the folder and the files: a new file appears in the list, an
 | `gear.js` | A spur involute gear with a bore |
 | `internal_gear.js` | An internal (ring) gear: teeth on the inner side of the rim, the rim circle on the outside |
 | `sprocket.js` | A roller chain sprocket (tooth profile to ISO 606, simplified) with a bore |
-
-The parameter labels in the table are the ones set in the script, in English.
 
 ### gear.js
 
@@ -74,7 +72,7 @@ The parameter labels in the table are the ones set in the script, in English.
 | `module` | Module, mm | 2 | 0.1–50 |
 | `teeth` | Teeth | 40 | 8–500 |
 | `pressureAngle` | Pressure angle, deg | 20 | 10–30 |
-| `rimWidth` | Rim width beyond root, mm (>= 4 tooth heights) | 18 | 0.5–200 |
+| `rimWidth` | Rim width beyond root, mm | 18 | 0.5–200 |
 | `involuteSteps` | Involute segments | 8 | 2–64 |
 
 `rimWidth` is the thickness of the rim behind the tooth roots. At least four tooth heights (4 × 2.25 × module) is recommended; otherwise the ring warps during machining.
@@ -95,7 +93,8 @@ If a script did not load or failed, the shape is empty: there is a small cross (
 
 | Message | Cause |
 |---|---|
-| `line N: …` | A JavaScript error in line N |
+| `<file>.js:N: …` | A JavaScript error in line N |
+| `… is gone, use …` | The script uses a name that no longer exists. The message says what to replace it with, and so does the [Renames](help:scripting/renames.md) page |
 | `no build(p, sh) function` | The script has no `build` function |
 | `cannot open …` | The script file cannot be read |
 | `script not found: …` | The script of a shape from the project was not found in the scripts folder |

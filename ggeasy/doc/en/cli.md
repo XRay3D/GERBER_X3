@@ -126,7 +126,7 @@ Every operation gives its command. Its parameters are the fields of the form of 
 
 All of them have `depth` (a number in millimetres, `copper` or `board` — the thickness from the project), `tool`, `name` (the toolpath name) and `allow-errors`. Profile, the pockets, the crosshatch and the scripted toolpath work with the selected items; drilling, thread and thermal relief work with the file named in `file`.
 
-If an operation has a [hook script](help:gcode/hooks.md), the command applies it. `hooks=no` switches it off, `hook-<option>=<value>` sets its option.
+If an operation has a [hook script](help:scripting/hooks.md), the command applies it. `hooks=no` switches it off, `hook-<option>=<value>` sets its option.
 
 Files have their own commands too:
 

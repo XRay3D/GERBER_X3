@@ -95,6 +95,8 @@ target_enable_pch(${PROJECT_NAME})
 
 # Справка приложения -- ggeasy/doc (ресурсы :/help/ggeasy/).
 help_add_module(${PROJECT_NAME})
+# Раздел «Скрипты»: руководства, справочник API и примеры (:/help/scripting/).
+help_add_module(${PROJECT_NAME} DIR ${CMAKE_CURRENT_SOURCE_DIR}/scripting/doc)
 # Снимки для справки (make-screenshots.sh), только по запросу.
 add_subdirectory(doc/tools)
 if(BUILD_TESTING AND UNIX AND NOT APPLE)

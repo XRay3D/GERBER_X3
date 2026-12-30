@@ -120,7 +120,7 @@ Before the calculation, the program looks for places the cutter cannot enter and
 
 ## Script
 
-The text of the program is written by the `scripts/pocketraster.js` script. See [Generation scripts](help:gcode/scripts.md).
+The text of the program is written by the `scripts/pocketraster.js` script. See [Generation scripts](help:scripting/generate.md).
 
 ## From the command line
 

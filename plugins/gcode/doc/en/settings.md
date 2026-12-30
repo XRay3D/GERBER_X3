@@ -16,7 +16,7 @@ The **Postprocessor (CNC controller dialect):** list selects the G-code dialect 
 
 If the post has its own options, the **Postprocessor options** group appears below: coolant, drilling cycles, your own lines at the start and the end of the program, etc. Each post has its own, see [Postprocessor options](posts.md#postprocessor-options).
 
-The **Edit** button opens the chosen post in the [script editor](editor.md), and **Open scripts folder** opens the `scripts` folder with the posts and the generation scripts. For where it is, see [Generation scripts](scripts.md#where-they-are).
+The **Edit** button opens the chosen post in the [script editor](help:scripting/editor.md), and **Open scripts folder** opens the `scripts` folder with the posts and the generation scripts. For where it is, see [Generation scripts](help:scripting/index.md#where-the-scripts-are).
 
 For details, see the [Postprocessors](posts.md) page.
 
@@ -83,16 +83,16 @@ Red text means that the numbers do not look like a measurement and the compensat
 
 The tab of each operation has the internal name of the operation: **Profile**, **PocketOffset**, **PocketRaster**, **Drilling**, etc.
 
-**G-code generation script:** — the path to the script that writes the G-code text of this operation. By default it is `<name>.js` in the [scripts folder](scripts.md#where-they-are), where the name is the internal name of the operation in lowercase: `profile.js`, `pocketoffset.js`, etc. If you clear the field, the default script is used.
+**G-code generation script:** — the path to the script that writes the G-code text of this operation. By default it is `<name>.js` in the [scripts folder](help:scripting/index.md#where-the-scripts-are), where the name is the internal name of the operation in lowercase: `profile.js`, `pocketoffset.js`, etc. If you clear the field, the default script is used.
 
 | Button | What it does |
 |---|---|
 | **Browse...** | Choose your own `.js` file |
-| **Edit** | Open this script in the [script editor](editor.md) |
+| **Edit** | Open this script in the [script editor](help:scripting/editor.md) |
 | **Default** | Enter the path to the default script |
 
 A script inside the program folder is stored as a relative path, so you can move GGEasy to another folder together with the scripts. If the stored script is missing, the default one is used.
 
 Below the path, some operations have their own settings, for example the milling order of a [profile](help:gcprofile/index.md#milling-sequence). They are described in the help of the operation.
 
-To learn what a generation script is and how to edit it, see the [Generation scripts](scripts.md) page.
+To learn what a generation script is and how to edit it, see the [Generation scripts](help:scripting/generate.md) page.

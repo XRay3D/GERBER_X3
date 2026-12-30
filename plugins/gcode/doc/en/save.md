@@ -34,7 +34,7 @@ If the pins are not placed, GGEasy warns you: “Board dimensions may have chang
 
 If the text of a toolpath was [edited by hand](viewer3d.md#editing-the-text) and the settings have changed since then, GGEasy asks what to write: **Save as Is** writes the edited text, and **Take the Calculated** writes the new one and drops the edit.
 
-If there is an error in the postprocessor script, the file is not written. The message “Cannot write file…” appears with the text “Error in the post-processor script:” and a description of the error. See [Postprocessors](posts.md#errors-in-a-post).
+If there is an error in the postprocessor script, the file is not written. The message “Cannot write file…” appears with the text “Error in the post-processor script:” and a description of the error. See [Postprocessors](help:scripting/postprocessor.md#errors-in-a-post).
 
 ## What is written to the file
 

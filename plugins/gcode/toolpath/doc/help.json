@@ -3,5 +3,5 @@
     "title": {"ru": "По сценарию", "en": "Scripted"},
     "group": {"ru": "Обработки", "en": "Operations"},
     "order": 290,
-    "pages": ["index.md", "scripting.md"]
+    "pages": ["index.md"]
 }

@@ -12,11 +12,11 @@ function loops(lines, p, tp) {          // gets the value of the point, returns 
 
 This hook script drops the pocket loops that are shorter than the cutter diameter.
 
-A hook script is for the case when a built-in operation does almost what you need. If you need an operation that does not exist at all, write a [toolpath script](help:gctoolpath/scripting.md): hook scripts and toolpath scripts share the values, the steps and the work with raw data, and all of that is described there.
+A hook script is for the case when a built-in operation does almost what you need. If you need an operation that does not exist at all, write a [toolpath script](toolpaths.md): hook scripts and toolpath scripts share the values, the steps and the work with raw data, and all of that is described there.
 
 ## Where they are
 
-The hook scripts are in `hooks` in the [scripts folder](scripts.md#where-they-are). The file name is the name of the [generation script](scripts.md) of the same operation:
+The hook scripts are in `hooks` in the [scripts folder](index.md#where-the-scripts-are). The file name is the name of the [generation script](generate.md) of the same operation:
 
 | File | Operation |
 |---|---|
@@ -43,7 +43,7 @@ When the hook script file is there, the operation form shows the line **Hook scr
 | Red line | An error in the hook script: the file name, the line number and the text |
 | **Edit the hook script** (button) | Opens the hook in the [script editor](editor.md) |
 | **Open the folder of hook scripts** (button) | Opens `scripts/hooks` in the file manager |
-| Tree of options | Works the same way as the [postprocessor options](posts.md#postprocessor-options) |
+| Tree of options | Works the same way as the [postprocessor options](help:gcode/posts.md#postprocessor-options) |
 
 The form remembers the values of the options between runs. A toolpath stores the name of the hook script and the values it was calculated with; when you edit a finished toolpath, they return to the tree.
 
@@ -60,13 +60,13 @@ An error in a hook script stops the calculation with the message of the script: 
 | Thermal relief | `contours`, `spokes` |
 | Voronoi diagram | `skeleton` — the lines before the offset; `loops` |
 
-A function gets `(value, p, tp)`: the value of the point, the values of its own options and the context — the same `tp` that a [toolpath script](help:gctoolpath/scripting.md#what-tp-has) has. It returns the new value. If it returns nothing, the value stays — possibly changed in place through `lines.add`.
+A function gets `(value, p, tp)`: the value of the point, the values of its own options and the context — the same `tp` that a [toolpath script](tp.md) has. It returns the new value. If it returns nothing, the value stays — possibly changed in place through `lines.add`.
 
-The value of a point is a region or lines with all their steps: `lines.clip(region)`, `lines.map(...)`, `region.offset(d)`. You can return a plain array of paths too.
+The value of a point is a region or lines with all their steps: `lines.subtract(region)`, `lines.map(...)`, `region.offset(d)`. You can return a plain array of paths too.
 
 ## Options
 
-A hook script declares its own options with the `options` list — in the same format as a [toolpath script](help:gctoolpath/scripting.md#options) and a [postprocessor](posts.md#options-of-your-own-post):
+A hook script declares its own options with the `options` list — in the same format as a [toolpath script](toolpaths.md#options) and a [postprocessor](option.md):
 
 ```js
 var options = [

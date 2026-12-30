@@ -78,7 +78,7 @@ You can undo creating, deleting and any editing of [shapes](help:shape/editing.m
 | Item | Keys | Action |
 |---|---|---|
 | Settings | — | The **Settings** window, see [Settings](settings.md) |
-| Script Editor | — | Editing of toolpath scripts, postprocessors, hooks and shapes, see [Script editor](help:gcode/editor.md) |
+| Script Editor | — | Editing of toolpath scripts, postprocessors, hooks and shapes, see [Script editor](help:scripting/editor.md) |
 | G-Code Properties | `Ctrl+Shift+G` | Opens the G-code properties of the project in the right panel: workpiece, clearance height, marker positions, board panelization. See [G-code](help:gcode/index.md) |
 | Machining Preview | `Ctrl+Shift+M` | Runs all toolpaths of the project on the stock and shows what is left of it, see [Machining preview](help:gcode/machining.md) |
 | Tool Base | — | The **Tool Database** window, see [Tool database](help:tooldatabase/index.md) |

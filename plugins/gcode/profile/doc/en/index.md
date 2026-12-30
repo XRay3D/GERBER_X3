@@ -120,7 +120,7 @@ With **Outside** and **Inside**, the program looks for places the cutter cannot 
 
 ## Script
 
-The text of the profile program is written by the `scripts/profile.js` script. The program passes the bridges to it in the `file.ext` object: pieces of the path, the humps over the bridges and the G-code lines for them. See [Generation scripts](help:gcode/scripts.md).
+The text of the profile program is written by the `scripts/profile.js` script. The program passes the bridges to it in the `file.ext` object: pieces of the path and the humps over the bridges. See [G-code generation](help:scripting/generate.md) and [Bridges](help:scripting/bridges.md).
 
 ## From the command line
 

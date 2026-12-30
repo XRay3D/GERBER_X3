@@ -1,0 +1,15 @@
+{
+    "id": "scripting",
+    "title": {"ru": "Скрипты", "en": "Scripting"},
+    "group": {"ru": "Скрипты", "en": "Scripting"},
+    "order": 400,
+    "pages": [
+        "index.md",
+        "generate.md", "postprocessor.md", "hooks.md", "toolpaths.md", "shapes.md", "editor.md",
+        "examples.md", "renames.md",
+        "classes.md", "functions.md",
+        "file.md", "bridges.md", "common.md", "tool.md", "properties.md",
+        "geo.md", "region.md", "lines.md", "path.md",
+        "tp.md", "post.md", "ctx.md", "option.md", "shape.md", "builder.md"
+    ]
+}

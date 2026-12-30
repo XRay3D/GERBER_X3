@@ -110,7 +110,7 @@ On every pass and for every start, the cutter does the following:
 
 The number of turns is the thread length divided by the lead of the helix and rounded up. The pitch is always exact: if the length is not a multiple of the lead, the rest of the turn passes through the air above the surface, and the bottom of the thread stays at the depth you set. With the [grblHAL postprocessor](help:gcode/posts.md#grblhal) all the turns of one start are written as one `G2`/`G3` line with the `P` word.
 
-If the mill does not fit, a line with the reason stands in place of the G-code text (see [Errors](help:gcode/scripts.md#errors)):
+If the mill does not fit, a line with the reason stands in place of the G-code text (see [Errors](help:scripting/generate.md#errors)):
 
 - internal thread — the mill is larger than **Ø hole**: the cutter goes down along the axis of the hole;
 - external thread — the gap between neighbouring rods is smaller than the mill diameter.

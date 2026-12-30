@@ -120,7 +120,7 @@
 
 ## Скрипт
 
-Текст УП пишет скрипт `scripts/pocketraster.js`. См. [Скрипты генерации](help:gcode/scripts.md).
+Текст УП пишет скрипт `scripts/pocketraster.js`. См. [Скрипты генерации](help:scripting/generate.md).
 
 ## Из командной строки
 

@@ -3,5 +3,5 @@
     "title": {"ru": "Скрипт", "en": "Script"},
     "group": {"ru": "Фигуры", "en": "Shapes"},
     "order": 360,
-    "pages": ["index.md", "api.md"]
+    "pages": ["index.md"]
 }
