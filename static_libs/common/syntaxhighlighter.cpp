@@ -10,7 +10,9 @@
  ********************************************************************************/
 #include "syntaxhighlighter.h"
 #include "app.h"
+#include "scripttokens.h"
 
+#include <QRegularExpression>
 #include <ctre.hpp>
 
 namespace {
@@ -44,17 +46,20 @@ bool isName(GuiColors::Name color) {
     return color == GuiColors::SyntaxG || color == GuiColors::SyntaxM || color == GuiColors::SyntaxTool;
 }
 
-bool isKeyword(QStringView word) {
-    static const QSet<QStringView> words{
-        u"await", u"async", u"break", u"case", u"catch", u"class", u"const", u"continue", u"debugger", u"default",
-        u"delete", u"do", u"else", u"extends", u"false", u"finally", u"for", u"function", u"get", u"if",
-        u"in", u"instanceof", u"let", u"new", u"null", u"of", u"return", u"set", u"static", u"super",
-        u"switch", u"this", u"throw", u"true", u"try", u"typeof", u"undefined", u"var", u"void", u"while",
-        u"with", u"yield"};
+bool isNamePart(QChar c) { return c.isLetterOrNumber() || c == u'_' || c == u'$'; }
+
+// Встроенные объекты языка. console программа добавляет сама, но зовут его так же.
+bool isBuiltin(QStringView word) {
+    static const QSet<QStringView> words{u"Array", u"Boolean", u"Date", u"Error", u"Infinity", u"JSON", u"Map", u"Math", u"NaN",
+        u"Number", u"Object", u"RegExp", u"Set", u"String", u"console", u"isFinite", u"isNaN", u"parseFloat", u"parseInt"};
     return words.contains(word);
 }
 
-bool isNamePart(QChar c) { return c.isLetterOrNumber() || c == u'_' || c == u'$'; }
+// Дальше объявлена функция: name = function, name: (a, b) =>, name = a =>.
+bool startsFunction(QStringView rest) {
+    static const QRegularExpression pattern{QStringLiteral(R"(^\s*[:=]\s*(async\s+)?(function\b|\([^()]*\)\s*=>|[\w$]+\s*=>))")};
+    return pattern.matchView(rest).hasMatch();
+}
 
 } // namespace
 
@@ -118,47 +123,80 @@ void SyntaxHighlighter::setApiNames(QSet<QString> names) {
 
 void SyntaxHighlighter::highlightScript(const QString& text) {
     const qsizetype size = text.size();
-    // До закрывающей кавычки включительно; не закрылась -- size + 1.
-    auto quoted = [&](qsizetype pos, QChar quote) {
-        for(; pos < size; ++pos) {
-            if(text[pos] == u'\\') ++pos;
-            else if(text[pos] == quote) return pos + 1;
+    qsizetype pos{};
+    if(previousBlockState() == BlockComment) {
+        const qsizetype close = text.indexOf(u"*/");
+        pos = close < 0 ? size : close + 2;
+        paint(0, pos, GuiColors::SyntaxComment);
+        if(close < 0) return setCurrentBlockState(BlockComment);
+    } else if(previousBlockState() == Template) {
+        pos = highlightTemplate(text, 0, size);
+        if(pos > size) return setCurrentBlockState(Template);
+    }
+    setCurrentBlockState(highlightCode(text, pos, size));
+}
+
+qsizetype SyntaxHighlighter::highlightTemplate(const QString& text, qsizetype pos, qsizetype end) {
+    qsizetype begin = pos;
+    for(; pos < end && text[pos] != u'`'; ++pos) {
+        if(text[pos] == u'\\') {
+            ++pos;
+        } else if(text[pos] == u'$' && pos + 1 < end && text[pos + 1] == u'{') {
+            qsizetype close = pos + 2;
+            for(int depth = 1; close < end; ++close) {
+                if(text[close] == u'{') ++depth;
+                else if(text[close] == u'}' && !--depth) break;
+            }
+            if(close >= end) continue; // выражение на несколько строк -- как строка
+            paint(begin, pos, GuiColors::SyntaxString);
+            highlightCode(text, pos + 2, close);
+            pos = close;
+            begin = close + 1;
         }
-        return size + 1;
-    };
+    }
+    const qsizetype stop = std::min(pos + 1, end);
+    paint(begin, stop, GuiColors::SyntaxString);
+    return pos < end ? stop : end + 1;
+}
+
+int SyntaxHighlighter::highlightCode(const QString& text, qsizetype pos, qsizetype size) {
     auto paintTo = [&](qsizetype begin, qsizetype end, GuiColors::Name color) {
         paint(begin, std::min(end, size), color);
         return end;
     };
-
-    int state = Default;
-    qsizetype pos{};
-    if(previousBlockState() == BlockComment) {
-        const qsizetype close = text.indexOf(u"*/");
-        if(close < 0) state = BlockComment;
-        pos = paintTo(0, close < 0 ? size : close + 2, GuiColors::SyntaxComment);
-    } else if(previousBlockState() == Template) {
-        const qsizetype end = quoted(0, u'`');
-        if(end > size) state = Template;
-        pos = paintTo(0, end, GuiColors::SyntaxString);
-    }
+    auto next = [&](qsizetype i) { // следующий знак после пробелов
+        while(i < size && text[i].isSpace()) ++i;
+        return i < size ? text[i] : QChar{};
+    };
 
     // Косая черта после значения -- деление, иначе -- начало регулярного выражения.
     bool afterValue{};
+    QChar last; // предыдущий знак, не пробел; в начале строки его нет
     while(pos < size) {
         const QChar c = text[pos];
         if(c.isSpace()) {
             ++pos;
-        } else if(QStringView{text}.sliced(pos).startsWith(u"//")) {
-            pos = paintTo(pos, size, GuiColors::SyntaxComment);
-        } else if(QStringView{text}.sliced(pos).startsWith(u"/*")) {
+            continue;
+        }
+        if(QStringView{text}.sliced(pos).startsWith(u"//")) {
+            paint(pos, size, GuiColors::SyntaxComment);
+            break;
+        }
+        if(QStringView{text}.sliced(pos).startsWith(u"/*")) {
             const qsizetype close = text.indexOf(u"*/", pos + 2);
-            if(close < 0) state = BlockComment;
             pos = paintTo(pos, close < 0 ? size : close + 2, GuiColors::SyntaxComment);
-        } else if(c == u'"' || c == u'\'' || c == u'`') {
-            const qsizetype end = quoted(pos + 1, c);
-            if(end > size && c == u'`') state = Template;
-            pos = paintTo(pos, end, GuiColors::SyntaxString);
+            if(close < 0) return BlockComment;
+            continue;
+        }
+        if(c == u'`') {
+            paint(pos, pos + 1, GuiColors::SyntaxString);
+            pos = highlightTemplate(text, pos + 1, size);
+            if(pos > size) return Template;
+            afterValue = true;
+        } else if(c == u'"' || c == u'\'') {
+            qsizetype end = pos + 1;
+            while(end < size && text[end] != c) end += text[end] == u'\\' ? 2 : 1;
+            pos = paintTo(pos, end + 1, GuiColors::SyntaxString);
             afterValue = true;
         } else if(c == u'/' && !afterValue) {
             qsizetype end = pos + 1;
@@ -173,17 +211,22 @@ void SyntaxHighlighter::highlightScript(const QString& text) {
             afterValue = true;
         } else if(c.isDigit() || (c == u'.' && pos + 1 < size && text[pos + 1].isDigit())) {
             qsizetype end = pos + 1;
-            while(end < size && (isNamePart(text[end]) || text[end] == u'.' || ((text[end] == u'-' || text[end] == u'+') && text[end - 1].toLower() == u'e' && !text.startsWith(u"0x")))) ++end;
+            while(end < size && (isNamePart(text[end]) || text[end] == u'.' || ((text[end] == u'-' || text[end] == u'+') && text[end - 1].toLower() == u'e' && !QStringView{text}.sliced(pos).startsWith(u"0x")))) ++end;
             pos = paintTo(pos, end, GuiColors::SyntaxNumber);
             afterValue = true;
         } else if(isNamePart(c)) {
             qsizetype end = pos + 1;
             while(end < size && isNamePart(text[end])) ++end;
-            const QString word = text.sliced(pos, end - pos);
-            const bool member = pos > 0 && text[pos - 1] == u'.' && (pos < 2 || text[pos - 2] != u'.');
-            const bool keyword = !member && isKeyword(word);
+            const QStringView word = QStringView{text}.sliced(pos, end - pos);
+            const bool member = last == u'.' && (pos < 3 || QStringView{text}.sliced(pos - 3, 3) != u"...");
+            const QChar after = next(end);
+            // Ключ объекта; в начале строки -- если это не default: в switch.
+            const bool key = after == u':' && (last == u'{' || last == u',' || (last.isNull() && word != u"default"));
+            const bool keyword = !member && !key && ScriptApi::isKeyword(word);
             if(keyword) paint(pos, end, GuiColors::SyntaxKeyword);
-            else if(!member && apiNames_.contains(word)) paint(pos, end, GuiColors::SyntaxApi);
+            else if(!member && !key && (apiNames_.contains(word.toString()) || isBuiltin(word))) paint(pos, end, GuiColors::SyntaxApi);
+            else if(after == u'(' || startsFunction(QStringView{text}.sliced(end, size - end))) paint(pos, end, GuiColors::SyntaxFunction);
+            else if(member || key) paint(pos, end, GuiColors::SyntaxField);
             // return /x/ и typeof /x/ -- выражение, а не деление
             afterValue = !keyword || word == u"this" || word == u"true" || word == u"false" || word == u"null";
             pos = end;
@@ -191,8 +234,9 @@ void SyntaxHighlighter::highlightScript(const QString& text) {
             afterValue = c == u')' || c == u']' || c == u'}';
             ++pos;
         }
+        last = text[std::min(pos, size) - 1];
     }
-    setCurrentBlockState(state);
+    return Default;
 }
 
 void SyntaxHighlighter::highlightWords(const QString& text, qsizetype begin, qsizetype end) {

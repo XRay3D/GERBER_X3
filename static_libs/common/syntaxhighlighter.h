@@ -49,6 +49,11 @@ private:
 
     void highlightGerber(const QString& text);
     void highlightScript(const QString& text);
+    // Код в text[pos, end); возвращает состояние строки.
+    int highlightCode(const QString& text, qsizetype pos, qsizetype end);
+    // Шаблонная строка с pos до закрывающей `; в ${…} -- снова код.
+    // Не закрылась -- end + 1.
+    qsizetype highlightTemplate(const QString& text, qsizetype pos, qsizetype end);
     // Слова в text[begin, end).
     void highlightWords(const QString& text, qsizetype begin, qsizetype end);
     void paint(qsizetype begin, qsizetype end, GuiColors::Name color);

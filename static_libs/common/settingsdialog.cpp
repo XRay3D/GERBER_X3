@@ -47,9 +47,29 @@ const char* const colorName[GuiColors::Count]{
     QT_TRANSLATE_NOOP("QObject", "Numbers"),
     QT_TRANSLATE_NOOP("QObject", "Extended Gerber commands (%)"),
     QT_TRANSLATE_NOOP("QObject", "Comments"),
-    QT_TRANSLATE_NOOP("QObject", "Script keywords"),
-    QT_TRANSLATE_NOOP("QObject", "Script strings"),
-    QT_TRANSLATE_NOOP("QObject", "Program functions in scripts"),
+    QT_TRANSLATE_NOOP("QObject", "Keywords"),
+    QT_TRANSLATE_NOOP("QObject", "Strings"),
+    QT_TRANSLATE_NOOP("QObject", "Program functions"),
+    QT_TRANSLATE_NOOP("QObject", "Functions"),
+    QT_TRANSLATE_NOOP("QObject", "Object fields"),
+};
+
+// Цвета в списке -- по группам. Цвета отверстий (Hole) здесь нет: на поле он ничем
+// не используется, и строка только сбивала бы с толку. Сам цвет хранится.
+const struct {
+    const char* title;
+    std::vector<GuiColors::Name> colors;
+} colorGroups[]{
+    {QT_TRANSLATE_NOOP("QObject", "Canvas"),
+     {GuiColors::Background, GuiColors::Grid01, GuiColors::Grid05, GuiColors::Grid10, GuiColors::Pin, GuiColors::Home, GuiColors::Zero}},
+    {QT_TRANSLATE_NOOP("QObject", "Toolpaths"),
+     {GuiColors::ToolPath, GuiColors::G0, GuiColors::CutArea}},
+    {QT_TRANSLATE_NOOP("QObject", "Text: G-code, Gerber, drilling"),
+     {GuiColors::SyntaxG, GuiColors::SyntaxM, GuiColors::SyntaxTool, GuiColors::SyntaxX, GuiColors::SyntaxY, GuiColors::SyntaxZ, GuiColors::SyntaxArc, GuiColors::SyntaxParam, GuiColors::SyntaxExtended}},
+    {QT_TRANSLATE_NOOP("QObject", "Text: scripts"),
+     {GuiColors::SyntaxKeyword, GuiColors::SyntaxFunction, GuiColors::SyntaxApi, GuiColors::SyntaxField, GuiColors::SyntaxString}},
+    {QT_TRANSLATE_NOOP("QObject", "Text: everywhere"),
+     {GuiColors::SyntaxNumber, GuiColors::SyntaxComment}},
 };
 
 ////////////////////////////////////////////////////////////////////////////
@@ -70,12 +90,13 @@ SettingsDialog::SettingsDialog(QWidget* parent, int tab)
         ui.chbxOpenGl->setToolTip(OpenGlCheck::report());
 
     static const AppSettings defaults;
-    for(int i{}; i < GuiColors::Count; ++i) {
-        // Цвет отверстий на поле ничем не используется: строка в настройках
-        // только сбивала бы с толку. Сам цвет хранится, как и раньше.
-        if(i == GuiColors::Hole) continue;
-        ui.formLayout->addRow(QObject::tr(colorName[i]) + u":"_s,
-            new ColorSelector{App::settings().guiColor_[i], defaults.guiColor_[i], ui.colorList});
+    for(const auto& [title, colors]: colorGroups) {
+        auto* header = new QLabel{u"<b>"_s + QObject::tr(title).toHtmlEscaped() + u"</b>"_s, ui.colorList};
+        if(ui.formLayout->rowCount()) header->setContentsMargins(0, 6, 0, 0);
+        ui.formLayout->addRow(header);
+        for(const auto color: colors)
+            ui.formLayout->addRow(QObject::tr(colorName[color]) + u":"_s,
+                new ColorSelector{App::settings().guiColor_[color], defaults.guiColor_[color], ui.colorList});
     }
 
     connect(ui.cbxFontSize, &QComboBox::currentTextChanged, [](const QString& fontSize) {

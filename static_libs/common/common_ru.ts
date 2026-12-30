@@ -445,16 +445,44 @@ Continue saving?</source>
         <translation>Комментарии</translation>
     </message>
     <message>
-        <source>Script keywords</source>
-        <translation>Ключевые слова скриптов</translation>
+        <source>Keywords</source>
+        <translation>Ключевые слова</translation>
     </message>
     <message>
-        <source>Script strings</source>
-        <translation>Строки в скриптах</translation>
+        <source>Strings</source>
+        <translation>Строки</translation>
     </message>
     <message>
-        <source>Program functions in scripts</source>
-        <translation>Функции программы в скриптах</translation>
+        <source>Program functions</source>
+        <translation>Функции программы</translation>
+    </message>
+    <message>
+        <source>Functions</source>
+        <translation>Функции</translation>
+    </message>
+    <message>
+        <source>Object fields</source>
+        <translation>Поля объектов</translation>
+    </message>
+    <message>
+        <source>Canvas</source>
+        <translation>Поле</translation>
+    </message>
+    <message>
+        <source>Toolpaths</source>
+        <translation>Траектории</translation>
+    </message>
+    <message>
+        <source>Text: G-code, Gerber, drilling</source>
+        <translation>Текст: УП, Gerber, сверловка</translation>
+    </message>
+    <message>
+        <source>Text: scripts</source>
+        <translation>Текст: скрипты</translation>
+    </message>
+    <message>
+        <source>Text: everywhere</source>
+        <translation>Текст: везде</translation>
     </message>
 </context>
 <context>
@@ -753,6 +781,14 @@ effect after restarting the application.</source>
     <message>
         <source>Find and Replace</source>
         <translation>Найти и заменить</translation>
+    </message>
+    <message>
+        <source>Format</source>
+        <translation>Форматировать</translation>
+    </message>
+    <message>
+        <source>Format When Saving</source>
+        <translation>Форматировать при сохранении</translation>
     </message>
     <message>
         <source>Open the Folder</source>

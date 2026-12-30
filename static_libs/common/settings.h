@@ -157,6 +157,8 @@ struct GuiColors {
         SyntaxKeyword,
         SyntaxString,
         SyntaxApi,
+        SyntaxFunction,
+        SyntaxField,
         Count
     };
     Q_GADGET
@@ -256,6 +258,8 @@ private:
         QColor(0xA0, 0x5F, 0xD0),                     // SyntaxKeyword
         QColor(0xC0, 0x60, 0x18),                     // SyntaxString
         QColor(0x2F, 0x80, 0xC8),                     // SyntaxApi
+        QColor(0xA0, 0x78, 0x00),                     // SyntaxFunction
+        QColor(0x10, 0x88, 0x94),                     // SyntaxField
     };
     bool animSelection_ = true;
     bool newShapesEditable_ = true; // ручки у только что нарисованной фигуры

@@ -445,16 +445,44 @@ Continue saving?</translation>
         <translation>Range from %1 to %2.</translation>
     </message>
     <message>
-        <source>Script keywords</source>
-        <translation>Script keywords</translation>
+        <source>Keywords</source>
+        <translation>Keywords</translation>
     </message>
     <message>
-        <source>Script strings</source>
-        <translation>Script strings</translation>
+        <source>Strings</source>
+        <translation>Strings</translation>
     </message>
     <message>
-        <source>Program functions in scripts</source>
-        <translation>Program functions in scripts</translation>
+        <source>Program functions</source>
+        <translation>Program functions</translation>
+    </message>
+    <message>
+        <source>Functions</source>
+        <translation>Functions</translation>
+    </message>
+    <message>
+        <source>Object fields</source>
+        <translation>Object fields</translation>
+    </message>
+    <message>
+        <source>Canvas</source>
+        <translation>Canvas</translation>
+    </message>
+    <message>
+        <source>Toolpaths</source>
+        <translation>Toolpaths</translation>
+    </message>
+    <message>
+        <source>Text: G-code, Gerber, drilling</source>
+        <translation>Text: G-code, Gerber, drilling</translation>
+    </message>
+    <message>
+        <source>Text: scripts</source>
+        <translation>Text: scripts</translation>
+    </message>
+    <message>
+        <source>Text: everywhere</source>
+        <translation>Text: everywhere</translation>
     </message>
 </context>
 <context>
@@ -753,6 +781,14 @@ effect after restarting the application.</translation>
     <message>
         <source>Find and Replace</source>
         <translation>Find and Replace</translation>
+    </message>
+    <message>
+        <source>Format</source>
+        <translation>Format</translation>
+    </message>
+    <message>
+        <source>Format When Saving</source>
+        <translation>Format When Saving</translation>
     </message>
     <message>
         <source>Open the Folder</source>

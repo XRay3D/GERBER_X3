@@ -9,6 +9,7 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  ********************************************************************************/
 #include "scriptapi.h"
+#include "scripttokens.h"
 
 #include "helpregistry.h"
 #include "paths.h"
@@ -514,20 +515,6 @@ QString errorText(const QJSValue& error, const QString& file) {
 
 namespace {
 
-struct Token {
-    enum Type {
-        Name,
-        Number,
-        String,
-        Regexp,
-        Mark, // знаки: по одному, кроме => ... && || ++ -- и сравнений
-    };
-    Type type;
-    int begin, end;
-    int pair{-1};  // у скобок -- номер парной
-    bool newLine{}; // первый в своей строке
-};
-
 struct Function {
     QString name;
     QStringList parameters;
@@ -572,88 +559,19 @@ struct Script::Impl {
     bool isName(int token) const { return token >= 0 && token < int(tokens.size()) && tokens[token].type == Token::Name && !keywords.contains(at(token)); }
 
     void tokenize() {
-        const int size = int(text.size());
-        auto namePart = [](QChar c) { return c.isLetterOrNumber() || c == u'_' || c == u'$'; };
-        bool newLine = true;
-        std::vector<int> open;
-        for(int i{}; i < size;) {
-            const QChar c = text[i];
-            const QChar next = i + 1 < size ? text[i + 1] : QChar{};
-            if(c == u'\n') newLine = true;
-            if(c.isSpace()) {
-                ++i;
-                continue;
-            }
-            int end = i + 1;
-            if(c == u'/' && next == u'/') {
-                while(end < size && text[end] != u'\n') ++end;
-                silent.emplace_back(i, end + 1); // и в конце строки -- ещё комментарий
-                i = end;
-                continue;
-            }
-            if(c == u'/' && next == u'*') {
-                const qsizetype close = text.indexOf(u"*/", i + 2);
-                end = close < 0 ? size : int(close) + 2;
-                silent.emplace_back(i, end);
-                i = end;
-                continue;
-            }
-            Token token{Token::Mark, i, end};
-            token.newLine = std::exchange(newLine, false);
-            const bool afterValue = !tokens.empty() && [&] {
-                const QStringView last = view(tokens.back());
-                if(tokens.back().type == Token::Mark) return last == u")" || last == u"]" || last == u"}";
-                return tokens.back().type != Token::Name || !(last == u"return" || last == u"typeof" || last == u"case" || last == u"in" || last == u"of");
-            }();
-            if(namePart(c) && !c.isDigit()) {
-                token.type = Token::Name;
-                while(end < size && namePart(text[end])) ++end;
-            } else if(c.isDigit() || (c == u'.' && next.isDigit())) {
-                token.type = Token::Number;
-                while(end < size && (namePart(text[end]) || text[end] == u'.' || ((text[end] == u'-' || text[end] == u'+') && text[end - 1].toLower() == u'e'))) ++end;
-            } else if(c == u'"' || c == u'\'' || c == u'`') {
-                token.type = Token::String;
-                for(; end < size && text[end] != c && (c == u'`' || text[end] != u'\n'); ++end)
-                    if(text[end] == u'\\') ++end;
-                end = std::min(end + 1, size);
-                silent.emplace_back(i, end);
-            } else if(c == u'/' && !afterValue) {
-                token.type = Token::Regexp;
-                for(bool set{}; end < size && text[end] != u'\n' && (set || text[end] != u'/'); ++end) {
-                    if(text[end] == u'\\') ++end;
-                    else if(text[end] == u'[') set = true;
-                    else if(text[end] == u']') set = false;
-                }
-                end = std::min(end + 1, size);
-                while(end < size && text[end].isLetter()) ++end;
-                silent.emplace_back(i, end);
-            } else {
-                static const QStringList marks{u"==="_s, u"!=="_s, u"..."_s, u"=>"_s, u"=="_s, u"!="_s, u"<="_s, u">="_s, u"&&"_s, u"||"_s, u"++"_s, u"--"_s, u"+="_s, u"-="_s, u"*="_s, u"/="_s};
-                for(const QString& mark: marks)
-                    if(QStringView{text}.sliced(i).startsWith(mark)) {
-                        end = i + int(mark.size());
-                        break;
-                    }
-            }
-            token.end = end;
-            const int number = int(tokens.size());
+        bool newLine{};
+        for(Token& token: ScriptApi::tokenize(text)) {
+            token.newLine |= newLine;
+            newLine = token.type == Token::Comment && token.newLine; // первое в строке -- то, что за комментарием
+            const QStringView word = view(token);
+            // У недописанного и до конца строки за последним знаком -- ещё комментарий или строка.
+            const bool open = word.startsWith(u"//") || (token.type == Token::String && (word.size() < 2 || word.front() != word.back()));
+            if(token.type != Token::Mark && token.type != Token::Name && token.type != Token::Number) silent.emplace_back(token.begin, token.end + open);
+            if(token.type == Token::Comment) continue;
+            if(word == u"?.") ++token.begin; // a?.b -- те же члены, что у a.b
             tokens.push_back(token);
-            if(c == u'(' || c == u'[' || c == u'{') {
-                if(token.type == Token::Mark) open.push_back(number);
-            } else if((c == u')' || c == u']' || c == u'}') && token.type == Token::Mark && !open.empty()) {
-                // Недописанное: незакрытые внутренние скобки пропускаем до своей.
-                const QChar mate = c == u')' ? u'(' : c == u']' ? u'[' : u'{';
-                int level = int(open.size()) - 1;
-                while(level >= 0 && text[tokens[open[level]].begin] != mate) --level;
-                if(level >= 0) {
-                    tokens[open[level]].pair = number;
-                    tokens[number].pair = open[level];
-                    open.resize(level);
-                }
-            }
-            i = end;
         }
-        for(int number: open) tokens[number].pair = int(tokens.size()); // до конца текста
+        pairBrackets(tokens, text);
     }
 
     void findFunctions() {

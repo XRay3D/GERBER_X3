@@ -62,24 +62,27 @@ The graphics mode is chosen at startup with the `--opengl` option or the `GGEASY
 ## Colors
 <!-- help-widget: SettingsDialog/gbxColor -->
 
-Colors of objects on the canvas and of syntax highlighting. The list scrolls. The button with the color sample opens the color picker (with transparency); **Reset** restores the default color.
+Colors of objects on the canvas and of syntax highlighting, in groups. The list scrolls. The button with the color sample opens the color picker (with transparency); **Reset** restores the default color.
 
-| Color | Where it is used |
+| Canvas | Where it is used |
 |---|---|
 | Background | Background of the canvas |
-| Pin | Pins that are included in the toolpath |
-| CutArea | Fill of the area that the tool removes, for created toolpaths |
 | Grid 0.1 | Fine grid lines |
 | Grid 0.5 | Every fifth grid line |
 | Grid 1.0 | Every tenth grid line |
+| Pin | Pins that are included in the toolpath |
 | Home | The **G-Code Home Point** marker |
-| ToolPath | Line of tool movement while cutting |
 | Zero | The **G-Code Zero Point** marker |
+
+| Toolpaths | Where it is used |
+|---|---|
+| ToolPath | Line of tool movement while cutting |
 | G0 | Rapid moves (G0) |
+| CutArea | Fill of the area that the tool removes, for created toolpaths |
 
-The other colors are for highlighted text. They are the same in every window: the [G-code viewer](help:gcode/viewer3d.md) and the source text of Gerber and Excellon files. A G-code window that is already open is recolored after you click **OK**.
+The **Text** groups are for syntax highlighting. It is the same in every window: the [G-code viewer](help:gcode/viewer3d.md), the source text of Gerber and Excellon files, and the [script editor](help:scripting/editor.md). A window that is already open is recolored after you click **OK**.
 
-| Color | What it highlights |
+| Text: G-code, Gerber, drilling | What it highlights |
 |---|---|
 | G codes | `G` with its number |
 | M codes | `M` with its number |
@@ -87,9 +90,20 @@ The other colors are for highlighted text. They are the same in every window: th
 | X axis, Y axis, Z axis | The letters `X`, `Y`, `Z` and the axis arrows in the 3D view of the G-code |
 | Arcs (I, J, K, R) | The letters of the arc center and radius |
 | Feed, speed and other words | The other letters with a number: `F`, `S`, `P`, the drill diameter `C` |
-| Numbers | Numbers after the letters, and `N` line numbers |
 | Extended Gerber commands (%) | Everything between the `%` signs, including macros of several lines |
-| Comments | `;` to the end of the line, `( )` in G-code, `G04` in Gerber |
+
+| Text: scripts | What it highlights |
+|---|---|
+| Keywords | Words of the language: `var`, `if`, `function` |
+| Functions | The name of a function where it is declared and called |
+| Program functions | What the program provides — `tp`, `file`, `geo`, `build` — and the built-in objects of the language: `Math`, `console` |
+| Object fields | The name after a dot and the key in `{ key: value }` |
+| Strings | Quoted strings and regular expressions |
+
+| Text: everywhere | What it highlights |
+|---|---|
+| Numbers | Numbers, including those after the letters in G-code, and `N` line numbers |
+| Comments | `;` to the end of the line, `( )` in G-code, `G04` in Gerber, `//` and `/* */` in scripts |
 
 ## Utils tab
 <!-- help-widget: SettingsDialog/tabUtils -->
