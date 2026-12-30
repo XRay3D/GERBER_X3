@@ -119,8 +119,8 @@ function millingProfileTile(file, pathss, levels) {
         var paths = pathss[i];
         var depths = depthsOf(levels, i);
         if (paths.length === 1) {
-            var path  = paths[0];
-            var back  = path.closed ? null : path.reversed();
+            var path = paths[0];
+            var back = path.closed ? null : path.reversed();
             file.startPath(path.points[0].x, path.points[0].y);
             if (path.closed) {
                 if (file.spiralRamp) {

@@ -14,6 +14,7 @@
 #include "help.h"
 #include "paths.h"
 #include "scriptapi.h"
+#include "scriptformat.h"
 #include "settings.h"
 #include "syntaxhighlighter.h"
 
@@ -27,6 +28,7 @@ namespace r = std::ranges;
 namespace {
 
 const QString settingsGroup = u"ScriptEditor"_s;
+const QString formatOnSaveKey = u"ScriptEditor/formatOnSave"_s;
 
 QByteArray readFile(const QString& path) {
     QFile file{path};
@@ -361,6 +363,15 @@ ScriptEditor::ScriptEditor(QWidget* parent)
     actDelete_ = action(u"edit-delete"_s, tr("Delete"), {}, [this] { deleteScript(); });
     tools->addSeparator();
     action(u"edit-find"_s, tr("Find and Replace"), QKeySequence::Find, [this] { edit_->showFind(!edit_->isReadOnly()); });
+    actFormat_ = action(u"format-indent-more"_s, tr("Format"), Qt::CTRL | Qt::SHIFT | Qt::Key_I, [this] { formatCurrent(); });
+    auto* formatMenu = new QMenu{this};
+    formatMenu->setObjectName(u"formatMenu"_s);
+    actFormatOnSave_ = formatMenu->addAction(tr("Format When Saving"));
+    actFormatOnSave_->setCheckable(true);
+    actFormatOnSave_->setChecked(MySettings{}.value(formatOnSaveKey).toBool());
+    connect(actFormatOnSave_, &QAction::toggled, this, [](bool on) { MySettings{}.setValue(formatOnSaveKey, on); });
+    actFormat_->setMenu(formatMenu);
+    if(auto* button = qobject_cast<QToolButton*>(tools->widgetForAction(actFormat_))) button->setPopupMode(QToolButton::MenuButtonPopup);
     tools->addSeparator();
     action(u"folder"_s, tr("Open the Folder"), {}, [this] {
         QDesktopServices::openUrl(QUrl::fromLocalFile(current_.isEmpty() ? Paths::scripts() : QFileInfo{current_}.path()));
@@ -630,6 +641,7 @@ void ScriptEditor::updateState() {
     actSave_->setEnabled(unsaved && !held);
     actRestore_->setEnabled(!held && !origin.isEmpty() && (unsaved || open->disk != readFile(origin)));
     actDelete_->setEnabled(!held && open && origin.isEmpty());
+    actFormat_->setEnabled(open && !edit_->isReadOnly());
     if(actRun_) updateDebugActions();
     setWindowTitle((open ? QFileInfo{current_}.fileName() + (unsaved ? u"* — "_s : u" — "_s) : QString{}) + tr("Script Editor"));
 }
@@ -650,12 +662,33 @@ void ScriptEditor::showProblem(const QString& text, int line) {
     lblProblem_->setText(line < 0 ? shown : u"<a href='%1'>%2</a> %3"_s.arg(line).arg(tr("Line %1:").arg(line + 1), shown));
 }
 
+bool ScriptEditor::format(QTextDocument& document, int first, int last) {
+    const QString text = document.toPlainText();
+    if(ScriptApi::syntaxError(text)) return false;
+    const auto result = ScriptApi::format(text);
+    if(result) CodeEditor::respace(document, result->lines, result->superfluous, first, last);
+    return result.has_value();
+}
+
+void ScriptEditor::formatCurrent() {
+    if(current_.isEmpty() || edit_->isReadOnly()) return;
+    // Выделено -- только эти строки.
+    const QTextCursor cursor = edit_->textCursor();
+    const QTextDocument& document = *edit_->document();
+    const QTextBlock first = document.findBlock(cursor.selectionStart());
+    QTextBlock last = document.findBlock(cursor.selectionEnd());
+    if(last != first && last.position() == cursor.selectionEnd()) last = last.previous();
+    if(!(cursor.hasSelection() ? format(*edit_->document(), first.blockNumber(), last.blockNumber()) : format(*edit_->document())))
+        checkSyntax(); // почему нельзя -- под текстом
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 // Файлы
 
 bool ScriptEditor::save(const QString& path) {
     auto* open = buffer(path);
     if(!open || JsDebugger::holdsGui()) return false;
+    if(actFormatOnSave_->isChecked()) format(*open->document);
     QByteArray text = open->document->toPlainText().toUtf8();
     if(open->crlf) text.replace('\n', "\r\n");
     QDir{}.mkpath(QFileInfo{path}.path());

@@ -776,6 +776,33 @@ void testScriptEditor() {
     WAIT(!problem->isVisible());
     CHECK(text->toPlainText().contains(u"M400"));
 
+    // Форматирование: кнопкой -- весь текст или выделенные строки, с ошибкой -- ничего.
+    auto* format = scriptAction(window, u"Format"_s);
+    const QString neat = text->toPlainText();
+    format->trigger();
+    CHECK(text->toPlainText() == neat && !text->document()->isModified());
+    text->moveCursor(QTextCursor::End);
+    text->insertPlainText(u"function a( ){\nb=1\n}\nfunction c( ){}\n"_s);
+    text->goTo(text->blockCount() - 5, -1);
+    format->trigger();
+    CHECK(text->toPlainText() == neat + u"function a() {\nb=1\n}\nfunction c( ){}\n");
+    text->goTo(0);
+    format->trigger();
+    CHECK(text->toPlainText() == neat + u"function a() {\n    b = 1\n}\nfunction c() {}\n");
+    text->undo();
+    text->moveCursor(QTextCursor::End);
+    text->insertPlainText(u"(("_s);
+    const QString broken = text->toPlainText();
+    format->trigger();
+    CHECK(text->toPlainText() == broken && problem->isVisible());
+    text->undo();
+    auto* onSave = format->menu()->actions().first();
+    CHECK(!onSave->isChecked());
+    onSave->trigger();
+    scriptAction(window, u"Save"_s)->trigger();
+    CHECK(fileText(post).endsWith("function a() {\n    b = 1\n}\nfunction c() {}\n") && !text->document()->isModified());
+    onSave->trigger();
+
     // Вернуть исходный; прежний -- в копии.
     answer(u"Yes"_s);
     scriptAction(window, u"Restore the Original"_s)->trigger();

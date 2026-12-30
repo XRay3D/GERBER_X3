@@ -17,7 +17,7 @@ function slotTile(file, paths, depths) {
 }
 
 function generate(file) {
-    var depths         = file.getDepths();
+    var depths = file.getDepths();
     // Holes too large for a drill are milled: 1 -- along the edge, 2 -- as a pocket.
     var holeMilling = file.param("HoleMilling");
     if (holeMilling) {

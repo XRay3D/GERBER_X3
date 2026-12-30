@@ -37,8 +37,8 @@ function generate(file) {
     // Whole turns of the exact lead: what is left of the last one goes above the
     // surface. The lead never gives way to the depth -- a screw would not fit. The
     // small number is for the division: 8.4 / 0.7 is a hair more than 12.
-    var turns  = Math.max(1, Math.ceil(totalH / lead - 1e-6));
-    var zTop   = Math.max(0, turns * lead - totalH);
+    var turns = Math.max(1, Math.ceil(totalH / lead - 1e-6));
+    var zTop = Math.max(0, turns * lead - totalH);
 
     forEachTile(file, function(file, pathss) {
         for (var pi = 0; pi < pathss.length; pi++) {

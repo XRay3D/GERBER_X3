@@ -33,6 +33,7 @@ On the left are all the scripts from the [scripts folder](index.md#where-the-scr
 | **Restore the Original** | Returns a built-in script to the version that comes with the program. Your version stays in `scripts/backup/<date and time>` |
 | **Delete** | Deletes your own script. A copy stays in the same place |
 | **Find and Replace** `Ctrl+F` | The search bar below the text. `F3` and `Shift+F3` go to the next and the previous match |
+| **Format** `Ctrl+Shift+I` | Straightens [indents and spaces](#formatting) |
 | **Open the Folder** | The folder of this script in the file manager |
 | **Help on These Scripts** | The page about the kind of scripts that is open |
 
@@ -93,6 +94,24 @@ Closing the window turns debugging off; the breakpoints are kept until you exit 
 
 If there are no debugging buttons in the window, the program was built with a version of Qt where the debugger is not available.
 
+## Formatting
+<!-- help-widget: ScriptEditor/formatMenu -->
+
+**Format** straightens indents and spaces in the whole script or, if something is selected, only in the selected lines. `Ctrl+Z` takes it all back in one step. The menu next to the button has **Format When Saving**: saving then does it by itself.
+
+| Before | After |
+|---|---|
+| `if(a){b=c*-1}` | `if (a) { b = c * -1 }` |
+| `f ( a,b )[ 0 ]` | `f(a, b)[0]` |
+
+- An indent is four spaces for each bracket and for the body of an `if`, `for` or `else` without braces. Tabs become spaces.
+- Only spaces change. Lines are not wrapped or joined, and semicolons and braces are not added, so the script works exactly as before.
+- The continuation of a long line keeps its shift from the start of that line. Columns aligned in neighboring lines stay columns: `=` signs, values after a colon, comments at the ends of lines.
+- Several empty lines in a row become one.
+- Text in quotes and in `` `…` `` does not change.
+
+If the script has a syntax error, it stays as it is, and the error is shown under the text.
+
 ## Editing
 
 | Keys | What they do |
@@ -101,4 +120,4 @@ If there are no debugging buttons in the window, the program was built with a ve
 | `Ctrl+/` | Comment the lines out or back in |
 | `Ctrl+wheel`, `Ctrl+0` | The font size and the default font size |
 
-Closing brackets and quotes are added for you, and a new line keeps the indent. The highlighting colors are in the [settings](help:ggeasy/settings.md).
+Closing brackets and quotes are added for you, and a new line keeps the indent. Keywords, functions, object fields, names of the program, strings and numbers have different colors; change them in the [settings](help:ggeasy/settings.md#colors).

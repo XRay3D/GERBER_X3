@@ -41,6 +41,10 @@ public:
     // Заменить текст, сохранив место: строку, столбец и прокрутку.
     // undoable -- одним шагом отмены, иначе история начинается заново.
     void replaceText(const QString& text, bool undoable = false);
+    // Привести строки [first, last] к виду lines, где отличаются только пробелы, а
+    // лишние пустые убрать. Меняются одни пробелы, одним шагом отмены, поэтому
+    // курсор, выделение и точки останова остаются при своём коде.
+    static void respace(QTextDocument& document, const QStringList& lines, const QSet<int>& superfluous, int first, int last);
     int currentLine() const { return textCursor().blockNumber(); }
     // Показать строку посередине; column < 0 -- выделить её целиком.
     void goTo(int line, int column = 0);

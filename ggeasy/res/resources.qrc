@@ -177,6 +177,7 @@
         <file>icons/ggeasy-dark/actions/24/endmill.svg</file>
         <file>icons/ggeasy-dark/actions/24/engraving.svg</file>
         <file>icons/ggeasy-dark/actions/24/folder-sync.svg</file>
+        <file>icons/ggeasy-dark/actions/24/format-indent-more.svg</file>
         <file>icons/ggeasy-dark/actions/24/hint.svg</file>
         <file>icons/ggeasy-dark/actions/24/layer-visible-on.svg</file>
         <file>icons/ggeasy-dark/actions/24/list-add.svg</file>
@@ -393,6 +394,7 @@
         <file>icons/ggeasy-light/actions/24/endmill.svg</file>
         <file>icons/ggeasy-light/actions/24/engraving.svg</file>
         <file>icons/ggeasy-light/actions/24/folder-sync.svg</file>
+        <file>icons/ggeasy-light/actions/24/format-indent-more.svg</file>
         <file>icons/ggeasy-light/actions/24/hint.svg</file>
         <file>icons/ggeasy-light/actions/24/layer-visible-on.svg</file>
         <file>icons/ggeasy-light/actions/24/list-add.svg</file>
@@ -499,9 +501,13 @@
         <file>icons/ggeasy-light/actions/22/go-next.svg</file>
         <file>icons/ggeasy-dark/actions/16/go-next.svg</file>
         <file>icons/ggeasy-dark/actions/22/go-next.svg</file>
+        <file>icons/ggeasy-light/actions/16/format-indent-more.svg</file>
         <file>icons/ggeasy-light/actions/16/go-home.svg</file>
+        <file>icons/ggeasy-light/actions/22/format-indent-more.svg</file>
         <file>icons/ggeasy-light/actions/22/go-home.svg</file>
+        <file>icons/ggeasy-dark/actions/16/format-indent-more.svg</file>
         <file>icons/ggeasy-dark/actions/16/go-home.svg</file>
+        <file>icons/ggeasy-dark/actions/22/format-indent-more.svg</file>
         <file>icons/ggeasy-dark/actions/22/go-home.svg</file>
         <file>icons/ggeasy-light/actions/16/edit-find.svg</file>
         <file>icons/ggeasy-light/actions/22/edit-find.svg</file>

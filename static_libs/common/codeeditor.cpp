@@ -277,6 +277,43 @@ void CodeEditor::replaceText(const QString& text, bool undoable) {
     verticalScrollBar()->setValue(scroll);
 }
 
+void CodeEditor::respace(QTextDocument& document, const QStringList& lines, const QSet<int>& superfluous, int first, int last) {
+    QTextCursor edit{&document};
+    edit.beginEditBlock();
+    for(int line = std::min({last, document.blockCount() - 1, int(lines.size()) - 1}); line >= first; --line) { // снизу: номера выше не сдвигаются
+        const QTextBlock block = document.findBlockByNumber(line);
+        if(superfluous.contains(line)) {
+            // Точка останова -- у строки, с которой пустая сольётся: у верхней, а
+            // над первой строки нет.
+            const bool marked = !line && block.next().userData();
+            edit.setPosition(line ? block.position() - 1 : 0);
+            edit.setPosition(line ? block.position() + block.length() - 1 : block.next().position(), QTextCursor::KeepAnchor);
+            edit.removeSelectedText();
+            if(!line) document.begin().setUserData(marked ? new LineData : nullptr);
+            continue;
+        }
+        const QString before = block.text(), &after = lines[line];
+        struct Gap {
+            qsizetype at, length;
+            QString spaces;
+        };
+        std::vector<Gap> gaps;
+        for(qsizetype i{}, k{}; i < before.size() || k < after.size(); ++i, ++k) {
+            const qsizetype was = leadingSpaces(QStringView{before}.sliced(i)), now = leadingSpaces(QStringView{after}.sliced(k));
+            if(QStringView{before}.sliced(i, was) != QStringView{after}.sliced(k, now)) gaps.push_back({i, was, after.sliced(k, now)});
+            i += was;
+            k += now;
+            if(i >= before.size() || k >= after.size()) break;
+        }
+        for(const auto& [at, length, spaces]: gaps | std::views::reverse) {
+            edit.setPosition(block.position() + int(at));
+            edit.setPosition(block.position() + int(at + length), QTextCursor::KeepAnchor);
+            edit.insertText(spaces);
+        }
+    }
+    edit.endEditBlock();
+}
+
 void CodeEditor::goTo(int line, int column) {
     const QTextBlock block = document()->findBlockByNumber(line);
     if(!block.isValid()) return;

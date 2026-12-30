@@ -14,6 +14,7 @@
 #include "jsdebugger.h"
 
 #include <QWidget>
+#include <limits>
 #include <map>
 
 class CodeEditor;
@@ -97,6 +98,10 @@ private:
     void updateDebugActions();
     void print(const QString& text, const QColor& color = {});
 
+    // Отступы и пробелы. false -- в тексте ошибка, и он остаётся как есть.
+    static bool format(QTextDocument& document, int first = 0, int last = std::numeric_limits<int>::max());
+    void formatCurrent();
+
     void createScript();
     void restoreScript();
     void deleteScript();
@@ -114,6 +119,8 @@ private:
     QAction* actSave_{};
     QAction* actRestore_{};
     QAction* actDelete_{};
+    QAction* actFormat_{};
+    QAction* actFormatOnSave_{};
     bool asking_{};
 
     QWidget* debugPane_{};
