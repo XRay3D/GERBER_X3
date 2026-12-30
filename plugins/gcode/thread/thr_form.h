@@ -56,10 +56,10 @@ private:
     class QCheckBox* checkBox;
     GCode::SideOfMilling side = GCode::Inner;
     // УП, пересчитанные за текущий показ формы: id проекта по источнику (файл
-    // из cbxFile) и инструменту, чтобы
-    // повторный "Create" ЗАМЕНЯЛ их, а не плодил дубли. Сбрасывается в
+    // из cbxFile), инструменту, глубине «Авто» и стороне, чтобы повторный
+    // "Create" ЗАМЕНЯЛ их, а не плодил дубли. Сбрасывается в
     // showEvent() -- после закрытия/переоткрытия формы снова add-new.
-    std::map<std::tuple<int32_t, Tool::ID, Side>, int32_t> createdFileIds_;
+    std::map<std::tuple<int32_t, Tool::ID, double, Side>, int32_t> createdFileIds_;
 
     void initToolTable();
 
@@ -71,7 +71,9 @@ private:
     void chooseToolForSelected();
 
     void pickUpTool();
+    double rowDepth(const struct Row& row) const;
     void updateState();
+    void updateMilling(); // попутное или встречное -- при этих переключателях
     //////////
     void errorOccurred();
 
@@ -83,6 +85,8 @@ protected:
     // FormsUtil interface
     void computePaths() override;
     void updateName() override;
+    void updateAutoDepth() override;
+    bool ownDepths() const override { return true; }
     GCode::FormParams ownParams() override;
     void applyParams(const Cli::Values& values) override;
     // QWidget interface

@@ -34,7 +34,10 @@ struct Row {
     QIcon tinted(int state, QColor color) const;
     /*const*/ QIcon icon;
     /*const*/ QStringList name;
-    /*const*/ double diameter{};
+    /*const*/ double diameter{}; // номинал резьбы; у отверстия, про резьбу которого файл молчит, -- его диаметр
+    /*const*/ double drilled{};  // диаметр в файле
+    /*const*/ double depth{};    // своя глубина; 0 -- файл не знает
+    /*const*/ HoleThread thread;
     /*const*/ Side side{NullSide}; // своя сторона; NullSide -- та, что у файла
     bool useForCalc{};
     Tool::ID toolId{};
@@ -85,6 +88,10 @@ public:
     // Наружная резьба: вместо отверстия -- диаметр, до которого прорезается
     // стержень. Исправленное вручную не трогается.
     void setOutside(bool outside);
+    // Резьбу из файла забыть: размеры называет пользователь.
+    void dropThread(int row);
+    // Шаг фрезы не тот, что у резьбы в файле.
+    bool wrongPitch(int row) const;
     // void setType(int type_) { type = type_; }
 
     // QAbstractItemModel interface

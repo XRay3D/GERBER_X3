@@ -41,10 +41,16 @@ struct Solid {
     };
     std::vector<Circle> circles;
 
+    // Резьба: у САПР это не тело, а линии вокруг отверстия, см. findThreads().
+    struct Thread {
+        Point from, to;
+        double diameter{}, pitch{}; // номинал; 0 -- резьбы нет
+    };
     // Отверстие: вогнутый цилиндр на полный оборот, от -- до по его оси.
     struct Hole {
         Point from, to;
         double radius;
+        Thread thread{};
     };
     std::vector<Hole> holes;
 };

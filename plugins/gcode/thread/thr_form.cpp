@@ -45,7 +45,8 @@ Form::Form(GCode::Plugin* plugin)
     : GCode::Form{plugin, nullptr}
     , ui(new Ui::ThreadForm) {
     ui->setupUi(content);
-    dsbxDepth->setAutoAvailable(false); // обрабатывают таблицу, а не выделенное
+    // Другая толщина платы -- другая глубина у отверстий, которые своей не знают.
+    connect(&App::project(), &Project::changed, this, [this] { updateAutoDepth(); });
     // Файлов в программе по одному на инструмент: имя файла -- по инструменту
     // и номерам строк таблицы.
     fileNameFormat_ = u"{name}_{tool}_T{rows}"_s;
@@ -83,6 +84,9 @@ Form::Form(GCode::Plugin* plugin)
     connect(ui->rbOutside, &QRadioButton::clicked, this, &Form::updateState);
     connect(ui->rbInside, &QRadioButton::clicked, this, &Form::updateState);
     connect(ui->rbOutside, &QRadioButton::toggled, this, [this](bool outside) { if(model) model->setOutside(outside); });
+    // toggled: при правке УП переключает не пользователь.
+    for(auto* button: {ui->rbRight, ui->rbTop, ui->rbInside}) connect(button, &QRadioButton::toggled, this, &Form::updateMilling);
+    updateMilling();
 
     updateButtonIconSize();
     updateState();
@@ -252,7 +256,9 @@ void Form::on_cbxFileCurrentIndexChanged() {
         // for (auto* var : peview)
         // qDebug() << var->name << var->pos;
 
-        using Key = QString;
+        // Номинал и шаг резьбы, имя, глубина; размеры в мкм. Резьба -- выше
+        // прочих отверстий.
+        using Key = std::tuple<int64_t, int64_t, QString, int64_t>;
         using Val = std::vector<const GraphicObject*>;
         std::map<Key, Val> map;
 
@@ -262,7 +268,9 @@ void Form::on_cbxFileCurrentIndexChanged() {
         for(auto& var: gos) {
             // if(var.raw.has_value())
             // qWarning() << std::any_cast<double>(var.raw);
-            map[var.name].emplace_back(&var);
+            auto microns = [](double mm) { return mm > 0.0 ? std::llround(mm * 1000.0) : 0; };
+            const HoleThread& thread = var.thread;
+            map[Key{-microns(thread.diameter), microns(thread.pitch), var.name, microns(thread.exists() ? thread.bottom : var.depth)}].emplace_back(&var);
         }
 
         model = new Model{map.size(), ui->toolTable};
@@ -273,9 +281,19 @@ void Form::on_cbxFileCurrentIndexChanged() {
         for(int i{}; auto& [key, val]: map) {
             auto& row = data[i++];
             row.icon = drawIcon(val.front()->fill, color);
-            row.name = key.split(u'|');
-            row.name.back() += u": Ø"_s + QString::number(std::any_cast<double>(val.front()->raw));
-            row.diameter = std::any_cast<double>(val.front()->raw);
+            const auto& [nominal, pitch, name, depth] = key;
+            row.name = name.split(u'|');
+            row.depth = depth * 0.001;
+            row.drilled = row.diameter = std::any_cast<double>(val.front()->raw);
+            if(row.thread = val.front()->thread; row.thread.exists()) {
+                row.name[0] = u"M%1×%2"_s.arg(row.thread.diameter).arg(row.thread.pitch);
+                row.diameter = row.thread.diameter;
+                row.holeDiameter = row.drilled;
+            }
+            // Глубину в имя строки -- если без неё строки не различить.
+            if(r::count_if(map | v::keys, [&](const Key& k) { return std::tie(std::get<0>(k), std::get<1>(k), std::get<2>(k)) == std::tie(nominal, pitch, name); }) > 1)
+                row.name << (depth ? tr("%1 mm deep").arg(row.depth) : tr("no depth"));
+            row.name.back() += u": Ø"_s + QString::number(std::round(row.drilled * 1000) / 1000);
             row.side = val.front()->side;
             for(auto* go: val)
                 new Gi::Preview{
@@ -308,7 +326,7 @@ void Form::on_cbxFileCurrentIndexChanged() {
             auto& row = data[i++];
             row.icon = shapes.front()->icon();
             row.name = QString(key.first).split(u'|');
-            row.diameter = key.second;
+            row.drilled = row.diameter = key.second;
             row.name.back() += u": Ø%1"_s.arg(row.diameter);
             for(auto* shape: shapes)
                 new Gi::Preview{
@@ -349,12 +367,20 @@ void Form::on_cbxFileCurrentIndexChanged() {
     delete oldSelection;
     delete oldModel;
     connect(model, &Model::set, header, &Header::set);
+    connect(model, &Model::set, this, [this] { updateAutoDepth(); });
+    updateAutoDepth();
     ui->toolTable->resizeColumnsToContents();
     ui->toolTable->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
     ui->toolTable->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
     ui->toolTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
     ui->toolTable->horizontalHeader()->setSectionResizeMode(Model::Correction, QHeaderView::ResizeToContents);
     ui->toolTable->horizontalHeader()->setSectionResizeMode(Model::HoleDiameter, QHeaderView::ResizeToContents);
+    {   // Инструмент делит остаток ширины: без запаса столбец схлопнулся бы или ушёл за край.
+        const auto* columns = ui->toolTable->horizontalHeader();
+        int width = header->sizeHint().width() + 2 * ui->toolTable->frameWidth() + fontMetrics().horizontalAdvance(Model::tr("Select Tool")) + IconSize / 2;
+        for(int column: {int(Model::Name), int(Model::Correction), int(Model::HoleDiameter)}) width += columns->sectionSize(column);
+        ui->toolTable->setMinimumWidth(width);
+    }
     connect(ui->toolTable->selectionModel(), &QItemSelectionModel::selectionChanged, this, &Form::on_selectionChanged);
 
     header->onChecked();
@@ -426,20 +452,51 @@ void Form::pickUpTool() {
     // номиналу резьбы, на который она рассчитана, -- а не по своему диаметру:
     // одной фрезой Ø2.35 режут и M3, и M4, диаметр тут ни о чём не говорит.
     // Апертура приходит из float-геометрии, отсюда допуск, а не строгое ==.
-    int ctr{};
-    for(const auto& row: model->data()) {
-        if(model->toolId(ctr) < Tool::ID::Tool)
-            for(auto& [id, tool]: App::toolHolder().tools())
-                if(tool.type() == Tool::ThreadMill
-                    && std::abs(tool.holeDiam() - row.diameter) < 1e-3) {
-                    model->setToolId(ctr, id);
-                    break;
-                }
-        ++ctr;
+    // Файл назвал свои резьбы -- прочие отверстия в нём без резьбы. Шаг тогда
+    // тоже известен, а из подходящих фрез берётся самая длинная.
+    const bool named = r::any_of(model->data(), [](const Row& row) { return row.thread.exists(); });
+    for(int i{}; const auto& row: model->data()) {
+        const int rowIndex = i++;
+        if(model->toolId(rowIndex) >= Tool::ID::Tool || named != row.thread.exists()) continue;
+        const Tool* best{};
+        for(auto& [id, tool]: App::toolHolder().tools())
+            if(tool.type() == Tool::ThreadMill && std::abs(tool.holeDiam() - row.diameter) < 1e-3
+                && (!named || std::abs(tool.passDepth() - row.thread.pitch) < 1e-3)
+                && (!best || (named && tool.lenght() > best->lenght()))) best = &tool;
+        if(best) model->setToolId(rowIndex, best->id());
     }
 }
 
+double Form::rowDepth(const Row& row) const {
+    if(!dsbxDepth->isAuto()) return dsbxDepth->value();
+    return row.depth > 0.0 ? row.depth : App::project().boardThickness();
+}
+
+void Form::updateAutoDepth() {
+    if(!dsbxDepth->isAuto()) return;
+    std::set<double> depths;
+    if(model)
+        for(const bool used: {true, false}) { // не отмечено ничего -- по всей таблице
+            for(const Row& row: model->data())
+                if(row.useForCalc || !used) depths.insert(rowDepth(row));
+            if(!depths.empty()) break;
+        }
+    if(depths.empty()) return dsbxDepth->setAutoDepth(std::numeric_limits<double>::quiet_NaN());
+    QStringList list;
+    for(double depth: depths) list << QString::number(depth);
+    dsbxDepth->setAutoDepth(*depths.rbegin(),
+        tr("Each thread goes down to its own end in the model; if the file has none, to the bottom of the hole or of the board.\nDepths of the threads, mm: %1.").arg(list.join(u", "_s)));
+}
+
 void Form::updateState() { updateName(); }
+
+void Form::updateMilling() {
+    // Правую резьбу внутри попутно режут снизу вверх, снаружи -- сверху вниз; у
+    // левой наоборот. Шпиндель -- по часовой (M3).
+    const bool climb = (ui->rbInside->isChecked() == ui->rbBottom->isChecked()) == ui->rbRight->isChecked();
+    ui->lblMilling->setText(climb ? tr("Milling: climb") : tr("Milling: conventional"));
+    ui->lblMilling->setToolTip(tr("Follows from the type, the start and the side of the thread. Climb milling leaves a cleaner surface."));
+}
 
 void Form::errorOccurred() {
     [[maybe_unused]] auto tpc = (GCode::Creator*)sender();
@@ -471,10 +528,20 @@ void Form::computePaths() {
         std::vector<int> toolsApertures;
     };
 
-    // УП -- на каждый инструмент и сторону.
-    using Key = std::pair<Tool::ID, Side>;
+    // «Авто»: УП на каждую глубину. Если их несколько, глубина идёт и в имя, а
+    // у правящейся УП там и остаётся.
+    const bool tagged = editMode_ && !gcp.depthTag().isEmpty();
+    std::set<double> depths;
+    for(const Row& row: *model)
+        if(row.toolId > Tool::ID{} && row.useForCalc) depths.insert(rowDepth(row));
+
+    // УП -- на каждый инструмент, глубину и сторону.
+    using Key = std::tuple<Tool::ID, double, Side>;
     std::map<Key, Data> pathsMap;
-    auto keyOf = [file = sourceFile()](const Row& row) { return Key{row.toolId, row.side != NullSide ? row.side : file ? file->side() : Top}; };
+    auto keyOf = [this, file = sourceFile()](const Row& row) {
+        return Key{row.toolId, rowDepth(row), row.side != NullSide ? row.side : file ? file->side() : Top};
+    };
+    QStringList notes;
 
     // Each thread mark is encoded as a 3-point path: {center, center + (M/2, 0),
     // center + (0, holeD/2)}. The threading.js script derives the hole/rod
@@ -484,6 +551,9 @@ void Form::computePaths() {
         const int rowIndex = i++; // счётчик строк -- по каждой строке, не только по отмеченным
         if(row.toolId > Tool::ID{} && row.useForCalc) {
             pathsMap[keyOf(row)].toolsApertures.push_back(rowIndex);
+            // Глубже своей длины фреза упирается хвостовиком в стенку.
+            if(const Tool& tool = App::toolHolder().tool(row.toolId); row.thread.exists() && rowDepth(row) - row.thread.top > tool.lenght() + 1e-3)
+                notes << tr("%1: the thread is %2 mm long, but the mill \"%3\" reaches only %4 mm.").arg(row.name.value(0)).arg(rowDepth(row) - row.thread.top).arg(tool.name()).arg(tool.lenght());
             int skipped{};
             for(auto& item: row.items) {
                 if(!item->isUsed()) continue;
@@ -495,7 +565,7 @@ void Form::computePaths() {
                 // Поправка -- на диаметр, до которого доходит зуб: внутри это
                 // номинал, снаружи -- дно канавок, а стержень остаётся какой есть.
                 const bool outside = ui->rbOutside->isChecked();
-                const double radius{(item->sourceDiameter() + (outside ? 0.0 : row.correction)) * 0.5};
+                const double radius{(row.diameter + (outside ? 0.0 : row.correction)) * 0.5};
                 const double holeRadius{(row.holeDiameter + (outside ? row.correction : 0.0)) * 0.5};
                 pathsMap[keyOf(row)].paths.push_back(Geo::Polyline{
                     Geo::Vertex{center},
@@ -509,9 +579,10 @@ void Form::computePaths() {
     }
 
     for(auto& [used, data]: pathsMap) {
-        const auto [usedToolId, boardSide] = used;
+        const auto [usedToolId, depth, boardSide] = used;
         if(data.paths.size()) {
-            GCode::Params gcp{App::toolHolder().tool(usedToolId), dsbxDepth->value(), std::move(data.paths)};
+            GCode::Params gcp{App::toolHolder().tool(usedToolId), depth, std::move(data.paths)};
+            if(dsbxDepth->isAuto()) gcp.params[GCode::Params::DepthAuto] = depths.size() < 2 && !tagged ? QString{} : u"_%1mm"_s.arg(gcp.getDepth());
             gcp.setSide(ui->rbInside->isChecked() ? GCode::Inner : GCode::Outer);
             // Для резьбы Convent -- это не попутный/встречный (тот однозначно
             // задан геометрией винтовой линии), а сторона старта: rbTop ->
@@ -530,7 +601,7 @@ void Form::computePaths() {
             // инструмента -- заменить его УП на месте (тот же id/узел дерева),
             // а не плодить дубли; при правке -- встать на место правящейся,
             // если её ещё не занял другой инструмент этого прогона.
-            const std::tuple key{sourceId(), usedToolId, boardSide};
+            const std::tuple key{sourceId(), usedToolId, dsbxDepth->isAuto() ? depth : 0.0, boardSide};
             const auto it = createdFileIds_.find(key);
             createdFileIds_[key] = placeFile(gcode,
                 {{u"tool", App::toolHolder().tool(usedToolId).nameEnc()}, {u"rows", indexes(data.toolsApertures)}},
@@ -539,6 +610,7 @@ void Form::computePaths() {
     }
 
     QTimer::singleShot(1, Qt::CoarseTimer, [this] { header->onChecked(); });
+    warn(notes);
 }
 
 void Form::updateName() {
@@ -566,11 +638,11 @@ GCode::FormParams Form::ownParams() {
         flag(u"circle"_s, u"full circle at the bottom"_s, ui->chbxCircle),
         flag(u"chamfer"_s, u"chamfer at the top"_s, ui->chbxChamfer),
         GCode::sourceFileParam(ui->cbxFile, u"file with the holes; circles - the drawn circles"_s),
-        {{.name = u"holes"_s, .value = u"<diameters>"_s, .help = u"only the threads of these diameters: 3,4"_s, .byDefault = u"all that have a tool"_s}},
-        {{.name = u"tool"_s, .value = u"<name|id>"_s, .help = u"thread mill for all of them"_s, .byDefault = u"by the thread diameter"_s}},
-        {{.name = u"tool.<diameter>"_s, .value = u"<name|id>"_s, .help = u"thread mill for this diameter: tool.3=12"_s, .many = true}},
+        {{.name = u"holes"_s, .value = u"<threads|diameters>"_s, .help = u"only these: M5 or M5x0.8 - threads named in the file, 3,4 - holes of these diameters"_s, .byDefault = u"all that have a tool"_s}},
+        {{.name = u"tool"_s, .value = u"<name|id>"_s, .help = u"thread mill for all of them"_s, .byDefault = u"by the diameter and the pitch of the thread"_s}},
+        {{.name = u"tool.<thread|diameter>"_s, .value = u"<name|id>"_s, .help = u"thread mill for these: tool.M5=12, tool.3=12"_s, .many = true}},
         {{.name = u"correction"_s, .value = u"<-1...1>"_s, .help = u"correction of the thread diameter, mm"_s, .byDefault = u"0"_s}},
-        {{.name = u"hole"_s, .value = u"<mm>"_s, .help = u"diameter of the drilled hole; outside - of the thread root"_s, .byDefault = u"by the thread pitch"_s}},
+        {{.name = u"hole"_s, .value = u"<mm>"_s, .help = u"diameter of the drilled hole; outside - of the thread root. With holes=<diameters> the thread named in the file is ignored: its diameter is that of the hole plus correction"_s, .byDefault = u"from the file or by the thread pitch"_s}},
     };
 }
 
@@ -581,9 +653,27 @@ void Form::applyParams(const Cli::Values& values) {
 
     const auto& rows = model->data();
     QStringList all;
-    for(const Row& row: rows) all << Cli::number(std::round(row.diameter * 1000) / 1000);
-    auto exists = [&](const QString& name, double diameter) {
-        if(r::none_of(rows, [&](const Row& row) { return GCode::sameDiameter(row.diameter, diameter); }))
+    for(const Row& row: rows) {
+        const QString hole = Cli::number(std::round(row.drilled * 1000) / 1000);
+        all << (row.thread.exists() ? u"M%1x%2 (%3)"_s.arg(row.thread.diameter).arg(row.thread.pitch).arg(hole) : hole);
+    }
+    // Отверстие называют резьбой из файла -- M5, M5x0.8 -- или диаметром.
+    struct Which {
+        double diameter{}, pitch{};
+        bool thread{};
+        bool operator()(const Row& row) const {
+            return thread ? row.thread.exists() && GCode::sameDiameter(row.thread.diameter, diameter) && (pitch == 0.0 || std::abs(row.thread.pitch - pitch) < 1e-3)
+                          : GCode::sameDiameter(row.drilled, diameter);
+        }
+    };
+    auto toWhich = [](const QString& name, const QString& value) {
+        if(!value.startsWith(u'M')) return Which{.diameter = Cli::toNumber(name, value)};
+        const QStringList parts = value.sliced(1).split(QRegularExpression{u"[x×]"_s});
+        if(parts.size() > 2) throw Cli::UsageError{u"%1: %2 is not a thread, write M5 or M5x0.8"_s.arg(name, value)};
+        return Which{Cli::toNumber(name, parts.front()), parts.size() > 1 ? Cli::toNumber(name, parts.back()) : 0.0, true};
+    };
+    auto exists = [&](const QString& name, const Which& which) {
+        if(r::none_of(rows, which))
             throw Cli::UsageError{u"%1: there are no such holes; there are: %2"_s.arg(name, all.join(u", "_s))};
     };
     auto threadMill = [](const QString& name, const QString& value) {
@@ -592,15 +682,17 @@ void Form::applyParams(const Cli::Values& values) {
         return tool.id();
     };
 
-    std::vector<double> only;
+    std::vector<Which> only;
     if(values.has(u"holes"_s)) {
-        only = GCode::toDiameters(u"holes"_s, values.value(u"holes"_s));
-        for(double diameter: only) exists(u"holes=%1"_s.arg(Cli::number(diameter)), diameter);
+        for(const QString& part: values.value(u"holes"_s).split(u',')) {
+            only.push_back(toWhich(u"holes"_s, part.trimmed()));
+            exists(u"holes=%1"_s.arg(part.trimmed()), only.back());
+        }
     }
-    std::vector<std::pair<double, Tool::ID>> own;
+    std::vector<std::pair<Which, Tool::ID>> own;
     for(const auto& [name, value]: values.items)
         if(static const QString prefix = u"tool."_s; name.startsWith(prefix)) {
-            own.emplace_back(Cli::toNumber(name, name.sliced(prefix.size())), threadMill(name, value));
+            own.emplace_back(toWhich(name, name.sliced(prefix.size())), threadMill(name, value));
             exists(name, own.back().first);
         }
     const auto common = values.has(u"tool"_s) ? threadMill(u"tool"_s, values.value(u"tool"_s)) : Tool::ID::Null;
@@ -612,17 +704,22 @@ void Form::applyParams(const Cli::Values& values) {
 
     QStringList missing;
     for(int i{}; i < model->rowCount(); ++i) {
-        auto here = [&](double diameter) { return GCode::sameDiameter(diameter, rows[i].diameter); };
-        const bool taken = only.empty() || r::any_of(only, here);
-        const auto it = r::find_if(own, here, &std::pair<double, Tool::ID>::first);
+        auto here = [&](const Which& which) { return which(rows[i]); };
+        const auto named = r::find_if(only, here);
+        const bool taken = only.empty() || named != only.end();
+        const auto it = r::find_if(own, here, &std::pair<Which, Tool::ID>::first);
         if(const auto id = it != own.end() ? it->second : common; id != Tool::ID::Null && taken) model->setToolId(i, id);
         if(taken && !only.empty() && model->toolId(i) <= Tool::ID::Null) missing << all[i];
+        // Диаметр и отверстие названы сами -- резьба из файла ни при чём.
+        if(named != only.end() && !named->thread && values.has(u"hole"_s)) model->dropThread(i);
+        if(taken && model->wrongPitch(i))
+            throw Cli::UsageError{u"the pitch of %1 is not that of the thread %2"_s.arg(App::toolHolder().tool(model->toolId(i)).name(), all[i])};
         model->setCreate(i, taken);
         if(values.has(u"correction"_s)) model->setCorrection(i, limited(u"correction"_s, -1.0, 1.0));
         if(values.has(u"hole"_s)) model->setHoleDiameter(i, limited(u"hole"_s, 0.0, 100.0));
     }
     header->onChecked();
-    if(!missing.isEmpty()) throw Cli::Error{u"no thread mill for %1; name it: tool.<diameter>="_s.arg(missing.join(u", "_s))};
+    if(!missing.isEmpty()) throw Cli::Error{u"no thread mill for %1; name it: tool.<thread|diameter>="_s.arg(missing.join(u", "_s))};
     if(!pbCreate->isEnabled()) throw Cli::Error{u"no thread mill for any of the holes: %1; name it: tool="_s.arg(all.join(u", "_s))};
 }
 

@@ -312,6 +312,9 @@ std::vector<GraphicObject> File::getDataForGC(std::span<Criteria> criterias, GCT
             if(layer.side == Bottom) go.name += u'|' + StepObj::tr("from below");
             go.depth = hole.depth;
             go.side = layer.side;
+            go.thread = hole.thread;
+            go.thread.diameter = M3d::roundDepth(hole.thread.diameter * scale);
+            go.thread.pitch *= scale;
             if(r::none_of(criterias, [&](const Criteria& criterion) { return criterion.test(go); })) continue;
             objects.push_back(go * place);
             if(test) return objects;

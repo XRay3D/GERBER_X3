@@ -56,6 +56,7 @@ struct Hole {
     double diameter{};
     double depth{}; // от поверхности, где считается ноль
     bool through{};
+    HoleThread thread;
 };
 
 // Слой -- вид модели с одной стороны либо площадка или эскиз этого вида.

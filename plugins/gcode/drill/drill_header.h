@@ -22,6 +22,8 @@ public:
     void togle(int index);
     void set(int index, bool ch);
     static QRect getRect(const QRect& rect);
+    // Место под галочку и подпись строки; подпись выделенной -- полужирная.
+    static QSize sectionSize(const QString& text);
 
 signals:
     void onChecked(int = -1);

@@ -141,6 +141,36 @@
         <source>External Thread</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>%1 mm deep</source>
+        <translation>%1 mm deep</translation>
+    </message>
+    <message>
+        <source>no depth</source>
+        <translation>no depth</translation>
+    </message>
+    <message>
+        <source>Each thread goes down to its own end in the model; if the file has none, to the bottom of the hole or of the board.
+Depths of the threads, mm: %1.</source>
+        <translation>Each thread goes down to its own end in the model; if the file has none, to the bottom of the hole or of the board.
+Depths of the threads, mm: %1.</translation>
+    </message>
+    <message>
+        <source>%1: the thread is %2 mm long, but the mill &quot;%3&quot; reaches only %4 mm.</source>
+        <translation>%1: the thread is %2 mm long, but the mill &quot;%3&quot; reaches only %4 mm.</translation>
+    </message>
+    <message>
+        <source>Milling: climb</source>
+        <translation>Milling: climb</translation>
+    </message>
+    <message>
+        <source>Milling: conventional</source>
+        <translation>Milling: conventional</translation>
+    </message>
+    <message>
+        <source>Follows from the type, the start and the side of the thread. Climb milling leaves a cleaner surface.</source>
+        <translation>Follows from the type, the start and the side of the thread. Climb milling leaves a cleaner surface.</translation>
+    </message>
 </context>
 <context>
     <name>Threading::Model</name>
@@ -164,9 +194,8 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="thr_model.cpp" line="152"/>
-        <source>Aperture</source>
-        <translation type="unfinished"></translation>
+        <source>Hole</source>
+        <translation>Hole</translation>
     </message>
     <message>
         <location filename="thr_model.cpp" line="152"/>
@@ -187,6 +216,12 @@
     <message>
         <source>Ø root</source>
         <translation>Ø root</translation>
+    </message>
+    <message>
+        <source>%1
+The pitch of the thread mill is %2 mm, of the thread %3 mm.</source>
+        <translation>%1
+The pitch of the thread mill is %2 mm, of the thread %3 mm.</translation>
     </message>
 </context>
 </TS>

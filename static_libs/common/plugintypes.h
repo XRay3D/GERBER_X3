@@ -77,6 +77,14 @@ enum Side {
     Bottom
 };
 
+// Резьба, записанная у отверстия в файле.
+struct HoleThread {
+    double diameter{}; // номинал, мм; 0 -- резьбы нет
+    double pitch{};
+    double top{}, bottom{}; // где начинается и кончается, от поверхности вниз
+    bool exists() const { return diameter > 0.0; }
+};
+
 struct GraphicObject {
 
     // clang-format off
@@ -114,6 +122,7 @@ struct GraphicObject {
     [[= Serial::skip]] double depth{std::numeric_limits<double>::quiet_NaN()};
     // С какой стороны его делают; NullSide -- с той, что у всего файла.
     [[= Serial::skip]] Side side{NullSide};
+    [[= Serial::skip]] HoleThread thread;
 
     inline bool isType(uint32_t t) const { return (t & 0xFF) ? (type & 0xFF) == (t & 0xFF) : true; }
     inline bool isFlags(uint32_t f) const { return (f & ~0xFF) ? (type & ~0xFF) & f : true; }

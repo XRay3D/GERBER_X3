@@ -182,6 +182,9 @@
     </layout>
    </item>
    <item row="4" column="0" colspan="2">
+    <widget class="QLabel" name="lblMilling"/>
+   </item>
+   <item row="5" column="0" colspan="2">
     <widget class="QGroupBox" name="groupBox_5">
      <property name="title">
       <string>Options</string>
@@ -246,14 +249,14 @@
      </layout>
     </widget>
    </item>
-   <item row="5" column="0" colspan="2">
+   <item row="6" column="0" colspan="2">
     <widget class="QPushButton" name="pbPickUpTools">
      <property name="text">
       <string>Pick Up Tools</string>
      </property>
     </widget>
    </item>
-   <item row="6" column="0" colspan="2">
+   <item row="7" column="0" colspan="2">
     <widget class="QTableView" name="toolTable"/>
    </item>
   </layout>

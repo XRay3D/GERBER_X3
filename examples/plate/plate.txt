@@ -54,9 +54,10 @@ select plate.stp
 toolpath script=outline tool="Mill 4 Z3" depth=6.5 direction=climb finish=yes allowance=0.2 name="top 07 outline"
 
 # M3 starts at the floor of the groove, 1.5 mm. The thread mill reaches 8 mm, so the
-# thread is 7.5 mm long. From the bottom up: that is climb milling for a right-hand thread.
+# thread is 7.5 mm long. The model names its threads, and the mill is picked by M and by
+# the pitch. From the bottom up: that is climb milling for a right-hand thread.
 step-layers only="3D [Lс][eл]* (YZ)"
-threading holes=2.459 tool="Thread M3x0.5" hole=2.459 correction=0.541 depth=9 start=bottom name="top 08 thread M3"
+threading holes=M3 depth=9 start=bottom name="top 08 thread M3"
 
 # Chamfers, 45°, after the thread: the cone also takes off the burr of its first turn.
 # The depth is the level the edges lie at. At the top surface these are all its edges:
@@ -83,7 +84,8 @@ select plate.stp
 toolpath script=groove tool="Mill 4 Z3" depth=1.5 left=yes right=yes top=yes direction=climb name="bottom 01 carriage grooves"
 
 step-layers only="3D [Rс][iп]* (YZ)"
-threading holes=4.134 tool="Thread M5x0.8" hole=4.134 correction=0.866 depth=10.4 start=bottom name="bottom 02 thread M5"
+# auto: down to the end of the thread in the model, 10 mm from this side.
+threading holes=M5 depth=auto start=bottom name="bottom 02 thread M5"
 
 step-layers only="3D [Rс][iп]* (YZ) 0.000"
 select plate.stp

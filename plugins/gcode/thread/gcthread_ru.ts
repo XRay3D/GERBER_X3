@@ -141,6 +141,36 @@
         <source>External Thread</source>
         <translation>Наружная резьба</translation>
     </message>
+    <message>
+        <source>%1 mm deep</source>
+        <translation>глубина %1 мм</translation>
+    </message>
+    <message>
+        <source>no depth</source>
+        <translation>без глубины</translation>
+    </message>
+    <message>
+        <source>Each thread goes down to its own end in the model; if the file has none, to the bottom of the hole or of the board.
+Depths of the threads, mm: %1.</source>
+        <translation>Каждая резьба идёт до своего конца в модели, а если в файле её нет — до дна отверстия или на толщину платы.
+Глубины резьб, мм: %1.</translation>
+    </message>
+    <message>
+        <source>%1: the thread is %2 mm long, but the mill &quot;%3&quot; reaches only %4 mm.</source>
+        <translation>%1: резьба длиной %2 мм, а фреза «%3» достаёт только на %4 мм.</translation>
+    </message>
+    <message>
+        <source>Milling: climb</source>
+        <translation>Фрезерование: попутное</translation>
+    </message>
+    <message>
+        <source>Milling: conventional</source>
+        <translation>Фрезерование: встречное</translation>
+    </message>
+    <message>
+        <source>Follows from the type, the start and the side of the thread. Climb milling leaves a cleaner surface.</source>
+        <translation>Получается из типа резьбы, начала и стороны. Попутное оставляет поверхность чище.</translation>
+    </message>
 </context>
 <context>
     <name>Threading::Model</name>
@@ -164,9 +194,8 @@
         <translation>Выбрать инструмент</translation>
     </message>
     <message>
-        <location filename="thr_model.cpp" line="152"/>
-        <source>Aperture</source>
-        <translation>Апертура</translation>
+        <source>Hole</source>
+        <translation>Отверстие</translation>
     </message>
     <message>
         <location filename="thr_model.cpp" line="152"/>
@@ -187,6 +216,12 @@
     <message>
         <source>Ø root</source>
         <translation>Ø впадин</translation>
+    </message>
+    <message>
+        <source>%1
+The pitch of the thread mill is %2 mm, of the thread %3 mm.</source>
+        <translation>%1
+Шаг фрезы %2 мм, а у резьбы %3 мм.</translation>
     </message>
 </context>
 </TS>

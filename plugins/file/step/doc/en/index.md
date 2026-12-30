@@ -124,6 +124,17 @@ once.
 - Each step of a stepped hole is a row of the table of its own.
 - Rounded corners and slots are not holes: a full cylinder is required.
 
+### Threads
+
+If the CAD program exported the cosmetic threads with the model, that is, lines of
+the major diameter around the hole, as KOMPAS-3D does, [Threading](help:gcthread/index.md)
+finds the nominal diameter, the pitch and the length and shows the row “M5×0.8”. The
+pitch comes from the nominal diameter and the diameter of the hole; if the hole is
+drawn for a drill, the coarse pitch of that diameter is taken. The file does not say
+whether the thread is right-hand or left-hand.
+
+Projects saved by earlier versions have no threads: open the STEP file again.
+
 ## Bodies of an assembly
 
 If a file has several bodies, there is a **Bodies** branch under the row of the

@@ -29,6 +29,7 @@ struct Shaft {
     static constexpr int ring = 12;
     std::array<double, ring + 1> floor; // ближайшая поверхность под устьем
     bool covered{};
+    HoleThread thread{};
 
     QPointF probe(int i) const {
         if(i == ring) return center;
@@ -44,7 +45,11 @@ std::vector<Hole> openHoles(const M3d::Model& mesh, const std::vector<Solid::Hol
     for(const Solid::Hole& hole: holes) {
         const auto from = M3d::toView(view, hole.from), to = M3d::toView(view, hole.to);
         if(std::hypot(from.x - to.x, from.y - to.y) > same) continue; // ось наискосок
-        shafts.push_back({from.flat(), hole.radius, std::max(from.w, to.w), std::min(from.w, to.w), {}});
+        Shaft& shaft = shafts.emplace_back(from.flat(), hole.radius, std::max(from.w, to.w), std::min(from.w, to.w));
+        if(const Solid::Thread& thread = hole.thread; thread.diameter > 0) {
+            const double a = M3d::toView(view, thread.from).w, b = M3d::toView(view, thread.to).w;
+            shaft.thread = {M3d::roundDepth(thread.diameter), thread.pitch, M3d::roundDepth(std::max(zero - std::max(a, b), 0.0)), M3d::roundDepth(std::max(zero - std::min(a, b), 0.0))};
+        }
     }
     if(shafts.empty()) return {};
     r::sort(shafts, {}, [](const Shaft& s) { return s.center.x(); });
@@ -86,14 +91,17 @@ std::vector<Hole> openHoles(const M3d::Model& mesh, const std::vector<Solid::Hol
             return std::abs(s.radius - shaft.radius) < same && std::hypot(s.center.x() - shaft.center.x(), s.center.y() - shaft.center.y()) < same;
         });
         if(it == open.end()) open.push_back(shaft);
-        else it->bottom = std::min(it->bottom, shaft.bottom), it->floor = shaft.floor;
+        else {
+            it->bottom = std::min(it->bottom, shaft.bottom), it->floor = shaft.floor;
+            if(!it->thread.exists()) it->thread = shaft.thread;
+        }
     }
 
     std::vector<Hole> result;
     for(const Shaft& shaft: open) {
         // Глубина -- до конца цилиндра: конус под сверлом в неё не входит.
         const bool through = r::all_of(shaft.floor, [](double h) { return std::isinf(h); });
-        result.push_back({shaft.center, M3d::roundDepth(shaft.radius * 2), M3d::roundDepth(std::max(zero - shaft.bottom, 0.0)), through});
+        result.push_back({shaft.center, M3d::roundDepth(shaft.radius * 2), M3d::roundDepth(std::max(zero - shaft.bottom, 0.0)), through, shaft.thread});
     }
     return result;
 }

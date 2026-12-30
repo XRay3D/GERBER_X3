@@ -588,6 +588,11 @@ void Form::nextJob() {
     launch(std::move(job.params));
 }
 
+void Form::warn(const QStringList& notes) {
+    notes_ << notes;
+    showNotes();
+}
+
 void Form::showNotes() {
     if(notes_.isEmpty()) return;
     const QString text = std::exchange(notes_, {}).join(u'\n');

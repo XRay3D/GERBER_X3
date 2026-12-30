@@ -50,6 +50,8 @@ double Model::defaultHoleDiameter(int row) const {
     // Притупление у неё P/8 -- такой же зуб нужен внутренней резьбе, -- и средний
     // диаметр M - 2 x 3/8 H выходит, когда она заглублена ещё на 3/8 H: на
     // M - 1.0825 P резьба осталась бы толще гайки.
+    // Отверстие под резьбу из файла уже такое, как нужно.
+    if(!outside_ && data_[row].thread.exists()) return data_[row].drilled;
     const double pitch = App::toolHolder().tool(data_[row].toolId).passDepth();
     return data_[row].diameter - (outside_ ? 1.2990 : 1.0825) * pitch;
 }
@@ -63,6 +65,17 @@ void Model::setOutside(bool outside) {
     outside_ = outside;
     for(int row: untouched) setHoleDiameter(row, defaultHoleDiameter(row));
     emit headerDataChanged(Qt::Horizontal, HoleDiameter, HoleDiameter);
+}
+
+void Model::dropThread(int row) {
+    data_[row].thread = {};
+    data_[row].diameter = data_[row].drilled;
+    if(App::toolHolder().find(data_[row].toolId)) setHoleDiameter(row, defaultHoleDiameter(row));
+}
+
+bool Model::wrongPitch(int row) const {
+    const auto* tool = App::toolHolder().find(data_[row].toolId);
+    return tool && data_[row].thread.exists() && std::abs(tool->passDepth() - data_[row].thread.pitch) > 1e-3;
 }
 
 void Model::dropMissingTools() {
@@ -124,7 +137,7 @@ QVariant Model::data(const QModelIndex& index, int role) const {
         break;
     case HoleDiameter:
         switch(role) {
-        case Qt::DisplayRole:
+        case Qt::DisplayRole      : return std::round(data_[row].holeDiameter * 1000) / 1000;
         case Qt::EditRole         : return data_[row].holeDiameter;
         case Qt::TextAlignmentRole: return Qt::AlignCenter;
         case Qt::ToolTipRole      : return outside_
@@ -146,7 +159,13 @@ QVariant Model::data(const QModelIndex& index, int role) const {
             case Qt::DisplayRole   : return tool->name();
             case Qt::DecorationRole: return tool->icon();
             case Qt::UserRole      : return +data_[row].toolId;
-            default                : break;
+            case Qt::ForegroundRole:
+                if(wrongPitch(row)) return QColor{Qt::red};
+                break;
+            case Qt::ToolTipRole: // имя в столбец не помещается
+                return !wrongPitch(row) ? tool->name()
+                                        : tr("%1\nThe pitch of the thread mill is %2 mm, of the thread %3 mm.").arg(tool->name()).arg(tool->passDepth()).arg(data_[row].thread.pitch);
+            default: break;
             }
         break;
     }
@@ -168,7 +187,7 @@ QVariant Model::headerData(int section, Qt::Orientation orientation, int role) c
     case Qt::DisplayRole:
         if(orientation == Qt::Horizontal) {
             switch(section) {
-            case Name: return {tr("Aperture") + u" / "_s + tr("Tool")};
+            case Name: return tr("Hole");
             case Tool:;
                 return tr("Tool");
             case Correction:
@@ -179,8 +198,7 @@ QVariant Model::headerData(int section, Qt::Orientation orientation, int role) c
         }
         return data_[section].name.value(0);
     case Qt::SizeHintRole:
-        if(orientation == Qt::Vertical)
-            return QFontMetrics(QFont()).boundingRect(u"T999"_s).size() + QSize(Header::DelegateSize + 10, 1);
+        if(orientation == Qt::Vertical) return Header::sectionSize(data_[section].name.value(0));
         return {};
     case Qt::TextAlignmentRole:
         if(orientation == Qt::Vertical)

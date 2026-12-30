@@ -15,6 +15,7 @@
 #include "step_reader.h"
 #include "step_settingstab.h"
 #include "step_sources.h"
+#include "step_threads.h"
 
 #include "geo/cancel.h"
 
@@ -64,9 +65,11 @@ std::shared_ptr<const Model> Plugin::readModel(const QString& fileName) {
     file.close();
     try {
         // Первая половина хода -- чтение, вторая -- виды.
-        auto model = std::make_shared<const Model>(read(fileName.toStdString(), Geo::cancelToken(),
-            [&](int percent) { emit fileProgress(fileName, 0, std::max(percent / 2, 1)); }));
+        Model shapes = read(fileName.toStdString(), Geo::cancelToken(),
+            [&](int percent) { emit fileProgress(fileName, 0, std::max(percent / 2, 1)); });
         Geo::checkCancelled(); // прерванное чтение отдаёт пустую модель
+        findThreads(shapes);
+        auto model = std::make_shared<const Model>(std::move(shapes));
         Sources::keep(fileName, model, modified);
         return model;
     } catch(const ReadError& e) {

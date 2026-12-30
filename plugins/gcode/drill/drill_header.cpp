@@ -56,6 +56,13 @@ QRect Header::getRect(const QRect& rect) {
         DelegateSize);
 }
 
+QSize Header::sectionSize(const QString& text) {
+    QFont font;
+    font.setBold(true);
+    const QFontMetrics metrics{font};
+    return {std::max(metrics.horizontalAdvance(text), metrics.horizontalAdvance(u"T999"_s)) + XOffset + DelegateSize + 12, metrics.height() + 1};
+}
+
 void Header::mouseMoveEvent(QMouseEvent* event) {
     int& index = lastMoveIndex_;
     do {

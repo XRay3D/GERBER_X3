@@ -71,6 +71,8 @@ protected:
     virtual void updateAutoDepth();
     // Глубины «Авто» форма раздаёт сама, строкам своей таблицы, а не выделенному.
     virtual bool ownDepths() const { return false; }
+    // Сказать пользователю после расчёта, а из сценария -- в вывод.
+    void warn(const QStringList& notes);
     // Выделенное на сцене в порядке файлов и элементов. Сцена отдаёт его как
     // придётся, а ход линии, сшитой из кусков, зависит от того, кто первый.
     static std::vector<class ::Gi::Item*> selectedItems();
