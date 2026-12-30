@@ -509,6 +509,10 @@ void AbstractShape::mousePressEvent(QGraphicsSceneMouseEvent* event) {
         if(scale() != handleScale_) AbstractShape::redraw();
         moveFlag = (!inHandle(event->pos())) ? +1 : -1; // +1 групповое перемещение
     }
+    // Ручка липнет к прочему выделенному; сама фигура меняется вслед за ней.
+    // Если рисуют, опора уже выбрана.
+    if(auto& view = App::grView(); moveFlag < 0 && !view.isSnapping())
+        view.snapTo({std::from_range, view.selectedItems<Gi::Item>() | v::filter([this](const Gi::Item* item) { return item != this; })}, true);
     solo_ = alone && moveFlag < 0;
     if(!solo_) syncGroup();
 }

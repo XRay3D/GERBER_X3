@@ -18,6 +18,7 @@
 #include "openglcheck.h"
 #include "project.h"
 #include "ruler.h"
+#include "snaptargets.h"
 #include "utils.h"
 
 #include <QDrag>
@@ -31,6 +32,7 @@
 #include <QOpenGLWidget>
 #include <QPropertyAnimation>
 #include <QPushButton>
+#include <QScopedValueRollback>
 #include <QScreen>
 #include <QScrollBar>
 #include <QUndoCommand>
@@ -63,7 +65,8 @@ GraphicsView::GraphicsView(QWidget* parent)
 }
     , hRuler{new Ruler{Qt::Horizontal, this}},
     vRuler{new Ruler{Qt::Vertical, this}},
-    gridLayout{new QGridLayout{this}} {
+    gridLayout{new QGridLayout{this}},
+    snap_{std::make_unique<SnapTargets>()} {
 
     // Режим обновления и кэш ставятся в setOpenGL(): setViewport() сбрасывает
     // атрибуты вьюпорта, поэтому задавать их до него бессмысленно.
@@ -268,9 +271,41 @@ void GraphicsView::setRuler(bool ruller) {
 }
 
 QPointF GraphicsView::toScenePos(QMouseEvent* event) {
-    scenePos = App::settings().getSnappedPos(
-        mapToScene(event->position()), event->modifiers());
-    return scenePos;
+    return scenePos = snapped(event->position(), event->modifiers());
+}
+
+QPointF GraphicsView::snapped(QPointF viewPos, Qt::KeyboardModifiers modifiers) {
+    constexpr double reach = 10.0; // пикселей
+    const QPointF pos = mapToScene(viewPos);
+    snapMark_ = SnapMark::None;
+    if(snapping_)
+        if(const auto hit = snap_->find(pos, reach * scaleFactor())) {
+            // У контура Alt только отпускает точку, сетку не переключает.
+            if(modifiers & Qt::AltModifier) return App::settings().getSnappedPos(pos, modifiers & ~Qt::AltModifier);
+            snapMark_ = hit->vertex ? SnapMark::Vertex : SnapMark::Border;
+            return hit->point;
+        }
+    return App::settings().getSnappedPos(pos, modifiers);
+}
+
+void GraphicsView::snapTo(const std::vector<Gi::Item*>& items, bool untilRelease) {
+    snapUntilRelease_ = untilRelease;
+    snap_->clear();
+    snap_->add(items);
+    snapping_ = true;
+}
+
+void GraphicsView::addSnap(const std::vector<Gi::Item*>& items) { snap_->add(items); }
+
+void GraphicsView::refreshSnap() { snap_->refresh(); }
+
+void GraphicsView::forgetSnap(const Gi::Item* item) { snap_->forget(item); }
+
+void GraphicsView::stopSnap() {
+    snap_->clear();
+    snapping_ = false;
+    snapMark_ = SnapMark::None;
+    updateOverlay();
 }
 
 // Дробные координаты: штатные перегрузки для QPointF округляют до QPoint.
@@ -679,7 +714,7 @@ void GraphicsView::wheelEvent(QWheelEvent* event) {
     // надо пересчитать -- как это делает mouseMoveEvent. Раньше здесь только
     // испускался сигнал, а scenePos оставался прежним, и вторая точка мерной
     // линейки при зуме стояла на месте вместо того, чтобы ехать за курсором.
-    scenePos = App::settings().getSnappedPos(mapToScene(event->position()), event->modifiers());
+    scenePos = snapped(event->position(), event->modifiers());
     if(ruler_ && rulerCtr & 0x1) rulPt2 = scenePos;
     emit mouseMove(scenePos);
 
@@ -701,6 +736,7 @@ void GraphicsView::scrollContentsBy(int dx, int dy) {
 }
 
 void GraphicsView::mousePressEvent(QMouseEvent* event) {
+    const QScopedValueRollback guard{inMouseEvent_, true};
     pressViewPos = event->position();
     toScenePos(event);
     if(event->buttons() & Qt::MiddleButton) {
@@ -734,6 +770,7 @@ void GraphicsView::mousePressEvent(QMouseEvent* event) {
 }
 
 void GraphicsView::mouseReleaseEvent(QMouseEvent* event) {
+    const QScopedValueRollback guard{inMouseEvent_, true};
     if(event->button() == Qt::MiddleButton) {
         event->accept();
         // отпускаем левую кнопку мыши которую виртуально зажали в mousePressEvent
@@ -754,10 +791,13 @@ void GraphicsView::mouseReleaseEvent(QMouseEvent* event) {
         toScenePos(event);
         QGraphicsView::mouseReleaseEvent(event);
         emit mouseClickL(toScenePos(event));
+        // Не фигура, которую тянули: её могли удалить, не дождавшись отпускания.
+        if(std::exchange(snapUntilRelease_, false)) stopSnap();
     }
 }
 
 void GraphicsView::mouseMoveEvent(QMouseEvent* event) {
+    const QScopedValueRollback guard{inMouseEvent_, true};
     // До базового обработчика: сцена берёт место из scenePos (он привязан к
     // сетке), и со старым фигура отставала бы от курсора на одно движение.
     toScenePos(event);
@@ -849,6 +889,7 @@ void GraphicsView::drawForeground(QPainter* painter, const QRectF& rect) {
 
 // Экранные украшения поверх вьюпорта, в его собственных координатах.
 constexpr int kCrossArmPx = 100;
+constexpr int kSnapMarkPx = 5; // половина знака прилипания
 
 QRegion GraphicsView::overlayRegion() const {
     const auto& p = cursorViewPos_;
@@ -861,6 +902,7 @@ QRegion GraphicsView::overlayRegion() const {
         QRect{p.x() - arm, p.y() - 1, arm * 2 + 1, 3}
     };
     region += QRect{p.x() - 1, p.y() - arm, 3, arm * 2 + 1};
+    if(snapping_) region += QRect{p.x() - kSnapMarkPx - 1, p.y() - kSnapMarkPx - 1, kSnapMarkPx * 2 + 3, kSnapMarkPx * 2 + 3};
     // В режиме измерения оверлей -- это ещё стрелка и подпись, размер которой
     // зависит от шрифта и текста, а положение вдобавок прижимается к краям
     // вида. Предсказывать её прямоугольник здесь значило бы дублировать всю
@@ -888,6 +930,11 @@ void GraphicsView::drawOverlay(QPainter* painter) {
             {p.x(),               p.y() - kCrossArmPx, p.x(),               p.y() + kCrossArmPx}
         };
         painter->drawLines(lines, 2);
+        // Прилип: квадрат -- вершина, ромб -- граница.
+        painter->setBrush(Qt::NoBrush);
+        constexpr int s = kSnapMarkPx;
+        if(snapMark_ == SnapMark::Vertex) painter->drawRect(p.x() - s, p.y() - s, 2 * s, 2 * s);
+        else if(snapMark_ == SnapMark::Border) painter->drawPolygon(QPolygon{{p.x() - s, p.y()}, {p.x(), p.y() - s}, {p.x() + s, p.y()}, {p.x(), p.y() + s}});
     }
     if(ruler_) drawRuller(painter);
 }

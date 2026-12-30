@@ -1098,7 +1098,14 @@ void MainWindow::createActionsShape() {
             action->setChecked(true);
             action->setProperty("ggSkipInsert", QVariant{});
         });
+        // Рисуемое липнет к тому, что было выделено: сам щелчок выделение снимает.
+        // Дорисованная фигура -- тоже опора для следующей.
+        connect(shPlugin, &Shapes::Plugin::drawingChanged, this, [shPlugin = shPlugin, this] {
+            if(ui.grView->isSnapping() && !shPlugin->isDrawing())
+                QTimer::singleShot(0, this, [this] { ui.grView->addSnap(ui.grView->selectedItems<Gi::Item>()); });
+        });
         auto startInsert = [shPlugin = shPlugin, this] {
+            ui.grView->snapTo(ui.grView->selectedItems<Gi::Item>());
             connect(ui.grView, &GraphicsView::mouseClickL, shPlugin, &Shapes::Plugin::addPoint, Qt::UniqueConnection);
             connect(ui.grView, &GraphicsView::mouseClickR, shPlugin, &Shapes::Plugin::finalizeShape, Qt::UniqueConnection);
             connect(ui.grView, &GraphicsView::mouseMove, shPlugin, &Shapes::Plugin::updPoint, Qt::UniqueConnection);
@@ -1112,12 +1119,21 @@ void MainWindow::createActionsShape() {
                 setDockWidget(shPlugin->editor());
             } else {
                 shPlugin->finalizeShape();
+                ui.grView->stopSnap();
                 disconnect(ui.grView, &GraphicsView::mouseClickL, shPlugin, &Shapes::Plugin::addPoint);
                 disconnect(ui.grView, &GraphicsView::mouseClickR, shPlugin, &Shapes::Plugin::finalizeShape);
                 disconnect(ui.grView, &GraphicsView::mouseMove, shPlugin, &Shapes::Plugin::updPoint);
             }
         });
     }
+
+    // Опору меняют и посреди рисования -- в дереве файлов или «Выделить всё».
+    connect(ui.grView->scene(), &QGraphicsScene::selectionChanged, this, [this] {
+        if(!ui.grView->isSnapping() || ui.grView->inMouseEvent()) return;
+        if(r::any_of(App::shapePlugins() | v::values, [](auto* plugin) { return plugin->isDrawing(); })) return;
+        if(const auto items = ui.grView->selectedItems<Gi::Item>(); !items.empty()) ui.grView->snapTo(items);
+    });
+    connect(&undoStack_, &QUndoStack::indexChanged, ui.grView, &GraphicsView::refreshSnap);
 
     toolBar->addSeparator();
 

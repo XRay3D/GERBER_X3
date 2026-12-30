@@ -22,6 +22,10 @@ namespace v = std ::views;
 namespace r = std ::ranges;
 
 class Ruler;
+class SnapTargets;
+namespace Gi {
+class Item;
+}
 class QGridLayout;
 // class Scene;
 
@@ -66,6 +70,16 @@ public:
     void setViewRectDeferred(QRectF rect);
 
     void setRuler(bool ruller);
+
+    // Рисуют или тянут ручку: курсор липнет к вершинам и границам этих
+    // элементов. Alt, пока нажата, прилипание снимает.
+    void snapTo(const std::vector<Gi::Item*>& items, bool untilRelease = false); // untilRelease -- до отпускания кнопки мыши
+    void addSnap(const std::vector<Gi::Item*>& items);
+    void refreshSnap();                   // элементы могли измениться
+    void forgetSnap(const Gi::Item* item); // уходит со сцены
+    void stopSnap();
+    bool isSnapping() const { return snapping_; }
+    bool inMouseEvent() const { return inMouseEvent_; } // выделение сейчас меняет мышь
 
     double scaleFactor() const noexcept { return 1.0 / getScale(); }
     QPointF toScenePos(QMouseEvent* event);
@@ -169,6 +183,14 @@ private:
     template <class T>
     void animate(QObject* target, const QByteArray& propertyName, T begin, T end);
     QPointF scenePos, rulPt1, rulPt2;
+
+    const std::unique_ptr<SnapTargets> snap_;
+    bool snapping_{};
+    bool snapUntilRelease_{};
+    bool inMouseEvent_{};
+    enum class SnapMark { None, Vertex, Border } snapMark_{};
+    // Место под курсором с привязкой: к элементу, а мимо него -- к сетке.
+    QPointF snapped(QPointF viewPos, Qt::KeyboardModifiers modifiers);
     QPointF pressViewPos; // место нажатия во viewport: по нему -- направление рамки
 
     // Экранные украшения (перекрестье под курсором и мерная линейка) рисуются

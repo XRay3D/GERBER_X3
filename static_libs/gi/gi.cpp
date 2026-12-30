@@ -55,8 +55,10 @@ Item::Item(AbstractFile* file)
 
 Item::~Item() {
     // Реестр анимации держит сырые указатели -- выписываемся.
-    if(colorState & Selected)
-        if(auto* view = App::grViewPtr()) view->removeAnimated(this);
+    if(auto* view = App::grViewPtr()) {
+        if(colorState & Selected) view->removeAnimated(this);
+        view->forgetSnap(this);
+    }
 }
 
 bool Item::isEditable() const { return QGraphicsItem::flags() & ItemIsMovable; }
@@ -298,7 +300,7 @@ QVariant Item::itemChange(QGraphicsItem::GraphicsItemChange change,
         // Уходим со сцены -- выписываемся, иначе реестр останется с висячим
         // указателем.
         if(!value.value<QGraphicsScene*>())
-            if(auto* view = App::grViewPtr()) view->removeAnimated(this);
+            if(auto* view = App::grViewPtr()) view->removeAnimated(this), view->forgetSnap(this);
         break;
     default: break;
     }

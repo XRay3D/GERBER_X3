@@ -52,6 +52,19 @@ Turn it on with the **Snap to grid** toolbar button or with **Service → Snap t
 
 The grid step depends on the zoom: it is the smallest power of ten (…, 0.1; 1; 10 mm, …) that takes at least 10 pixels on the screen. Zoom in to get a finer step.
 
+### Snap to the selection
+
+To start or finish a shape exactly on a contour of the board or drawing, select this contour or fill and then press the shape button. Near the selected items the cursor snaps:
+
+- to vertices and circle centers: a square appears around the cross;
+- to the border between vertices, arcs included: a diamond appears.
+
+Snapping works within 10 screen pixels, and a vertex takes priority over the border. Everywhere else the cursor snaps to the grid if that is turned on.
+
+Choose the items to snap to before the first point: a click on the canvas already draws. Until the shape is started, you can change them in the file tree. A finished shape also becomes something the next one snaps to.
+
+While the Alt key is held down near the selected items, snapping to them is off.
+
 ## Selection
 
 Select a shape by clicking it or with a selection box, like any other item on the canvas (see the [help on the program window](help:ggeasy/index.md)). A selected shape is filled with red. Only closed contours are filled: to select an open polyline or an arc, click next to the line, not inside it. Ctrl+A selects everything, Esc clears the selection. The shapes of a [group](operations.md#groups) are selected together.

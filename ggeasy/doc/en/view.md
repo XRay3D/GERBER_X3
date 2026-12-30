@@ -64,6 +64,8 @@ The rulers run along the left and bottom edges of the canvas. A mark on each rul
 
 Hold `Alt` to switch the mode temporarily: if snapping is on, `Alt` turns it off; if it is off, `Alt` turns it on.
 
+When you draw shapes, the cursor also snaps [to the selected contours and fills](help:shape/index.md#snap-to-the-selection).
+
 ## Measuring
 
 **Service → Ruler** turns on measuring with the mouse:

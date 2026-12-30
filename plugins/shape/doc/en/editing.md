@@ -24,7 +24,7 @@ Handles are small circles at the points of a shape. They are visible on a **sele
 | Magenta | Center of an arc in a polyline |
 | Cyan | The handle being dragged; its X and Y coordinates are shown next to it |
 
-A dragged handle [snaps to the grid](index.md#snap-to-grid) if snapping is on. The size of the handles does not depend on the canvas zoom.
+A dragged handle [snaps to the grid](index.md#snap-to-grid) if snapping is on. If other items are selected together with the shape, the handle [snaps to their vertices and borders](index.md#snap-to-the-selection). The size of the handles does not depend on the canvas zoom.
 
 ### Handle coordinates
 

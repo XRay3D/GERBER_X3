@@ -75,7 +75,7 @@ void Plugin::finalizeShape() {
 // редактируемость из файла сама.
 void Plugin::finishShape() {
     if(App::settings().newShapesEditable()) item->setEditable(true);
-    item->setSelected(true);
+    selectOnly(item); // щелчок, прилипший к опоре, выделил и её
     item->pushCreated();
     setItem(nullptr);
 }
