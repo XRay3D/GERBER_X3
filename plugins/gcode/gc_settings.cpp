@@ -38,11 +38,11 @@ namespace GCode {
 
 namespace {
 
-// Папка, в которой лежит папка скриптов, -- обычно папка программы.
+// Папка, в которой лежит папка скриптов, -- папка данных программы.
 QDir scriptsRoot() { return QDir{QFileInfo{Paths::scripts()}.path()}; }
 
-// В настройках путь лежит так, чтобы программу можно было перенести: скрипт по
-// умолчанию -- пустой строкой, свой внутри папки программы -- относительно неё.
+// В настройках путь лежит так, чтобы папку данных можно было перенести: скрипт по
+// умолчанию -- пустой строкой, свой внутри неё -- относительно неё.
 QString toStored(const QString& path, const QString& defaultPath) {
     if(path.isEmpty() || QDir::cleanPath(path) == QDir::cleanPath(defaultPath)) return {};
     const QString relative = scriptsRoot().relativeFilePath(path);
@@ -50,13 +50,18 @@ QString toStored(const QString& path, const QString& defaultPath) {
     return outside ? path : relative;
 }
 
-// Скрипта на записанном месте нет (старые настройки держали полный путь и для
-// скрипта по умолчанию, а программу перенесли) -- берётся скрипт по умолчанию.
+// В 1.0.1 и раньше скрипты лежали рядом с программой, туда же смотрят и старые настройки:
+// относительный путь -- от её папки, полный -- прямо в прежние scripts/, откуда
+// всё своё уже перенесено. Скрипта нет нигде -- берётся скрипт по умолчанию.
 QString fromStored(const QString& stored, const QString& defaultPath) {
     if(stored.isEmpty()) return defaultPath;
-    const QString path = QDir::cleanPath(scriptsRoot().absoluteFilePath(stored));
-    if(QFile::exists(path)) return path;
-    qWarning().noquote() << u"GCode: script not found, the default one is used:"_s << path;
+    if(const QString old = Paths::oldScripts(); !old.isEmpty())
+        if(const QString relative = QDir{old}.relativeFilePath(QDir{QFileInfo{old}.path()}.absoluteFilePath(stored));
+            QDir::isRelativePath(relative) && !relative.startsWith(u"../"_s))
+            if(const QString moved = QDir::cleanPath(Paths::scripts() + u'/' + relative); QFile::exists(moved)) return moved;
+    for(const QDir& root: {scriptsRoot(), QDir{QCoreApplication::applicationDirPath()}})
+        if(const QString path = QDir::cleanPath(root.absoluteFilePath(stored)); QFile::exists(path)) return path;
+    qWarning().noquote() << u"GCode: script not found, the default one is used:"_s << stored;
     return defaultPath;
 }
 

@@ -128,7 +128,7 @@ endif()
 set_target_properties(
     ${PROJECT_NAME}
     PROPERTIES # .app собирает packaging/macos/bundle.sh, а сборка и в macOS
-               # кладёт программу рядом с plugins/, scripts/ и translations/.
+               # кладёт программу рядом с plugins/ и translations/.
                MACOSX_BUNDLE FALSE
                WIN32_EXECUTABLE TRUE)
 

@@ -6,7 +6,17 @@ Usually you do not need to touch the scripts: the built-in ones cover all operat
 
 ## Where they are
 
-The scripts are in the `scripts` folder next to the program. On macOS the folder is in a different place, see [GGEasy on a Mac](help:ggeasy/macos.md#differences-from-windows-and-linux).
+The scripts are in the `scripts` folder of the program data, next to the tool database:
+
+| System | Folder |
+|---|---|
+| Windows | `%APPDATA%\XrSoft\GGEasy\scripts` |
+| Linux | `~/.local/share/XrSoft/GGEasy/scripts` |
+| macOS | `~/Library/Application Support/XrSoft/GGEasy/scripts` |
+
+To open it, use the **Open scripts folder** button in the [G-code settings](settings.md#common-settings). In version 1.0.1 and earlier, on Windows and Linux the folder was next to the program. If you install the new version over the old one, on its first start GGEasy moves your own scripts and the built-in ones that you edited from there.
+
+What is in the folder:
 
 | File | Operation |
 |---|---|
@@ -28,7 +38,13 @@ Two more folders next to them hold scripts of another kind — they change not t
 | `toolpaths` | [Toolpath scripts](help:gctoolpath/scripting.md): a toolpath built entirely by a script |
 | `hooks` | [Hook scripts](hooks.md): changing the data inside a built-in operation |
 
-The built-in scripts are unpacked into the folder when GGEasy starts, if they are not there yet. A new version of GGEasy updates them too, but only the files you have not changed: your edits are not lost. To restore an original script, delete the file and restart GGEasy.
+When GGEasy starts, it puts the built-in scripts into the folder:
+
+- there is no such file, or you have not changed it — GGEasy writes the current version and skips a file that is already the same;
+- you edited the file, and the built-in one is still the same — GGEasy leaves your file alone;
+- you edited the file, and a new version of GGEasy has a different one — GGEasy replaces it, saves yours in `scripts/backup/<date and time>` and shows a message with the list. Copy your changes over from there if you still need them.
+
+GGEasy never touches files with other names. So it is better to keep a big change in a file of your own and set it in the settings. To restore an original script, delete the file and restart GGEasy.
 
 You can set your own script for an operation in the settings: **Service → Settings**, the **G-Code** tab, the tab of the operation, the **G-code generation script:** field. See [G-code settings](settings.md#operation-tabs). The file `common_gcode.js` is taken from the same folder as your script, if it is there.
 

@@ -9,7 +9,6 @@ endif()
 
 set(OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/bin/${DIR_NAME}/bin")
 set(PLUGINS_DIR "${OUTPUT_DIRECTORY}/plugins")
-set(SCRIPTS_DIR "${OUTPUT_DIRECTORY}/scripts")
 set(STATIC_LIBS_DIR "${CMAKE_SOURCE_DIR}/bin/${DIR_NAME}/static_libs")
 
 message(STATUS "${PROJECT_NAME}")

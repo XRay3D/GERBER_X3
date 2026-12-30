@@ -111,11 +111,11 @@ Arcs that the operation script writes itself (the turns of a [thread](help:gcthr
 
 ## Where the posts are
 
-The posts are the files `scripts/posts/<name>.js` in the program folder; on macOS they are [in the settings folder](help:ggeasy/macos.md#differences-from-windows-and-linux). The settings store the file name without `.js`, and the list shows the name from inside the file. The **Open scripts folder** button in the settings opens the folder.
+The posts are the files `posts/<name>.js` in the [scripts folder](scripts.md#where-they-are). The settings store the file name without `.js`, and the list shows the name from inside the file. The **Open scripts folder** button in the settings opens the folder.
 
 The list is rebuilt each time you open the settings window, so to add a post, just put a file in the folder. **Generic ISO** is always first.
 
-The built-in posts are unpacked into the folder when GGEasy starts, if they are not there yet. A new version of GGEasy updates them too, but only the files you have not changed: your edits are not lost. To restore an original post, delete the file and restart GGEasy.
+GGEasy updates the built-in posts [by the same rules](scripts.md#where-they-are) as the scripts: your edits are not lost. To restore an original post, delete the file and restart GGEasy.
 
 GGEasy reads a post file again if it has changed on disk: your edits take effect the next time the G-code text is rebuilt, without a restart.
 

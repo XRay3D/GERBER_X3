@@ -40,7 +40,7 @@ The **Apply**, **Add New** and **Close** buttons are described in [Shapes: gener
 
 ## Scripts folder
 
-Scripts are `*.js` files in the `scripts/shapes` folder next to the GGEasy executable: `<program folder>/scripts/shapes/`. On macOS it is in a different place, see [GGEasy on Mac](help:ggeasy/macos.md#differences-from-windows-and-linux). The **Open scripts folder** button opens this very folder. The [built-in scripts](#built-in-scripts) are there too; you can edit them or copy them as a starting point.
+Scripts are `*.js` files in `shapes` in the [scripts folder](help:gcode/scripts.md#where-they-are). The **Open scripts folder** button opens this very folder. The [built-in scripts](#built-in-scripts) are there too; you can edit them or copy them as a starting point.
 
 The program watches the folder and the files: a new file appears in the list, and a changed script is reread and its shapes are rebuilt automatically. If this does not happen, press **Reload scripts**.
 

@@ -29,7 +29,7 @@ add_library(${PROJECT_NAME} SHARED ${PROJECT_SOURCES})
 
 # Встроенные скрипты -- все scripts/*.js, без перечня в .qrc: новый файл
 # попадает в ресурсы сам. Пути :/shape/scripts/<имя>.js (BASE снимает scripts/),
-# их при первом запуске копирует ScriptRegistry::ensureDefaultScripts.
+# в папку данных их копирует ScriptRegistry::ensureDefaultScripts.
 qt_add_resources(${PROJECT_NAME} shscripts
     PREFIX /shape/scripts
     BASE scripts
@@ -44,15 +44,6 @@ target_include_directories(${PROJECT_NAME}
 target_link_libraries(${PROJECT_NAME} PRIVATE Qt6::Widgets Qt6::Qml)
 
 target_link_ggcore(${PROJECT_NAME})
-
-# Скрипты рядом с приложением -- пользователь их правит, плагин их перечитывает.
-add_custom_target(
-  ${PROJECT_NAME}_scripts ALL
-  COMMAND ${CMAKE_COMMAND} -E make_directory "${SCRIPTS_DIR}/shapes"
-  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${JS_SCRIPTS} "${SCRIPTS_DIR}/shapes/"
-  DEPENDS ${JS_SCRIPTS}
-  COMMENT "Copying shape scripts to ${SCRIPTS_DIR}/shapes/")
-add_dependencies(${PROJECT_NAME} ${PROJECT_NAME}_scripts)
 
 target_setup_translations(${PROJECT_NAME} ${HEADERS} ${SOURCES})
 

@@ -511,6 +511,22 @@ void MainWindow::about() {
     a.exec();
 }
 
+void MainWindow::showReplacedScripts() {
+    const QDir root{Paths::scripts()};
+    QStringList names;
+    for(const QString& path: Paths::replacedScripts()) names << root.relativeFilePath(path);
+    // Не модальное: работа с проектом не прерывается.
+    auto* box = new QMessageBox{QMessageBox::Information, tr("Scripts updated"),
+        tr("This version of GGEasy has new versions of scripts you have edited. "
+           "They have been replaced, your files are kept in %1:")
+                .arg(QDir::toNativeSeparators(root.filePath(u"backup"_s)))
+            + u"\n\n"_s + names.join(u'\n'),
+        QMessageBox::Ok, this};
+    box->setAttribute(Qt::WA_DeleteOnClose);
+    box->setModal(false);
+    box->show();
+}
+
 void MainWindow::checkForUpdates() {
     if(!UpdateCheck::enabled()) return;
     auto* check = new UpdateCheck{this};

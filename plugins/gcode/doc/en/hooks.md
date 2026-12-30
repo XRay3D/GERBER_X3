@@ -16,7 +16,7 @@ A hook script is for the case when a built-in operation does almost what you nee
 
 ## Where they are
 
-The hook scripts are in the `scripts/hooks` folder next to the program. The file name is the name of the [generation script](scripts.md) of the same operation:
+The hook scripts are in `hooks` in the [scripts folder](scripts.md#where-they-are). The file name is the name of the [generation script](scripts.md) of the same operation:
 
 | File | Operation |
 |---|---|

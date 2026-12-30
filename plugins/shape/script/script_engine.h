@@ -115,7 +115,7 @@ struct Script {
     Params merge(const Params& own, const Params& remembered) const;
 };
 
-/// Папка scripts/shapes рядом с приложением: список, ленивая загрузка, кэш,
+/// Папка shapes в Paths::scripts(): список, ленивая загрузка, кэш,
 /// слежение за файлами и память последних введённых параметров по скрипту.
 class ScriptRegistry final : public QObject {
     Q_OBJECT
@@ -131,7 +131,7 @@ public:
     explicit ScriptRegistry(QObject* parent = nullptr);
 
     static QString dirPath();
-    /// Распаковывает встроенные примеры, если их ещё нет на диске.
+    /// Раскладывает и обновляет встроенные примеры.
     void ensureDefaultScripts();
 
     QStringList scripts() const; // имена *.js (без пути)

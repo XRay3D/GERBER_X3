@@ -1,6 +1,6 @@
 # Writing a script
 
-A toolpath script is a `*.js` file in the `scripts/toolpaths` folder next to the program. The [Scripted](index.md) form shows it in the list, builds the tree of options from its description and runs it during the calculation. You do not need to restart GGEasy: the form itself notices a new or changed file.
+A toolpath script is a `*.js` file in `toolpaths` in the [scripts folder](help:gcode/scripts.md#where-they-are). The [Scripted](index.md) form shows it in the list, builds the tree of options from its description and runs it during the calculation. You do not need to restart GGEasy: the form itself notices a new or changed file.
 
 The script does not write G-code. It builds the paths — where the center of the tool goes — and names a ready output strategy: profile, pocket or raster. The text is made from the paths by the same [generation scripts](help:gcode/scripts.md) and [postprocessor](help:gcode/posts.md) as for the built-in operations.
 

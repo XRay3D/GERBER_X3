@@ -1332,6 +1332,14 @@ Do you want to save your changes?</translation>
         <translation>Cannot write file %1:
 %2.</translation>
     </message>
+    <message>
+        <source>Scripts updated</source>
+        <translation>Scripts updated</translation>
+    </message>
+    <message>
+        <source>This version of GGEasy has new versions of scripts you have edited. They have been replaced, your files are kept in %1:</source>
+        <translation>This version of GGEasy has new versions of scripts you have edited. They have been replaced, your files are kept in %1:</translation>
+    </message>
 </context>
 <context>
     <name>Project</name>

@@ -16,7 +16,7 @@ The **Postprocessor (CNC controller dialect):** list selects the G-code dialect 
 
 If the post has its own options, the **Postprocessor options** group appears below: coolant, drilling cycles, your own lines at the start and the end of the program, etc. Each post has its own, see [Postprocessor options](posts.md#postprocessor-options).
 
-The **Open scripts folder** button opens the `scripts` folder with the posts and the generation scripts. The folder is next to the program; on macOS it is [in the settings folder](help:ggeasy/macos.md#differences-from-windows-and-linux).
+The **Open scripts folder** button opens the `scripts` folder with the posts and the generation scripts. For where it is, see [Generation scripts](scripts.md#where-they-are).
 
 For details, see the [Postprocessors](posts.md) page.
 
@@ -83,7 +83,7 @@ Red text means that the numbers do not look like a measurement and the compensat
 
 The tab of each operation has the internal name of the operation: **Profile**, **PocketOffset**, **PocketRaster**, **Drilling**, etc.
 
-**G-code generation script:** — the path to the script that writes the G-code text of this operation. By default it is `scripts/<name>.js` next to the program, where the name is the internal name of the operation in lowercase: `profile.js`, `pocketoffset.js`, etc. If you clear the field, the default script is used.
+**G-code generation script:** — the path to the script that writes the G-code text of this operation. By default it is `<name>.js` in the [scripts folder](scripts.md#where-they-are), where the name is the internal name of the operation in lowercase: `profile.js`, `pocketoffset.js`, etc. If you clear the field, the default script is used.
 
 | Button | What it does |
 |---|---|

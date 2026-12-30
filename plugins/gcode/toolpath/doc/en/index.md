@@ -24,12 +24,12 @@ The fields common to all operations (**Tool**, **Depth**, **Name**, the **Create
 
 | Item | What it does |
 |---|---|
-| **Script:** | The list of the `*.js` files in the `scripts/toolpaths` folder next to the program |
+| **Script:** | The list of the `*.js` files in `toolpaths` in the [scripts folder](help:gcode/scripts.md#where-they-are) |
 | **Read the script again** (button) | Reads the selected file again. Usually you do not need it: the form itself notices that the file has changed or that a new one has appeared in the folder |
 | **Open the folder of toolpath scripts** (button) | Opens the folder in the file manager |
 | Red line | A script error: the file name, the line number and the text. While it is shown, the **Create** button is disabled |
 
-The built-in scripts are unpacked into the folder when GGEasy starts, if they are not there yet. A new version of GGEasy updates only those you have not changed. To restore an original script, delete the file and restart GGEasy.
+GGEasy updates the built-in scripts [by the same rules](help:gcode/scripts.md#where-they-are) as the generation scripts: your edits are not lost. To restore an original script, delete the file and restart GGEasy.
 
 ## Side and direction
 <!-- help-widget: Toolpath::Form/grbxSide Toolpath::Form/grbxDirection -->

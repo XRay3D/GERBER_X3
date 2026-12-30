@@ -14,6 +14,7 @@
 #include "gc_types.h"
 #include "mainwindow.h"
 #include "openglcheck.h"
+#include "paths.h"
 #include "settingsdialog.h"
 #include "shapepluginin.h"
 #include "stacktrace_and_logs.h"
@@ -271,6 +272,10 @@ is 0 - done, 1 - a command failed, 2 - a command is written incorrectly.
     const bool headless = platform == u"offscreen"_s || platform == u"minimal"_s;
     if(!scripted && (!headless || qEnvironmentVariableIsSet("GGEASY_UPDATE_URL")))
         mainWin.checkForUpdates();
+
+    // Правленые скрипты, которые новая версия заменила своими.
+    if(!scripted && !Paths::replacedScripts().isEmpty())
+        QTimer::singleShot(0, &mainWin, &MainWindow::showReplacedScripts);
 
     // Уже в цикле событий и при показанном окне: сценарий ждёт расчётов, а
     // формы заполняют свои списки при показе.

@@ -31,7 +31,7 @@ elves() { find "$out" -type f \( -name GGEasy -o -name '*.so*' \); }
 
 mkdir -p "$out/lib" "$out/plugins" "$out/share/applications"
 cp "$bin/GGEasy" "$bin/libggcore.so" "$out/"
-cp -r "$bin/scripts" "$bin/translations" "$out/"
+cp -r "$bin/translations" "$out/"
 # Только *.so: рядом лежат ещё проверочные программы, им в архиве не место.
 cp "$bin"/plugins/*.so "$out/plugins/"
 cp -r "$root/LICENSE" "$root/LICENSES" "$root/THIRD-PARTY.md" "$root/examples" "$out/"

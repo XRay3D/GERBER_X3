@@ -50,6 +50,7 @@ public:
     ~MainWindow() override;
 
     void init();
+    void showReplacedScripts();
 
     // QMainWindow interface
     QMenu* createPopupMenu() override;

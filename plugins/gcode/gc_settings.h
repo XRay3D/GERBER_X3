@@ -32,7 +32,7 @@ class Plugin;
 class OptionsView;
 
 // Вкладка одного gcode-плагина: его скрипт генерации (по умолчанию
-// scripts/<gcname>.js рядом с приложением) и, ниже, собственные настройки
+// scripts/<gcname>.js в папке данных программы) и, ниже, собственные настройки
 // плагина, если он их даёт (Plugin::createSettingsTab).
 class PluginTab final : public AbstractFileSettings {
     QString gcName_;

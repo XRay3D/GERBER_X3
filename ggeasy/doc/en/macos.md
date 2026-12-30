@@ -24,5 +24,5 @@ This command in **Terminal** does the same:
 
 - Shortcuts use `Cmd` (⌘) instead of `Ctrl`. The menu shows the actual shortcut next to the item.
 - The menus are in the menu bar at the top of the screen.
-- Scripts and posts are not next to the program but in the `~/Library/Application Support/XrSoft/GGEasy/scripts` folder. To open it, use the **Open scripts folder** button in the [G-code settings](help:gcode/settings.md#common-settings).
+- Scripts and posts are in the `~/Library/Application Support/XrSoft/GGEasy/scripts` folder. To open it, use the **Open scripts folder** button in the [G-code settings](help:gcode/settings.md#common-settings).
 - Run the [command line](cli.md) with the full path: `/Applications/GGEasy.app/Contents/MacOS/GGEasy`.

@@ -57,7 +57,7 @@ struct GGCORE_EXPORT ScriptInfo {
 GGCORE_EXPORT QVariantMap adjustOptions(const QString& path, const std::vector<Option>& options,
     const QVariantMap& values, const Tool& tool, QString& error);
 
-// Папки сценариев рядом с программой.
+// Папки сценариев -- в Paths::scripts().
 GGCORE_EXPORT QString toolpathsDir(); // scripts/toolpaths
 GGCORE_EXPORT QString hooksDir();     // scripts/hooks
 

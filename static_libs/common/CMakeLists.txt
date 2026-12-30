@@ -43,3 +43,7 @@ target_link_libraries(
 target_setup_translations(${PROJECT_NAME} ${HEADERS} ${SOURCES})
 
 # add_subdirectory(doublespinbox)
+
+if(BUILD_TESTING)
+  add_subdirectory(tests)
+endif()
