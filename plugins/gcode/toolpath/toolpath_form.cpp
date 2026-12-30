@@ -183,12 +183,8 @@ void Form::listScripts() {
 
 void Form::rememberValues() const {
     if(shown_.isEmpty()) return;
-    QSettings settings;
-    settings.beginGroup(valuesGroup(shown_));
-    settings.remove(QString{});
-    const QVariantMap values = options->values();
-    for(const GCode::Option& option: options->options())
-        if(const QVariant value = values.value(option.name); value != option.byDefault) settings.setValue(option.name, value);
+    QSettings{}.remove(valuesGroup(shown_)); // и параметры, которых у сценария больше нет
+    GCode::writeOptions(valuesGroup(shown_), options->options(), options->values());
 }
 
 void Form::loadScript() {
@@ -213,13 +209,7 @@ void Form::loadScript() {
     grbxDirection->setVisible(info_.uses.contains(u"direction"_s));
     grbxFinish->setVisible(info_.uses.contains(u"finish"_s));
 
-    QVariantMap stored;
-    if(!Cli::active() && info_.ok()) {
-        QSettings settings;
-        settings.beginGroup(valuesGroup(name));
-        for(const QString& key: settings.childKeys()) stored[key] = settings.value(key);
-    }
-    options->setOptions(info_.options, GCode::optionValues(info_.options, stored));
+    options->setOptions(info_.options, Cli::active() ? GCode::optionValues(info_.options) : GCode::readOptionValues(valuesGroup(name), info_.options));
     options->setVisible(!info_.options.empty());
     if(info_.ok()) shown_ = name;
     adjustToTool(false);

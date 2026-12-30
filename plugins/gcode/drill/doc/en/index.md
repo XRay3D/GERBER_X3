@@ -201,14 +201,13 @@ If you check the rows again and click **Create** without closing the form, toolp
 When you edit an existing drilling toolpath, the form restores its work type, source file and row tools. The other rows stay unchecked. For the general editing procedure, see the [Operations](help:gcode/index.md) help.
 
 ## Retract between passes
-<!-- help-widget: AbstractFileSettings/cbxDrillRetract -->
 
-**Service → Settings**, the **G-Code** → **Drilling** tab, the **Between drilling passes:** list:
+**Service → Settings**, the **G-Code** → **Drilling** tab, the **Between drilling passes** [script option](help:gcode/settings.md#script-options):
 
 | Option | What the drill does after a pass |
 |---|---|
-| **Full retract above the board (chip removal)** | Rises to **Plunge Z**, then moves down rapidly almost to the bottom already drilled |
-| **Short retract in the hole (chip breaking)** | Rises a little inside the hole without leaving it |
+| **full retract above the board** | Removes the chips: rises to **Plunge Z**, then moves down rapidly almost to the bottom already drilled |
+| **short retract in the hole** | Only breaks the chips: rises a little inside the hole without leaving it |
 
 The gap above the bottom is four times the **Feed per Tooth (Fz)** of the tool, or 0.5 mm if it is not set. The setting takes effect when the text of the drilling program is generated.
 

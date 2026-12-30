@@ -578,30 +578,48 @@ QJSValue toolValue(QJSEngine& engine, const Tool& tool, double diameter) {
 
 // --- описание сценария ----------------------------------------------------------
 
-ScriptInfo ScriptInfo::read(const QString& path) {
+bool evaluateScript(QJSEngine& engine, const QString& path, const QString& common, QString& error) {
+    auto evaluate = [&](const QString& path) {
+        const QString name = QFileInfo{path}.fileName();
+        QFile file{path};
+        if(!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+            error = name + u": "_s + file.errorString();
+            return false;
+        }
+        const QJSValue result = engine.evaluate(QString::fromUtf8(file.readAll()), path);
+        if(result.isError()) error = ScriptApi::errorText(result, name);
+        return !result.isError();
+    };
+    if(common.isEmpty()) return evaluate(path);
+
+    QJSValue global = engine.globalObject();
+    const QString options = u"options"_s;
+    if(!evaluate(common)) return false;
+    QJSValue shared = global.property(options);
+    global.setProperty(options, QJSValue{});
+    if(!evaluate(path)) return false;
+    if(!shared.isArray()) return true;
+    if(const QJSValue own = global.property(options); own.isArray()) shared = shared.property(u"concat"_s).callWithInstance(shared, {own});
+    global.setProperty(options, shared);
+    return true;
+}
+
+ScriptInfo ScriptInfo::read(const QString& path, const QString& common) {
     ScriptInfo info;
-    QFile file{path};
-    if(!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        info.error = QFileInfo{path}.fileName() + u": "_s + file.errorString();
-        return info;
-    }
     QJSEngine engine;
     const ScriptGeo geo{engine, App::project().glue()};
-    QJSValue global = engine.globalObject();
+    const QJSValue global = engine.globalObject();
     std::set<QString> before;
     for(QJSValueIterator it{global}; it.next();) before.insert(it.name());
 
     const Watchdog watchdog{engine};
-    const QJSValue result = engine.evaluate(QString::fromUtf8(file.readAll()), path);
+    const bool done = evaluateScript(engine, path, common, info.error);
     const QString name = QFileInfo{path}.fileName();
     if(watchdog.expired()) {
         info.error = name + u": no result in 3 s"_s;
         return info;
     }
-    if(result.isError()) {
-        info.error = ScriptApi::errorText(result, name);
-        return info;
-    }
+    if(!done) return info;
     for(QJSValueIterator it{global}; it.next();)
         if(!before.contains(it.name()) && it.value().isCallable()) info.functions << it.name();
     info.functions.sort();

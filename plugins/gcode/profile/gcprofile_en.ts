@@ -2,24 +2,6 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="en_US" sourcelanguage="en_US">
 <context>
-    <name>Profile</name>
-    <message>
-        <location filename="profile_form.h" line="123"/>
-        <source>Milling sequence:</source>
-        <translation>Milling sequence:</translation>
-    </message>
-    <message>
-        <location filename="profile_form.h" line="127"/>
-        <source>Grouping by nesting</source>
-        <translation>Grouping by nesting</translation>
-    </message>
-    <message>
-        <location filename="profile_form.h" line="128"/>
-        <source>Grouping by nesting depth</source>
-        <translation>Grouping by nesting depth</translation>
-    </message>
-</context>
-<context>
     <name>Profile::BridgesApi</name>
     <message>
         <location filename="profile_jsapi.cpp" line="55"/>

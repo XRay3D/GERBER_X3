@@ -14,7 +14,7 @@
 | [Holes](ctx.md#holes) | Отверстия для [`post.drill(ctx, holes)`](post.md#drillctx-holes). | [постпроцессоры](postprocessor.md) |
 | [Hump](bridges.md#hump) | Путь над мостиком из трёх кусков, который отдаёт `ext.split()`. | [генерация УП](generate.md) |
 | [Lines](lines.md) | Набор путей: замкнутые контуры и открытые линии, по порядку. | [генерация УП](generate.md), [вставки](hooks.md), [сценарии](toolpaths.md), [фигуры](shapes.md) |
-| [Option](option.md) | Параметр скрипта. | [постпроцессоры](postprocessor.md), [вставки](hooks.md), [сценарии](toolpaths.md), [фигуры](shapes.md) |
+| [Option](option.md) | Параметр скрипта. | [генерация УП](generate.md), [постпроцессоры](postprocessor.md), [вставки](hooks.md), [сценарии](toolpaths.md), [фигуры](shapes.md) |
 | [Outline](region.md#outline) | То, что возвращает `region.outline()`. | [вставки](hooks.md), [сценарии](toolpaths.md) |
 | [Path](path.md) | Один путь: замкнутый контур или открытая линия. | [генерация УП](generate.md), [вставки](hooks.md), [сценарии](toolpaths.md), [фигуры](shapes.md) |
 | [Piece](bridges.md#piece) | Кусок пути между краями мостиков или на самом мостике: элемент массива, который отдаёт `ext.chain()`. | [генерация УП](generate.md) |

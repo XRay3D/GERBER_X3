@@ -82,6 +82,8 @@ private:
     void saveGCode(const Cli::Values& values);
     static std::vector<Cli::Param> postParams();
     static void choosePost(const Cli::Values& values);
+    static std::vector<Cli::Param> scriptParams();
+    static void chooseScript(const Cli::Values& values);
 
     static std::vector<QString> split(const QString& text);
 };

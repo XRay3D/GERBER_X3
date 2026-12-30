@@ -98,9 +98,10 @@ The settings of the program and the tool database are read but not changed by a 
 | `open <file> ...` | Open Gerber, Excellon, DXF or STEP files, or a `.g2g` project |
 | `select <name>` | Select the items of a file on the canvas — toolpaths are made from the selected. `*` and `?` are allowed in the name; `all` — everything, `none` — clear the selection, `shapes` — the drawn shapes. `type=gerber` keeps the files of one kind, `add=yes` keeps the previous selection |
 | `view <name> as=areas\|lines` | What of a Gerber, DXF or STEP file is on the canvas: areas (lines take their width) or the bare lines |
-| `set parameter=value ...` | [G-code parameters](help:gcode/properties.md) of the project: the heights `safe-z`, `clearance`, `plunge`, the thicknesses `board` and `copper`, `glue`, the work area `area`, the points `home` and `zero`, the layout `steps` and `space`, the drill retract `drill-retract` |
+| `set parameter=value ...` | [G-code parameters](help:gcode/properties.md) of the project: the heights `safe-z`, `clearance`, `plunge`, the thicknesses `board` and `copper`, `glue`, the work area `area`, the points `home` and `zero`, the layout `steps` and `space` |
 | `tools` | Print the tool database: number, kind, diameter, name. `tools file=<tools.json>` takes the tools from another file for this run |
 | `post <name>` | Choose the [postprocessor](help:gcode/posts.md) and its options: `post grblhal coolant=M8` |
+| `gcode-script <operation>` | [Options of the script](help:scripting/generate.md#options) that writes the G-code of an operation: `gcode-script drilling retract=short`. `file=<path>` takes another script for this run. The order `gcode-script profile order=parts` is set before the `profile` command |
 | `save-gcode <folder>` | Write the toolpaths, each to its own file named after the toolpath. `toolpath=<name>` — only these, `post=<name>` — with this postprocessor. A toolpath with an [outdated manual edit](help:gcode/viewer3d.md#editing-the-text) is an error: open the project in the window and decide which text is right |
 | `save-project <file.g2g>` | Save the project |
 | `list` | Print the files and the toolpaths of the project |

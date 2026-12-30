@@ -44,6 +44,7 @@ struct GGCORE_EXPORT Option {
     Type type{};
     QVariant byDefault;
     QStringList values;  // Choice
+    QStringList titles;  // подписи вариантов, по одной на каждый
     double min{}, max{}; // Number
     double step{1.0};
     int decimals{3};
@@ -56,6 +57,12 @@ struct GGCORE_EXPORT Option {
 // на любую глубину; наружу параметры идут одним списком в порядке объявления,
 // а группы остаются у каждого в path. owner -- чей список, для предупреждений.
 GGCORE_EXPORT std::vector<Option> readOptions(const QJSValue& list, const QString& owner);
+
+// Значения в настройках программы под ключом group: пост, обработка, сценарий.
+// Совпавшее с умолчанием не пишется: сменит его скрипт -- сменится и у того, кто
+// своего не выбирал.
+GGCORE_EXPORT void writeOptions(const QString& group, const std::vector<Option>& options, const QVariantMap& values);
+GGCORE_EXPORT QVariantMap readOptionValues(const QString& group, const std::vector<Option>& options);
 
 // Значения по именам: принятые из values, остальные -- умолчания.
 GGCORE_EXPORT QVariantMap optionValues(const std::vector<Option>& options, const QVariantMap& values = {});

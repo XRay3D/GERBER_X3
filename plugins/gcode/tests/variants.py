@@ -153,7 +153,7 @@ for v in every(tool=("mill 0.4", "laser 0.1"), side=("inside", "outside"), angle
 say(f'save-project "{out}/all.g2g"')
 say(f'save-gcode "{out}/grbl" post=grbl')
 # С коротким отскоком сверла: проходы через полный выход циклом не пишутся.
-say("set drill-retract=short")
+say("gcode-script drilling retract=short")
 say(f'save-gcode "{out}/grblhal" post=grblhal')
 # У grblHAL всё, что по умолчанию выключено; циклы и витки -- наоборот.
 say('post grblhal drill-cycles=no helical-turns=no spindle=M4 spindle-pause=2.5 coolant="M7 M8" air-assist=M8 '

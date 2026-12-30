@@ -18,12 +18,6 @@
 
 namespace Profile {
 
-struct Settings {
-    int sort{};
-};
-
-inline Settings settings;
-
 inline constexpr auto PROFILE = "Profile"_hash32;
 
 class[[= Serial::name("Profile")]] File final : public GCode::File {

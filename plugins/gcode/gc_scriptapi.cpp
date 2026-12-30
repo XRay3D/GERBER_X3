@@ -11,6 +11,7 @@
 // Подсказки редактора скриптов: что программа даёт обработкам, вставкам, постам
 // и скриптам генерации. Фигуры описывает их плагин.
 #include "gc_file.h"
+#include "gc_generator.h"
 #include "gc_jsproxy.h"
 #include "gc_plugin.h"
 #include "gc_post.h"
@@ -34,7 +35,7 @@ QString tr(const char* text) { return QCoreApplication::translate("GCode::Script
 
 // Скрипт читается, и нужная функция в нём есть.
 QString checkFor(const QString& path, const QString& function) {
-    const ScriptInfo info = ScriptInfo::read(path);
+    const ScriptInfo info = function == u"generate" ? Generator::read(path) : ScriptInfo::read(path);
     if(!info.ok()) return info.error;
     if(function.isEmpty() || info.functions.contains(function)) return {};
     return QFileInfo{path}.fileName() + u": "_s + tr("there is no function %1()").arg(function);
@@ -56,7 +57,7 @@ void addProject(ScriptApi::Kind& kind) {
 
 // Список options: дерево параметров, см. gc_options.h.
 void addOptions(ScriptApi::Kind& kind) {
-    kind.add(u"Option"_s, {u"name string"_s, u"type string"_s, u"default any"_s, u"values string[]"_s, u"min number"_s, u"max number"_s, u"step number"_s, u"decimals number"_s, u"label string"_s, u"tip string"_s, u"group string"_s, u"options any[]"_s});
+    kind.add(u"Option"_s, {u"name string"_s, u"type string"_s, u"default any"_s, u"values any[]"_s, u"min number"_s, u"max number"_s, u"step number"_s, u"decimals number"_s, u"label string"_s, u"tip string"_s, u"group string"_s, u"options any[]"_s});
     kind.literals[u"options"_s] = u"Option[]"_s;
 }
 
@@ -200,15 +201,24 @@ void registerGenerate() {
     kind.title = [] { return tr("G-code generation"); };
     kind.topic = u"help:scripting/generate.md"_s;
     kind.pages = {u"help:scripting/file.md"_s, u"help:scripting/bridges.md"_s, u"help:scripting/common.md"_s, u"help:scripting/tool.md"_s, u"help:scripting/properties.md"_s,
-        u"help:scripting/geo.md"_s, u"help:scripting/region.md"_s, u"help:scripting/lines.md"_s, u"help:scripting/path.md"_s};
+        u"help:scripting/geo.md"_s, u"help:scripting/region.md"_s, u"help:scripting/lines.md"_s, u"help:scripting/path.md"_s, u"help:scripting/option.md"_s};
     kind.common = u"common_gcode.js"_s;
     kind.sample = uR"js(// Set this file for an operation in the settings of G-code.
 // Functions of common_gcode.js are available here.
 
+// Shown in the settings of the operation under the path to this file.
+var options = [
+    { name: "from", type: "number", min: 0, max: 100, step: 0.1, decimals: 2, default: 0,
+      label: { en: "Paths from, mm", ru: "Пути от, мм" } },
+];
+
 function generate(file) {
     if (file.laser) return forEachTile(file, laserTile);
     forEachTile(file, function (file, pathss) {
-        millingProfileTile(file, pathss, file.getDepths());
+        var kept = pathss.map(function (paths) {
+            return paths.filter(function (path) { return path.length >= file.options.from; });
+        });
+        millingProfileTile(file, kept, file.getDepths());
     });
 }
 )js"_s;
@@ -224,7 +234,9 @@ function generate(file) {
         {u"getFinishDepths"_s, u"number[]"_s  },
         {u"pathLines"_s,       u"string[]"_s  }
     });
+    kind.add(u"File"_s, {u"options Params"_s});
     kind.add(u"Path"_s, {u"idle bool"_s});
+    addOptions(kind);
     kind.entries[u"generate"_s] = {u"File"_s};
     kind.names = {
         {u"file"_s,   u"File"_s    },

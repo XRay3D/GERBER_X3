@@ -101,14 +101,15 @@ If the depth fits into one pass, the spiral still gives a smooth entry instead o
 Tabs that keep the part you cut out attached to the workpiece. See the [Bridges](bridges.md) page for details.
 
 ## Milling sequence
-<!-- help-widget: SettingsDialog/cbxProfileSort -->
 
-**Service → Settings**, the **G-Code** → **Profile** tab, the **Milling sequence:** list.
+**Service → Settings**, the **G-Code** → **Profile** tab, the **Milling sequence** [script option](help:gcode/settings.md#script-options).
 
-| Option | Order |
+| Choice | Order |
 |---|---|
-| **Grouping by nesting** | By nesting level across the whole board: first all the most deeply nested contours, then the next level, and so on to the outer ones. Within a level, by proximity |
-| **Grouping by nesting depth** | By part: each outer contour comes right after its own holes and nested contours. Each contour starts at the point nearest to where the previous one ended |
+| **by nesting level over the board** | First all the most deeply nested contours, then the next level, and so on to the outer ones. Within a level, by proximity |
+| **part by part** | Each outer contour comes right after its own holes and nested contours. Each contour starts at the point nearest to where the previous one ended |
+
+It acts on the toolpaths created after the change.
 
 ## Laser
 

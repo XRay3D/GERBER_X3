@@ -131,7 +131,6 @@
 | [`forEachTile(file, callback, finishCallback)`](common.md) | [common_gcode.js](common.md) | Обойти копии раскладки: callback(file, pathss) зовётся для каждой, pathss — её черновые группы. |
 | [`format`](post.md#поля) | [Post](post.md) | Формат кадра. |
 | [`formatted(words)`](file.md#formattedwords) | [File](file.md) | Кадр из массива слов: убирает повторы, пишет дуги по посту, учитывает перекос осей |
-| [`fullRetract`](file.md#сверловка-и-резьба) | [File](file.md) | Сверловка: полностью выходить из отверстия между проходами |
 | [`fullRetract`](ctx.md#holes) | [Holes](ctx.md#holes) | Между проходами сверло должно выйти из отверстия полностью |
 
 ## G
@@ -241,6 +240,7 @@
 | [`offset(delta)`](region.md#offsetdelta) | [Region](region.md) | Область, раздутая (delta > 0) или сжатая (delta < 0). |
 | [`open()`](tp.md#исходное-и-задание) | [Tp](tp.md) | Выделенные открытые линии |
 | [`options`](ctx.md#свойства) | [Ctx](ctx.md) | Значения параметров поста по именам |
+| [`options`](file.md#траектории-и-глубины) | [File](file.md) | Значения параметров, которые скрипт объявил в options: file.options.retract |
 | [`options`](option.md#поля) | [Option](option.md) | Параметры и вложенные группы этой группы |
 | [`options`](post.md#поля) | [Post](post.md) | Параметры поста. |
 | [`order(mode)`](lines.md#шаги-обработки) | [Lines](lines.md) | Контуры профиля в порядке обхода (изнутри наружу), развёрнутые по стороне и направлению из формы. |
@@ -365,7 +365,7 @@
 
 | Имя | Класс | Что это |
 |---|---|---|
-| [`values`](option.md#поля) | [Option](option.md) | Варианты для "choice". |
+| [`values`](option.md#поля) | [Option](option.md) | Варианты для "choice": строки или { value, label }, см. |
 | [`view`](tp.md#результат) | [Tp](tp.md) | Вид на сцене |
 | [`viewRect`](properties.md#свойства) | [Properties](properties.md) | Видимая часть сцены |
 

@@ -50,8 +50,13 @@ struct GGCORE_EXPORT ScriptInfo {
     QStringList uses;            // var uses = ["side", "direction", "finish"]: какие общие поля формы нужны
 
     bool ok() const { return error.isEmpty(); }
-    static ScriptInfo read(const QString& path);
+    // common -- файл, который выполняется перед сценарием (common_gcode.js).
+    static ScriptInfo read(const QString& path, const QString& common = {});
 };
+
+// Выполнить файл сценария, а перед ним общий, если он есть. Параметры, которые
+// объявили оба, складываются в один список options: сначала общие.
+GGCORE_EXPORT bool evaluateScript(QJSEngine& engine, const QString& path, const QString& common, QString& error);
 
 // Что сценарий советует под инструмент: значения параметров, которые вернула
 // его adjust(p, tool) -- только объявленные и только годные. Форма зовёт её,

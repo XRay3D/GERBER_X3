@@ -1,6 +1,18 @@
 // Drilling gcode generation (peck drilling, slot milling, holes milled as a profile or a pocket).
 // Requires: common_gcode.js
 
+// Shown in the settings of the operation; the values come as file.options.
+var options = [
+    { name: "retract", type: "choice", default: "full",
+      values: [
+          { value: "full", label: { en: "full retract above the board", ru: "полный вывод над платой" } },
+          { value: "short", label: { en: "short retract in the hole", ru: "короткий отскок в отверстии" } },
+      ],
+      label: { en: "Between drilling passes", ru: "Между проходами сверления" },
+      tip: { en: "Full retract removes the chips, short retract only breaks them.",
+             ru: "Полный вывод удаляет стружку, короткий отскок только ломает её." } },
+];
+
 // Slots: one path each -- the slot axis, or a closed contour when the slot is
 // wider than the tool. An axis is cut back and forth, going deeper at each end.
 function slotTile(file, paths, depths) {
@@ -31,9 +43,8 @@ function generate(file) {
         });
         return;
     }
-    // Plugin setting: lift the drill out of the hole between passes (chip
-    // removal), or just hop up a little inside it (chip breaking).
-    var fullRetract = file.fullRetract;
+    // Lift the drill out of the hole between passes, or just hop up a little inside it.
+    var fullRetract = file.options.retract !== "short";
     var plunge      = file.properties.plunge;
     // Rapids must stop short of the bottom that is ALREADY drilled.
     var gap = file.tool.feedPerTurn > 0 ? file.tool.feedPerTurn * 4 : 0.5;

@@ -38,7 +38,6 @@ QJSValue GcFileProxy::toolObject() const {
 
 bool GcFileProxy::laser() const { return file_->toolType() == Tool::Laser; }
 bool GcFileProxy::spiralRamp() const { return file_->gcp.spiralRamp(); }
-bool GcFileProxy::fullRetract() const { return App::gcSettings().drillRetract_ != Settings::ShortRetract; }
 double GcFileProxy::feedRate() const { return file_->feedRate(); }
 double GcFileProxy::plungeRate() const { return file_->plungeRate(); }
 int GcFileProxy::spindleSpeed() const { return file_->spindleSpeed(); }

@@ -10,6 +10,7 @@
  ********************************************************************************/
 #include "gc_settings.h"
 #include "gc_file.h"
+#include "gc_generator.h"
 #include "gc_plugin.h"
 #include "gc_post.h"
 #include "gc_options.h"
@@ -66,6 +67,45 @@ QString fromStored(const QString& stored, const QString& defaultPath) {
     return defaultPath;
 }
 
+// Содержимое вкладки с прокруткой: параметров у скрипта бывает много, а экран --
+// невысокий. Вбок не прокручивается: вкладка не уже своих полей.
+QScrollArea* createScroll(QWidget* parent) {
+    auto scroll = new QScrollArea{parent};
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setWidgetResizable(true);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    auto content = new QWidget;
+    scroll->setWidget(content);
+    // Фон -- вкладки, а не свой.
+    scroll->viewport()->setAutoFillBackground(false);
+    content->setAutoFillBackground(false);
+    (new QVBoxLayout{content})->setContentsMargins(6, 6, 6, 6);
+    return scroll;
+}
+
+void fitWidth(QScrollArea* scroll) {
+    scroll->widget()->layout()->activate();
+    scroll->setMinimumWidth(scroll->widget()->minimumSizeHint().width() + scroll->verticalScrollBar()->sizeHint().width());
+}
+
+const QString errorStyle = u"color: #d04000; font-weight: bold;"_s;
+
+// До 1.1.0 отскок сверла и порядок профиля были списками программы, теперь это
+// параметры скриптов. Выбранное переносится один раз.
+void moveOldOptions(MySettings& settings) {
+    static const struct {
+        QString old, operation, option, value;
+    } moved[]{
+        {u"cbxDrillRetract"_s, u"Drilling"_s, u"retract"_s, u"short"_s},
+        {u"cbxProfileSort"_s, u"Profile"_s, u"order"_s, u"parts"_s},
+    };
+    for(const auto& [old, operation, option, value]: moved) {
+        const QString key = u"ScriptOptions/"_s + operation + u'/' + option;
+        if(settings.value(old, 0).toInt() == 1 && !settings.contains(key)) settings.QSettings::setValue(key, value);
+        settings.remove(old);
+    }
+}
+
 } // namespace
 
 //------------------------------------------------------------------------------
@@ -80,8 +120,13 @@ PluginTab::PluginTab(Plugin* plugin, QWidget* parent)
     , gcName_{plugin->gcName()} {
     setWindowTitle(gcName_);
 
-    auto vLayout = new QVBoxLayout{this};
-    vLayout->setContentsMargins(6, 6, 6, 6);
+    setObjectName(u"tab_"_s + gcName_);
+
+    scroll_ = createScroll(this);
+    auto outer = new QVBoxLayout{this};
+    outer->setContentsMargins({});
+    outer->addWidget(scroll_);
+    auto vLayout = static_cast<QVBoxLayout*>(scroll_->widget()->layout());
 
     vLayout->addWidget(new QLabel{QApplication::translate("GCodeSettings", "G-code generation script:", nullptr), this});
 
@@ -105,7 +150,10 @@ PluginTab::PluginTab(Plugin* plugin, QWidget* parent)
     auto btnEdit = new QPushButton{QApplication::translate("GCodeSettings", "Edit", nullptr), this};
     btnEdit->setObjectName(u"btnEditScript"_s);
     QObject::connect(btnEdit, &QPushButton::clicked, leScript_, [this] {
-        ScriptEditor::open(leScript_->text().isEmpty() ? defaultScriptPath(gcName_) : leScript_->text());
+        auto* editor = ScriptEditor::open(script());
+        // Поправили скрипт -- параметры под ним уже другие.
+        QObject::disconnect(editor, &ScriptEditor::scriptSaved, this, nullptr);
+        QObject::connect(editor, &ScriptEditor::scriptSaved, this, [this] { showOptions(); });
     });
     hLayout->addWidget(btnEdit);
 
@@ -116,9 +164,40 @@ PluginTab::PluginTab(Plugin* plugin, QWidget* parent)
     hLayout->addWidget(btnDefault);
     vLayout->addLayout(hLayout);
 
-    if(inner_ = plugin->createSettingsTab(this); inner_)
-        vLayout->addWidget(inner_);
+    lblError_ = new QLabel{this};
+    lblError_->setObjectName(u"lblScriptError"_s);
+    lblError_->setWordWrap(true);
+    lblError_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    lblError_->setStyleSheet(errorStyle);
+    lblError_->hide();
+    vLayout->addWidget(lblError_);
+
+    options_ = new OptionsBox{QApplication::translate("GCodeSettings", "Script options", nullptr), this};
+    options_->setObjectName(u"grbxScriptOptions"_s);
+    vLayout->addWidget(options_);
     vLayout->addStretch();
+
+    QObject::connect(leScript_, &QLineEdit::textChanged, this, [this] {
+        if(isVisible()) showOptions();
+    });
+}
+
+QString PluginTab::script() const {
+    const QString path = leScript_->text().trimmed();
+    return path.isEmpty() ? defaultScriptPath(gcName_) : path;
+}
+
+void PluginTab::showOptions() {
+    const ScriptInfo info = Generator::read(script());
+    lblError_->setText(info.error);
+    lblError_->setVisible(!info.ok());
+    options_->showScript(Generator::optionsGroup(gcName_), info.options);
+    fitWidth(scroll_);
+}
+
+void PluginTab::showEvent(QShowEvent* event) {
+    AbstractFileSettings::showEvent(event);
+    if(!event->spontaneous()) showOptions();
 }
 
 void PluginTab::readSettings(MySettings& settings) {
@@ -126,19 +205,18 @@ void PluginTab::readSettings(MySettings& settings) {
     QString path = settings.value(leScript_->objectName(), QString{}).toString();
     settings.endGroup();
     path = fromStored(path, defaultScriptPath(gcName_));
+    options_->reset();
     leScript_->setText(path);
     App::gcSettings().scriptPaths_[gcName_] = path;
-    if(inner_) inner_->readSettings(settings);
 }
 
-void PluginTab::writeSettings(MySettings& settings) {
+bool PluginTab::save(MySettings& settings) {
     settings.beginGroup(u"ScriptPaths"_s);
-    QString path = leScript_->text().trimmed();
+    const QString path = script();
     settings.QSettings::setValue(leScript_->objectName(), toStored(path, defaultScriptPath(gcName_)));
     settings.endGroup();
-    if(path.isEmpty()) path = defaultScriptPath(gcName_);
-    App::gcSettings().scriptPaths_[gcName_] = path;
-    if(inner_) inner_->writeSettings(settings);
+    const bool another = std::exchange(App::gcSettings().scriptPaths_[gcName_], path) != path;
+    return options_->save() || another;
 }
 
 //------------------------------------------------------------------------------
@@ -156,20 +234,11 @@ Tab::Tab(QWidget* parent)
         vLayout->addWidget(tabWidget);
     }
 
-    // С прокруткой: параметров у поста бывает много, а экран -- невысокий.
-    scrollCommon = new QScrollArea{tabWidget};
-    scrollCommon->setFrameShape(QFrame::NoFrame);
-    scrollCommon->setWidgetResizable(true);
-    scrollCommon->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    auto tabCommon = new QWidget;
-    scrollCommon->setWidget(tabCommon);
-    // Фон -- вкладки, а не свой.
-    scrollCommon->viewport()->setAutoFillBackground(false);
-    tabCommon->setAutoFillBackground(false);
+    scrollCommon = createScroll(tabWidget);
+    auto tabCommon = scrollCommon->widget();
     tabWidget->addTab(scrollCommon, QApplication::translate("GCodeSettings", "Common Settings", nullptr));
 
-    auto vLayout = new QVBoxLayout{tabCommon};
-    vLayout->setContentsMargins(6, 6, 6, 6);
+    auto vLayout = static_cast<QVBoxLayout*>(tabCommon->layout());
 
     // Постпроцессор: диалект станка -- файл scripts/posts/<id>.js.
     vLayout->addWidget(new QLabel{QApplication::translate("GCodeSettings", "Postprocessor (CNC controller dialect):", nullptr), tabCommon});
@@ -185,7 +254,6 @@ Tab::Tab(QWidget* parent)
             // Поправили пост -- описание и параметры под списком уже другие.
             QObject::disconnect(editor, &ScriptEditor::scriptSaved, tabCommon, nullptr);
             QObject::connect(editor, &ScriptEditor::scriptSaved, tabCommon, [this] {
-                collectPostOptions();
                 fillPosts();
                 showPostDescription();
             });
@@ -202,14 +270,9 @@ Tab::Tab(QWidget* parent)
     lblPostDescription->setWordWrap(true);
     lblPostDescription->setTextInteractionFlags(Qt::TextSelectableByMouse);
     vLayout->addWidget(lblPostDescription);
-    grbxPostOptions = new QGroupBox{QApplication::translate("GCodeSettings", "Postprocessor options", nullptr), tabCommon};
-    grbxPostOptions->setObjectName(u"grbxPostOptions"_s);
-    grbxPostOptions->hide();
-    postOptions_ = new OptionsView{grbxPostOptions};
-    postOptions_->setObjectName(u"postOptions"_s);
-    (new QVBoxLayout{grbxPostOptions})->addWidget(postOptions_);
-    grbxPostOptions->layout()->setContentsMargins(6, 6, 6, 6);
-    vLayout->addWidget(grbxPostOptions);
+    postOptions_ = new OptionsBox{QApplication::translate("GCodeSettings", "Postprocessor options", nullptr), tabCommon};
+    postOptions_->setObjectName(u"grbxPostOptions"_s);
+    vLayout->addWidget(postOptions_);
     QObject::connect(cbxPost, &QComboBox::currentIndexChanged, tabCommon, [this] { showPostDescription(); });
 
     // Папка
@@ -238,7 +301,7 @@ Tab::Tab(QWidget* parent)
         tabCommon};
     lblOffsetWarning->setObjectName(u"lblOffsetWarning"_s);
     lblOffsetWarning->setWordWrap(true);
-    lblOffsetWarning->setStyleSheet(u"color: #d04000; font-weight: bold;"_s);
+    lblOffsetWarning->setStyleSheet(errorStyle);
     lblOffsetWarning->hide();
     vLayout->addWidget(lblOffsetWarning);
     QObject::connect(cbxOffsetMethod, &QComboBox::currentIndexChanged, lblOffsetWarning,
@@ -256,7 +319,7 @@ Tab::Tab(QWidget* parent)
     vLayout->addWidget(createSkewGroup(tabCommon));
     vLayout->addStretch();
 
-    // Вкладка на каждый gcode-плагин: скрипт + собственные настройки.
+    // Вкладка на каждый gcode-плагин: скрипт и его параметры.
     for(auto& [type, ptr]: App::gCodePlugins()) {
         if(ptr->gcName().isEmpty()) continue;
         auto tab = new PluginTab{ptr, tabWidget};
@@ -356,7 +419,7 @@ void Tab::SkewRow::showResult() const {
         break;
     }
     result->setText(text);
-    result->setStyleSheet(error ? u"color: #d04000; font-weight: bold;"_s : QString{});
+    result->setStyleSheet(error ? errorStyle : QString{});
 }
 
 void Tab::SkewRow::read(const MySettings& settings, const Skew& defaults) const {
@@ -389,23 +452,8 @@ void Tab::showPostDescription() {
     lblPostDescription->setText(post.description().isEmpty()
             ? QApplication::translate("GCodeSettings", "File extension: .%1", nullptr).arg(post.extension())
             : post.description() + u"\n"_s + QApplication::translate("GCodeSettings", "File extension: .%1", nullptr).arg(post.extension()));
-    showPostOptions(post);
-}
-
-void Tab::collectPostOptions() {
-    if(auto it = editedOptions_.find(shownPost_); it != editedOptions_.end())
-        it->second.second = postOptions_->values();
-}
-
-void Tab::showPostOptions(const Post& post) {
-    collectPostOptions();
-    shownPost_ = post.id();
-    const auto& [options, values] = editedOptions_.try_emplace(shownPost_, post.options(), post.optionValues()).first->second;
-    grbxPostOptions->setVisible(!options.empty());
-    postOptions_->setOptions(options, values);
-    // Вбок не прокручивается: вкладка не уже своих полей.
-    scrollCommon->widget()->layout()->activate();
-    scrollCommon->setMinimumWidth(scrollCommon->widget()->minimumSizeHint().width() + scrollCommon->verticalScrollBar()->sizeHint().width());
+    postOptions_->showScript(Post::optionsGroup(post.id()), post.options());
+    fitWidth(scrollCommon);
 }
 
 void Tab::readSettings(MySettings& settings) {
@@ -423,6 +471,8 @@ void Tab::readSettings(MySettings& settings) {
     App::gcSettings().millSkew_ = skewRows_[MillRow].skew();
     App::gcSettings().laserSkew_ = skewRows_[LaserRow].skew();
 
+    moveOldOptions(settings);
+
     // Ensure scripts and posts are on disk before listing them
     File::ensureDefaultScripts();
 
@@ -434,7 +484,7 @@ void Tab::readSettings(MySettings& settings) {
         cbxPost->setCurrentIndex(0);
         App::gcSettings().postId_ = cbxPost->currentData().toString();
     }
-    editedOptions_.clear();
+    postOptions_->reset();
     showPostDescription();
     App::gcSettings().post().readOptionValues();
 
@@ -453,12 +503,11 @@ void Tab::writeSettings(MySettings& settings) {
     const QString postId = cbxPost->currentData().toString();
     bool changed = std::exchange(App::gcSettings().postId_, postId) != postId;
     settings.QSettings::setValue(u"Post"_s, postId);
-    collectPostOptions();
-    for(const auto& [id, edited]: editedOptions_) Post::saveOptions(id, edited.first, edited.second);
+    postOptions_->save();
     changed |= App::gcSettings().post().readOptionValues();
 
     for(auto tab: pluginTabs_)
-        tab->writeSettings(settings);
+        changed |= tab->save(settings);
 
     for(const SkewRow& row: skewRows_) row.write(settings);
     const Skew mill = skewRows_[MillRow].skew(), laser = skewRows_[LaserRow].skew();

@@ -19,6 +19,7 @@
 //   file.startPath(x, y), file.endPath(), file.addLine(s), file.formatted([...]),
 //   file.g0()..g3(), file.fmtX()..fmtF(), file.strFeed/strPlungeFeed/strSpindle,
 //   file.comment(text), file.spindleOn(), file.spindleOff(), file.laserOn(dyn), file.laserOff()
+//   file.options      - values of the options declared by the script: var options = [...]
 //   file.ext          - plugin-specific extension object (Profile: bridges), may be undefined
 
 // Append an array of gcode line strings to the file output.

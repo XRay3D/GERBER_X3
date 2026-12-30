@@ -131,7 +131,6 @@ In alphabetical order. The name leads to the description, the class to its page.
 | [`forEachTile(file, callback, finishCallback)`](common.md) | [common_gcode.js](common.md) | Goes through the layout copies: callback(file, pathss) is called for each one, pathss are its roughing groups. |
 | [`format`](post.md#fields) | [Post](post.md) | Block format. |
 | [`formatted(words)`](file.md#formattedwords) | [File](file.md) | A block from an array of words: removes repeated values, writes arcs as the post requires, applies the skew compensation |
-| [`fullRetract`](file.md#drilling-and-threading) | [File](file.md) | Drilling: leave the hole completely between the passes |
 | [`fullRetract`](ctx.md#holes) | [Holes](ctx.md#holes) | Between the passes the drill has to leave the hole completely |
 
 ## G
@@ -241,6 +240,7 @@ In alphabetical order. The name leads to the description, the class to its page.
 | [`offset(delta)`](region.md#offsetdelta) | [Region](region.md) | The region inflated (delta > 0) or shrunk (delta < 0). |
 | [`open()`](tp.md#source-and-job) | [Tp](tp.md) | The selected open lines |
 | [`options`](ctx.md#properties) | [Ctx](ctx.md) | The values of the options of the post by name |
+| [`options`](file.md#toolpaths-and-depths) | [File](file.md) | Values of the options the script declared in options: file.options.retract |
 | [`options`](option.md#fields) | [Option](option.md) | The options and nested groups of this group |
 | [`options`](post.md#fields) | [Post](post.md) | Options of the post. |
 | [`order(mode)`](lines.md#operation-steps) | [Lines](lines.md) | The contours of a profile in the order of travel (from inside out), turned according to the side and direction from the form. |
@@ -365,7 +365,7 @@ In alphabetical order. The name leads to the description, the class to its page.
 
 | Name | Class | What it is |
 |---|---|---|
-| [`values`](option.md#fields) | [Option](option.md) | The choices for "choice". |
+| [`values`](option.md#fields) | [Option](option.md) | The choices for "choice": strings or { value, label }, see Labels of choices. |
 | [`view`](tp.md#result) | [Tp](tp.md) | The view on the canvas |
 | [`viewRect`](properties.md#properties) | [Properties](properties.md) | The visible part of the canvas |
 

@@ -112,39 +112,6 @@ public:
     uint32_t type() const override { return "Profile"_hash32; }
     AbstractFile* loadFile(std::string_view json) const override { return Serial::load<File>(json); }
     std::string_view typeName() const override { return Serial::typeNameOf<File>(); }
-
-    // AbstractFilePlugin interface
-    AbstractFileSettings* createSettingsTab(QWidget* parent) override {
-        class Tab : public AbstractFileSettings {
-            QComboBox* cbxProfileSort;
-
-        public:
-            Tab(QWidget* parent)
-                : AbstractFileSettings{parent} {
-                setWindowTitle(tr("Profile"));
-                auto lbl = new QLabel{QApplication::translate("Profile", "Milling sequence:", nullptr), this};
-
-                cbxProfileSort = new QComboBox{this};
-                cbxProfileSort->setObjectName(u"cbxProfileSort"_s);
-                cbxProfileSort->addItem(QApplication::translate("Profile", "Grouping by nesting"));
-                cbxProfileSort->addItem(QApplication::translate("Profile", "Grouping by nesting depth"));
-
-                auto layout = new QVBoxLayout{this};
-                layout->setContentsMargins(6, 6, 6, 6);
-                layout->addWidget(lbl);
-                layout->addWidget(cbxProfileSort);
-                layout->addStretch();
-            }
-            ~Tab() override = default;
-            void readSettings(MySettings& settings) override {
-                Profile::settings.sort = settings.getValue(cbxProfileSort, Profile::settings.sort);
-            }
-            void writeSettings(MySettings& settings) override {
-                Profile::settings.sort = settings.setValue(cbxProfileSort);
-            }
-        };
-        return new Tab{parent};
-    }
 };
 
 } // namespace Profile

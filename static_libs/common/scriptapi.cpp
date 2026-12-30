@@ -442,6 +442,7 @@ const std::vector<Removed>& removed() {
         {u"File"_s, u"file"_s, u"toolLength"_s, u"file.tool.length"_s},
         {u"File"_s, u"file"_s, u"toolOneTurnCut"_s, u"file.tool.feedPerTurn"_s},
         {u"File"_s, u"file"_s, u"savePathLines"_s, u"file.pathLines(path, depth)"_s},
+        {u"File"_s, u"file"_s, u"fullRetract"_s, u"file.options.retract"_s},
         {u"Bridges"_s, u"ext"_s, u"lines"_s, u"file.pathLines(path, depth)"_s},
         {u"Bridges"_s, u"ext"_s, u"reverse"_s, u"path.reversed()"_s},
         {u"Bridges"_s, u"ext"_s, u"perimeter"_s, u"path.length"_s},

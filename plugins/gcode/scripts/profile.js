@@ -1,6 +1,18 @@
 // Profile gcode generation (milling spiral/zigzag + laser + bridges/tabs).
 // Requires: common_gcode.js
 
+// Shown in the settings of the operation; the values come as file.options.
+var options = [
+    // The order is applied when the toolpath is calculated, before this script.
+    { name: "order", type: "choice", default: "levels",
+      values: [
+          { value: "levels", label: { en: "by nesting level over the board", ru: "по уровням вложенности на всей плате" } },
+          { value: "parts", label: { en: "part by part", ru: "по деталям" } },
+      ],
+      label: { en: "Milling sequence", ru: "Порядок фрезерования" },
+      tip: { en: "Acts on the toolpaths created after the change.", ru: "Действует на траектории, созданные после изменения." } },
+];
+
 function generate(file) {
     var depths  = file.getDepths();
     var bridges = file.ext && file.ext.hasBridges;

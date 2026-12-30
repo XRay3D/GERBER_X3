@@ -14,7 +14,7 @@ In alphabetical order. The ready functions for generation scripts are apart, in 
 | [Holes](ctx.md#holes) | The holes for [`post.drill(ctx, holes)`](post.md#drillctx-holes). | [postprocessors](postprocessor.md) |
 | [Hump](bridges.md#hump) | The path over a bridge in three pieces, returned by `ext.split()`. | [G-code generation](generate.md) |
 | [Lines](lines.md) | A set of paths, closed contours and open lines, in order. | [G-code generation](generate.md), [hook scripts](hooks.md), [toolpath scripts](toolpaths.md), [shapes](shapes.md) |
-| [Option](option.md) | An option of a script. | [postprocessors](postprocessor.md), [hook scripts](hooks.md), [toolpath scripts](toolpaths.md), [shapes](shapes.md) |
+| [Option](option.md) | An option of a script. | [G-code generation](generate.md), [postprocessors](postprocessor.md), [hook scripts](hooks.md), [toolpath scripts](toolpaths.md), [shapes](shapes.md) |
 | [Outline](region.md#outline) | What `region.outline()` returns. | [hook scripts](hooks.md), [toolpath scripts](toolpaths.md) |
 | [Path](path.md) | One path: a closed contour or an open line. | [G-code generation](generate.md), [hook scripts](hooks.md), [toolpath scripts](toolpaths.md), [shapes](shapes.md) |
 | [Piece](bridges.md#piece) | A piece of a path between the edges of bridges or on a bridge itself: an element of the array that `ext.chain()` returns. | [G-code generation](generate.md) |

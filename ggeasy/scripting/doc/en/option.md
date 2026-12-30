@@ -2,7 +2,7 @@
 
 An option of a script. The program builds the fields in a form or in the settings from the `options` list and gives the values to the script by name.
 
-**Available in:** [toolpath scripts](toolpaths.md), [hook scripts](hooks.md), [postprocessors](postprocessor.md), [shapes](shapes.md). Generation scripts have no options of their own.
+**Available in:** [toolpath scripts](toolpaths.md), [hook scripts](hooks.md), [postprocessors](postprocessor.md), [shapes](shapes.md), [G-code generation](generate.md).
 
 **How to declare:** `var options = [ … ]`, and in a postprocessor the `post.options` field.
 
@@ -18,7 +18,7 @@ var options = [
 ];
 ```
 
-The values come in the parameter `p`, as `p.walls` and `p.angle`, and in a post as `ctx.options.walls`.
+The values come in the parameter `p`, as `p.walls` and `p.angle`, in a post as `ctx.options.walls`, and in a generation script as `file.options.walls`.
 
 ## Fields
 
@@ -28,7 +28,7 @@ The values come in the parameter `p`, as `p.walls` and `p.angle`, and in a post 
 | `name` | The name: the value comes to the script and is stored under it |
 | `type` | `"bool"` — a checkbox, `"number"` — a number, `"choice"` — a list, `"text"` — several lines of text. Without it, `"bool"` |
 | `default` | The default value. Without it: off, `min`, the first choice, empty |
-| `values` | The choices for `"choice"`. The `"off"` choice is shown in the list as “no” |
+| `values` | The choices for `"choice"`: strings or `{ value, label }`, see [Labels of choices](#labels-of-choices). The `"off"` choice is shown in the list as “no” |
 | `min` | The lower limit for `"number"`. Without it, 0 |
 | `max` | The upper limit for `"number"`. Without it, 1 000 000 |
 | `step` | The step of the field for `"number"`. Without it, 1 |
@@ -39,6 +39,21 @@ The values come in the parameter `p`, as `p.walls` and `p.angle`, and in a post 
 | `options` | The options and nested groups of this group |
 
 ## Details
+
+### Labels of choices
+
+A choice is a string or an object: the script gets `value`, the user sees `label`.
+
+```js
+{ name: "retract", type: "choice", default: "full",
+  values: [
+      { value: "full", label: { en: "full retract", ru: "полный вывод" } },
+      { value: "short", label: { en: "short retract", ru: "короткий отскок" } },
+  ],
+  label: { en: "Between passes", ru: "Между проходами" } },
+```
+
+`default` and the commands take the `value`.
 
 ### Groups
 

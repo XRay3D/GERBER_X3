@@ -399,7 +399,7 @@ void ScriptRegistry::load(Script& script) {
         script.error = u"no build(p, sh) function"_s;
         return;
     }
-    if(!global.hasProperty(u"options"_s) && global.property(u"params"_s).isObject()) { // скрипт до версии 1.0.2
+    if(!global.hasProperty(u"options"_s) && global.property(u"params"_s).isObject()) { // скрипт до версии 1.1.0
         script.error = script.name + u": var params is gone, use var options"_s;
         return;
     }

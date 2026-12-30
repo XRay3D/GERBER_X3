@@ -34,6 +34,7 @@ function generate(file) {
 | `file.getDepthsTo(depth)` | The same down to a depth of your own, a positive one, from the surface | array of numbers |
 | `file.getFinishDepths()` | Z of the finishing pass | array of numbers |
 | `file.linkIsFree(i, x1, y1, x2, y2)` | Whether a straight move at depth from point to point cuts nothing extra: the whole strip of the tool lies inside what the toolpaths of group `i` clear. Otherwise a lift is needed | `true` or `false` |
+| `file.options` | Values of the [options](option.md) the script declared in `options`: `file.options.retract` | object |
 | `file.param(name)` | A parameter of the toolpath by its name; `undefined` if there is none | any |
 | `file.spiralRamp` | Ramp down along the contour instead of plunging | `true` or `false` |
 | `file.notTile` | Do not lay out copies even if the layout is on | `true` or `false` |
@@ -103,7 +104,6 @@ Your own block for `file.formatted([...])` is made of them.
 <!-- script-api: File -->
 | | What it is | Type |
 |---|---|---|
-| `file.fullRetract` | Drilling: leave the hole completely between the passes | `true` or `false` |
 | `file.slotMilling` | Drilling: the toolpaths are slots to mill and not hole centers | `true` or `false` |
 | `file.inside` | An internal thread, in a hole; otherwise an external one | `true` or `false` |
 | `file.climb` | Threading: climb milling | `true` or `false` |

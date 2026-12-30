@@ -106,9 +106,8 @@ public:
 
     const std::vector<Option>& options() const { return options_; }
     const QVariantMap& optionValues() const { return optionValues_; }
-    // Записать в настройки значения параметров поста id. Совпавшее с умолчанием
-    // не пишется: сменит его пост -- сменится и у того, кто не выбирал своё.
-    static void saveOptions(const QString& id, const std::vector<Option>& options, const QVariantMap& values);
+    // Где в настройках лежат значения параметров поста id.
+    static QString optionsGroup(const QString& id);
     // Перечитать значения из настроек. true -- хоть одно стало другим.
     bool readOptionValues();
 

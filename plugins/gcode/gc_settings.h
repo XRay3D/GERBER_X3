@@ -17,7 +17,6 @@
 
 #include <QMap>
 #include <array>
-#include <map>
 #include <vector>
 
 class QComboBox;
@@ -29,21 +28,33 @@ class QScrollArea;
 namespace GCode {
 
 class Plugin;
-class OptionsView;
+class OptionsBox;
 
 // Вкладка одного gcode-плагина: его скрипт генерации (по умолчанию
-// scripts/<gcname>.js в папке данных программы) и, ниже, собственные настройки
-// плагина, если он их даёт (Plugin::createSettingsTab).
+// scripts/<gcname>.js в папке данных программы) и, ниже, параметры, которые этот
+// скрипт о себе объявил. Других настроек у обработок нет: новая -- строка в
+// options скрипта.
 class PluginTab final : public AbstractFileSettings {
     QString gcName_;
     QLineEdit* leScript_;
-    AbstractFileSettings* inner_{};
+    QLabel* lblError_;
+    OptionsBox* options_;
+    QScrollArea* scroll_;
+
+    QString script() const;
+    void showOptions();
+
+protected:
+    // Скрипт читается, когда вкладку открыли, а не при каждом запуске программы.
+    void showEvent(QShowEvent* event) override;
 
 public:
     PluginTab(Plugin* plugin, QWidget* parent);
     static QString defaultScriptPath(const QString& gcName);
     void readSettings(MySettings& settings) override;
-    void writeSettings(MySettings& settings) override;
+    void writeSettings(MySettings& settings) override { save(settings); }
+    // true -- УП этой обработки станут другими.
+    bool save(MySettings& settings);
 };
 
 class Tab : public AbstractFileSettings {
@@ -73,15 +84,7 @@ class Tab : public AbstractFileSettings {
     void fillPosts();
     void showPostDescription();
 
-    // Параметры выбранного поста (Post::options): дерево строится по его описанию.
-    // Набранное для других постов держится до «ОК» -- выбор в списке туда и
-    // обратно его не стирает.
-    QGroupBox* grbxPostOptions;
-    OptionsView* postOptions_;
-    QString shownPost_;
-    std::map<QString, std::pair<std::vector<Post::Option>, QVariantMap>> editedOptions_;
-    void showPostOptions(const Post& post);
-    void collectPostOptions();
+    OptionsBox* postOptions_; // параметры выбранного поста (Post::options)
 
 public:
     Tab(QWidget* parent);

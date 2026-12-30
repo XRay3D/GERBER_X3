@@ -93,6 +93,11 @@ The tab of each operation has the internal name of the operation: **Profile**, *
 
 A script inside the program folder is stored as a relative path, so you can move GGEasy to another folder together with the scripts. If the stored script is missing, the default one is used.
 
-Below the path, some operations have their own settings, for example the milling order of a [profile](help:gcprofile/index.md#milling-sequence). They are described in the help of the operation.
+### Script options
+<!-- help-widget: AbstractFileSettings/grbxScriptOptions -->
+
+Below the path are the options declared by the script itself, in the same tree as the [options of the postprocessor](posts.md). A value that differs from the default is bold. A script without options shows no group. If the script has an error, the error is shown instead.
+
+Two of the built-in scripts have options: the [milling sequence](help:gcprofile/index.md#milling-sequence) of a profile and the [drill retract](help:gcdrill/index.md#retract-between-passes). You can add options to your own script of any operation, see [G-code generation](help:scripting/generate.md#options).
 
 To learn what a generation script is and how to edit it, see the [Generation scripts](help:scripting/generate.md) page.

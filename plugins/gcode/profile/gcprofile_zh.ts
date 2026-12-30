@@ -2,24 +2,6 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="zh_CN" sourcelanguage="en_US">
     <context>
-        <name>Profile</name>
-        <message>
-            <location filename="profile_form.h" line="117" />
-            <source>Milling sequence:</source>
-            <translation>铣削顺序：</translation>
-        </message>
-        <message>
-            <location filename="profile_form.h" line="121" />
-            <source>Grouping by nesting</source>
-            <translation>按嵌套分组</translation>
-        </message>
-        <message>
-            <location filename="profile_form.h" line="122" />
-            <source>Grouping by nesting depth</source>
-            <translation>按嵌套深度分组</translation>
-        </message>
-    </context>
-    <context>
         <name>Profile::Form</name>
         <message>
             <location filename="profile_form.cpp" line="38" />

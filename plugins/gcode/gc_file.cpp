@@ -9,6 +9,7 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  ********************************************************************************/
 #include "gc_file.h"
+#include "gc_generator.h"
 #include "jsdebugger.h"
 
 #include <meta>
@@ -80,22 +81,6 @@ QString File::getLastDir() {
     return lastDir + u'/';
 }
 
-static bool jsEvalFile(QJSEngine& engine, const QString& path, QString& error) {
-    QFile f{path};
-    if(!f.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        error = u"cannot open "_s + path;
-        qWarning() << "GCode JS:" << error;
-        return false;
-    }
-    auto result = engine.evaluate(QString::fromUtf8(f.readAll()), path);
-    if(result.isError()) {
-        error = ScriptApi::errorText(result, QFileInfo{path}.fileName());
-        qWarning() << "GCode JS error:" << error;
-        return false;
-    }
-    return true;
-}
-
 bool File::runJsScript(const QString& scriptPath) {
     QJSEngine engine;
     engine.installExtensions(QJSEngine::ConsoleExtension);
@@ -107,13 +92,10 @@ bool File::runJsScript(const QString& scriptPath) {
     auto proxyVal = engine.newQObject(&proxy);
     ScriptApi::trapRemoved(engine, proxyVal, u"File"_s);
 
-    // Load common_gcode.js from the same directory before the plugin script
-    const QString commonPath = QFileInfo{scriptPath}.dir().filePath(u"common_gcode.js"_s);
-    if(QFile::exists(commonPath) && !jsEvalFile(engine, commonPath, jsError_))
+    if(!evaluateScript(engine, scriptPath, Generator::commonPath(scriptPath), jsError_))
         return false;
-
-    if(!jsEvalFile(engine, scriptPath, jsError_))
-        return false;
+    const auto options = readOptions(engine.globalObject().property(u"options"_s), QFileInfo{scriptPath}.fileName());
+    proxyVal.setProperty(u"options"_s, engine.toScriptValue(readOptionValues(Generator::optionsGroup(App::gCodePlugin(type())->gcName()), options)));
 
     auto generateFn = engine.globalObject().property(u"generate"_s);
     if(!generateFn.isCallable()) {

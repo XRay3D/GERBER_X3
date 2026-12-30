@@ -56,8 +56,6 @@ QString strOr(const QJSValue& obj, const QString& key, const QString& def) {
     return v.isString() ? v.toString() : def;
 }
 
-QString optionsKey(const QString& id) { return u"GCode/PostOptions/"_s + id + u'/'; }
-
 } // namespace
 
 Post::Post()
@@ -67,6 +65,8 @@ Post::Post()
 }
 
 Post::~Post() = default;
+
+QString Post::optionsGroup(const QString& id) { return u"GCode/PostOptions/"_s + id; }
 
 QString Post::postsDir() {
     return Paths::scripts() + u"/posts"_s;
@@ -184,26 +184,11 @@ void Post::readFields() {
 }
 
 bool Post::readOptionValues() {
-    const QSettings settings;
-    QVariantMap values;
-    for(const Option& option: options_)
-        values[option.name] = option.accept(settings.value(optionsKey(id_) + option.name)).value_or(option.byDefault);
+    QVariantMap values = GCode::readOptionValues(optionsGroup(id_), options_);
     if(values == optionValues_) return false;
     optionValues_ = std::move(values);
     readHelix();
     return true;
-}
-
-void Post::saveOptions(const QString& id, const std::vector<Option>& options, const QVariantMap& values) {
-    QSettings settings;
-    for(const Option& option: options) {
-        if(!values.contains(option.name)) continue;
-        const auto value = option.accept(values[option.name]);
-        if(!value || *value == option.byDefault)
-            settings.remove(optionsKey(id) + option.name);
-        else
-            settings.setValue(optionsKey(id) + option.name, *value);
-    }
 }
 
 void Post::readHelix() {

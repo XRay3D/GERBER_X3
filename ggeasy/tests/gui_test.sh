@@ -9,6 +9,8 @@ name=$1; exe=$2; lib=$3; rm -rf "$4"; mkdir -p "$4"; out=$(cd "$4" && pwd)
 root=$(cd "$(dirname "$0")/../.." && pwd)
 mkdir -p "$out"/{cfg/XrSoft,data,run}; chmod 700 "$out/run"
 printf '[MainWindow]\nlocale=en\n' > "$out/cfg/XrSoft/GGEasy.conf"
+# Настройки прежних версий: options проверяет, что выбранное в них не потерялось.
+[ "$name" = options ] && printf '[GCode]\ncbxDrillRetract=1\ncbxProfileSort=1\n' >> "$out/cfg/XrSoft/GGEasy.conf"
 gg() {
     env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen HOME="$out" XDG_CONFIG_HOME="$out/cfg" XDG_DATA_HOME="$out/data" \
         XDG_CACHE_HOME="$out/data" XDG_RUNTIME_DIR="$out/run" GUI_TEST="$name" GUI_TEST_OUT="$out" GUI_TEST_ROOT="$root" "$@"

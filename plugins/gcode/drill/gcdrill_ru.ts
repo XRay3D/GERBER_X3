@@ -80,29 +80,6 @@
     </message>
 </context>
 <context>
-    <name>DrillSettings</name>
-    <message>
-        <location filename="drill_form.h" line="171"/>
-        <source>Drilling</source>
-        <translation>Сверловка</translation>
-    </message>
-    <message>
-        <location filename="drill_form.h" line="175"/>
-        <source>Full retract above the board (chip removal)</source>
-        <translation>Полный вывод над платой (удаление стружки)</translation>
-    </message>
-    <message>
-        <location filename="drill_form.h" line="176"/>
-        <source>Short retract in the hole (chip breaking)</source>
-        <translation>Короткий отскок в отверстии (ломка стружки)</translation>
-    </message>
-    <message>
-        <location filename="drill_form.h" line="180"/>
-        <source>Between drilling passes:</source>
-        <translation>Между проходами сверления:</translation>
-    </message>
-</context>
-<context>
     <name>Drilling::Form</name>
     <message>
         <location filename="drill_form.cpp" line="99"/>

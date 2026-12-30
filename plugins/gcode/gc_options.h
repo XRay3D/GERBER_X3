@@ -13,8 +13,10 @@
 #include "ggcore_export.h"
 #include "scriptoptions.h"
 
+#include <QGroupBox>
 #include <QTreeView>
 
+#include <map>
 #include <vector>
 
 namespace GCode {
@@ -23,7 +25,9 @@ namespace GCode {
 // командная строка.
 using ScriptApi::Option;
 using ScriptApi::optionValues;
+using ScriptApi::readOptionValues;
 using ScriptApi::readOptions;
+using ScriptApi::writeOptions;
 
 // Значение из текста командной строки; негодное -- Cli::UsageError. name --
 // как параметр назван в команде.
@@ -59,6 +63,31 @@ public:
 
     QSize sizeHint() const override;
     QSize minimumSizeHint() const override { return sizeHint(); }
+};
+
+// Параметры скрипта в окне настроек: рамка с деревом. Набранное держится до
+// «ОК», у каждого скрипта своё: выбор другого и обратно его не стирает, правка
+// скрипта в редакторе -- тоже. Параметров нет -- рамки не видно.
+class GGCORE_EXPORT OptionsBox final : public QGroupBox {
+    struct Script {
+        std::vector<Option> options;
+        QVariantMap edited;
+    };
+    std::map<QString, Script> scripts_; // по ключу в настройках
+    OptionsView* view_;
+    QString shown_;
+    QVariantMap given_; // показанное до правки
+
+    void collect();
+
+public:
+    OptionsBox(const QString& title, QWidget* parent);
+    // group -- где в настройках лежат значения (writeOptions).
+    void showScript(const QString& group, const std::vector<Option>& options);
+    // Забыть набранное: настройки перечитаны.
+    void reset();
+    // Записать набранное. true -- хоть одно значение стало другим.
+    bool save();
 };
 
 } // namespace GCode

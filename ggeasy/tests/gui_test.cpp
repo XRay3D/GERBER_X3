@@ -9,6 +9,8 @@
 #include "gc_plugin.h"
 #include "gc_post.h"
 #include "gc_programdialog.h"
+#include "gc_generator.h"
+#include "gc_options.h"
 #include "gc_steps_js.h"
 #include "gi_point.h"
 #include "graphicsview.h"
@@ -900,6 +902,147 @@ void testScriptEditor() {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+// Параметры скриптов в настройках и высота строк
+
+// Окно настроек, открытое на вкладке обработки.
+struct Settings {
+    SettingsDialog dialog;
+    QWidget* tab{};
+    QLineEdit* path{};
+    GCode::OptionsView* view{};
+
+    explicit Settings(const QString& operation) {
+        dialog.show();
+        for(auto* page: dialog.findChildren<QTabWidget*>(u"tabwMain"_s)) page->setCurrentWidget(dialog.findChild<QWidget*>(u"tabGCode"_s));
+        tab = dialog.findChild<QWidget*>(u"tab_"_s + operation);
+        CHECK(tab);
+        for(auto* pages: dialog.findChild<QWidget*>(u"tabGCode"_s)->findChildren<QTabWidget*>())
+            if(pages->indexOf(tab) >= 0) pages->setCurrentWidget(tab);
+        CHECK(tab->isVisible());
+        path = tab->findChild<QLineEdit*>(u"script_"_s + operation);
+        view = dynamic_cast<GCode::OptionsView*>(tab->findChild<QTreeView*>(u"options"_s));
+        CHECK(path && view);
+    }
+    void ok() {
+        dialog.hide(); // у видимого окна «ОК» ждёт фокуса, а он без экрана не ходит
+        dialog.accept();
+    }
+    QStringList names() const {
+        QStringList list;
+        for(const auto& option: view->options()) list << option.name;
+        return list;
+    }
+    // Показанный текст значения.
+    QString text(int row) const { return view->model()->index(row, GCode::OptionsView::Value).data().toString(); }
+};
+
+void testOptions() {
+    // Списки прежних версий стали параметрами скриптов: выбранное перенесено (см. gui_test.sh).
+    CHECK(GCode::Generator::optionValues(u"Drilling"_s).value(u"retract"_s).toString() == u"short");
+    CHECK(GCode::Generator::optionValues(u"Profile"_s).value(u"order"_s).toString() == u"parts");
+    CHECK(!QSettings{}.contains(u"GCode/cbxDrillRetract"_s) && !QSettings{}.contains(u"GCode/cbxProfileSort"_s));
+    {
+        Settings settings{u"Drilling"_s};
+        CHECK(settings.names() == QStringList{u"retract"_s} && settings.text(0) == u"short retract in the hole");
+        QTest::qWait(100);
+        settings.dialog.grab().save(out + u"/drilling.png"_s);
+    }
+
+    // Свой скрипт с параметрами всех видов -- у каждой обработки.
+    const QString scripts = Paths::scripts(), own = scripts + u"/own.js"_s;
+    const QString text = uR"js(var options = [
+    { name: "flag", label: { en: "Flag", ru: "Флаг" } },
+    { group: "More", options: [
+        { name: "size", type: "number", min: 0, max: 9, default: 2.5 },
+        { name: "kind", type: "choice", values: ["off", { value: "b", label: { en: "Big", ru: "Большой" } }] },
+        { name: "note", type: "text", default: "hi" },
+    ] },
+];
+function generate(file) { var o = file.options; file.addLine("OWN " + [o.flag, o.size, o.kind, o.note, o.speed].join(" ")); }
+)js"_s;
+    write(own, text);
+    const QStringList all{u"flag"_s, u"size"_s, u"kind"_s, u"note"_s};
+    int count{};
+    for(auto* plugin: App::gCodePlugins() | v::values) {
+        const QString operation = plugin->gcName();
+        if(operation.isEmpty()) continue;
+        CHECK(GCode::Generator::read(App::gcSettings().scriptPath(operation)).ok());
+        Settings settings{operation};
+        settings.path->setText(own);
+        CHECK(settings.names() == all);
+        CHECK(settings.view->setValue(u"size"_s, ++count % 9));
+        settings.ok();
+        CHECK(App::gcSettings().scriptPath(operation) == own);
+    }
+    CHECK(count >= 9);
+    count = 0;
+    for(auto* plugin: App::gCodePlugins() | v::values) // у каждой своё, хотя скрипт один
+        if(!plugin->gcName().isEmpty()) CHECK(GCode::Generator::optionValues(plugin->gcName()).value(u"size"_s) == ++count % 9);
+
+    // Значения доходят до УП сразу после «ОК», а «Отмена» их не трогает.
+    auto* file = program(u"one"_s);
+    {
+        Settings settings{u"Profile"_s};
+        settings.view->setValue(u"size"_s, 3);
+        settings.view->setValue(u"kind"_s, u"b"_s);
+        settings.view->setValue(u"flag"_s, true);
+        CHECK(settings.view->model()->index(1, 0, settings.view->model()->index(1, 0)).siblingAtColumn(1).data().toString() == u"Big");
+        // Другой скрипт и обратно -- набранное на месте; ошибка скрипта видна.
+        settings.path->setText(scripts + u"/voronoi.js"_s);
+        CHECK(settings.names().isEmpty() && !settings.view->isVisible());
+        write(scripts + u"/bad.js"_s, u"var options = ["_s);
+        settings.path->setText(scripts + u"/bad.js"_s);
+        auto* error = settings.tab->findChild<QLabel*>(u"lblScriptError"_s);
+        CHECK(error && error->isVisible() && error->text().contains(u"bad.js"));
+        settings.path->setText(own);
+        CHECK(!error->isVisible() && settings.view->values().value(u"size"_s) == 3);
+        QTest::qWait(100);
+        settings.dialog.grab().save(out + u"/own.png"_s);
+        settings.ok();
+    }
+    CHECK(file->lines2().contains(u"OWN true 3 b hi"));
+    {
+        Settings settings{u"Profile"_s};
+        settings.view->setValue(u"size"_s, 7);
+        settings.dialog.reject();
+    }
+    CHECK(file->lines2().contains(u"OWN true 3 b hi"));
+
+    // Общие параметры -- в common_gcode.js, на вкладке перед своими.
+    const QString common = scripts + u"/common_gcode.js"_s, before = QString::fromUtf8(fileText(common));
+    write(common, before + u"\nvar options = [{ name: 'speed', type: 'number', default: 5 }];\n"_s);
+    CHECK(Settings{u"Profile"_s}.names() == QStringList{u"speed"_s} + all);
+    CHECK(Settings{u"Thermal"_s}.names() == QStringList{u"speed"_s} + all);
+    GCode::regenerateGCodeFiles();
+    CHECK(file->lines2().contains(u"OWN true 3 b hi 5"));
+    write(common, before);
+
+    // Высота строк таблиц и деревьев -- не меньше текстового поля, в каждой теме.
+    for(const int theme: {0, 1, 2}) {
+        {
+            SettingsDialog dialog;
+            dialog.findChild<QComboBox*>(u"cbxTheme"_s)->setCurrentIndex(theme);
+            dialog.accept();
+        }
+        CHECK(App::settings().theme() == theme);
+        QWidget page;
+        QLineEdit edit{&page};
+        QTreeWidget tree{&page};
+        QTableWidget table{2, 2, &page};
+        QListWidget list{&page};
+        auto *item = new QTreeWidgetItem{&tree, {u"a"_s}}, *picture = new QTreeWidgetItem{&tree, {u"b"_s}};
+        tree.setIconSize({24, 24});
+        picture->setIcon(0, QIcon::fromTheme(u"profile-path"_s));
+        list.addItem(u"a"_s);
+        page.show();
+        const int height = std::max(26, edit.sizeHint().height());
+        say(u"theme %1: height %2, icon %3 %6, tree %4, table %5, list %7"_s.arg(theme).arg(height).arg(tree.visualItemRect(picture).height()).arg(tree.visualItemRect(item).height()).arg(table.rowHeight(0)).arg(picture->icon(0).isNull() ? u"null"_s : u"ok"_s).arg(list.sizeHintForRow(0)));
+        CHECK(!picture->icon(0).isNull() && tree.visualItemRect(picture).height() == height);
+        CHECK(tree.visualItemRect(item).height() == height && table.rowHeight(0) == height && list.sizeHintForRow(0) == height);
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////
 // Отладчик
 
 // Что делать на следующих остановках, по порядку. Остановка главного потока --
@@ -1174,6 +1317,7 @@ void run() {
     else if(name == u"examples") testExamples();
     else if(name == u"scripteditor") testScriptEditor();
     else if(name == u"debugger") testDebugger();
+    else if(name == u"options") testOptions();
     else fail(u"no test "_s + name, __LINE__);
     say(u"done"_s);
     std::_Exit(0);

@@ -14,6 +14,7 @@
 #include "abstract_shape.h"
 #include "gc_file.h"
 #include "gc_form.h"
+#include "gc_generator.h"
 #include "gc_plugin.h"
 #include "gc_post.h"
 #include "gc_types.h"
@@ -247,7 +248,7 @@ std::vector<Cli::Command> CommandLine::commands() {
              {.name = u"as"_s, .value = u"areas|lines"_s, .help = u"areas - filled shapes, lines take their width; lines - the bare lines"_s, .required = true},
          },
          [](const Values& values) { setView(values); }},
-        {u"set"_s, u"Heights, thicknesses and layout of the project, retract of the drill"_s,
+        {u"set"_s, u"Heights, thicknesses and layout of the project"_s,
          {
              {.name = u"safe-z"_s, .value = u"<mm>"_s, .help = u"height of rapid moves between the parts"_s},
              {.name = u"clearance"_s, .value = u"<mm>"_s, .help = u"height of rapid moves within a part"_s},
@@ -260,10 +261,10 @@ std::vector<Cli::Command> CommandLine::commands() {
              {.name = u"zero"_s, .value = u"<x,y>|auto"_s, .help = u"origin of the G-code; auto - by the work area, as in the settings"_s},
              {.name = u"steps"_s, .value = u"<x,y>"_s, .help = u"number of copies of the board: 2,3"_s},
              {.name = u"space"_s, .value = u"<x,y>"_s, .help = u"gap between the copies, mm"_s},
-             {.name = u"drill-retract"_s, .value = u"full|short"_s, .help = u"between the passes the drill leaves the hole, or only hops up to break the chip"_s, .byDefault = u"as in the settings"_s},
          },
          [this](const Values& values) { setProperties(values); }},
         {u"post"_s, u"Choose the postprocessor and its options"_s, postParams(), [](const Values& values) { choosePost(values); }},
+        {u"gcode-script"_s, u"Options of the script that writes the G-code of an operation, or another script for it"_s, scriptParams(), [](const Values& values) { chooseScript(values); }},
         {u"save-gcode"_s, u"Write the toolpaths, one file for each"_s,
          {
              {.name = u"dir"_s, .value = u"<directory>"_s, .help = u"where to write; created if needed"_s, .required = true},
@@ -459,8 +460,6 @@ void CommandLine::setProperties(const Cli::Values& values) {
     }
     App::home().setPos(homePos);
     App::zero().setPos(zeroPos);
-    if(values.has(u"drill-retract"_s)) // слова -- в порядке GCode::Settings::DrillRetract
-        App::gcSettings().drillRetract_ = Cli::toChoice(u"drill-retract"_s, values.value(u"drill-retract"_s), {u"full"_s, u"short"_s});
     if(values.has(u"area"_s)) setArea(values.value(u"area"_s));
     auto place = [&](const QString& name, Gi::Marker& marker) {
         if(!values.has(name)) return;
@@ -479,37 +478,55 @@ void CommandLine::setProperties(const Cli::Values& values) {
 }
 
 namespace {
-// Параметр поста в сценарии пишется как остальные: drillCycles -- drill-cycles.
-QString kebab(const QString& name) {
-    QString text;
-    for(const QChar c: name)
-        if(c.isUpper()) text += u'-' + c.toLower();
-        else text += c;
-    return text;
+
+using GCode::kebab, GCode::Option;
+
+// Параметры у каждого скрипта свои, а команда одна: в справке они все, с именами
+// постов или обработок, у которых они есть.
+void addOptions(std::vector<Cli::Param>& params, const QString& id, const std::vector<Option>& options) {
+    for(const Option& option: options) {
+        const QString name = kebab(option.name);
+        if(const auto it = r::find(params, name, &Cli::Param::name); it != params.end()) {
+            it->help.insert(it->help.indexOf(u':'), u", "_s + id);
+            continue;
+        }
+        const QString values[]{u"yes|no"_s, u"<%1...%2>"_s.arg(Cli::number(option.min), Cli::number(option.max)),
+            option.values.join(u'|'), u"<text>"_s};
+        QString byDefault = option.byDefault.toString();
+        if(option.type == Option::Bool) byDefault = option.byDefault.toBool() ? u"yes"_s : u"no"_s;
+        if(option.type == Option::Number) byDefault = Cli::number(option.byDefault.toDouble());
+        params.push_back({.name = name, .value = values[option.type], .help = id + u": "_s + (option.pathEnglish + QStringList{option.english}).join(u" / "_s) + (option.type == Option::Text ? u"; \\n starts a new line"_s : QString{}), .byDefault = byDefault});
+    }
 }
+
+// Названные в команде параметры -- в настройки этого запуска. owner -- чьи они,
+// known -- параметры самой команды.
+void setOptions(const Cli::Values& values, const QStringList& known, const QString& group, const std::vector<Option>& options, const QString& owner) {
+    QVariantMap given;
+    for(const auto& [name, text]: values.items) {
+        if(known.contains(name)) continue;
+        const auto option = r::find(options, name, [](const Option& option) { return kebab(option.name); });
+        if(option == options.end()) throw Cli::UsageError{u"%1 has no option %2"_s.arg(owner, name)};
+        given[option->name] = GCode::optionValue(*option, name, text);
+    }
+    GCode::writeOptions(group, options, given);
+}
+
+// Имя обработки в командах -- как у команды, которая её строит.
+std::map<QString, GCode::Plugin*> operations() {
+    std::map<QString, GCode::Plugin*> list;
+    for(auto* plugin: App::gCodePlugins() | v::values)
+        if(const auto commands = plugin->commands(); !plugin->gcName().isEmpty() && commands.size()) list[commands.front().name] = plugin;
+    return list;
+}
+
 } // namespace
 
-// Параметры у каждого поста свои, а команда одна: в справке они все, с именами
-// постов, у которых они есть.
 std::vector<Cli::Param> CommandLine::postParams() {
     std::vector<Cli::Param> params{
         {.name = u"name"_s, .value = u"<post>"_s, .help = u"file name of the post without .js: grbl, grblhal, linuxcnc..."_s, .required = true}
     };
-    using Option = GCode::Post::Option;
-    for(const auto& info: GCode::Post::available())
-        for(const Option& option: info.options) {
-            const QString name = kebab(option.name);
-            if(const auto it = r::find(params, name, &Cli::Param::name); it != params.end()) {
-                it->help.insert(it->help.indexOf(u':'), u", "_s + info.id);
-                continue;
-            }
-            const QString values[]{u"yes|no"_s, u"<%1...%2>"_s.arg(Cli::number(option.min), Cli::number(option.max)),
-                option.values.join(u'|'), u"<text>"_s};
-            QString byDefault = option.byDefault.toString();
-            if(option.type == Option::Bool) byDefault = option.byDefault.toBool() ? u"yes"_s : u"no"_s;
-            if(option.type == Option::Number) byDefault = Cli::number(option.byDefault.toDouble());
-            params.push_back({.name = name, .value = values[option.type], .help = info.id + u": "_s + (option.pathEnglish + QStringList{option.english}).join(u" / "_s) + (option.type == Option::Text ? u"; \\n starts a new line"_s : QString{}), .byDefault = byDefault});
-        }
+    for(const auto& info: GCode::Post::available()) addOptions(params, info.id, info.options);
     return params;
 }
 
@@ -523,25 +540,36 @@ void CommandLine::choosePost(const Cli::Values& values) {
         for(const auto& post: posts) ids << post.id;
         throw Cli::UsageError{u"there is no post \"%1\"; there are: %2"_s.arg(id, ids.join(u", "_s))};
     }
-    QVariantMap options;
-    for(const auto& [name, text]: values.items) {
-        if(name == u"name") continue;
-        const auto option = r::find(info->options, name, [](const Post::Option& option) { return kebab(option.name); });
-        if(option == info->options.end()) throw Cli::UsageError{u"the post %1 has no option %2"_s.arg(id, name)};
-        QVariant value = text;
-        if(option->type == Post::Option::Bool) value = Cli::toBool(name, text);
-        if(option->type == Post::Option::Number) value = Cli::toNumber(name, text);
-        if(option->type == Post::Option::Choice) value = option->values[Cli::toChoice(name, text, option->values)];
-        if(option->type == Post::Option::Text) value = QString{text}.replace(u"\\n"_s, u"\n"_s);
-        if(!option->accept(value))
-            throw Cli::UsageError{u"%1: %2 is out of range %3 ... %4"_s.arg(name, text, Cli::number(option->min), Cli::number(option->max))};
-        options[option->name] = value;
-    }
-    Post::saveOptions(id, info->options, options);
+    setOptions(values, {u"name"_s}, Post::optionsGroup(id), info->options, u"the post "_s + id);
     App::gcSettings().postId_ = id;
     Post& post = App::gcSettings().post();
     post.readOptionValues();
     if(const QString error = post.error(); !error.isEmpty()) throw Cli::Error{error};
+    GCode::regenerateGCodeFiles();
+}
+
+std::vector<Cli::Param> CommandLine::scriptParams() {
+    std::vector<Cli::Param> params{
+        {.name = u"operation"_s, .value = u"<operation>"_s, .help = u"name of the command that builds it: profile, drilling, pocket-offset..."_s, .required = true},
+        {.name = u"file"_s, .value = u"<path>"_s, .help = u"another script to write the G-code of this operation"_s, .byDefault = u"as in the settings"_s},
+    };
+    for(const auto& [name, plugin]: operations())
+        addOptions(params, name, GCode::Generator::read(App::gcSettings().scriptPath(plugin->gcName())).options);
+    params.push_back({.name = u"<option>"_s, .value = u"<value>"_s, .help = u"an option declared by your own script, its name with dashes: lead-in=0.5"_s});
+    return params;
+}
+
+void CommandLine::chooseScript(const Cli::Values& values) {
+    const QString name = values.value(u"operation"_s);
+    const auto known = operations();
+    const auto operation = known.find(name);
+    if(operation == known.end())
+        throw Cli::UsageError{u"there is no operation \"%1\"; there are: %2"_s.arg(name, (known | v::keys | r::to<QStringList>()).join(u", "_s))};
+    const QString gcName = operation->second->gcName();
+    if(values.has(u"file"_s)) App::gcSettings().setScriptPath(gcName, QFileInfo{values.value(u"file"_s)}.absoluteFilePath());
+    const auto info = GCode::Generator::read(App::gcSettings().scriptPath(gcName));
+    if(!info.ok()) throw Cli::Error{info.error};
+    setOptions(values, {u"operation"_s, u"file"_s}, GCode::Generator::optionsGroup(gcName), info.options, u"the script of %1"_s.arg(name));
     GCode::regenerateGCodeFiles();
 }
 

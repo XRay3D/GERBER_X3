@@ -98,9 +98,10 @@ GGEasy --batch --script board.txt
 | `open <файл> ...` | Открыть файлы Gerber, Excellon, DXF, STEP или проект `.g2g` |
 | `select <имя>` | Выделить на поле элементы файла — из выделенного создаются УП. В имени можно писать `*` и `?`; `all` — всё, `none` — снять выделение, `shapes` — нарисованные фигуры. `type=gerber` оставляет файлы одного вида, `add=yes` не снимает прежнее выделение |
 | `view <имя> as=areas\|lines` | Что из файла Gerber, DXF или STEP лежит на поле: области (линии — со своей шириной) или голые линии |
-| `set параметр=значение ...` | [Параметры G-кода](help:gcode/properties.md) проекта: высоты `safe-z`, `clearance`, `plunge`, толщины `board` и `copper`, `glue`, рабочая область `area`, точки `home` и `zero`, раскладка `steps` и `space`, отскок сверла `drill-retract` |
+| `set параметр=значение ...` | [Параметры G-кода](help:gcode/properties.md) проекта: высоты `safe-z`, `clearance`, `plunge`, толщины `board` и `copper`, `glue`, рабочая область `area`, точки `home` и `zero`, раскладка `steps` и `space` |
 | `tools` | Напечатать базу инструментов: номер, вид, диаметр, имя. `tools file=<tools.json>` — взять на этот запуск инструменты из другого файла |
 | `post <имя>` | Выбрать [постпроцессор](help:gcode/posts.md) и его параметры: `post grblhal coolant=M8` |
+| `gcode-script <обработка>` | [Параметры скрипта](help:scripting/generate.md#параметры), который пишет УП обработки: `gcode-script drilling retract=short`. `file=<путь>` — взять на этот запуск другой скрипт. Порядок `gcode-script profile order=parts` задают до команды `profile` |
 | `save-gcode <папка>` | Записать УП, каждую в свой файл с именем УП. `toolpath=<имя>` — только эти, `post=<имя>` — этим постпроцессором. УП с [устаревшей ручной правкой](help:gcode/viewer3d.md#правка-текста) — ошибка: откройте проект в окне и решите, какой текст верный |
 | `save-project <файл.g2g>` | Сохранить проект |
 | `list` | Напечатать файлы и УП проекта |

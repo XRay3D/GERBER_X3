@@ -18,11 +18,11 @@
 #include <QHeaderView>
 #include <QLocale>
 #include <QPlainTextEdit>
-#include <QSettings>
+#include <QStyledItemDelegate>
+#include <QVBoxLayout>
 
 #include <algorithm>
 #include <array>
-#include <QStyledItemDelegate>
 
 namespace GCode {
 
@@ -49,8 +49,9 @@ QVariant optionValue(const Option& option, const QString& name, const QString& t
 
 namespace {
 
-QString choiceText(const QString& value) {
-    return value == u"off" ? QApplication::translate("GCodeSettings", "no", nullptr) : value;
+QString choiceText(const Option& option, const QString& value) {
+    const QString title = option.titles.value(option.values.indexOf(value), value);
+    return title == u"off" ? QApplication::translate("GCodeSettings", "no", nullptr) : title;
 }
 
 } // namespace
@@ -195,7 +196,7 @@ public:
             return text;
         }
         case Option::Choice:
-            return choiceText(value.toString());
+            return choiceText(*option, value.toString());
         default:
             return value.toString().split(u'\n', Qt::SkipEmptyParts).join(u"  ⏎  "_s);
         }
@@ -240,7 +241,7 @@ public:
         }
         case Option::Choice: {
             auto box = new QComboBox{parent};
-            for(const QString& item: option->values) box->addItem(choiceText(item), item);
+            for(const QString& item: option->values) box->addItem(choiceText(*option, item), item);
             // Выбор в списке и есть ввод: отдельного подтверждения не ждёт.
             connect(box, &QComboBox::activated, this, [this, box] {
                 auto self = const_cast<Delegate*>(this);
@@ -370,6 +371,53 @@ QSize OptionsView::sizeHint() const {
         height += rowHeight(index);
     // Значению -- не меньше, чем полю ввода.
     return {columnWidth(Label) + 180 + 2 * frameWidth(), height};
+}
+
+OptionsBox::OptionsBox(const QString& title, QWidget* parent)
+    : QGroupBox{title, parent}
+    , view_{new OptionsView{this}} {
+    auto layout = new QVBoxLayout{this};
+    layout->setContentsMargins(6, 6, 6, 6);
+    layout->addWidget(view_);
+    hide();
+}
+
+void OptionsBox::collect() {
+    if(shown_.isEmpty()) return;
+    QVariantMap& edited = scripts_[shown_].edited;
+    const QVariantMap values = view_->values();
+    for(const auto& [name, value]: values.asKeyValueRange())
+        if(given_.value(name) != value) edited[name] = value;
+    given_ = values;
+}
+
+void OptionsBox::showScript(const QString& group, const std::vector<Option>& options) {
+    collect();
+    shown_ = group;
+    Script& script = scripts_[group];
+    script.options = options;
+    given_ = readOptionValues(group, options);
+    given_.insert(script.edited);
+    given_ = optionValues(options, given_);
+    view_->setOptions(options, given_);
+    setVisible(!options.empty());
+}
+
+void OptionsBox::reset() {
+    scripts_.clear();
+    shown_.clear();
+}
+
+bool OptionsBox::save() {
+    collect();
+    bool changed{};
+    for(auto& [group, script]: scripts_) {
+        const QVariantMap before = readOptionValues(group, script.options);
+        writeOptions(group, script.options, script.edited);
+        changed |= readOptionValues(group, script.options) != before;
+        script.edited.clear();
+    }
+    return changed;
 }
 
 } // namespace GCode

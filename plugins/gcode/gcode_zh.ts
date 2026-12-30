@@ -308,6 +308,11 @@
     <context>
         <name>GCodeSettings</name>
         <message>
+            <location filename="gc_settings.cpp" line="180"/>
+            <source>Script options</source>
+            <translation>脚本选项</translation>
+        </message>
+        <message>
             <location filename="gc_settings.cpp" line="33" />
             <source>Common Settings</source>
             <translation>通用设置</translation>

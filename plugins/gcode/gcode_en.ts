@@ -700,6 +700,11 @@ The new calculation will replace it, and the edit will be lost.</translation>
 <context>
     <name>GCodeSettings</name>
     <message>
+        <location filename="gc_settings.cpp" line="180"/>
+        <source>Script options</source>
+        <translation>Script options</translation>
+    </message>
+    <message>
         <location filename="gc_settings.cpp" line="80"/>
         <source>G-code generation script:</source>
         <translation type="unfinished"></translation>

@@ -80,29 +80,6 @@
     </message>
 </context>
 <context>
-    <name>DrillSettings</name>
-    <message>
-        <location filename="drill_form.h" line="171"/>
-        <source>Drilling</source>
-        <translation>Drilling</translation>
-    </message>
-    <message>
-        <location filename="drill_form.h" line="175"/>
-        <source>Full retract above the board (chip removal)</source>
-        <translation>Full retract above the board (chip removal)</translation>
-    </message>
-    <message>
-        <location filename="drill_form.h" line="176"/>
-        <source>Short retract in the hole (chip breaking)</source>
-        <translation>Short retract in the hole (chip breaking)</translation>
-    </message>
-    <message>
-        <location filename="drill_form.h" line="180"/>
-        <source>Between drilling passes:</source>
-        <translation>Between drilling passes:</translation>
-    </message>
-</context>
-<context>
     <name>Drilling::Form</name>
     <message>
         <location filename="drill_form.cpp" line="99"/>

@@ -55,8 +55,12 @@ void readOptions(const QJSValue& list, const QString& owner, const QString& lang
         option.pathEnglish = pathEnglish;
         const QString type = textOr(obj, u"type"_s, u"bool"_s);
         const QJSValue values = obj.property(u"values"_s);
-        for(int k{}, n = values.isArray() ? values.property(u"length"_s).toInt() : 0; k < n; ++k)
-            option.values << values.property(k).toString();
+        for(int k{}, n = values.isArray() ? values.property(u"length"_s).toInt() : 0; k < n; ++k) {
+            // Вариант -- строка либо {value: "short", label: {en: "...", ru: "..."}}.
+            const QJSValue item = values.property(k);
+            option.values << (item.isObject() ? item.property(u"value"_s) : item).toString();
+            option.titles << localized(item.property(u"label"_s), language, option.values.back()).first;
+        }
 
         std::tie(option.label, option.english) = localized(obj.property(u"label"_s), language, option.name);
         option.tip = localized(obj.property(u"tip"_s), language, {}).first;
@@ -97,6 +101,27 @@ std::vector<Option> readOptions(const QJSValue& list, const QString& owner) {
     const QString language = QSettings{}.value(u"MainWindow/locale"_s, QLocale{}.name()).toString().left(2);
     readOptions(list, owner, language, {}, {}, options);
     return options;
+}
+
+void writeOptions(const QString& group, const std::vector<Option>& options, const QVariantMap& values) {
+    QSettings settings;
+    for(const Option& option: options) {
+        if(!values.contains(option.name)) continue;
+        const QString key = group + u'/' + option.name;
+        const auto value = option.accept(values[option.name]);
+        if(!value || *value == option.byDefault)
+            settings.remove(key);
+        else
+            settings.setValue(key, *value);
+    }
+}
+
+QVariantMap readOptionValues(const QString& group, const std::vector<Option>& options) {
+    const QSettings settings;
+    QVariantMap values;
+    for(const Option& option: options)
+        values[option.name] = option.accept(settings.value(group + u'/' + option.name)).value_or(option.byDefault);
+    return values;
 }
 
 QVariantMap optionValues(const std::vector<Option>& options, const QVariantMap& values) {

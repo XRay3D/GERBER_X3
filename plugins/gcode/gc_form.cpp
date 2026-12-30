@@ -477,12 +477,8 @@ void Form::createHook() {
 
 void Form::saveHookValues() const {
     if(hookShown_.isEmpty()) return;
-    QSettings settings;
-    settings.beginGroup(hookSettings(hookShown_));
-    settings.remove(QString{});
-    const QVariantMap values = hookOptions->values();
-    for(const Option& option: hookOptions->options())
-        if(const QVariant value = values.value(option.name); value != option.byDefault) settings.setValue(option.name, value);
+    QSettings{}.remove(hookSettings(hookShown_)); // и параметры, которых у вставки больше нет
+    writeOptions(hookSettings(hookShown_), hookOptions->options(), hookOptions->values());
 }
 
 void Form::refreshHook() {
@@ -503,13 +499,7 @@ void Form::refreshHook() {
     lblHook->setPalette(palette);
 
     // Значения прошлых запусков сценарий команды не читает: у него умолчания.
-    QVariantMap stored;
-    if(!Cli::active()) {
-        QSettings settings;
-        settings.beginGroup(hookSettings(file));
-        for(const QString& key: settings.childKeys()) stored[key] = settings.value(key);
-    }
-    hookOptions->setOptions(info.options, optionValues(info.options, stored));
+    hookOptions->setOptions(info.options, Cli::active() ? optionValues(info.options) : readOptionValues(hookSettings(file), info.options));
     hookOptions->setVisible(!info.options.empty());
     hookShown_ = file;
 }

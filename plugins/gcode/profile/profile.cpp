@@ -13,6 +13,7 @@
 #include "gc_pathutils.h"
 #include "gc_steps.h"
 #include "gi_gcpath.h"
+#include "gc_generator.h"
 #include "gi_point.h"
 #include "profile_jsapi.h"
 #include "profile_bridges.h"
@@ -38,7 +39,9 @@ void Creator::create(GCode::Job& job) {
 
     const Tool& tool = job.tools().front();
     const GCode::Cutter cutter = job.cutter(tool);
-    const Order mode = settings.sort ? Order::ByBranch : Order::ByDepth;
+    // Порядок -- параметр скрипта, как и остальное, что настраивают в обработке;
+    // но пути раскладывает расчёт. Свой скрипт без этого параметра -- по уровням.
+    const Order mode = GCode::Generator::optionValues(u"Profile"_s).value(u"order"_s) == u"parts"_s ? Order::ByBranch : Order::ByDepth;
 
     GCode::Finish finish = GCode::Finish::take(job, tool, job.depth());
 

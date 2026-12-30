@@ -28,6 +28,32 @@ An output of your own is made of four calls: `file.startPath()` — the approach
 - [Start a contour at another point](examples.md#changing-a-path-before-output)
 - [Go around a clamp](examples.md#going-around-a-clamp)
 
+## Options
+
+The script of any operation can declare settings of its own in the [`options`](option.md) list, the same as in postprocessors and toolpath scripts. The program shows them in the settings, on the tab of this operation, and gives the values in `file.options`:
+
+```js
+var options = [
+    { name: "dwell", type: "number", min: 0, max: 10, step: 0.1, decimals: 1, default: 0,
+      label: { en: "Dwell before cutting, s", ru: "Пауза перед резом, с" } },
+];
+
+function generate(file) {
+    if (file.options.dwell > 0)
+        file.addLine("G4 P" + file.options.dwell);
+    forEachTile(file, function (file, pathss) {
+        millingProfileTile(file, pathss, file.getDepths());
+    });
+}
+```
+
+- Each operation has its own values, even if they share one script.
+- After **OK** in the settings the G-code of this operation is built again.
+- Options needed by all the operations are declared in `common_gcode.js`: they appear on every tab before the options of the script itself.
+- In a command line script an option is set by the [`gcode-script`](help:ggeasy/cli.md#general-commands) command.
+
+The milling sequence of a profile is an option too, `order` in `profile.js`, but the paths are laid out by the calculation, not by the script: the value acts on the toolpaths created after the change. If your own profile script has no such option, the contours go by nesting level.
+
 ## Where they are
 
 The file of an operation is in the [scripts folder](index.md#where-the-scripts-are) itself:
