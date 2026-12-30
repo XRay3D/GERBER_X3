@@ -119,6 +119,7 @@ Form::Form(GCode::Plugin* plugin)
     settings.getValue(rbOn);
     settings.getValue(rbClimb);
     settings.getValue(rbConventional);
+    readFinishing(settings);
     settings.endGroup();
     loadScript();
 
@@ -126,6 +127,8 @@ Form::Form(GCode::Plugin* plugin)
     connect(pbReload, &QToolButton::clicked, this, &Form::loadScript);
     connect(pbFolder, &QToolButton::clicked, this, [] { QDesktopServices::openUrl(QUrl::fromLocalFile(GCode::toolpathsDir())); });
     connect(toolHolder, &ToolSelectorForm::updateName, this, &Form::updateName);
+    connect(toolHolder, &ToolSelectorForm::updateName, this, &Form::updateFinishing);
+    updateFinishing();
     // Другой инструмент -- сценарий подставляет под него свои параметры.
     fitted_ = toolHolder->tool().hash();
     connect(toolHolder, &ToolSelectorForm::updateName, this, [this] {
@@ -158,6 +161,7 @@ Form::Form(GCode::Plugin* plugin)
         settings.setValue(rbOn);
         settings.setValue(rbClimb);
         settings.setValue(rbConventional);
+        writeFinishing(settings);
         settings.endGroup();
     });
 }
@@ -197,9 +201,10 @@ void Form::loadScript() {
     lblError->setVisible(!info_.ok());
     pbCreate->setEnabled(info_.ok());
 
-    // Сторону и направление показываем тем сценариям, которые о них спросили.
+    // Сторону, направление и чистовой показываем тем сценариям, которые о них спросили.
     grbxSide->setVisible(info_.uses.contains(u"side"_s));
     grbxDirection->setVisible(info_.uses.contains(u"direction"_s));
+    grbxFinish->setVisible(info_.uses.contains(u"finish"_s));
 
     QVariantMap stored;
     if(!Cli::active() && info_.ok()) {
@@ -234,6 +239,11 @@ void Form::adjustToTool(bool all) {
             if(all || current.value(option.name) == option.byDefault) options->setValue(option.name, *value);
 }
 
+double Form::finishDiameter() const {
+    const Tool tool{toolHolder->tool()};
+    return tool.isValid() && tool.type() != Tool::Laser ? tool.getDiameter(dsbxDepth->value()) : 0.0;
+}
+
 void Form::showEvent(QShowEvent* event) {
     if(!event->spontaneous() && !isBusy()) {
         listScripts();
@@ -259,6 +269,7 @@ void Form::computePaths() {
     gcp.setSide(side);
     gcp.tools.push_back(tool);
     gcp.params[GCode::Params::Depth] = dsbxDepth->value();
+    setFinishing(gcp);
     gcp.params[Creator::Script] = script();
     GCode::storeOptions(gcp, Creator::Script, options->values());
 
@@ -292,7 +303,7 @@ GCode::FormParams Form::ownParams() {
         loadScript(); // и когда сценарий тот же: параметры -- в его умолчания
         if(!info_.ok()) throw Cli::Error{info_.error};
     };
-    return {
+    GCode::FormParams params{
         tool(toolHolder),
         std::move(scriptParam),
         choice(u"side"_s, u"side of the selected contours, for the scripts that use it"_s, {{u"outside"_s, rbOutside}, {u"inside"_s, rbInside}, {u"on"_s, rbOn}}),
@@ -300,10 +311,15 @@ GCode::FormParams Form::ownParams() {
         // Свои параметры сценария -- какие он объявил; разбирает applyParams.
         GCode::FormParam{{.name = u"<option>"_s, .value = u"<value>"_s, .help = u"an option declared by the script, its name with dashes: step-over=0.4"_s}},
     };
+    params.append_range(finishParams());
+    return params;
 }
 
 void Form::applyParams(const Cli::Values& values) {
     const GCode::FormParams& known = commandParams();
+    // Молча без чистового -- не то, что просили.
+    if(grbxFinish->isChecked() && !info_.uses.contains(u"finish"_s))
+        throw Cli::UsageError{u"the script %1 has no finishing pass"_s.arg(script())};
     for(const auto& [name, text]: values.items) {
         if(name.startsWith(u"hook-") || r::contains(known, name, &GCode::FormParam::name)) continue;
         const auto& declared = options->options();

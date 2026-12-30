@@ -3,7 +3,7 @@
 
 The **Scripted** operation builds the toolpath with a JavaScript program. The script takes what is selected on the canvas and puts the paths together from the same steps the built-in operations are made of: offset, contours, loops, zigzag, order of travel. This is how you make an operation the program does not have: several isolation passes, a chamfer on an edge, a fill of your own.
 
-Five scripts are included, and you can add your own — see [Writing a script](scripting.md). The script does not write the G-code text: it names a ready output strategy, and the [postprocessor](help:gcode/posts.md) chooses the words.
+Seven scripts are included, and you can add your own — see [Writing a script](scripting.md). The script does not write the G-code text: it names a ready output strategy, and the [postprocessor](help:gcode/posts.md) chooses the words.
 
 To open the form, use **Toolpaths → Scripted**, the **Scripted** button on the toolbar, or **Ctrl+Shift+J**.
 
@@ -34,7 +34,7 @@ The built-in scripts are unpacked into the folder when GGEasy starts, if they ar
 ## Side and direction
 <!-- help-widget: Toolpath::Form/grbxSide Toolpath::Form/grbxDirection -->
 
-The **Side** (**Outside**, **Inside**, **On**) and **Direction** (**Climb**, **Conventional**) groups are shown only for the scripts that ask for them. What they mean is up to the script; in the built-in ones they mean the same as in the [profile](help:gcprofile/index.md) and the [pocket](help:gcpocketoffset/index.md).
+The **Side** (**Outside**, **Inside**, **On**) and **Direction** (**Climb**, **Conventional**) groups are shown only for the scripts that ask for them. So is the [**Finishing pass**](help:gcode/form.md#finishing-pass) group. What they mean is up to the script; in the built-in ones they mean the same as in the [profile](help:gcprofile/index.md) and the [pocket](help:gcpocketoffset/index.md).
 
 ## Script options
 <!-- help-widget: Toolpath::Form/scriptOptions -->
@@ -55,7 +55,7 @@ The tree below the list holds the options the script itself declares: the labels
 | `profile.js` | A pass along the contour of the selection — outside, inside or on the line itself — with dog-bones in the inner corners | see below |
 | `chamfer.js` | A chamfer or a rounded edge on the edge of the selection | see below |
 | `groove.js` | A groove or a step open at the ends of the part: the cutter runs past the edge and leaves no radii in the corners, and it ignores the bites that deeper holes take out of the walls. Select the floor of the groove | **Open sides** — on which sides of the canvas the groove runs out; **Overrun, mm** (0 — the cutter diameter); **Straighten the walls** — turn off if the floor is not convex |
-| `outline.js` | The outer contour of a part without its holes: cut it out of the blank. Select the whole view of the model | none |
+| `outline.js` | The outer contour of a part without its holes: cut it out of the blank. Select the whole view of the model | none; can make a [finishing pass](help:gcode/form.md#finishing-pass) |
 
 ### Profile with dog-bones
 
@@ -120,7 +120,7 @@ GGEasy --batch board-F_Cu.gbr \
   -c "save-gcode out"
 ```
 
-`script` is the name of a file in `scripts/toolpaths`, with or without `.js`. The options of the script are written by their names, with dashes instead of capital letters: `stepOver` → `step-over`. The side `side` and the direction `direction` are for the scripts that ask for them. The depth `depth` of this command may be zero: the script decides what it means, for `chamfer.js` it is the level of the edge.
+`script` is the name of a file in `scripts/toolpaths`, with or without `.js`. The options of the script are written by their names, with dashes instead of capital letters: `stepOver` → `step-over`. The side `side` and the direction `direction` are for the scripts that ask for them. `finish=yes` adds a finishing pass and `allowance` sets its allowance; if the script cannot make one, the command ends with an error. The depth `depth` of this command may be zero: the script decides what it means, for `chamfer.js` it is the level of the edge.
 
 The command does not read the values remembered by the form: the options not named in it take the defaults of the script.
 

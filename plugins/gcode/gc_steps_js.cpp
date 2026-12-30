@@ -80,6 +80,7 @@ constexpr auto prelude = uR"js((function (api) {
     tp.region = function (data) { return data instanceof Region ? data : api.region(data === undefined ? [] : data); };
     tp.cut = function (lines, depth) { api.cut(tp.lines(lines), depth); };
     tp.cutEach = function (lines, depth) { api.cutEach(tp.lines(lines), depth); };
+    tp.finish = function (lines) { api.finish(tp.lines(lines)); };
     tp.passes = function () { return api.passes(); };
     tp.setPasses = function (groups, depths) { api.setPasses(groups.map(tp.lines), depths); };
     tp.area = function (region) { api.area(tp.region(region)); };
@@ -263,6 +264,9 @@ public:
     // Своя глубина врезок: по одной на cut.passes, NaN -- глубина из формы.
     std::vector<double> depths;
     bool ownDepths{};
+    // Чистовой: припуск из формы и пути, которые отдал сценарий (tp.finish).
+    Finish finish;
+    Lines finishing;
 
     // Глубина врезки из сценария: положительная, от поверхности вниз.
     double groupDepth(const QJSValue& depth, QStringView what) {
@@ -717,6 +721,7 @@ QJSValue StepsApi::context() const {
     // их по стороне и направлению, и остаётся одно направление.
     out.setProperty(u"materialLeft"_s, job.convent());
     out.setProperty(u"start"_s, toJs(run_, job.start()));
+    out.setProperty(u"allowance"_s, run_.finish.allowance); // ноль -- чистового нет
     out.setProperty(u"weld"_s, Geo::exitWeldTolerance);
     out.setProperty(u"glue"_s, job.glue());
     return out;
@@ -819,6 +824,13 @@ void StepsApi::cutEach(const QJSValue& lines, const QJSValue& depth) {
         const double own = run_.groupDepth(depth, u"cutEach"_s);
         run_.cut.passes.append_range(Steps::each(fromJs<Lines>(run_, lines, u"cutEach"_s)) | std::views::as_rvalue);
         run_.depths.resize(run_.cut.passes.size(), own);
+        return {};
+    });
+}
+
+void StepsApi::finish(const QJSValue& lines) {
+    run_.guard([&]() -> QJSValue {
+        run_.finishing.append_range(fromJs<Lines>(run_, lines, u"finish"_s) | std::views::as_rvalue);
         return {};
     });
 }
@@ -985,10 +997,21 @@ QVariantMap loadOptions(const Params& params, const QString& prefix) {
 
 Built runBuild(Job& job, const Tool& tool, const QString& path, const QVariantMap& values) {
     StepsEngine run{job, path};
+    run.finish = Finish::take(job, tool, job.depth());
     run.setTool(tool);
+    run.check(run.refresh.call()); // припуск -- в tp.allowance
     const QJSValue build = run.engine.globalObject().property(u"build"_s);
     if(!build.isCallable()) fail(run.file + u": no build(p, tp) function"_s);
     run.invoke(build, {run.params(values), run.tp});
+
+    // Чистовой -- после всех врезок сценария, на глубину из формы.
+    if(run.finish && !run.finishing.empty()) {
+        Lines rough = run.cut.passes | std::views::join | std::ranges::to<Lines>();
+        const Region cleared = rough.empty() ? Region{} : Steps::swept(std::move(rough), run.cutter);
+        const Region walls = run.finish.apply(job, run.cut.passes, std::move(run.finishing), cleared);
+        if(!run.cut.swept.empty()) run.cut.swept |= walls;
+        run.depths.resize(run.cut.passes.size(), std::numeric_limits<double>::quiet_NaN());
+    }
 
     Built out;
     out.cut = std::move(run.cut);

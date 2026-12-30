@@ -30,7 +30,7 @@ This is the built-in script `isolation.js`: several passes around the copper, ea
 
 | Part | What it is |
 |---|---|
-| `uses` | Which common fields of the form the script needs: `"side"` — the **Side** group, `"direction"` — the **Direction** group. The form does not show what is not named. Optional |
+| `uses` | Which common fields of the form the script needs: `"side"` — the **Side** group, `"direction"` — the **Direction** group, `"finish"` — the **Finishing pass** group. The form does not show what is not named. Optional |
 | `options` | The options of the script: the form builds the tree from them. Optional |
 | `build(p, tp)` | The calculation. `p` holds the values of the options (`p.passes`), `tp` is everything else: the selection, the tool, the steps and the result. Required |
 | `adjust(p, tool)` | The values of the options for the chosen tool, see [Options fitted to the tool](#options-fitted-to-the-tool). Optional |
@@ -131,6 +131,7 @@ Arcs are easier to calculate with the ready functions: `tp.bulge(x1, y1, x2, y2,
 |---|---|
 | `tp.cut(lines, depth)` | One plunge group: the tool goes down once and passes all these lines |
 | `tp.cutEach(lines, depth)` | Every line is a group of its own |
+| `tp.finish(lines)` | The finishing pass along these lines, see [below](#finishing-pass) |
 | `tp.passes()` | The groups handed over so far, as an array of lines |
 | `tp.setPasses(groups, depths)` | Replace the groups: `groups` is an array of lines, for example from `lines.stack()` |
 | `tp.area(region)` | What is cleared: the area is filled on the canvas, and the “pocket” output strategy links loops at depth only inside it |
@@ -152,6 +153,24 @@ The output strategy is one of the ready strategies of the text:
 A laser needs no strategy: it passes every line once.
 
 A script that has handed over no group creates no toolpath.
+
+## Finishing pass
+
+A script that names `"finish"` in `uses` gets the [**Finishing pass**](help:gcode/form.md#finishing-pass) group in the form and its allowance, in millimetres, in `tp.allowance`. If the check box is cleared, it is zero. Roughing stays away from the wall by the allowance, and `tp.finish` takes the lines of the wall itself. This is how `outline.js` works:
+
+```js
+var uses = ["direction", "finish"];
+
+function build(p, tp) {
+    var part = tp.source().solid();
+    var d = tp.tool.diameter;
+    tp.cutEach(part.offset(d + 2 * tp.allowance).contours().order());
+    if (tp.allowance > 0) tp.finish(part.offset(d).contours().order());
+    tp.strategy = "profile";
+}
+```
+
+The finishing pass goes after all the groups, at the depth from the form. The program adds the lead to the wall and the lead away from it by itself.
 
 ## Depth as a surface
 
@@ -248,6 +267,7 @@ The bricks are drawn in the order they are listed: first the underlay (`area`, `
 | `tp.depth` | The depth from the form, mm |
 | `tp.side` | The side from the form: `"outer"`, `"inner"`, `"on"` |
 | `tp.direction`, `tp.convent` | The direction: `"climb"` or `"conventional"`; `convent` — it is conventional |
+| `tp.allowance` | The allowance of the finishing pass from the form, mm; 0 — no finishing pass |
 | `tp.materialLeft` | For contours after `order()`: the part is on the left of travel |
 | `tp.start` | The point from which “nearest” is counted: the tool comes there before the program |
 | `tp.weld`, `tp.glue` | The tolerance for welding the ends of strokes and the glue of the project: ends closer than this count as one point |

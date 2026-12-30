@@ -64,11 +64,11 @@
 Подробнее о базе инструментов — в справке [База инструментов](help:tooldatabase/index.md).
 
 ## Чистовой проход
-<!-- help-widget: Profile::Form/grbxFinish Profile::Form/dsbxAllowance Profile::Form/cbxFinishMode PocketOffset::Form/grbxFinish PocketOffset::Form/dsbxAllowance PocketOffset::Form/cbxFinishMode PocketRaster::Form/grbxFinish PocketRaster::Form/dsbxAllowance PocketRaster::Form/cbxFinishMode CrossHatch::Form/grbxFinish CrossHatch::Form/dsbxAllowance CrossHatch::Form/cbxFinishMode Drilling::Form/grbxFinish Drilling::Form/dsbxAllowance Drilling::Form/cbxFinishMode -->
+<!-- help-widget: Profile::Form/grbxFinish Profile::Form/dsbxAllowance Profile::Form/cbxFinishMode PocketOffset::Form/grbxFinish PocketOffset::Form/dsbxAllowance PocketOffset::Form/cbxFinishMode PocketRaster::Form/grbxFinish PocketRaster::Form/dsbxAllowance PocketRaster::Form/cbxFinishMode CrossHatch::Form/grbxFinish CrossHatch::Form/dsbxAllowance CrossHatch::Form/cbxFinishMode Drilling::Form/grbxFinish Drilling::Form/dsbxAllowance Drilling::Form/cbxFinishMode Toolpath::Form/grbxFinish Toolpath::Form/dsbxAllowance Toolpath::Form/cbxFinishMode -->
 
 Черновой проход оставляет у стенок тонкий слой материала, а чистовой снимает его за один заход. Фреза при этом почти не нагружена и не отгибается: стенка выходит ровной, размер — точным.
 
-Группа **Чистовой проход** есть у обработок [Профиль](help:gcprofile/index.md), [Карман](help:gcpocketoffset/index.md), [Карман растровый](help:gcpocketraster/index.md), [Штриховка](help:gchatching/index.md) и у [Сверловки](help:gcdrill/index.md) в режимах **Карман** и **Профиль**. Поставьте галку — группа развернётся:
+Группа **Чистовой проход** есть у обработок [Профиль](help:gcprofile/index.md), [Карман](help:gcpocketoffset/index.md), [Карман растровый](help:gcpocketraster/index.md), [Штриховка](help:gchatching/index.md) и у [Сверловки](help:gcdrill/index.md) в режимах **Карман** и **Профиль**. У обработки [По сценарию](help:gctoolpath/index.md) она видна, если чистовой умеет сценарий, — из готовых это `outline.js`. Поставьте галку — группа развернётся:
 
 | Поле | Что задаёт |
 |---|---|

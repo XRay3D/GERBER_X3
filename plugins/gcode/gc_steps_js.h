@@ -45,7 +45,7 @@ struct GGCORE_EXPORT ScriptInfo {
     QString error;               // пусто -- файл годен
     std::vector<Option> options; // var options = [...]
     QStringList functions;       // функции верхнего уровня: build, точки вставок
-    QStringList uses;            // var uses = ["side", "direction"]: какие общие поля формы нужны
+    QStringList uses;            // var uses = ["side", "direction", "finish"]: какие общие поля формы нужны
 
     bool ok() const { return error.isEmpty(); }
     static ScriptInfo read(const QString& path);

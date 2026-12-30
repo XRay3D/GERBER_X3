@@ -51,6 +51,7 @@ public:
     // depth -- своя глубина врезки; undefined -- глубина из формы.
     Q_INVOKABLE void cut(const QJSValue& lines, const QJSValue& depth);
     Q_INVOKABLE void cutEach(const QJSValue& lines, const QJSValue& depth);
+    Q_INVOKABLE void finish(const QJSValue& lines);
     Q_INVOKABLE QJSValue passes();
     Q_INVOKABLE void setPasses(const QJSValue& array, const QJSValue& depths);
     Q_INVOKABLE double toolDiameter(double depth) const; // на высоте depth от кончика

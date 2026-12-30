@@ -37,6 +37,7 @@ protected:
     void updateName() override;
     GCode::FormParams ownParams() override;
     double minDepth() const override { return 0.0; }
+    double finishDiameter() const override;
     void applyParams(const Cli::Values& values) override;
 
 private:

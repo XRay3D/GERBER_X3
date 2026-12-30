@@ -64,11 +64,11 @@ The tool parameters — feed rate, spindle speed, stepover (Ae), pass depth (Ap)
 For more about the tool database, see the [Tool database](help:tooldatabase/index.md) help.
 
 ## Finishing pass
-<!-- help-widget: Profile::Form/grbxFinish Profile::Form/dsbxAllowance Profile::Form/cbxFinishMode PocketOffset::Form/grbxFinish PocketOffset::Form/dsbxAllowance PocketOffset::Form/cbxFinishMode PocketRaster::Form/grbxFinish PocketRaster::Form/dsbxAllowance PocketRaster::Form/cbxFinishMode CrossHatch::Form/grbxFinish CrossHatch::Form/dsbxAllowance CrossHatch::Form/cbxFinishMode Drilling::Form/grbxFinish Drilling::Form/dsbxAllowance Drilling::Form/cbxFinishMode -->
+<!-- help-widget: Profile::Form/grbxFinish Profile::Form/dsbxAllowance Profile::Form/cbxFinishMode PocketOffset::Form/grbxFinish PocketOffset::Form/dsbxAllowance PocketOffset::Form/cbxFinishMode PocketRaster::Form/grbxFinish PocketRaster::Form/dsbxAllowance PocketRaster::Form/cbxFinishMode CrossHatch::Form/grbxFinish CrossHatch::Form/dsbxAllowance CrossHatch::Form/cbxFinishMode Drilling::Form/grbxFinish Drilling::Form/dsbxAllowance Drilling::Form/cbxFinishMode Toolpath::Form/grbxFinish Toolpath::Form/dsbxAllowance Toolpath::Form/cbxFinishMode -->
 
 The roughing pass leaves a thin layer of material at the walls, and the finishing pass removes it in one go. The cutter is under almost no load and does not bend, so the wall comes out smooth and the size is accurate.
 
-The **Finishing pass** group is available in [Profile](help:gcprofile/index.md), [Pocket](help:gcpocketoffset/index.md), [Raster pocket](help:gcpocketraster/index.md), [Crosshatch](help:gchatching/index.md), and in [Drilling](help:gcdrill/index.md) in the **Pocket** and **Profile** modes. Select the check box to expand the group:
+The **Finishing pass** group is available in [Profile](help:gcprofile/index.md), [Pocket](help:gcpocketoffset/index.md), [Raster pocket](help:gcpocketraster/index.md), [Crosshatch](help:gchatching/index.md), and in [Drilling](help:gcdrill/index.md) in the **Pocket** and **Profile** modes. In the [Scripted](help:gctoolpath/index.md) operation it is shown if the script can do a finishing pass; of the built-in scripts it is `outline.js`. Select the check box to expand the group:
 
 | Field | What it sets |
 |---|---|

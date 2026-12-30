@@ -6,7 +6,7 @@ The script builds the paths with the same steps the built-in toolpaths are made
 of and names a ready output strategy -- it does not write G-code itself.
 
 ```js
-var uses = ["direction"];            // common fields of the form the script needs: "side", "direction"
+var uses = ["direction"];            // common fields of the form the script needs: "side", "direction", "finish"
 
 var options = [                      // the format of scripts/posts/README.md
     { name: "passes", type: "number", min: 1, max: 20, decimals: 0, default: 2,
@@ -37,6 +37,7 @@ toolpath scripts share them.
 |---|---|
 | `tp.cut(lines, depth)` | one plunge group: the tool goes down once and passes all these lines. `depth` is optional: the depth of this group instead of the one in the form |
 | `tp.cutEach(lines, depth)` | every line is a group of its own |
+| `tp.finish(lines)` | one more lap along these lines after all the groups, at the depth of the form, with a lead to the wall. The script asks for it with `"finish"` in `uses` and leaves `tp.allowance` on the wall (0 -- no finishing pass); see `outline.js` |
 | `tp.passes()`, `tp.setPasses(groups, depths)` | the groups made so far; replace them (`lines.stack()` gives groups). `depths` is optional: a depth for every group |
 | `tp.area(region)` | what is cleared: filled on the scene, and the pocket strategy links loops at depth only inside it |
 | `tp.strategy` | `"profile"` (default), `"pocket"`, `"raster"`; a laser tool always burns every line once |
