@@ -1,10 +1,11 @@
 name: Build & Release
 
-# Собирает GGEasy для Windows (MSYS2 UCRT64), Linux (conda-forge) и macOS
-# (macos.yml) при пуше тега версии и публикует архивы в GitHub Releases. Пуш в
-# master ничего не собирает: иначе каждый выпуск строился бы дважды. Проверить
-# сборку до тега можно ручным запуском (Actions -> Build & Release -> Run
-# workflow), он ничего не публикует.
+# Собирает GGEasy для Windows (MSYS2 UCRT64) и Linux (conda-forge) при пуше тега
+# версии и публикует архивы в GitHub Releases. Пуш в master ничего не собирает:
+# иначе каждый выпуск строился бы дважды. Проверить сборку до тега можно ручным
+# запуском (Actions -> Build & Release -> Run workflow), он ничего не публикует.
+#
+# Образ для macOS собирается отдельно и только вручную (macos.yml).
 #
 # Архив для Windows самодостаточен: рядом с бинарниками кладутся Qt-плагины (windeployqt)
 # и весь рантайм MSYS2/UCRT64 (libgcc, libstdc++, libwinpthread, Boost, ICU
@@ -25,38 +26,8 @@ on:
   workflow_dispatch:
 
 jobs:
-  # Справка одной книгой (doc/ модулей) -- по PDF на язык, во все архивы. Печатает
-  # Chrome, который уже стоит на раннере; шрифты с кириллицей ставим сами.
   help-pdf:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: Install pandoc and fonts
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends pandoc fonts-noto-core fonts-noto-mono
-
-      - name: Build PDF
-        run: |
-          if [ "${{ github.ref_type }}" = tag ]; then
-            VERSION="${{ github.ref_name }}"
-          else
-            VERSION="${{ github.ref_name }}, ${GITHUB_SHA::8}"
-          fi
-          book() { python3 static_libs/help/tools/make-book.py "$@" ggeasy plugins static_libs; }
-          book --lang ru --title "Справка GGEasy ($VERSION)" -o GGEasy-help-ru.pdf
-          book --lang en --title "GGEasy Help ($VERSION)" -o GGEasy-help-en.pdf
-          ls -l GGEasy-help-*.pdf
-
-      # Имя без "GGEasy-": отдельным файлом в релиз он не идёт, только в архивах.
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: help-pdf
-          path: GGEasy-help-*.pdf
-          if-no-files-found: error
+    uses: ./.github/workflows/help-pdf.yml
 
   build-windows:
     needs: help-pdf
@@ -369,12 +340,6 @@ jobs:
             check/gcode
           if-no-files-found: ignore
 
-  macos:
-    needs: help-pdf
-    permissions:
-      contents: write
-    uses: ./.github/workflows/macos.yml
-
   release:
     needs: [build-windows, build-linux, check-linux]
     if: github.event_name == 'push'
@@ -422,24 +387,3 @@ jobs:
           body: ${{ steps.changelog.outputs.log }}
           prerelease: false
           files: dist/**
-
-  # Образ для macOS добавляется к уже опубликованному выпуску. Раннеры Apple
-  # бывают заняты настолько, что GitHub снимает задание, не начав его; из-за
-  # этого не должны ждать остальные. Не вышло -- достаточно перезапустить
-  # упавшие задания, выпуск при этом не пересобирается.
-  release-macos:
-    needs: [release, macos]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Download image
-        uses: actions/download-artifact@v4
-        with:
-          name: GGEasy-macos-dmg
-
-      - name: Add to the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: gh release upload "${{ github.ref_name }}" GGEasy-*-macos-arm64.dmg --clobber

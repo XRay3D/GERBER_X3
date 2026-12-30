@@ -1,0 +1,52 @@
+name: Help PDF
+
+# Справка одной книгой (doc/ модулей) -- по PDF на язык, во все архивы. Общая для
+# release.yml и macos.yml. Печатает Chrome, который уже стоит на раннере; шрифты
+# с кириллицей ставим сами.
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Что собирать -- тег или ветка; пусто -- то, что запущено
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  book:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Install pandoc and fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pandoc fonts-noto-core fonts-noto-mono
+
+      - name: Build PDF
+        env:
+          REF: ${{ inputs.ref || github.ref_name }}
+        run: |
+          if [ -n "${{ inputs.ref }}" ] || [ "${{ github.ref_type }}" = tag ]; then
+            VERSION="$REF"
+          else
+            VERSION="$REF, $(git rev-parse --short=8 HEAD)"
+          fi
+          book() { python3 static_libs/help/tools/make-book.py "$@" ggeasy plugins static_libs; }
+          book --lang ru --title "Справка GGEasy ($VERSION)" -o GGEasy-help-ru.pdf
+          book --lang en --title "GGEasy Help ($VERSION)" -o GGEasy-help-en.pdf
+          ls -l GGEasy-help-*.pdf
+
+      # Имя без "GGEasy-": отдельным файлом в релиз он не идёт, только в архивах.
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: help-pdf
+          path: GGEasy-help-*.pdf
+          if-no-files-found: error

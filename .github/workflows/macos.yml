@@ -1,6 +1,13 @@
 name: macOS
 
-# Сборка GGEasy для macOS и проверка образа. Вызывается из release.yml.
+# Сборка GGEasy для macOS и проверка образа. Запускается только вручную: Actions ->
+# macOS -> Run workflow. С тегом -- собирает его и добавляет образ к выпуску,
+# который release.yml уже опубликовал; без тега -- проба выбранной ветки, образ
+# остаётся в артефактах запуска.
+#
+# Отдельно от release.yml -- из-за раннеров Apple: они бывают заняты настолько,
+# что GitHub снимает задание, не начав его. Тогда достаточно перезапустить
+# упавшие задания.
 #
 # Программа собирается GCC 16 из Homebrew: другого компилятора с рефлексией
 # C++26 нет. Qt под него приходится собирать самим -- почему, сказано в
@@ -14,18 +21,41 @@ name: macOS
 # граница: macOS 15 и процессор Apple (для Intel готового GCC 16 там нет).
 
 on:
-  workflow_call:
+  workflow_dispatch:
     inputs:
-      name:
-        description: Версия в имени образа и в окне «О программе»
+      tag:
+        description: Тег опубликованного выпуска (например, 1.0.1). Пусто -- проба без публикации
         type: string
-        default: ${{ github.ref_name }}
+        default: ""
 
 permissions:
   contents: read
 
+env:
+  # Версия в имени образа и в окне «О программе».
+  NAME: ${{ inputs.tag || github.ref_name }}
+
 jobs:
+  # Опечатка в теге -- до сборки, а не после неё.
+  target:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Release exists
+        if: inputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: gh release view "$TAG" --json tagName,name,url
+
+  help-pdf:
+    needs: target
+    uses: ./.github/workflows/help-pdf.yml
+    with:
+      ref: ${{ inputs.tag }}
+
   build:
+    needs: help-pdf
     runs-on: macos-15
     # Чтобы положить собранные Qt и Open CASCADE в служебные выпуски.
     permissions:
@@ -38,6 +68,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
         with:
+          ref: ${{ inputs.tag }}
           submodules: "true"
 
       - name: Install toolchain
@@ -132,8 +163,8 @@ jobs:
             -DICU_ROOT="$(brew --prefix icu4c)" \
             -DGERBER_NATIVE_MARCH=OFF \
             -DGEO_BUILD_TESTS=ON \
-            -DGIT_REF_NAME=${{ inputs.name }} \
-            -DGIT_SHA=${{ github.sha }}
+            -DGIT_REF_NAME="$NAME" \
+            -DGIT_SHA="$(git rev-parse HEAD)"
 
       - name: Build
         # -k 0: все ошибки за один прогон, а не только первая.
@@ -152,7 +183,7 @@ jobs:
       - name: Package
         run: |
           bin=$(dirname "$(find bin -maxdepth 3 -type d -name plugins)")
-          name=$(echo '${{ inputs.name }}' | tr '/' '-')
+          name=$(echo "$NAME" | tr '/' '-')
           version=$(sed -nE 's/^project\(GERBER_X3 VERSION ([0-9.]+)\).*/\1/p' CMakeLists.txt)
           packaging/macos/bundle.sh "$bin" "$HOME/qt" "$version" "GGEasy-$name-macos-arm64.dmg" GGEasy-help-*.pdf
 
@@ -193,6 +224,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag }}
 
       - name: Download image
         uses: actions/download-artifact@v4
@@ -213,3 +246,22 @@ jobs:
             check/log.txt
             check/gcode
           if-no-files-found: ignore
+
+  publish:
+    needs: check
+    if: inputs.tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download image
+        uses: actions/download-artifact@v4
+        with:
+          name: GGEasy-macos-dmg
+
+      - name: Add to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: gh release upload "$TAG" GGEasy-*-macos-arm64.dmg --clobber
