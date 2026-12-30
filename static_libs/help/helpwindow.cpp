@@ -208,6 +208,7 @@ Window::Window(QWidget* mainWindow)
 
     // Страница (пере)загружена: переход, «Назад»/«Вперёд», смена темы.
     connect(ui.browser, &QTextBrowser::sourceChanged, this, [this](const QUrl& url) {
+        shown_ = url;
         if(ui.browser->document()->revision() != preparedRevision_) prepareDocument();
         if(const Page* page = Registry::instance().pageAt(url))
             setWindowTitle((title.isEmpty() ? tr("Help") : title) + u" — "_s + page->title);
@@ -436,7 +437,7 @@ const Section* Window::sectionAt(int position) const {
 }
 
 void Window::syncContents() {
-    const Page* page = Registry::instance().pageAt(ui.browser->source());
+    const Page* page = Registry::instance().pageAt(shown_);
     if(!page) return;
     const Section* section = sectionAt(ui.browser->cursorForPosition({4, 4}).position());
     QTreeWidgetItem* item = section && !section->anchor.isEmpty() ? items_.value(pageKey(*page) + u'#' + section->anchor) : nullptr;

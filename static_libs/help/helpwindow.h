@@ -81,6 +81,8 @@ private:
     QPointer<QWidget> mainWindow_;           // главное окно программы: справка закрывается вместе с ним
     qreal lastDpr_{};
     int preparedRevision_{-1};
+    // Открытая страница. browser->source() о ней узнаёт только после sourceChanged.
+    QUrl shown_;
 };
 
 } // namespace Help

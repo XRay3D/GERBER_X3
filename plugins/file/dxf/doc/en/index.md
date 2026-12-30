@@ -38,8 +38,8 @@ found!” and the file is not opened.
 ## Layers in the file tree
 
 The rows of the layers are under the file row. Layers without any entities
-are not shown. The layer of a 3D model view has a branch of its own, the [flat
-areas of the model at each depth](entities.md#flat-areas); the check box of the view
+are not shown. The layer of a 3D model view has a branch of its own, the
+[flat areas of the model at each depth](entities.md#flat-areas); the check box of the view
 applies to them as well.
 
 | Column | File row | Layer row |

@@ -50,7 +50,8 @@ def plain(text):
     text = re.sub(r"!\[([^\]]*)\]\([^)]*\)", r"\1", text)
     text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
     text = re.sub(r"<[^>]+>", "", text)
-    return re.sub(r"[*_`]", "", text).strip()
+    # Черта внутри слова (common_gcode.js) -- не разметка.
+    return re.sub(r"[*`]|(?<!\w)_|_(?!\w)", "", text).strip()
 
 
 def find_modules(paths):
