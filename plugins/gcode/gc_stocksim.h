@@ -100,6 +100,7 @@ public:
     struct Look {
         QColor copper{184, 115, 51};
         QColor substrate{96, 124, 62};
+        bool bare{}; // меди на заготовке нет: вся она -- цвета substrate
         QColor alarm{230, 30, 30};
         bool byProgram{}; // красить снятое цветом программы
     };

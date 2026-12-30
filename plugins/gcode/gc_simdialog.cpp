@@ -21,6 +21,7 @@
 
 #include <QBoxLayout>
 #include <QCheckBox>
+#include <QColorDialog>
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QDropEvent>
@@ -57,6 +58,10 @@ const QString simRapidKey = u"rapidFeed"_s;
 const QString simPathsKey = u"toolpaths"_s;
 const QString simByProgramKey = u"byProgram"_s;
 const QString simDetailKey = u"detail"_s;
+const QString simNoCopperKey = u"noCopper"_s;
+const QString simStockColorKey = u"stockColor"_s;
+
+constexpr QColor aluminium{190, 194, 200};
 
 // Ряд скоростей проигрывания: ×1 -- как на станке.
 constexpr double speeds[]{0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0};
@@ -150,6 +155,17 @@ SimDialog::SimDialog(QWidget* parent)
     auto btnOnly = new QPushButton{tr("Only this"), listPane};
     btnOnly->setObjectName(u"pbOnly"_s);
     btnOnly->setToolTip(tr("Run the selected program alone"));
+    // Заготовка -- не обязательно плата: у детали из листа меди нет, а цвет свой.
+    chbxNoCopper_ = new QCheckBox{tr("No copper"), listPane};
+    chbxNoCopper_->setObjectName(u"chbxNoCopper"_s);
+    chbxNoCopper_->setToolTip(tr("The stock is of one material: a sheet of metal, plastic or wood"));
+    chbxNoCopper_->setChecked(settings.value(simNoCopperKey, false).toBool());
+    btnStockColor_ = new QPushButton{listPane};
+    btnStockColor_->setObjectName(u"pbStockColor"_s);
+    btnStockColor_->setToolTip(tr("Color of the stock without copper"));
+    btnStockColor_->setFixedSize(btnAll->sizeHint().height(), btnAll->sizeHint().height());
+    stockColor_ = settings.value(simStockColorKey, aluminium).value<QColor>();
+    if(!stockColor_.isValid()) stockColor_ = aluminium;
     lblNotice_ = new QLabel{listPane};
     lblNotice_->setWordWrap(true);
     lblNotice_->hide();
@@ -158,6 +174,8 @@ SimDialog::SimDialog(QWidget* parent)
         buttons->addWidget(btnAll);
         buttons->addWidget(btnOnly);
         buttons->addStretch();
+        buttons->addWidget(chbxNoCopper_);
+        buttons->addWidget(btnStockColor_);
         auto layout = new QVBoxLayout{listPane};
         layout->setContentsMargins(0, 0, 0, 0);
         layout->addWidget(tree_, 1);
@@ -284,6 +302,8 @@ SimDialog::SimDialog(QWidget* parent)
     connect(dsbxRapid_, &QDoubleSpinBox::valueChanged, this, [this] { refreshTimer_->start(); });
     connect(chbxPaths_, &QCheckBox::toggled, this, &SimDialog::applyLook);
     connect(chbxByProgram_, &QCheckBox::toggled, this, &SimDialog::applyLook);
+    connect(chbxNoCopper_, &QCheckBox::toggled, this, &SimDialog::applyLook);
+    connect(btnStockColor_, &QPushButton::clicked, this, &SimDialog::pickStockColor);
     connect(cbxDetail_, &QComboBox::currentIndexChanged, this, [this] { refreshTimer_->start(); });
 
     connect(btnAll, &QPushButton::clicked, this, [this] {
@@ -354,6 +374,8 @@ SimDialog::~SimDialog() {
     settings.setValue(simPathsKey, chbxPaths_->isChecked());
     settings.setValue(simByProgramKey, chbxByProgram_->isChecked());
     settings.setValue(simDetailKey, cbxDetail_->currentIndex());
+    settings.setValue(simNoCopperKey, chbxNoCopper_->isChecked());
+    settings.setValue(simStockColorKey, stockColor_);
     settings.endGroup();
 }
 
@@ -365,10 +387,33 @@ SimDialog::Program* SimDialog::programOf(const QTreeWidgetItem* item) {
 }
 
 void SimDialog::applyLook() {
-    if(!viewer_) return;
+    btnStockColor_->setIcon(swatch(stockColor_.rgb()));
+    btnStockColor_->setEnabled(chbxNoCopper_->isChecked());
+    if(!viewer_) {
+        chbxNoCopper_->hide();
+        btnStockColor_->hide();
+        return;
+    }
     viewer_->setPathsVisible(chbxPaths_->isChecked());
-    viewer_->stockLook().byProgram = chbxByProgram_->isChecked();
+    StockSim::Look& look = viewer_->stockLook();
+    look.byProgram = chbxByProgram_->isChecked();
+    look.bare = chbxNoCopper_->isChecked();
+    look.substrate = look.bare ? stockColor_ : StockSim::Look{}.substrate;
     viewer_->update();
+}
+
+void SimDialog::pickStockColor() {
+    const QColor before = stockColor_;
+    QColorDialog dialog{before, this};
+    dialog.setWindowTitle(tr("Stock color"));
+    // Цвет виден на самой заготовке, пока его выбирают.
+    connect(&dialog, &QColorDialog::currentColorChanged, this, [this](const QColor& color) {
+        stockColor_ = color;
+        applyLook();
+    });
+    if(dialog.exec()) return;
+    stockColor_ = before;
+    applyLook();
 }
 
 SimDialog::Program SimDialog::build(File& file, const QPointF& zero, double thickness) const {

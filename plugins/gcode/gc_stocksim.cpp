@@ -247,6 +247,29 @@ float farDepth(sampler2D pyramid, vec2 uv, float lod) {
     return (t.r + t.g) * uThickness;
 }
 
+// Глубины реза сверху и снизу у точки грани. Издалека -- по усреднённой карте,
+// и по одной на всех: стенка заготовки, взятая по точной, пропадала бы там, где
+// крайние тексели срезаны, а грань над ними по усреднённой ещё цела.
+void depths(vec2 uv, vec2 xy, out float dt, out float db, out float share, out float lod) {
+    dt = cutDepth(uTopDepth, uv);
+    db = cutDepth(uBotDepth, uv);
+    share = 0.0;
+    lod = 0.0;
+    if(uLod.z < 0.5) return;
+    // Для обеих граней -- по одной плоскости: «насквозь» у них должно совпасть.
+    float rho = texelsPerPixel(xy, 0.0);
+    share = clamp(rho - 1.0, 0.0, 1.0);
+    if(share <= 0.0) return;
+    lod = max(log2(max(rho * uLod.x, uLod.y)) - 1.0, 0.0);
+    vec2 top = textureLod(uTopPyramid, uv * uPyramidScale, lod).rg;
+    vec2 bot = textureLod(uBotPyramid, uv * uPyramidScale, lod).rg;
+    float through = top.g;
+    float ft = through >= 0.5 ? uThickness : top.r / (1.0 - through) * uThickness;
+    float fb = through >= 0.5 ? 0.0 : bot.r / (1.0 - through) * uThickness;
+    dt = mix(dt, ft, share);
+    db = mix(db, fb, share);
+}
+
 // Точка грани: верх опускается на свой рез, низ поднимается, и ни один не
 // заходит за другой -- у сквозного реза они сходятся; open -- сошлись ли.
 //
@@ -264,30 +287,18 @@ vec3 place(vec2 uv, float w, out float open, out float share, out vec3 normal) {
     share = 0.0;
     normal = vec3(0.0, 0.0, uFace == 1 ? -1.0 : 1.0);
     if(uFace == 2) return vec3(xy, w < 0.5 ? 0.0 : -uThickness);
-    float dt = cutDepth(uTopDepth, uv), db = cutDepth(uBotDepth, uv);
-    if(uLod.z > 0.5) {
-        // Для обеих граней -- по одной плоскости: «насквозь» у них должно совпасть.
-        float rho = texelsPerPixel(xy, 0.0);
-        share = clamp(rho - 1.0, 0.0, 1.0);
-        if(share > 0.0) {
-            float lod = max(log2(max(rho * uLod.x, uLod.y)) - 1.0, 0.0);
-            vec2 top = textureLod(uTopPyramid, uv * uPyramidScale, lod).rg;
-            vec2 bot = textureLod(uBotPyramid, uv * uPyramidScale, lod).rg;
-            float through = top.g;
-            float ft = through >= 0.5 ? uThickness : top.r / (1.0 - through) * uThickness;
-            float fb = through >= 0.5 ? 0.0 : bot.r / (1.0 - through) * uThickness;
-            dt = mix(dt, ft, share);
-            db = mix(db, fb, share);
-            vec2 h = exp2(lod + 1.0) / uMapSize; // тексель пирамиды этого уровня
-            vec2 mm = 2.0 * h * uRect.zw;
-            vec2 hx = vec2(h.x, 0.0), hy = vec2(0.0, h.y);
-            if(uFace == 0)
-                normal.xy = vec2(farDepth(uTopPyramid, uv + hx, lod) - farDepth(uTopPyramid, uv - hx, lod),
-                                 farDepth(uTopPyramid, uv + hy, lod) - farDepth(uTopPyramid, uv - hy, lod)) / mm;
-            else
-                normal.xy = vec2(farDepth(uBotPyramid, uv + hx, lod) - farDepth(uBotPyramid, uv - hx, lod),
-                                 farDepth(uBotPyramid, uv + hy, lod) - farDepth(uBotPyramid, uv - hy, lod)) / mm;
-        }
+    float dt, db, lod;
+    depths(uv, xy, dt, db, share, lod);
+    if(share > 0.0) {
+        vec2 h = exp2(lod + 1.0) / uMapSize; // тексель пирамиды этого уровня
+        vec2 mm = 2.0 * h * uRect.zw;
+        vec2 hx = vec2(h.x, 0.0), hy = vec2(0.0, h.y);
+        if(uFace == 0)
+            normal.xy = vec2(farDepth(uTopPyramid, uv + hx, lod) - farDepth(uTopPyramid, uv - hx, lod),
+                             farDepth(uTopPyramid, uv + hy, lod) - farDepth(uTopPyramid, uv - hy, lod)) / mm;
+        else
+            normal.xy = vec2(farDepth(uBotPyramid, uv + hx, lod) - farDepth(uBotPyramid, uv - hx, lod),
+                             farDepth(uBotPyramid, uv + hy, lod) - farDepth(uBotPyramid, uv - hy, lod)) / mm;
     }
     open = dt + db >= uThickness - 1e-4 ? 1.0 : 0.0;
     return vec3(xy, uFace == 0 ? -min(dt, uThickness - db) : -uThickness + min(db, uThickness - dt));
@@ -473,7 +484,14 @@ vec2 wallSide(sampler2D map, vec2 uv, int stride) {
 }
 
 void main() {
-    float dt = cutDepth(uTopDepth, vUv), db = cutDepth(uBotDepth, vUv);
+    float dt, db;
+    if(uFace == 2) {
+        float share, lod;
+        depths(vUv, vWorld.xy, dt, db, share, lod);
+    } else {
+        dt = cutDepth(uTopDepth, vUv);
+        db = cutDepth(uBotDepth, vUv);
+    }
     float zTop = -dt, zBot = -uThickness + db;
     // В параллельной проекции лучи зрения параллельны: считать их от точки камеры
     // нельзя, иначе вблизи на стенках появляются пятна, как от лампы у самой платы.
@@ -1191,7 +1209,7 @@ void StockSim::render(const QMatrix4x4& mvp, const QVector4D& eye, QSize viewpor
     showProgram_.setUniformValue("uRect", QVector4D{float(stock_.rect.x()), float(stock_.rect.y()),
                                               float(mapSize_.width() * texel_), float(mapSize_.height() * texel_)});
     showProgram_.setUniformValue("uThickness", float(stock_.thickness));
-    showProgram_.setUniformValue("uCopper", float(stock_.copper));
+    showProgram_.setUniformValue("uCopper", look.bare ? -1.f : float(stock_.copper)); // при нуле цвета меди осталась бы сама грань
     showProgram_.setUniformValue("uCopperColor", rgb(look.copper));
     showProgram_.setUniformValue("uSubstrateColor", rgb(look.substrate));
     showProgram_.setUniformValue("uAlarmColor", rgb(look.alarm));

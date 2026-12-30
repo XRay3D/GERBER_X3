@@ -12,7 +12,7 @@ What runs is the G-code text, the very text the machine gets: with the postproce
 ## Stock
 
 - The outline is the board frame from the [G-code properties](properties.md). If there is no frame, the stock is built around all toolpaths with a small margin.
-- The board thickness and the copper thickness come from the same place. Copper is shown as a layer of its thickness on the top and on the bottom, with laminate under it.
+- The board thickness and the copper thickness come from the same place. Copper is shown as a layer of its thickness on the top and on the bottom, with laminate under it. If you machine a sheet of metal or plastic and not a board, check **No copper** and choose the color of the stock.
 - Toolpaths of the top and of the bottom side cut the same stock: you can turn it and look from below. Where the cuts from the top and from the bottom meet, there is a through hole.
 
 The tool shape comes from the [tool database](help:tooldatabase/index.md): an end mill has a flat end, an engraver has a cone, a drill has a point cone. A laser removes no material and leaves a trace as wide as its spot.
@@ -41,7 +41,7 @@ On the left are the toolpaths of the project in the order they run, from top to 
 - A click on a toolpath in the 3D view selects its program in the list.
 
 ## View
-<!-- help-widget: GCode::SimDialog/chbxPaths GCode::SimDialog/chbxByProgram GCode::SimDialog/cbxDetail -->
+<!-- help-widget: GCode::SimDialog/chbxPaths GCode::SimDialog/chbxByProgram GCode::SimDialog/cbxDetail GCode::SimDialog/chbxNoCopper GCode::SimDialog/pbStockColor -->
 
 The view is rotated, panned and zoomed the same way as in the [G-code viewer](viewer3d.md#navigation); the view buttons and the **Rapids** and **Perspective** check boxes are the same.
 
@@ -50,6 +50,8 @@ The view is rotated, panned and zoomed the same way as in the [G-code viewer](vi
 | **Toolpaths** | Show the tool trajectories over the stock |
 | **By program** | Paint what is cut with the colour of the program that cut it, to see which toolpath did what |
 | **Coarse** / **Normal** / **Fine** | Detail of the stock: the long side of the board is divided into 2048, 4096 or 8192 cells. Finer detail needs more video memory and takes longer to cut |
+| **No copper** | Below the program list. The whole stock is of one material, without copper layers |
+| Color button | Color of the stock without copper; available when **No copper** is checked. The stock changes its color while you are choosing |
 
 The wireframe tool shows where the tool is at the current moment of time.
 

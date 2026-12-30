@@ -83,6 +83,26 @@ A click moves the time to the start of the program.</translation>
     </message>
     <message>
         <location filename="gc_simdialog.cpp"/>
+        <source>No copper</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>The stock is of one material: a sheet of metal, plastic or wood</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Color of the stock without copper</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
+        <source>Stock color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="gc_simdialog.cpp"/>
         <source>Toolpaths</source>
         <translation>Toolpaths</translation>
     </message>

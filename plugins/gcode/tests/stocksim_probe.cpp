@@ -242,6 +242,46 @@ int main(int argc, char** argv) {
         sim.cut(sweeps);
     }
 
+    // Периметр по самому краю заготовки снимает насквозь крайние тексели карты.
+    // Издали, когда они мельче пикселя, стенка должна остаться сплошной.
+    {
+        sim.setStock(stock, 8192);
+        const float y = -0.5f + 2.f * float(sim.texel()); // кромка фрезы -- за краем на пару текселей
+        sim.cut(std::vector{sweep({-1, y, 0.8f}, {21, y, 0.8f}, Mill), sweep({-1, y, 0.8f}, {21, y, 0.8f}, Mill, StockSim::Bottom)});
+        const QSize size{440, 60};
+        QOpenGLFramebufferObjectFormat format;
+        format.setAttachment(QOpenGLFramebufferObject::Depth);
+        QOpenGLFramebufferObject fbo{size, format};
+        QMatrix4x4 projection, view;
+        projection.ortho(-11.f, 11.f, -1.5f, 1.5f, 1.f, 100.f); // 20 пикселей на мм
+        const QVector3D side{0.f, -1.f, 0.f}, middle{10.f, 6.f, -0.75f};
+        view.lookAt(middle + side * 30.f, middle, {0.f, 0.f, 1.f});
+        sim.readDepth(StockSim::Top); // дорезать всё
+        fbo.bind();
+        QOpenGLFunctions* gl = context.functions();
+        gl->glClearColor(0.f, 0.f, 0.f, 0.f);
+        gl->glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        sim.render(projection * view, {side, 0.f}, size, fbo.handle(), {});
+        // Дальняя стенка стоит точно за ближней: пропавшую выдаёт не дыра, а
+        // глубина -- её и читаем.
+        std::vector<float> depth(size_t(size.width()) * size.height());
+        fbo.bind();
+        if(!context.isOpenGLES()) gl->glReadPixels(0, 0, size.width(), size.height(), GL_DEPTH_COMPONENT, GL_FLOAT, depth.data());
+        fbo.release();
+        int near{}, total{};
+        for(int row{17}; row < 43; ++row) // стенка -- 30 пикселей посередине
+            for(int column{25}; column < 415; ++column) {
+                ++total;
+                // Камера в 24 мм от ближней стенки и в 36 от дальней.
+                near += 1.0 + depth[size_t(row) * size.width() + column] * 99.0 < 25.0;
+            }
+        const bool ok = context.isOpenGLES() || near > total * 0.98;
+        std::printf("%s стенка у края, срезанного по кромке: видно %d из %d пикселей\n", ok ? "ok  " : "FAIL", near, total);
+        if(!ok) ++failures;
+        sim.setStock(stock, 2000);
+        sim.cut(sweeps);
+    }
+
     if(!image.isEmpty()) {
         const QSize size{1400, 900};
         QOpenGLFramebufferObjectFormat fboFormat;

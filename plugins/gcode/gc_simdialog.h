@@ -17,6 +17,7 @@
 #include <QRgb>
 #include <QVector3D>
 
+#include <QColor>
 #include <vector>
 
 class QCheckBox;
@@ -96,6 +97,7 @@ private:
     void setPlaying(bool playing);
     void setSpeedIndex(int index);
     void applyLook();
+    void pickStockColor();
     void updateTimeLabels();
     Program* programOf(const QTreeWidgetItem* item);
 
@@ -128,6 +130,9 @@ private:
     QDoubleSpinBox* dsbxRapid_{};
     QCheckBox* chbxPaths_{};
     QCheckBox* chbxByProgram_{};
+    QCheckBox* chbxNoCopper_{};
+    QPushButton* btnStockColor_{};
+    QColor stockColor_;
     QComboBox* cbxDetail_{};
 };
 
