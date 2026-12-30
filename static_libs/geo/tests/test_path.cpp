@@ -32,6 +32,7 @@ private slots:
     void splitKeepsArcs();
     void openedStartsAtPoint();
     void enclosesLikeRegion();
+    void enclosesOnChord();
     void sideOfStraightLine();
     void sideOfArc();
     void sideOfCorner();
@@ -70,6 +71,22 @@ void PathTest::enclosesLikeRegion() {
             QCOMPARE(encloses(contours, {x, y}), expected);
         }
     QVERIFY(inside > 500);
+}
+
+// Точка ровно на хорде: у окружности из двух половин это весь диаметр, и у
+// концентрической окружности на нём лежат вершины.
+void PathTest::enclosesOnChord() {
+    for(int angle{}; angle < 360; angle += 7) {
+        const double a = angle * pi / 180.0;
+        const QPointF center{45.1, 25.3}, dir{std::cos(a), std::sin(a)};
+        Polyline round = line({{center.x() - 5 * dir.x(), center.y() - 5 * dir.y(), 1.0}, {center.x() + 5 * dir.x(), center.y() + 5 * dir.y(), 1.0}});
+        for(const bool reversed: {false, true}) {
+            round.closed = true;
+            if(reversed) round.reverse();
+            for(double r = -4.9; r < 4.95; r += 0.1) QVERIFY(encloses({round}, center + dir * r));
+            QVERIFY(!encloses({round}, center + dir * 5.1) && !encloses({round}, center - dir * 5.1));
+        }
+    }
 }
 
 void PathTest::openedStartsAtPoint() {

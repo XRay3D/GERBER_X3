@@ -97,17 +97,24 @@ ClosestPoint closestPoint(const Polyline& polyline, QPointF point) {
 }
 
 bool encloses(const Polylines& contours, QPointF point) {
+    // Слева ли точка от хорды. Лежащая на самой хорде -- справа по X (у
+    // горизонтальной -- выше): у окружности из двух половин хорда общая, и обе
+    // должны ответить одинаково. Для того же и счёт от одного и того же конца.
+    auto isLeft = [point](QPointF from, QPointF to) {
+        const bool swapped = std::pair{to.x(), to.y()} < std::pair{from.x(), from.y()};
+        if(swapped) std::swap(from, to);
+        const QPointF d = to - from;
+        const double side = crossOf(d, point - from);
+        return (side != 0.0 ? side > 0.0 : d.y() != 0.0 ? d.y() < 0.0 : true) != swapped;
+    };
     bool inside{};
     for(const Polyline& contour: contours)
         for(auto&& [from, to]: segments(contour)) {
+            const bool left = isLeft(from, to);
             // Чётность по хордам...
-            if((from.y() > point.y()) != (to.y() > point.y())
-                && point.x() < from.x() + (to.x() - from.x()) * (point.y() - from.y()) / (to.y() - from.y()))
-                inside = !inside;
+            if((from.y() > point.y()) != (to.y() > point.y()) && left == (to.y() > from.y())) inside = !inside;
             // ...и поправка на сегмент круга между хордой и дугой.
-            if(!from.isArc()) continue;
-            const double side = crossOf(to - from, point - from);
-            if((side < 0.0) != (from.bulge > 0.0)) continue; // дуга -- по другую сторону хорды
+            if(!from.isArc() || left == (from.bulge > 0.0)) continue; // дуга -- по другую сторону хорды
             if(const auto arc = arcOf(from, to, from.bulge); arc && distance(arc->center, point) < arc->radius)
                 inside = !inside;
         }
