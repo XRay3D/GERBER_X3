@@ -9,11 +9,14 @@
 #include "gi_point.h"
 #include "graphicsview.h"
 #include "helpregistry.h"
+#include "jsdebugger.h"
 #include "paths.h"
 #include "project.h"
 #include "scriptapi.h"
 #include "scripteditor.h"
 #include "settingsdialog.h"
+#include "shapepluginin.h"
+#include "tool_selectorform.h"
 
 #include <QtTest>
 #include <QtWidgets>
@@ -339,7 +342,7 @@ void answerNewScript(const QString& kind, const QString& name, const QString& sh
 
 void testScriptEditor() {
     const QString scripts = Paths::scripts();
-    const QString post = scripts + u"/posts/grbl.js"_s, own = scripts + u"/toolpaths/mine.js"_s;
+    const QString post = scripts + u"/posts/generic.js"_s, own = scripts + u"/toolpaths/mine.js"_s;
     auto* window = ScriptEditor::open(post);
     auto* text = window->editor();
     auto* popup = [&]() -> QAbstractItemView* {
@@ -359,10 +362,10 @@ void testScriptEditor() {
     text->goTo(0);
     text->replaceText(text->toPlainText() + u"\npost.footer = [\"M5\", \"M400\", \"M30\"];\n"_s, true);
     CHECK(scriptItem(window, post)->text(1) == u"not saved" && !fileText(post).contains("M400"));
-    CHECK(window->windowTitle().startsWith(u"grbl.js*"));
+    CHECK(window->windowTitle().startsWith(u"generic.js*"));
     scriptAction(window, u"Save"_s)->trigger();
     CHECK(fileText(post).contains("M400") && scriptItem(window, post)->text(1) == u"edited");
-    if(App::gcSettings().post().id() == u"grbl") CHECK(file->lines2().contains(u"M400"));
+    CHECK(file->lines2().contains(u"M400"));
 
     // Ошибка: видна сразу, программа -- с ошибкой, исправили -- всё прежнее.
     auto* problem = window->findChild<QLabel*>(u"lblScriptProblem"_s);
@@ -380,7 +383,7 @@ void testScriptEditor() {
     CHECK(!fileText(post).contains("M400") && scriptItem(window, post)->text(1).isEmpty());
     CHECK(file->lines2() == before);
     bool kept{};
-    for(QDirIterator it{scripts + u"/backup"_s, {u"grbl.js*"_s}, QDir::Files, QDirIterator::Subdirectories}; it.hasNext();) kept |= fileText(it.next()).contains("M400");
+    for(QDirIterator it{scripts + u"/backup"_s, {u"generic.js*"_s}, QDir::Files, QDirIterator::Subdirectories}; it.hasNext();) kept |= fileText(it.next()).contains("M400");
     CHECK(kept);
 
     // Новый скрипт с автоподстановкой.
@@ -470,6 +473,234 @@ void testScriptEditor() {
     CHECK(ScriptEditor::canClose());
 }
 
+////////////////////////////////////////////////////////////////////////////////
+// Отладчик
+
+// Что делать на следующих остановках, по порядку. Остановка главного потока --
+// это цикл событий внутри вызова скрипта, поэтому ждать её снаружи нельзя.
+std::deque<std::function<void()>> stops;
+
+void watchStops() {
+    QObject::connect(&JsDebugger::instance(), &JsDebugger::paused, qApp, [] {
+        QTimer::singleShot(50, qApp, [] {
+            if(stops.empty()) fail(u"unexpected stop at "_s + ScriptEditor::open()->currentPath() + u':' + QString::number(ScriptEditor::open()->editor()->currentLine() + 1), __LINE__);
+            const auto stop = std::move(stops.front());
+            stops.pop_front();
+            stop();
+        });
+    });
+}
+
+int lineOf(const QString& path, const QByteArray& text) {
+    const auto lines = fileText(path).split('\n');
+    for(int i{}; i < lines.size(); ++i)
+        if(lines[i].contains(text)) return i;
+    fail(QString::fromUtf8(text), __LINE__);
+}
+
+void testDebugger() {
+    if(!JsDebugger::available()) return say(u"no debugger in this build"_s);
+    watchStops();
+    auto& debugger = JsDebugger::instance();
+    const QString scripts = Paths::scripts();
+    const QString post = scripts + u"/posts/generic.js"_s;
+    auto* file = program(u"one"_s);
+    CHECK(App::gcSettings().post().id() == u"generic");
+    GCode::regenerateGCodeFiles();
+    const QString before = file->lines2();
+
+    auto* window = ScriptEditor::open(post);
+    window->resize(1200, 800);
+    auto* text = window->editor();
+    auto* values = window->findChild<QTreeWidget*>(u"scriptValues"_s);
+    auto* stack = window->findChild<QListWidget*>(u"scriptStack"_s);
+    auto* console = window->findChild<QPlainTextEdit*>(u"scriptConsole"_s);
+    auto* expression = window->findChild<QLineEdit*>(u"scriptExpression"_s);
+    CHECK(values && stack && console && expression && !values->isVisible() && !JsDebugger::enabled());
+    auto press = [&](const char* name) {
+        auto* action = scriptAction(window, QString::fromLatin1(name));
+        if(!action->isEnabled()) fail(QString::fromLatin1(name), __LINE__);
+        action->trigger();
+    };
+    auto value = [&](const QString& name) -> QTreeWidgetItem* {
+        for(QTreeWidgetItemIterator it{values}; *it; ++it)
+            if((*it)->text(0) == name) return *it;
+        return nullptr;
+    };
+    auto evaluate = [&](const QString& what) {
+        const int lines = console->blockCount();
+        expression->setText(what);
+        QTest::keyClick(expression, Qt::Key_Return);
+        WAIT(console->blockCount() > lines);
+        return console->toPlainText().section(u'\n', -1).mid(what.size() + 3);
+    };
+
+    // Точка включает отладку сама.
+    const int header = lineOf(post, "var lines = [");
+    text->goTo(header);
+    QTest::keyClick(text, Qt::Key_F9);
+    CHECK(JsDebugger::enabled() && debugger.breakpoints(post) == QSet{header});
+    CHECK(values->isVisible() && !scriptAction(window, u"Step Over"_s)->isEnabled());
+    QWidget* main = App::grView().window();
+
+    // Главный поток: пост.
+    stops = {
+        [&] {
+            CHECK(JsDebugger::holdsGui() && window->currentPath() == post && text->currentLine() == header);
+            CHECK(stack->count() == 1 && stack->item(0)->text().startsWith(u"header() — generic.js:"));
+            CHECK(value(u"ctx"_s) && value(u"lines"_s) && value(u"lines"_s)->text(1) == u"undefined");
+            value(u"ctx"_s)->setExpanded(true);
+            WAIT(value(u"spindleSpeed"_s));
+            CHECK(evaluate(u"ctx.spindleSpeed + 1"_s) == QString::number(value(u"spindleSpeed"_s)->text(1).toInt() + 1));
+            CHECK(evaluate(u"nothing.at.all"_s).contains(u"ReferenceError"));
+            // Остальная программа ждёт.
+            CHECK(!main->close() && main->isVisible());
+            text->replaceText(text->toPlainText() + u"\n"_s, true);
+            CHECK(!scriptAction(window, u"Save"_s)->isEnabled());
+            text->undo();
+            press("Step Over");
+        },
+        [&] {
+            CHECK(text->currentLine() == header + 1 && value(u"lines"_s)->text(1).startsWith(u"[1]"));
+            window->grab().save(out + u"/debugger.png"_s);
+            press("Step Out"); // звала программа, а не скрипт: идёт дальше
+        },
+        [&] { // вторая программа
+            CHECK(window->currentPath() == post && text->currentLine() == header);
+            press("Stop");
+        },
+    };
+    press("Run Again");
+    CHECK(stops.empty() && !JsDebugger::enabled() && !JsDebugger::holdsGui());
+    WAIT(file->lines2() == before && program(u"two"_s)->lines().size() > 5);
+    WAIT(!values->isVisible() && stack->count() == 0);
+
+    // Точка осталась, но без отладки не мешает.
+    GCode::regenerateGCodeFiles();
+    CHECK(file->lines2() == before);
+
+    // Фигура; закрыли окно на остановке -- скрипт доработал.
+    const QString gear = scripts + u"/shapes/gear.js"_s;
+    Shapes::Plugin* shapes{};
+    for(auto& [type, plugin]: App::shapePlugins())
+        if(plugin->typeName() == "Script") shapes = plugin;
+    CHECK(shapes);
+    window->showScript(gear);
+    const int radius = lineOf(gear, "var rp = m * z / 2;"), inner = lineOf(gear, "var t = Math.cbrt(3 * v);");
+    text->toggleBreakpoint(radius);
+    text->toggleBreakpoint(inner);
+    CHECK(JsDebugger::enabled());
+    stops = {
+        [&] {
+            CHECK(window->currentPath() == gear && text->currentLine() == radius && value(u"z"_s)->text(1).toInt() > 3);
+            press("Continue");
+        },
+        [&] {
+            CHECK(text->currentLine() == inner && stack->count() == 2 && value(u"v"_s) && value(u"rb"_s)); // и внешняя функция
+            stack->setCurrentRow(1);
+            CHECK(text->currentLine() == lineOf(gear, "var tTipPointed = solveInv"));
+            CHECK(!window->close() && window->isVisible());
+        },
+    };
+    auto* shape = shapes->createShape();
+    shapes->addNewShape(shape);
+    CHECK(stops.empty());
+    WAIT(!window->isVisible());
+    CHECK(!JsDebugger::enabled() && shape->boundingRect().width() > 30);
+
+    // Поток расчёта: сценарий обработки.
+    window = ScriptEditor::open(scripts + u"/toolpaths/profile.js"_s);
+    auto* combo = [] {
+        for(QWidget* widget: QApplication::allWidgets())
+            if(widget->objectName() == u"cbxScript") return qobject_cast<QComboBox*>(widget);
+        fail(u"no form"_s, __LINE__);
+    }();
+    QWidget* form = combo;
+    while(!form->findChild<QPushButton*>(u"pbCreate"_s)) form = form->parentWidget();
+    auto* create = form->findChild<QPushButton*>(u"pbCreate"_s);
+    for(auto* action: main->findChildren<QAction*>())
+        if(action->isCheckable() && action->text().remove(u'&').contains(u"Scripted")) action->trigger();
+    WAIT(form->isVisible());
+    combo->setCurrentText(u"profile.js"_s);
+    for(const auto& [id, tool]: App::toolHolder().tools())
+        if(tool.name() == u"mill 1") form->findChild<ToolSelectorForm*>()->setTool(tool);
+    auto choose = [] {
+        for(auto* item: App::grView().items())
+            if(auto* gi = dynamic_cast<Gi::Item*>(item); gi && gi->file() && gi->file()->name().endsWith(u"outline.gbr")) gi->setSelected(true);
+    };
+    choose();
+    const int programs = int(App::project().files<GCode::File>().size());
+    const int source = lineOf(window->currentPath(), "var contours = tp.side");
+    text->toggleBreakpoint(source);
+    debugger.setBreakpoints(post, {}); // текст УП делается сразу после расчёта
+    CHECK(JsDebugger::enabled() && !scriptAction(window, u"Run Again"_s)->isEnabled());
+    stops = {
+        [&] {
+            CHECK(!JsDebugger::holdsGui() && text->currentLine() == source);
+            WAIT(value(u"source"_s) && value(u"p"_s) && value(u"tp"_s));
+            CHECK(value(u"source"_s)->text(1).startsWith(u"Region"));
+            value(u"source"_s)->setExpanded(true);
+            WAIT(value(u"area"_s) && value(u"area"_s)->text(1).toDouble() > 1);
+            // Подсказки знают ровно то, что у tp есть на самом деле.
+            QStringList names;
+            for(const auto& member: ScriptApi::kind(u"toolpaths"_s)->types.at(u"Tp"_s)) names << u'"' + member.name + u'"';
+            CHECK(names.size() > 30);
+            const QString known = u'[' + names.join(u',') + u']';
+            CHECK(evaluate(known + u".filter(function (n) { return !(n in tp); }).join()"_s) == u"\"\"");
+            CHECK(evaluate(u"Object.keys(tp).filter(function (n) { return "_s + known + u".indexOf(n) < 0; }).join()"_s) == u"\"\"");
+            window->grab().save(out + u"/debugger-toolpath.png"_s);
+            press("Step Over");
+        },
+        [&] { // выражение на двух строках -- две остановки
+            CHECK(text->currentLine() == source + 1);
+            press("Step Over");
+        },
+        [&] {
+            CHECK(text->currentLine() == source + 2);
+            WAIT(value(u"contours"_s) && value(u"contours"_s)->text(1).startsWith(u"Lines"));
+            press("Continue");
+        },
+    };
+    create->click();
+    WAIT(stops.empty() && int(App::project().files<GCode::File>().size()) == programs + 1);
+    WAIT(create->text() != u"Cancel");
+
+    // «Стоп» -- без программы и без сообщений, «Отмена» в форме -- тоже.
+    for(const bool stop: {true, false}) {
+        debugger.setEnabled(true);
+        choose();
+        stops = {[&] { stop ? press("Stop") : create->click(); }};
+        auto* name = form->findChild<QLineEdit*>(u"leName"_s);
+        if(name) name->setText(u"another"_s);
+        create->click();
+        WAIT(stops.empty() && create->text() != u"Cancel" && !debugger.isPaused());
+        QTest::qWait(300);
+        CHECK(int(App::project().files<GCode::File>().size()) == programs + 1);
+    }
+
+    // Остановка на ошибке, console.log.
+    const QString own = scripts + u"/toolpaths/mine.js"_s;
+    {
+        QFile script{own};
+        CHECK(script.open(QFile::WriteOnly) && script.write("function build(p, tp) {\n    console.log(\"hello\");\n    var a = 5;\n    tp.missing();\n}\n"));
+    }
+    WAIT(combo->findText(u"mine.js"_s) >= 0);
+    combo->setCurrentText(u"mine.js"_s);
+    debugger.setEnabled(true);
+    choose();
+    stops = {[&] {
+        CHECK(window->currentPath() == own && text->currentLine() == 3);
+        WAIT(value(u"a"_s) && value(u"a"_s)->text(1) == u"5");
+        const QString said = console->toPlainText();
+        CHECK(said.contains(u"hello") && said.contains(u"TypeError"));
+        press("Continue");
+    }};
+    answer(u"OK"_s); // сообщение об ошибке -- как без отладчика
+    create->click();
+    WAIT(stops.empty() && create->text() != u"Cancel" && !QApplication::activeModalWidget());
+    CHECK(ScriptEditor::canClose() && !JsDebugger::enabled());
+}
+
 // Вопрос, на который проверка не отвечает, иначе висел бы до конца времени.
 void watchQuestions() {
     static QPointer<QWidget> seen;
@@ -494,6 +725,7 @@ void run() {
     if(name == u"program") testProgram();
     else if(name == u"scriptapi") testScriptApi();
     else if(name == u"scripteditor") testScriptEditor();
+    else if(name == u"debugger") testDebugger();
     else fail(u"no test "_s + name, __LINE__);
     say(u"done"_s);
     std::_Exit(0);

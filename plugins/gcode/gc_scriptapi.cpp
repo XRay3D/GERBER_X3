@@ -189,6 +189,7 @@ void registerPosts() {
         return post.error();
     };
     kind.saved = regenerate;
+    kind.run = regenerate;
     ScriptApi::add(std::move(kind));
 }
 
@@ -232,6 +233,7 @@ function generate(file) {
     };
     kind.check = [](const QString& path) { return checkFor(path, path.endsWith(u"/common_gcode.js") ? QString{} : u"generate"_s); };
     kind.saved = regenerate;
+    kind.run = regenerate;
     ScriptApi::add(std::move(kind));
 }
 

@@ -41,6 +41,18 @@ target_link_libraries(
          Qt6::Qml
          Qt6::Widgets)
 
+# Отладчик скриптов: внутренние заголовки Qt Qml нужны ему одному, поэтому его
+# файл собирается отдельно, без PCH и UNITY. Нет их -- программа без отладчика.
+set(QT_NO_PRIVATE_MODULE_WARNING ON)
+find_package(Qt6 QUIET OPTIONAL_COMPONENTS QmlPrivate)
+set_source_files_properties(jsdebugger.cpp PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON SKIP_PRECOMPILE_HEADERS ON)
+if(TARGET Qt6::QmlPrivate)
+  set_source_files_properties(jsdebugger.cpp PROPERTIES COMPILE_DEFINITIONS GG_JS_DEBUGGER)
+  target_link_libraries(${PROJECT_NAME} PRIVATE $<BUILD_INTERFACE:Qt6::QmlPrivate>)
+else()
+  message(STATUS "Нет Qt6::QmlPrivate -- скрипты без отладчика")
+endif()
+
 target_setup_translations(${PROJECT_NAME} ${HEADERS} ${SOURCES})
 
 # add_subdirectory(doublespinbox)

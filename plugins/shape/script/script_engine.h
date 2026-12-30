@@ -107,6 +107,7 @@ struct Script {
     QJSValue buildFn;
     std::vector<ParamDef> params;
     QString error; // пусто -- скрипт годен
+    bool debugged{}; // движок поднят под отладчиком
     std::optional<Params> hung; // с этими параметрами build() не завершился
 
     bool ok() const { return error.isEmpty() && buildFn.isCallable(); }
@@ -122,6 +123,7 @@ class ScriptRegistry final : public QObject {
     QFileSystemWatcher watcher_;
     std::map<QString, std::unique_ptr<Script>> scripts_;
     std::map<QString, Params> remembered_;
+    bool debuggable_{true};
     QString dirPath_;
 
     void load(Script& script);
@@ -129,6 +131,7 @@ class ScriptRegistry final : public QObject {
 
 public:
     explicit ScriptRegistry(QObject* parent = nullptr);
+    ~ScriptRegistry() override;
 
     static QString dirPath();
     /// Раскладывает и обновляет встроенные примеры.
@@ -137,6 +140,9 @@ public:
     QStringList scripts() const; // имена *.js (без пути)
     Script* get(const QString& name);
     void reload(const QString& name);
+    void reloadAll();
+    // Прочитать только для проверки -- не повод останавливаться.
+    void setDebuggable(bool on) { debuggable_ = on; }
 
     Params lastParams(const QString& scriptName);
     void rememberParams(const QString& scriptName, const Params& params);

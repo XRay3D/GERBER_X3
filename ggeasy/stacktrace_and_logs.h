@@ -148,10 +148,9 @@ inline void stacktraceAndOutput() {
 
     QLoggingCategory::defaultCategory()->setEnabled(QtDebugMsg, true);
 
-    // QLoggingCategory::setFilterRules({}
-    // u"*=true\n"
-    // "driver.usb.debug=true"_s
-    // );
+    // console.log скриптов. Qt дистрибутива бывает настроена молчать обо всём
+    // отладочном (qtlogging.ini), а это сообщения самого пользователя.
+    QLoggingCategory::setFilterRules(u"js.debug=true"_s);
 
     qInstallMessageHandler(myMessageHandler);
     qSetMessagePattern(
@@ -169,7 +168,7 @@ inline void stacktraceAndOutput() {
         // "%{appname} %{pid} %{threadid} "
         // "%{type} "
         // "%{file}:%{line} %{function} "
-        "%{if-category}%{category}%{endif}%{message} "
+        "%{if-category}%{category}: %{endif}%{message} "
         "\x1b[38;2;64;64;64m <- %{function} <- %{file}:%{line}\x1b[0m"_L1);
 
     // QApplication::setStyle(QStyleFactory::create("Windows 11"));

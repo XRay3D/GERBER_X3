@@ -104,7 +104,7 @@ sh.begin(0, 0).lineTo(10, 0).arcTo(10, 10, 0.5).lineTo(0, 10).close();
 | `sh.deg2rad(deg)` | Degrees converted to radians |
 | `sh.rad2deg(rad)` | Radians converted to degrees |
 
-`console.log(...)` writes to the GGEasy log, which is handy for debugging.
+`console.log(...)` writes to the GGEasy log. You can stop the script at a line and look at the variables in the [script editor](help:gcode/editor.md#debugging).
 
 ## Example: flange
 

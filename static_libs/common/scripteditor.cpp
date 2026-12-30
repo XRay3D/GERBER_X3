@@ -322,6 +322,7 @@ ScriptEditor* ScriptEditor::open(const QString& path) {
 
 bool ScriptEditor::canClose() {
     auto& window = instance();
+    if(window && JsDebugger::holdsGui()) return window->close(), false;
     return !window || window->close();
 }
 
@@ -358,6 +359,23 @@ ScriptEditor::ScriptEditor(QWidget* parent)
         Help::show(open ? open->kind->topic : u"help:gcode/editor.md"_s, window());
     });
 
+    if(JsDebugger::available()) {
+        tools->addSeparator();
+        actDebug_ = action(u"debug-run"_s, tr("Debug"), {}, [](bool on) { JsDebugger::instance().setEnabled(on); });
+        actDebug_->setCheckable(true);
+        actDebug_->setToolTip(tr("Debug: scripts stop at the breakpoints. A breakpoint is set by a click to the left of the line number or by F9"));
+        actRun_ = action(u"view-refresh"_s, tr("Run Again"), Qt::CTRL | Qt::Key_F5, [this] {
+            if(const auto* open = buffer(current_); open && open->kind->run) open->kind->run();
+        });
+        stepActions_ = {
+            action(u"media-playback-start"_s, tr("Continue"), Qt::Key_F5, [this] { step(JsDebugger::Continue); }),
+            action(u"debug-step-over"_s, tr("Step Over"), Qt::Key_F10, [this] { step(JsDebugger::Over); }),
+            action(u"debug-step-into"_s, tr("Step Into"), Qt::Key_F11, [this] { step(JsDebugger::Into); }),
+            action(u"debug-step-out"_s, tr("Step Out"), Qt::SHIFT | Qt::Key_F11, [this] { step(JsDebugger::Out); }),
+            action(u"media-playback-stop"_s, tr("Stop"), Qt::SHIFT | Qt::Key_F5, [this] { step(JsDebugger::Stop); }),
+        };
+    }
+
     tree_ = new QTreeWidget{this};
     tree_->setObjectName(u"scripts"_s);
     tree_->setHeaderLabels({tr("Script"), tr("State")});
@@ -388,9 +406,19 @@ ScriptEditor::ScriptEditor(QWidget* parent)
     paneLayout->addWidget(edit_, 1);
     paneLayout->addWidget(lblProblem_);
 
+    auto* work = new QSplitter{Qt::Vertical, this};
+    work->addWidget(pane);
+    work->setStretchFactor(0, 1);
+    work->setChildrenCollapsible(false);
+    if(JsDebugger::available()) {
+        createDebugPane();
+        work->addWidget(debugPane_);
+        work->setSizes({480, 220});
+    }
+
     splitter_ = new QSplitter{Qt::Horizontal, this};
     splitter_->addWidget(tree_);
-    splitter_->addWidget(pane);
+    splitter_->addWidget(work);
     splitter_->setStretchFactor(1, 1);
     splitter_->setSizes({260, 840});
     splitter_->setChildrenCollapsible(false);
@@ -420,6 +448,7 @@ ScriptEditor::ScriptEditor(QWidget* parent)
     splitter_->restoreState(settings.value(u"splitter"_s).toByteArray());
     settings.endGroup();
     fillTree();
+    if(actDebug_) debuggingChanged(false);
 }
 
 ScriptEditor::~ScriptEditor() = default;
@@ -496,6 +525,7 @@ void ScriptEditor::showScript(const QString& path) {
         if(common.isEmpty()) common = QString::fromUtf8(readFile(QDir{Paths::scripts()}.filePath(kind->common)));
     }
     edit_->showDocument(open.document);
+    if(fresh) edit_->setBreakpoints(JsDebugger::instance().breakpoints(next));
     static_cast<ScriptEdit*>(edit_)->setKind(kind, common);
     QTextCursor cursor{open.document};
     cursor.setPosition(std::min(open.position, open.document->characterCount() - 1));
@@ -503,6 +533,7 @@ void ScriptEditor::showScript(const QString& path) {
     edit_->verticalScrollBar()->setValue(open.scroll);
     edit_->setFocus();
     lblPath_->setText(QDir::toNativeSeparators(next));
+    if(!frames_.isEmpty() && frames_.value(stack_->currentRow()).path == next) edit_->setExecutionLine(frames_[stack_->currentRow()].line);
     updateState();
     checkSyntax();
 }
@@ -583,9 +614,12 @@ void ScriptEditor::updateState() {
     const auto* open = buffer(current_);
     const bool unsaved = open && modified(*open);
     const QString origin = open ? Paths::scriptOrigin(current_) : QString{};
-    actSave_->setEnabled(unsaved);
-    actRestore_->setEnabled(!origin.isEmpty() && (unsaved || open->disk != readFile(origin)));
-    actDelete_->setEnabled(open && origin.isEmpty());
+    // Пока скрипт главного потока стоит, его файлы и движки не трогаем.
+    const bool held = JsDebugger::holdsGui();
+    actSave_->setEnabled(unsaved && !held);
+    actRestore_->setEnabled(!held && !origin.isEmpty() && (unsaved || open->disk != readFile(origin)));
+    actDelete_->setEnabled(!held && open && origin.isEmpty());
+    if(actRun_) updateDebugActions();
     setWindowTitle((open ? QFileInfo{current_}.fileName() + (unsaved ? u"* — "_s : u" — "_s) : QString{}) + tr("Script Editor"));
 }
 
@@ -610,7 +644,7 @@ void ScriptEditor::showProblem(const QString& text, int line) {
 
 bool ScriptEditor::save(const QString& path) {
     auto* open = buffer(path);
-    if(!open) return false;
+    if(!open || JsDebugger::holdsGui()) return false;
     QByteArray text = open->document->toPlainText().toUtf8();
     if(open->crlf) text.replace('\n', "\r\n");
     QDir{}.mkpath(QFileInfo{path}.path());
@@ -626,6 +660,7 @@ bool ScriptEditor::save(const QString& path) {
     open->document->setModified(false);
     watcher_->addPath(path);
     if(created) fillTree();
+    if(path == current_) JsDebugger::instance().setBreakpoints(path, edit_->breakpoints()); // строки сдвинулись
     updateItem(path);
     updateState();
 
@@ -646,7 +681,7 @@ bool ScriptEditor::save(const QString& path) {
 }
 
 void ScriptEditor::diskChanged() {
-    if(asking_) return diskTimer_->start();
+    if(asking_ || JsDebugger::holdsGui()) return diskTimer_->start();
     bool gone{};
     QStringList paths;
     for(const auto& [path, buffer]: buffers_) paths << path;
@@ -699,7 +734,14 @@ bool ScriptEditor::maybeSave() {
 }
 
 void ScriptEditor::closeEvent(QCloseEvent* event) {
+    if(JsDebugger::holdsGui()) { // сначала дать скрипту закончить
+        closeLater_ = true;
+        actDebug_->setChecked(false);
+        JsDebugger::instance().setEnabled(false);
+        return event->ignore();
+    }
     if(!maybeSave()) return event->ignore();
+    JsDebugger::instance().setEnabled(false);
     MySettings settings;
     settings.beginGroup(settingsGroup);
     settings.QSettings::setValue(u"geometry"_s, saveGeometry());
@@ -718,6 +760,202 @@ bool ScriptEditor::event(QEvent* event) {
     // Сам список подсказок -- тоже окно.
     if(event->type() == QEvent::WindowDeactivate && !QApplication::activePopupWidget()) static_cast<ScriptEdit*>(edit_)->closeHints();
     return QWidget::event(event);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Отладка
+
+void ScriptEditor::createDebugPane() {
+    debugPane_ = new QWidget{this};
+    values_ = new QTreeWidget{debugPane_};
+    values_->setObjectName(u"scriptValues"_s);
+    values_->setHeaderLabels({tr("Name"), tr("Value")});
+    values_->header()->resizeSection(0, 180);
+    connect(values_, &QTreeWidget::itemExpanded, this, [this](QTreeWidgetItem* item) {
+        // Содержимое спрашивается, когда его раскрыли.
+        if(item->childCount() != 1 || !item->child(0)->data(0, PathRole).toBool()) return;
+        const int number = pauseNumber_;
+        // К приходу ответа строки может уже не быть: ищем её заново, по номеру значения.
+        const int handle = item->data(1, PathRole).toInt();
+        JsDebugger::instance().members(handle, [this, number, handle](const QList<JsDebugger::Value>& values) {
+            if(number != pauseNumber_) return;
+            for(QTreeWidgetItemIterator it{values_}; *it; ++it)
+                if(const QVariant own = (*it)->data(1, PathRole); own.isValid() && own.toInt() == handle) {
+                    qDeleteAll((*it)->takeChildren());
+                    return fillValues(*it, values);
+                }
+        });
+    });
+
+    stack_ = new QListWidget{debugPane_};
+    stack_->setObjectName(u"scriptStack"_s);
+    connect(stack_, &QListWidget::currentRowChanged, this, [this](int row) {
+        if(row >= 0) showFrame(row);
+    });
+
+    console_ = new QPlainTextEdit{debugPane_};
+    console_->setObjectName(u"scriptConsole"_s);
+    console_->setReadOnly(true);
+    console_->setMaximumBlockCount(5000);
+    expression_ = new QLineEdit{debugPane_};
+    expression_->setObjectName(u"scriptExpression"_s);
+    expression_->setPlaceholderText(tr("Expression: its value at the place where the script stands"));
+    connect(expression_, &QLineEdit::returnPressed, this, [this] {
+        const QString text = expression_->text().trimmed();
+        if(text.isEmpty()) return;
+        expression_->selectAll();
+        const int number = pauseNumber_;
+        JsDebugger::instance().evaluate(std::max(0, stack_->currentRow()), text, [this, text, number](const QList<JsDebugger::Value>& values) {
+            const auto value = values.value(0);
+            print(text + u" = "_s + value.text, value.name.isEmpty() ? QColor{Qt::red} : QColor{});
+            if(value.handle < 0 || number != pauseNumber_) return;
+            // Составное -- ещё и в дерево: там его можно раскрыть.
+            fillValues(nullptr, values);
+            values_->scrollToBottom();
+        });
+    });
+    chbxErrors_ = new QCheckBox{tr("Stop on errors"), debugPane_};
+    chbxErrors_->setChecked(true);
+    connect(chbxErrors_, &QCheckBox::toggled, this, [](bool on) { JsDebugger::instance().setPauseOnErrors(on); });
+
+    auto column = [](const QString& title, QWidget* parent, auto*... widgets) {
+        auto* box = new QWidget{parent};
+        auto* layout = new QVBoxLayout{box};
+        layout->setContentsMargins({});
+        layout->setSpacing(4);
+        if(!title.isEmpty()) layout->addWidget(new QLabel{title, box});
+        (layout->addWidget(widgets), ...);
+        return box;
+    };
+    auto* split = new QSplitter{Qt::Horizontal, debugPane_};
+    split->setChildrenCollapsible(false);
+    split->addWidget(column(tr("Values"), split, values_));
+    split->addWidget(column(tr("Calls"), split, stack_, chbxErrors_));
+    split->addWidget(column(tr("Output"), split, console_, expression_));
+    split->setSizes({360, 200, 360});
+    auto* layout = new QVBoxLayout{debugPane_};
+    layout->setContentsMargins({});
+    layout->addWidget(split);
+
+    auto& debugger = JsDebugger::instance();
+    debugger.setWindow(this);
+    connect(&debugger, &JsDebugger::enabledChanged, this, &ScriptEditor::debuggingChanged);
+    connect(&debugger, &JsDebugger::paused, this, &ScriptEditor::scriptPaused);
+    connect(&debugger, &JsDebugger::resumed, this, &ScriptEditor::scriptResumed, Qt::QueuedConnection);
+    connect(&debugger, &JsDebugger::printed, this, [this](const QString& text, bool error) { print(text, error ? QColor{Qt::red} : QColor{}); }, Qt::QueuedConnection);
+    edit_->setBreakpointsEnabled(true);
+    connect(edit_, &CodeEditor::breakpointsChanged, this, [this] {
+        if(current_.isEmpty()) return;
+        auto& debugger = JsDebugger::instance();
+        const auto lines = edit_->breakpoints();
+        const bool added = lines.size() > debugger.breakpoints(current_).size();
+        debugger.setBreakpoints(current_, lines);
+        // Точка без режима отладки не остановила бы ничего.
+        if(added) debugger.setEnabled(true);
+    });
+}
+
+void ScriptEditor::debuggingChanged(bool on) {
+    QSignalBlocker blocker{actDebug_};
+    actDebug_->setChecked(on);
+    debugPane_->setVisible(on);
+    updateDebugActions();
+    if(!on) return;
+    const auto* open = buffer(current_);
+    print(open && open->kind->run ? tr("Debugging is on. “Run Again” (Ctrl+F5) runs the script on what is in the project.")
+                                  : tr("Debugging is on. Start the calculation in the form of the operation: the script stops at the breakpoints."));
+}
+
+void ScriptEditor::updateDebugActions() {
+    if(!actRun_) return;
+    const auto* open = buffer(current_);
+    const bool standing = JsDebugger::instance().isPaused();
+    actRun_->setEnabled(JsDebugger::enabled() && !standing && open && open->kind->run);
+    for(QAction* action: stepActions_) action->setEnabled(standing);
+    expression_->setEnabled(standing);
+}
+
+void ScriptEditor::print(const QString& text, const QColor& color) {
+    QTextCursor cursor{console_->document()};
+    cursor.movePosition(QTextCursor::End);
+    QTextCharFormat format;
+    if(color.isValid()) format.setForeground(color);
+    if(!console_->document()->isEmpty()) cursor.insertBlock();
+    cursor.insertText(text, format);
+    console_->verticalScrollBar()->setValue(console_->verticalScrollBar()->maximum());
+}
+
+void ScriptEditor::scriptPaused(const JsDebugger::Pause& pause) {
+    if(!JsDebugger::instance().isPaused()) return; // уже отпустили
+    ++pauseNumber_;
+    frames_ = pause.stack;
+    open(frames_.value(0).path); // над модальным окном -- тоже
+    {
+        QSignalBlocker blocker{stack_};
+        stack_->clear();
+        for(const auto& frame: frames_)
+            stack_->addItem((frame.function.isEmpty() ? tr("top level") : frame.function + u"()"_s) + u" — "_s + QFileInfo{frame.path}.fileName() + u':' + QString::number(frame.line + 1));
+        stack_->setCurrentRow(0);
+    }
+    if(!pause.error.isEmpty()) print(pause.error, Qt::red);
+    updateState();
+    showFrame(0);
+}
+
+void ScriptEditor::scriptResumed() {
+    if(JsDebugger::instance().isPaused()) return; // встал снова
+    ++pauseNumber_;
+    frames_.clear();
+    stack_->clear();
+    values_->clear();
+    edit_->setExecutionLine(-1);
+    updateState();
+    if(closeLater_ && !JsDebugger::holdsGui()) {
+        closeLater_ = false;
+        QTimer::singleShot(0, this, &QWidget::close);
+    }
+}
+
+void ScriptEditor::showFrame(int number) {
+    if(number >= frames_.size()) return;
+    const auto frame = frames_[number];
+    showScript(frame.path);
+    edit_->setExecutionLine(frame.line);
+    edit_->goTo(frame.line);
+    values_->clear();
+    JsDebugger::instance().locals(number, [this, now = pauseNumber_, number](const QList<JsDebugger::Value>& values) {
+        if(now != pauseNumber_ || number != stack_->currentRow()) return;
+        values_->clear();
+        fillValues(nullptr, values);
+    });
+}
+
+void ScriptEditor::fillValues(QTreeWidgetItem* parent, const QList<JsDebugger::Value>& values) {
+    for(const auto& value: values) {
+        auto* item = parent ? new QTreeWidgetItem{parent} : new QTreeWidgetItem{values_};
+        item->setText(0, value.name);
+        item->setText(1, value.text);
+        item->setToolTip(1, value.text);
+        if(value.handle < 0) continue;
+        item->setData(1, PathRole, value.handle);
+        (new QTreeWidgetItem{item})->setData(0, PathRole, true); // заглушка до раскрытия
+    }
+}
+
+void ScriptEditor::step(JsDebugger::Step step) {
+    auto& debugger = JsDebugger::instance();
+    if(!debugger.isPaused()) return;
+    const auto* open = buffer(frames_.value(0).path);
+    const auto run = open ? open->kind->run : nullptr;
+    if(step != JsDebugger::Stop) return debugger.resume(step);
+    // Прерванный скрипт оставил УП или фигуру недоделанной: доделать без отладки.
+    debugger.resume(JsDebugger::Stop);
+    debugger.setEnabled(false);
+    auto later = [](auto&& self, std::function<void()> run) -> void {
+        if(JsDebugger::holdsGui()) QTimer::singleShot(50, qApp, [self, run] { self(self, run); });
+        else run();
+    };
+    if(run) QTimer::singleShot(50, qApp, [later, run] { later(later, run); });
 }
 
 ////////////////////////////////////////////////////////////////////////////////

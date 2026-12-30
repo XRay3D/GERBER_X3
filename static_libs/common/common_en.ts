@@ -855,5 +855,77 @@ effect after restarting the application.</translation>
         <source>Cannot delete the file %1</source>
         <translation>Cannot delete the file %1</translation>
     </message>
+    <message>
+        <source>Debug</source>
+        <translation>Debug</translation>
+    </message>
+    <message>
+        <source>Debug: scripts stop at the breakpoints. A breakpoint is set by a click to the left of the line number or by F9</source>
+        <translation>Debug: scripts stop at the breakpoints. A breakpoint is set by a click to the left of the line number or by F9</translation>
+    </message>
+    <message>
+        <source>Run Again</source>
+        <translation>Run Again</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>Continue</translation>
+    </message>
+    <message>
+        <source>Step Over</source>
+        <translation>Step Over</translation>
+    </message>
+    <message>
+        <source>Step Into</source>
+        <translation>Step Into</translation>
+    </message>
+    <message>
+        <source>Step Out</source>
+        <translation>Step Out</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Stop</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <source>Value</source>
+        <translation>Value</translation>
+    </message>
+    <message>
+        <source>Values</source>
+        <translation>Values</translation>
+    </message>
+    <message>
+        <source>Calls</source>
+        <translation>Calls</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation>Output</translation>
+    </message>
+    <message>
+        <source>Expression: its value at the place where the script stands</source>
+        <translation>Expression: its value at the place where the script stands</translation>
+    </message>
+    <message>
+        <source>Stop on errors</source>
+        <translation>Stop on errors</translation>
+    </message>
+    <message>
+        <source>top level</source>
+        <translation>top level</translation>
+    </message>
+    <message>
+        <source>Debugging is on. “Run Again” (Ctrl+F5) runs the script on what is in the project.</source>
+        <translation>Debugging is on. “Run Again” (Ctrl+F5) runs the script on what is in the project.</translation>
+    </message>
+    <message>
+        <source>Debugging is on. Start the calculation in the form of the operation: the script stops at the breakpoints.</source>
+        <translation>Debugging is on. Start the calculation in the form of the operation: the script stops at the breakpoints.</translation>
+    </message>
 </context>
 </TS>

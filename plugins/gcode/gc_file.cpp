@@ -9,6 +9,7 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  ********************************************************************************/
 #include "gc_file.h"
+#include "jsdebugger.h"
 
 #include <meta>
 #include "gc_steps_js.h"
@@ -104,6 +105,7 @@ static bool jsEvalFile(QJSEngine& engine, const QString& path, QString& error) {
 bool File::runJsScript(const QString& scriptPath) {
     QJSEngine engine;
     engine.installExtensions(QJSEngine::ConsoleExtension);
+    JsDebugger::attach(engine);
     GcFileProxy proxy{this, &engine};
     // Объекты живут на стеке C++: сборщику движка их не отдавать.
     QJSEngine::setObjectOwnership(&proxy, QJSEngine::CppOwnership);

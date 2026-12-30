@@ -9,6 +9,7 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  ********************************************************************************/
 #include "gc_steps_js.h"
+#include "jsdebugger.h"
 #include "gc_steps_js_p.h"
 
 #include "gc_steps.h"
@@ -232,8 +233,10 @@ public:
         , thread_{[this](std::stop_token stop) {
             std::mutex mutex;
             std::unique_lock lock{mutex};
-            if(std::condition_variable_any{}.wait_for(lock, stop, limit, [&stop] { return stop.stop_requested(); }))
-                return;
+            do { // под отладчиком время не считается
+                if(std::condition_variable_any{}.wait_for(lock, stop, limit, [&stop] { return stop.stop_requested(); }))
+                    return;
+            } while(JsDebugger::enabled());
             expired_ = true;
             engine_.setInterrupted(true);
         }} { }
@@ -294,6 +297,9 @@ public:
         pathProto = made.property(u"Path"_s).property(u"prototype"_s);
         tp = made.property(u"tp"_s);
         refresh = made.property(u"refresh"_s);
+
+        // prelude уже выполнен: отлаживают сценарий, а не его.
+        JsDebugger::attach(engine);
 
         // С этого места сценарий может крутиться сам -- «Отмена» должна его достать.
         stop_.emplace(job.stopToken(), [this] { engine.setInterrupted(true); });
@@ -464,6 +470,7 @@ public:
         if(pending) std::rethrow_exception(std::exchange(pending, {}));
         if(engine.isInterrupted()) {
             Geo::checkCancelled();
+            if(JsDebugger::stopped(engine)) throw Geo::Cancelled{};
             fail(file + u": interrupted"_s);
         }
         if(result.isError()) fail(errorText(result, file));
@@ -921,6 +928,7 @@ QVariantMap adjustOptions(const QString& path, const std::vector<Option>& option
     const QString name = QFileInfo{path}.fileName();
 
     QJSEngine engine;
+    JsDebugger::attach(engine);
     const Watchdog watchdog{engine};
     QJSValue result = engine.evaluate(QString::fromUtf8(file.readAll()), path);
     if(!result.isError()) {

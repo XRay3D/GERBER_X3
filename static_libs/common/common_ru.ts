@@ -855,5 +855,77 @@ effect after restarting the application.</source>
         <source>Cannot delete the file %1</source>
         <translation>Не удалось удалить файл %1</translation>
     </message>
+    <message>
+        <source>Debug</source>
+        <translation>Отладка</translation>
+    </message>
+    <message>
+        <source>Debug: scripts stop at the breakpoints. A breakpoint is set by a click to the left of the line number or by F9</source>
+        <translation>Отладка: скрипты останавливаются на точках останова. Точку ставит щелчок слева от номера строки или F9</translation>
+    </message>
+    <message>
+        <source>Run Again</source>
+        <translation>Выполнить снова</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>Продолжить</translation>
+    </message>
+    <message>
+        <source>Step Over</source>
+        <translation>Шаг</translation>
+    </message>
+    <message>
+        <source>Step Into</source>
+        <translation>Шаг внутрь</translation>
+    </message>
+    <message>
+        <source>Step Out</source>
+        <translation>Шаг наружу</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Стоп</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Имя</translation>
+    </message>
+    <message>
+        <source>Value</source>
+        <translation>Значение</translation>
+    </message>
+    <message>
+        <source>Values</source>
+        <translation>Значения</translation>
+    </message>
+    <message>
+        <source>Calls</source>
+        <translation>Вызовы</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation>Вывод</translation>
+    </message>
+    <message>
+        <source>Expression: its value at the place where the script stands</source>
+        <translation>Выражение: его значение там, где стоит скрипт</translation>
+    </message>
+    <message>
+        <source>Stop on errors</source>
+        <translation>Останавливаться на ошибках</translation>
+    </message>
+    <message>
+        <source>top level</source>
+        <translation>верхний уровень</translation>
+    </message>
+    <message>
+        <source>Debugging is on. “Run Again” (Ctrl+F5) runs the script on what is in the project.</source>
+        <translation>Отладка включена. «Выполнить снова» (Ctrl+F5) выполняет скрипт на том, что есть в проекте.</translation>
+    </message>
+    <message>
+        <source>Debugging is on. Start the calculation in the form of the operation: the script stops at the breakpoints.</source>
+        <translation>Отладка включена. Запустите расчёт в форме обработки: скрипт остановится на точках останова.</translation>
+    </message>
 </context>
 </TS>

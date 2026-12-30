@@ -385,9 +385,10 @@ function adjust(p, tool) {
 - An error while the file is read — a syntax error or an error in the description of the options — is shown in the form as a red line as soon as the file is saved: the file name, the line number, the text.
 - An error during the calculation — an exception, a wrong argument of a step, `tp.error(...)` — stops the calculation; the message with the file name and the line is shown in a window. A script is never skipped silently.
 - A script that takes more than three seconds to read is considered hung, and the form shows an error: when the file is read, it only declares options and functions and has nothing to calculate at the top level. The calculation has no time limit, but the **Cancel** button interrupts it too.
-- `console.log(...)` writes to the log of the program. You can see it in the terminal the program was started from; when working [without a window](help:ggeasy/cli.md#script-commands) — with the `--verbose` option.
+- You can stop the script at a line, look at the variables and go step by step in the [script editor](help:gcode/editor.md#debugging).
+- `console.log(...)` writes to the log of the program. You can see it in the window of the editor when debugging is on, and in the terminal the program was started from; when working [without a window](help:ggeasy/cli.md#script-commands) — with the `--verbose` option.
 
-A script is easy to debug from the command line: edit the file, run the `toolpath` command, look at the toolpath text — without a single click.
+A script is also easy to check from the command line: edit the file, run the `toolpath` command, look at the toolpath text — without a single click.
 
 ## See also
 

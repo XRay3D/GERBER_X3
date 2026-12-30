@@ -94,6 +94,7 @@ public:
     // Почему расчёт оборвался; пусто -- дошёл до конца. Пишет расчётный поток до
     // последнего fileReady, читает форма после него.
     const QString& error() const { return error_; }
+    bool isCancelled() const { return cancelled_; }
 
     // Стоп-токен идущего прогона; читает только расчётный поток.
     std::stop_token stopToken() const { return stopToken_; }
@@ -127,6 +128,7 @@ private:
 
     File* file_ = nullptr;
     QString error_;
+    bool cancelled_{}; // прервали: файла не будет, и говорить не о чем
     quint64 run_{};
 
     void isContinueCalc();

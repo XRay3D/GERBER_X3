@@ -670,7 +670,9 @@ void Form::fileHandler(File* file) {
     // Creator::fileReady по номеру прогона (см. setCreator).
     const bool done = --fileCount == 0;
     const QString error = !file && creator_ ? creator_->error() : QString{};
-    if(!error.isEmpty()) jobs_.clear(); // повторилась бы на каждой глубине
+    // «Отмена» сюда не доходит, а «Стоп» отладчика -- да: сообщать не о чем.
+    const bool stopped = !file && creator_ && creator_->isCancelled();
+    if(!error.isEmpty() || stopped) jobs_.clear(); // повторилась бы на каждой глубине
     const bool last = done && jobs_.empty();
     if(last) stopProgress();
     // Следующая глубина -- когда с этим файлом закончим; отмена её снимет.
@@ -683,6 +685,7 @@ void Form::fileHandler(File* file) {
         // вышло ничего -- прежняя программа остаётся. Уборка -- до сообщения:
         // под ним крутится цикл событий.
         if(last && fileMade_) finishRun();
+        if(stopped) return notes_.clear();
         const QString message = error.isEmpty() ? emptyMessage() : error;
         if(error.isEmpty() && !runDepth_.isEmpty()) { // одна глубина из многих: скажем в конце
             notes_ << tr("Depth %1 mm: %2").arg(runDepth_, message);

@@ -88,6 +88,9 @@ public:
     void reloadIfChanged();
     // Файл только что записан: проверить его при следующем обращении.
     void recheck() { statTimer_.invalidate(); }
+    // Этот пост пишет УП: отладчик останавливается только в нём, а не в тех, что
+    // прочитаны ради описания.
+    void setMain() { main_ = true; }
 
     const QString& id() const { return id_; }
     const QString& name() const { return name_; }
@@ -154,6 +157,8 @@ private:
     QStringList callLines(const QString& field, const QJSValue& ctx, const QJSValue& extra = {});
 
     std::unique_ptr<QJSEngine> engine_;
+    bool main_{};
+    bool debugged_{}; // движок поднят под отладчиком
     QJSValue post_;
     QString id_, path_;
     QString loadError_, callError_;

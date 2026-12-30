@@ -10,6 +10,7 @@
  *******************************************************************************/
 #include "script_engine.h"
 #include "geo/util.h"
+#include "jsdebugger.h"
 #include "paths.h"
 #include "scriptapi.h"
 
@@ -49,8 +50,10 @@ public:
         , thread_{[this](std::stop_token stop) {
             std::mutex mutex;
             std::unique_lock lock{mutex};
-            if(std::condition_variable_any{}.wait_for(lock, stop, limit, [&stop] { return stop.stop_requested(); }))
-                return;
+            do { // под отладчиком время не считается
+                if(std::condition_variable_any{}.wait_for(lock, stop, limit, [&stop] { return stop.stop_requested(); }))
+                    return;
+            } while(JsDebugger::enabled());
             expired_ = true;
             engine_.setInterrupted(true);
         }} { }
@@ -262,6 +265,11 @@ Params Script::merge(const Params& own, const Params& remembered) const {
 
 namespace {
 
+std::vector<ScriptRegistry*>& registries() {
+    static std::vector<ScriptRegistry*> list;
+    return list;
+}
+
 const bool described = (ScriptApi::provide([] {
     ScriptApi::Kind kind;
     kind.id = u"shapes"_s;
@@ -298,8 +306,12 @@ function build(p, sh) {
         {u"p"_s,  u"Params"_s},
         {u"sh"_s, u"Shape"_s }
     };
+    kind.run = [] {
+        for(auto* registry: registries()) registry->reloadAll();
+    };
     kind.check = [](const QString& path) {
         ScriptRegistry registry;
+        registry.setDebuggable(false);
         const auto* script = registry.get(QFileInfo{path}.fileName());
         return script->error.isEmpty() ? QString{} : script->name + u": "_s + script->error;
     };
@@ -314,6 +326,7 @@ function build(p, sh) {
 ScriptRegistry::ScriptRegistry(QObject* parent)
     : QObject{parent}
     , dirPath_{dirPath()} {
+    registries().push_back(this);
     QDir{}.mkpath(dirPath_);
     watcher_.addPath(dirPath_);
 
@@ -340,6 +353,14 @@ ScriptRegistry::ScriptRegistry(QObject* parent)
     });
 }
 
+ScriptRegistry::~ScriptRegistry() { std::erase(registries(), this); }
+
+void ScriptRegistry::reloadAll() {
+    QStringList names;
+    for(const auto& [name, script]: scripts_) names << name;
+    for(const QString& name: names) reload(name);
+}
+
 QString ScriptRegistry::dirPath() {
     return Paths::scripts() + u"/shapes"_s;
 }
@@ -359,6 +380,8 @@ void ScriptRegistry::watchFile(const QString& path) {
 void ScriptRegistry::load(Script& script) {
     script.engine = std::make_unique<QJSEngine>();
     script.engine->installExtensions(QJSEngine::ConsoleExtension);
+    if(debuggable_) JsDebugger::attach(*script.engine);
+    script.debugged = JsDebugger::enabled();
     script.buildFn = {};
     script.params.clear();
     script.error.clear();
@@ -427,6 +450,10 @@ Script* ScriptRegistry::get(const QString& name) {
 void ScriptRegistry::reload(const QString& name) {
     auto it = scripts_.find(name);
     if(it == scripts_.end()) return;
+    if(JsDebugger::holdsGui()) { // этот движок, может быть, и стоит
+        QTimer::singleShot(300, this, [this, name] { reload(name); });
+        return;
+    }
     load(*it->second);
     emit scriptReloaded(name);
 }
@@ -458,6 +485,7 @@ void ScriptRegistry::rememberParams(const QString& scriptName, const Params& par
 }
 
 Geo::Polylines ScriptRegistry::run(Script& script, const Params& params, QString* error) {
+    if(script.debugged != JsDebugger::enabled() && !JsDebugger::holdsGui()) load(script);
     if(!script.ok()) {
         if(error) *error = script.error;
         return {};

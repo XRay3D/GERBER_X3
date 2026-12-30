@@ -1,7 +1,7 @@
 # Script editor
 <!-- help-widget: ScriptEditor -->
 
-One window for all the scripts of the program: [toolpath scripts](help:gctoolpath/scripting.md), [postprocessors](posts.md), [hooks](hooks.md), [generation scripts](scripts.md) and [shapes](help:shscript/api.md). It suggests what is available at this place of the script and shows an error without waiting for a run.
+One window for all the scripts of the program: [toolpath scripts](help:gctoolpath/scripting.md), [postprocessors](posts.md), [hooks](hooks.md), [generation scripts](scripts.md) and [shapes](help:shscript/api.md). It suggests what is available at this place of the script, shows an error without waiting for a run, and lets you [stop the script](#debugging) at any line.
 
 To open it, choose **Service → Script Editor**. The button with a pencil next to a list of scripts opens the window at the chosen one:
 
@@ -56,6 +56,40 @@ The editor finds out the type of a value from the text of the script, without ru
 ## Errors
 
 A syntax error is underlined as soon as you stop typing. Its line number and message are shown below the text; a click on the number goes to the line. After saving, the same place shows what the check of the file has found: for example, that a toolpath script has no `build` function.
+
+## Debugging
+<!-- help-widget: ScriptEditor/scriptValues -->
+<!-- help-widget: ScriptEditor/scriptStack -->
+<!-- help-widget: ScriptEditor/scriptConsole -->
+<!-- help-widget: ScriptEditor/scriptExpression -->
+
+You can stop a script at a line and see what is going on in it, in a real run with real data.
+
+1. Click to the left of the line number or press `F9`: a red breakpoint appears. The **Debug** mode turns on by itself.
+2. Run the script. A toolpath script or a hook is run by the **Create** button of the form. A post, a generation script or a shape is run by the **Run Again** button: it builds the text of all toolpaths again or rebuilds the selected shapes.
+3. When the script reaches the breakpoint, the window comes up by itself. The arrow shows the line that has not been executed yet.
+
+| Button | What it does |
+|---|---|
+| **Continue** `F5` | Runs up to the next breakpoint |
+| **Step Over** `F10` | Executes the line without entering functions |
+| **Step Into** `F11` | Enters the function that the line calls |
+| **Step Out** `Shift+F11` | Finishes the function and stops where it was called from |
+| **Stop** `Shift+F5` | Interrupts the script and turns debugging off. An interrupted calculation gives no toolpath, while the texts of toolpaths and the selected shapes are built again at once, without stops |
+
+While the script stands, you can see below the text:
+
+- **Values** — the variables of this place and of all the enclosing functions. A compound value can be expanded: a region shows its area and bounds, an array shows its items.
+- **Calls** — which function has called which. A click on a line shows the place of the call and the variables there.
+- **Output** — what the script writes with `console.log(...)`, and errors. Type an expression in the line below it, and `Enter` shows its value at this place: `path.points.length`, `tp.source().area`. The expression is really executed: an assignment changes the variable.
+
+With **Stop on errors** on, the script also stops where an error has happened, before the program reports it. An error that the script itself catches with `try` stops it too.
+
+While a post, a generation script or a shape stands, the other windows of the program do not respond: the program is waiting for the call to end. A toolpath script is calculated separately and does not hold the windows, and the **Cancel** button of the form interrupts it even when it stands. A file cannot be saved while a post or a shape stands: continue or stop the script first.
+
+Closing the window turns debugging off; the breakpoints are kept until you exit the program. Without the debug mode they have no effect. There is no debugger when working [without a window](help:ggeasy/cli.md).
+
+If there are no debugging buttons in the window, the program was built with a version of Qt where the debugger is not available.
 
 ## Editing
 

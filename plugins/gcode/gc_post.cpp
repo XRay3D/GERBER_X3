@@ -9,6 +9,7 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  ********************************************************************************/
 #include "gc_post.h"
+#include "jsdebugger.h"
 #include "gc_types.h"
 #include "paths.h"
 
@@ -117,6 +118,8 @@ bool Post::load(const QString& id) {
     // Свежий движок: старые глобалы предыдущего поста не должны просачиваться.
     engine_ = std::make_unique<QJSEngine>();
     engine_->installExtensions(QJSEngine::ConsoleExtension);
+    debugged_ = main_ && JsDebugger::enabled();
+    if(debugged_) JsDebugger::attach(*engine_);
     loadError_.clear();
     callError_.clear();
     post_ = evalPost(*engine_, path_, loadError_);
@@ -129,7 +132,9 @@ bool Post::load(const QString& id) {
 }
 
 void Post::reloadIfChanged() {
-    if(path_.isEmpty()) return;
+    if(path_.isEmpty() || JsDebugger::holdsGui()) return;
+    // Прерванный отладчиком движок не выполнит больше ничего.
+    if(main_ && (debugged_ != JsDebugger::enabled() || engine_->isInterrupted())) return void(load(id_));
     if(statTimer_.isValid() && statTimer_.elapsed() < 1000) return;
     statTimer_.start();
     if(QFileInfo{path_}.lastModified() != mtime_)
@@ -346,6 +351,7 @@ QString Post::renderText(const std::vector<QString>& lines) const {
 Post& Settings::post() {
     if(!post_) {
         post_ = std::make_unique<Post>();
+        post_->setMain();
         post_->load(postId_);
     } else if(post_->id() != postId_)
         post_->load(postId_);

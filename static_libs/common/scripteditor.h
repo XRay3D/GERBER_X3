@@ -11,13 +11,18 @@
 #pragma once
 
 #include "ggcore_export.h"
+#include "jsdebugger.h"
 
 #include <QWidget>
 #include <map>
 
 class CodeEditor;
+class QCheckBox;
 class QFileSystemWatcher;
 class QLabel;
+class QLineEdit;
+class QListWidget;
+class QPlainTextEdit;
 class QSplitter;
 class QTextDocument;
 class QTimer;
@@ -81,6 +86,17 @@ private:
     void showProblem(const QString& text, int line = -1);
     void diskChanged();
 
+    // Отладка.
+    void createDebugPane();
+    void debuggingChanged(bool on);
+    void scriptPaused(const JsDebugger::Pause& pause);
+    void scriptResumed();
+    void showFrame(int number);
+    void fillValues(QTreeWidgetItem* parent, const QList<JsDebugger::Value>& values);
+    void step(JsDebugger::Step step);
+    void updateDebugActions();
+    void print(const QString& text, const QColor& color = {});
+
     void createScript();
     void restoreScript();
     void deleteScript();
@@ -99,4 +115,17 @@ private:
     QAction* actRestore_{};
     QAction* actDelete_{};
     bool asking_{};
+
+    QWidget* debugPane_{};
+    QTreeWidget* values_{};
+    QListWidget* stack_{};
+    QPlainTextEdit* console_{};
+    QLineEdit* expression_{};
+    QCheckBox* chbxErrors_{};
+    QAction* actDebug_{};
+    QAction* actRun_{};
+    QList<QAction*> stepActions_; // Continue, Over, Into, Out, Stop -- по порядку Step
+    QList<JsDebugger::Frame> frames_;
+    int pauseNumber_{}; // ответы прошлой остановки не нужны
+    bool closeLater_{};
 };

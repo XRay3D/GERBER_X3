@@ -87,6 +87,7 @@ void Creator::reset() {
 
     file_ = nullptr;
     error_.clear();
+    cancelled_ = false;
 }
 
 Creator::~Creator() {
@@ -164,6 +165,7 @@ void Creator::createGc(Params&& gcp, std::stop_token token, quint64 run) {
         create(job);
         qWarning() << u"Creator finish"_s << file_;
     } catch(const Geo::Cancelled&) {
+        cancelled_ = true;
         qWarning() << u"Creator canceled"_s;
     } catch(const std::exception& e) {
         error_ = QString::fromUtf8(e.what());

@@ -61,6 +61,8 @@ struct GGCORE_EXPORT Kind {
     // Годен ли сохранённый файл; пусто -- годен, иначе «файл:строка: текст».
     std::function<QString(const QString& path)> check;
     std::function<void()> saved; // файл записан -- применить
+    // Выполнить заново на том, что есть в проекте; нет -- запускают в форме.
+    std::function<void()> run;
 
     std::map<QString, QList<Member>> types;
     QList<Member> globals;
