@@ -30,12 +30,15 @@ The **File:** list, the row check boxes, the context menus of the table, the **Z
 |---|---|---|
 | **Aperture** / **Tool** | The calculation check box, the icon and the hole diameter. The hole diameter is taken as the nominal thread diameter | — |
 | **Tool** | The thread mill for the row | — |
-| **Correction** | A correction to the nominal thread diameter: “+” makes the thread wider, “−” narrower. It is added to the hole diameter | mm, −1…+1, step 0.01 |
-| **Ø hole** | The diameter of the pre-drilled hole, which is the minor diameter of the thread | mm, 0…100 |
+| **Correction** | A correction to the thread diameter: “+” makes the thread wider, “−” narrower. Inside it is added to the nominal diameter, outside to **Ø root** | mm, −1…+1, step 0.01 |
+| **Ø hole** / **Ø root** | Inside: the diameter of the pre-drilled hole. Outside: the diameter the rod is cut down to | mm, 0…100 |
 
-**Ø hole** is filled in by itself when you assign a mill: the hole diameter minus 1.0825 × the thread pitch, which is the minor diameter of a metric thread. You can correct the value by hand.
+This column is filled in by itself when you assign a mill and when you change the **Side**; a value you corrected by hand stays:
 
-To edit **Correction** or **Ø hole**, double-click the cell or press F2.
+- **Inside** — the nominal diameter minus 1.0825 × the thread pitch, which is the minor diameter of a metric thread;
+- **Outside** — the nominal diameter minus 1.299 × the thread pitch: at this depth a tooth with a flat of 1/8 of the pitch, the same as an internal thread needs, gives the right pitch diameter. This size leaves no clearance for the nut; set the clearance with **Correction**, for example −0.05.
+
+To edit **Correction** or the diameter, double-click the cell or press F2.
 
 Slots cannot be threaded: they are skipped in the calculation.
 
@@ -54,7 +57,7 @@ Slots cannot be threaded: they are skipped in the calculation.
 | **Align** | **Inside** | Internal thread in a hole |
 | | **Outside** | External thread on a rod whose diameter equals the hole diameter from the file |
 
-For an external thread, **Ø hole** is the minor diameter down to which the rod is cut.
+For an external thread, the **Ø hole** column is called **Ø root**.
 
 ## Where to start
 <!-- help-widget: Threading::Form/groupBox_2 -->
@@ -81,7 +84,7 @@ Climb milling comes out with **Bottom** for a right-hand internal thread and wit
 
 ## How the toolpath is built
 
-The thread is cut in several radial passes: from **Ø hole** to the nominal diameter for an internal thread, and from the nominal diameter to **Ø hole** for an external one. The number of passes is half the difference between the diameters divided by **Feed per Tooth (Fz)** of the mill and rounded up; if Fz is not set, a step of 0.1 mm is used.
+The thread is cut in several radial passes: from **Ø hole** to the nominal diameter for an internal thread, and from the nominal diameter to **Ø root** for an external one. The number of passes is half the difference between the diameters divided by **Feed per Tooth (Fz)** of the mill and rounded up; if Fz is not set, a step of 0.1 mm is used.
 
 On every pass and for every start, the cutter does the following:
 
@@ -111,7 +114,7 @@ GGEasy --batch board.drl \
 
 - The diameter of a hole in the file is the nominal diameter of the thread. Without `tool` a mill for each diameter is picked automatically by its **M**; `tool.<diameter>=` assigns a mill to one diameter, `tool=` — to all of them.
 - `holes` keeps the threads of the named diameters.
-- `hole` is the diameter of the drilled hole or of the rod, `correction` is the correction of the thread diameter.
+- `hole` is the diameter of the drilled hole, or the root diameter with `side=outside`; `correction` is the correction of the thread diameter.
 - The kind of the thread: `side`, `hand`, `start`, `starts`, `circle`, `chamfer` — like the checkboxes and the switches of the form.
 
 `GGEasy --help threading` prints the full list of parameters with the allowed values. How commands are written and how they end is described in [Command line](help:ggeasy/cli.md#script-commands).

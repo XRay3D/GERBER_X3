@@ -31,12 +31,7 @@ void Model::setToolId(int row, Tool::ID id) {
     if(data_[row].toolId != id)
         data_[row].useForCalc = id > Tool::ID::Null;
     data_[row].toolId = id;
-    if(id > Tool::ID::Null) {
-        // Диаметр под резьбу — ISO-формула 75% зацепления: D = M − 1.0825·P,
-        // где M — номинал резьбы (апертура), P — шаг выбранного инструмента.
-        const double pitch = App::toolHolder().tool(id).passDepth();
-        data_[row].holeDiameter = data_[row].diameter - 1.0825 * pitch;
-    }
+    if(id > Tool::ID::Null) data_[row].holeDiameter = defaultHoleDiameter(row);
     for(auto item: data_[row].items) {
         // Флаг должен быть выставлен ДО updateTool(), т.к. тот в конце вызывает
         // changeColor(), которая читает ItemIsSelectable как признак "Used" —
@@ -46,6 +41,28 @@ void Model::setToolId(int row, Tool::ID id) {
     }
     emit set(row, id > Tool::ID::Null);
     emit dataChanged(createIndex(row, 0), createIndex(row, ColumnCount - 1));
+}
+
+double Model::defaultHoleDiameter(int row) const {
+    // M -- номинал резьбы (апертура), P -- шаг выбранного инструмента, H = 0.866 P
+    // -- высота треугольника профиля. Внутри -- внутренний диаметр резьбы ISO,
+    // M - 2 x 5/8 H: его оставляет сверло. Снаружи дно режет вершина зуба.
+    // Притупление у неё P/8 -- такой же зуб нужен внутренней резьбе, -- и средний
+    // диаметр M - 2 x 3/8 H выходит, когда она заглублена ещё на 3/8 H: на
+    // M - 1.0825 P резьба осталась бы толще гайки.
+    const double pitch = App::toolHolder().tool(data_[row].toolId).passDepth();
+    return data_[row].diameter - (outside_ ? 1.2990 : 1.0825) * pitch;
+}
+
+void Model::setOutside(bool outside) {
+    if(outside_ == outside) return;
+    std::vector<int> untouched;
+    for(int row{}; row < rowCount(); ++row)
+        if(App::toolHolder().find(data_[row].toolId) && std::abs(data_[row].holeDiameter - defaultHoleDiameter(row)) < 1e-6)
+            untouched.push_back(row);
+    outside_ = outside;
+    for(int row: untouched) setHoleDiameter(row, defaultHoleDiameter(row));
+    emit headerDataChanged(Qt::Horizontal, HoleDiameter, HoleDiameter);
 }
 
 void Model::dropMissingTools() {
@@ -110,7 +127,9 @@ QVariant Model::data(const QModelIndex& index, int role) const {
         case Qt::DisplayRole:
         case Qt::EditRole         : return data_[row].holeDiameter;
         case Qt::TextAlignmentRole: return Qt::AlignCenter;
-        case Qt::ToolTipRole      : return tr("Pre-drilled hole diameter, mm (auto-filled on tool pick, editable)");
+        case Qt::ToolTipRole      : return outside_
+            ? tr("Diameter the rod is cut down to, mm (auto-filled on tool pick, editable)")
+            : tr("Pre-drilled hole diameter, mm (auto-filled on tool pick, editable)");
         default                   : break;
         }
         break;
@@ -155,7 +174,7 @@ QVariant Model::headerData(int section, Qt::Orientation orientation, int role) c
             case Correction:
                 return tr("Correction");
             case HoleDiameter:
-                return tr("Ø hole");
+                return outside_ ? tr("Ø root") : tr("Ø hole");
             }
         }
         return data_[section].name.value(0);

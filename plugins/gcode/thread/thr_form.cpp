@@ -82,6 +82,7 @@ Form::Form(GCode::Plugin* plugin)
     connect(ui->rbBottom, &QRadioButton::clicked, this, &Form::updateState);
     connect(ui->rbOutside, &QRadioButton::clicked, this, &Form::updateState);
     connect(ui->rbInside, &QRadioButton::clicked, this, &Form::updateState);
+    connect(ui->rbOutside, &QRadioButton::toggled, this, [this](bool outside) { if(model) model->setOutside(outside); });
 
     updateButtonIconSize();
     updateState();
@@ -338,6 +339,7 @@ void Form::on_cbxFileCurrentIndexChanged() {
     }
     if(!model || model == ui->toolTable->model()) return; // файл уже не в проекте -- строить нечего
 
+    model->setOutside(ui->rbOutside->isChecked());
     pickUpTool();
 
     // setModel не удаляет ни прежнюю модель, ни её selectionModel.
@@ -490,8 +492,11 @@ void Form::computePaths() {
                     continue;
                 }
                 const QPointF center{item->pos()};
-                const double radius{(item->sourceDiameter() + row.correction) * 0.5}; // поправка -- на диаметр
-                const double holeRadius{row.holeDiameter * 0.5};
+                // Поправка -- на диаметр, до которого доходит зуб: внутри это
+                // номинал, снаружи -- дно канавок, а стержень остаётся какой есть.
+                const bool outside = ui->rbOutside->isChecked();
+                const double radius{(item->sourceDiameter() + (outside ? 0.0 : row.correction)) * 0.5};
+                const double holeRadius{(row.holeDiameter + (outside ? row.correction : 0.0)) * 0.5};
                 pathsMap[keyOf(row)].paths.push_back(Geo::Polyline{
                     Geo::Vertex{center},
                     Geo::Vertex{QPointF{center.x() + radius, center.y()}},
@@ -565,7 +570,7 @@ GCode::FormParams Form::ownParams() {
         {{.name = u"tool"_s, .value = u"<name|id>"_s, .help = u"thread mill for all of them"_s, .byDefault = u"by the thread diameter"_s}},
         {{.name = u"tool.<diameter>"_s, .value = u"<name|id>"_s, .help = u"thread mill for this diameter: tool.3=12"_s, .many = true}},
         {{.name = u"correction"_s, .value = u"<-1...1>"_s, .help = u"correction of the thread diameter, mm"_s, .byDefault = u"0"_s}},
-        {{.name = u"hole"_s, .value = u"<mm>"_s, .help = u"diameter of the hole or of the rod"_s, .byDefault = u"by the thread pitch"_s}},
+        {{.name = u"hole"_s, .value = u"<mm>"_s, .help = u"diameter of the drilled hole; outside - of the thread root"_s, .byDefault = u"by the thread pitch"_s}},
     };
 }
 

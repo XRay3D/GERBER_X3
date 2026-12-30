@@ -155,6 +155,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Diameter the rod is cut down to, mm (auto-filled on tool pick, editable)</source>
+        <translation>Diameter the rod is cut down to, mm (auto-filled on tool pick, editable)</translation>
+    </message>
+    <message>
         <location filename="thr_model.cpp" line="120"/>
         <source>Select Tool</source>
         <translation type="unfinished"></translation>
@@ -179,6 +183,10 @@
         <location filename="thr_model.cpp" line="158"/>
         <source>Ø hole</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ø root</source>
+        <translation>Ø root</translation>
     </message>
 </context>
 </TS>

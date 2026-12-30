@@ -59,7 +59,7 @@ function generate(file) {
                         + holeD.toFixed(3) + " mm of the thread M" + nomD.toFixed(3) + ".");
 
                 var half     = Math.max(0, (nomD - holeD) / 2);
-                var steps    = Math.max(1, Math.ceil(half / stepMax));
+                var steps    = Math.max(1, Math.ceil(half / stepMax - 1e-6));
                 var stepReal = half / steps;
 
                 if (inside)

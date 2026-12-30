@@ -155,6 +155,10 @@
         <translation>Диаметр предварительного отверстия, мм (заполняется при подборе инструмента, можно править)</translation>
     </message>
     <message>
+        <source>Diameter the rod is cut down to, mm (auto-filled on tool pick, editable)</source>
+        <translation>Диаметр, до которого прорезается стержень, мм (заполняется при выборе инструмента, можно изменить)</translation>
+    </message>
+    <message>
         <location filename="thr_model.cpp" line="120"/>
         <source>Select Tool</source>
         <translation>Выбрать инструмент</translation>
@@ -179,6 +183,10 @@
         <location filename="thr_model.cpp" line="158"/>
         <source>Ø hole</source>
         <translation>Ø отверстия</translation>
+    </message>
+    <message>
+        <source>Ø root</source>
+        <translation>Ø впадин</translation>
     </message>
 </context>
 </TS>

@@ -50,6 +50,10 @@ class Model : public QAbstractTableModel {
     Q_OBJECT
 
     std::vector<Row> data_;
+    bool outside_{};
+
+    // Диаметр, до которого доходит вершина зуба, -- под инструмент строки.
+    double defaultHoleDiameter(int row) const;
 
 public:
     enum {
@@ -78,6 +82,9 @@ public:
     void setToolId(int row, Tool::ID id);
     void setCorrection(int row, double value);
     void setHoleDiameter(int row, double value);
+    // Наружная резьба: вместо отверстия -- диаметр, до которого прорезается
+    // стержень. Исправленное вручную не трогается.
+    void setOutside(bool outside);
     // void setType(int type_) { type = type_; }
 
     // QAbstractItemModel interface
