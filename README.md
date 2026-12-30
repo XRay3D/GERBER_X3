@@ -21,6 +21,12 @@ Partial support for DXF files.
 
 ![3D](3D.png)
 
+Предпросмотр обработки: что останется от заготовки после всех управляющих программ, с проигрыванием по времени.
+
+Machining preview: what is left of the stock after all the programs, with playback over time.
+
+![Machining preview](Machining.png)
+
 Раскладка компонентов из файла Gerber X3 (атрибуты компонентов).
 
 Component placement from a Gerber X3 file (component attributes).
