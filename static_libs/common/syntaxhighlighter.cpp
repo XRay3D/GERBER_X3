@@ -44,6 +44,18 @@ bool isName(GuiColors::Name color) {
     return color == GuiColors::SyntaxG || color == GuiColors::SyntaxM || color == GuiColors::SyntaxTool;
 }
 
+bool isKeyword(QStringView word) {
+    static const QSet<QStringView> words{
+        u"await", u"async", u"break", u"case", u"catch", u"class", u"const", u"continue", u"debugger", u"default",
+        u"delete", u"do", u"else", u"extends", u"false", u"finally", u"for", u"function", u"get", u"if",
+        u"in", u"instanceof", u"let", u"new", u"null", u"of", u"return", u"set", u"static", u"super",
+        u"switch", u"this", u"throw", u"true", u"try", u"typeof", u"undefined", u"var", u"void", u"while",
+        u"with", u"yield"};
+    return words.contains(word);
+}
+
+bool isNamePart(QChar c) { return c.isLetterOrNumber() || c == u'_' || c == u'$'; }
+
 } // namespace
 
 SyntaxHighlighter::SyntaxHighlighter(QTextDocument* document, Format format)
@@ -60,6 +72,7 @@ void SyntaxHighlighter::rehighlightAll() {
 
 void SyntaxHighlighter::highlightBlock(const QString& text) {
     if(format_ == Gerber) return highlightGerber(text);
+    if(format_ == JavaScript) return highlightScript(text);
 
     for(qsizetype pos{}; pos < text.size();) {
         qsizetype comment = pos;
@@ -95,6 +108,91 @@ void SyntaxHighlighter::highlightGerber(const QString& text) {
         }
     }
     setCurrentBlockState(extended ? Extended : Default);
+}
+
+void SyntaxHighlighter::setApiNames(QSet<QString> names) {
+    if(names == apiNames_) return;
+    apiNames_ = std::move(names);
+    rehighlight();
+}
+
+void SyntaxHighlighter::highlightScript(const QString& text) {
+    const qsizetype size = text.size();
+    // До закрывающей кавычки включительно; не закрылась -- size + 1.
+    auto quoted = [&](qsizetype pos, QChar quote) {
+        for(; pos < size; ++pos) {
+            if(text[pos] == u'\\') ++pos;
+            else if(text[pos] == quote) return pos + 1;
+        }
+        return size + 1;
+    };
+    auto paintTo = [&](qsizetype begin, qsizetype end, GuiColors::Name color) {
+        paint(begin, std::min(end, size), color);
+        return end;
+    };
+
+    int state = Default;
+    qsizetype pos{};
+    if(previousBlockState() == BlockComment) {
+        const qsizetype close = text.indexOf(u"*/");
+        if(close < 0) state = BlockComment;
+        pos = paintTo(0, close < 0 ? size : close + 2, GuiColors::SyntaxComment);
+    } else if(previousBlockState() == Template) {
+        const qsizetype end = quoted(0, u'`');
+        if(end > size) state = Template;
+        pos = paintTo(0, end, GuiColors::SyntaxString);
+    }
+
+    // Косая черта после значения -- деление, иначе -- начало регулярного выражения.
+    bool afterValue{};
+    while(pos < size) {
+        const QChar c = text[pos];
+        if(c.isSpace()) {
+            ++pos;
+        } else if(QStringView{text}.sliced(pos).startsWith(u"//")) {
+            pos = paintTo(pos, size, GuiColors::SyntaxComment);
+        } else if(QStringView{text}.sliced(pos).startsWith(u"/*")) {
+            const qsizetype close = text.indexOf(u"*/", pos + 2);
+            if(close < 0) state = BlockComment;
+            pos = paintTo(pos, close < 0 ? size : close + 2, GuiColors::SyntaxComment);
+        } else if(c == u'"' || c == u'\'' || c == u'`') {
+            const qsizetype end = quoted(pos + 1, c);
+            if(end > size && c == u'`') state = Template;
+            pos = paintTo(pos, end, GuiColors::SyntaxString);
+            afterValue = true;
+        } else if(c == u'/' && !afterValue) {
+            qsizetype end = pos + 1;
+            for(bool set{}; end < size && (set || text[end] != u'/'); ++end) {
+                if(text[end] == u'\\') ++end;
+                else if(text[end] == u'[') set = true;
+                else if(text[end] == u']') set = false;
+            }
+            ++end;
+            while(end < size && text[end].isLetter()) ++end;
+            pos = paintTo(pos, end, GuiColors::SyntaxString);
+            afterValue = true;
+        } else if(c.isDigit() || (c == u'.' && pos + 1 < size && text[pos + 1].isDigit())) {
+            qsizetype end = pos + 1;
+            while(end < size && (isNamePart(text[end]) || text[end] == u'.' || ((text[end] == u'-' || text[end] == u'+') && text[end - 1].toLower() == u'e' && !text.startsWith(u"0x")))) ++end;
+            pos = paintTo(pos, end, GuiColors::SyntaxNumber);
+            afterValue = true;
+        } else if(isNamePart(c)) {
+            qsizetype end = pos + 1;
+            while(end < size && isNamePart(text[end])) ++end;
+            const QString word = text.sliced(pos, end - pos);
+            const bool member = pos > 0 && text[pos - 1] == u'.' && (pos < 2 || text[pos - 2] != u'.');
+            const bool keyword = !member && isKeyword(word);
+            if(keyword) paint(pos, end, GuiColors::SyntaxKeyword);
+            else if(!member && apiNames_.contains(word)) paint(pos, end, GuiColors::SyntaxApi);
+            // return /x/ и typeof /x/ -- выражение, а не деление
+            afterValue = !keyword || word == u"this" || word == u"true" || word == u"false" || word == u"null";
+            pos = end;
+        } else {
+            afterValue = c == u')' || c == u']' || c == u'}';
+            ++pos;
+        }
+    }
+    setCurrentBlockState(state);
 }
 
 void SyntaxHighlighter::highlightWords(const QString& text, qsizetype begin, qsizetype end) {

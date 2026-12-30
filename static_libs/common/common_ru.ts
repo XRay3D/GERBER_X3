@@ -444,6 +444,18 @@ Continue saving?</source>
         <source>Comments</source>
         <translation>Комментарии</translation>
     </message>
+    <message>
+        <source>Script keywords</source>
+        <translation>Ключевые слова скриптов</translation>
+    </message>
+    <message>
+        <source>Script strings</source>
+        <translation>Строки в скриптах</translation>
+    </message>
+    <message>
+        <source>Program functions in scripts</source>
+        <translation>Функции программы в скриптах</translation>
+    </message>
 </context>
 <context>
     <name>ReloadRequestDialog</name>
@@ -686,6 +698,49 @@ effect after restarting the application.</source>
         <location filename="depthform.cpp" line="108"/>
         <source>Tool:</source>
         <translation>Инстр.:</translation>
+    </message>
+</context>
+<context>
+    <name>CodeEditor</name>
+    <message>
+        <source>Find</source>
+        <translation>Найти</translation>
+    </message>
+    <message>
+        <source>Replace with</source>
+        <translation>Заменить на</translation>
+    </message>
+    <message>
+        <source>Match case</source>
+        <translation>С учётом регистра</translation>
+    </message>
+    <message>
+        <source>Previous (Shift+F3)</source>
+        <translation>Предыдущее (Shift+F3)</translation>
+    </message>
+    <message>
+        <source>Next (F3)</source>
+        <translation>Следующее (F3)</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>Заменить</translation>
+    </message>
+    <message>
+        <source>Replace this one and go to the next</source>
+        <translation>Заменить это и перейти к следующему</translation>
+    </message>
+    <message>
+        <source>Replace All</source>
+        <translation>Заменить все</translation>
+    </message>
+    <message>
+        <source>Replace everywhere in the text</source>
+        <translation>Заменить во всём тексте</translation>
+    </message>
+    <message>
+        <source>Close (Esc)</source>
+        <translation>Закрыть (Esc)</translation>
     </message>
 </context>
 </TS>

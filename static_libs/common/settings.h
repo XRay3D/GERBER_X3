@@ -142,7 +142,7 @@ struct GuiColors {
         ToolPath,
         Zero,
         G0,
-        // Подсветка текста УП, сверловки и Gerber (SyntaxHighlighter)
+        // Подсветка текста УП, сверловки, Gerber и скриптов (SyntaxHighlighter)
         SyntaxG,
         SyntaxM,
         SyntaxTool,
@@ -154,6 +154,9 @@ struct GuiColors {
         SyntaxNumber,
         SyntaxExtended,
         SyntaxComment,
+        SyntaxKeyword,
+        SyntaxString,
+        SyntaxApi,
         Count
     };
     Q_GADGET
@@ -253,6 +256,9 @@ private:
         QColor(0x7A, 0x7A, 0x7A),                     // SyntaxNumber
         QColor(0x7F, 0x7F, 0x10),                     // SyntaxExtended
         QColor(0x5A, 0x8A, 0x5A),                     // SyntaxComment
+        QColor(0xA0, 0x5F, 0xD0),                     // SyntaxKeyword
+        QColor(0xC0, 0x60, 0x18),                     // SyntaxString
+        QColor(0x2F, 0x80, 0xC8),                     // SyntaxApi
     };
     bool animSelection_ = true;
     bool newShapesEditable_ = true; // ручки у только что нарисованной фигуры

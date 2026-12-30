@@ -11,17 +11,20 @@
 #pragma once
 
 #include "settings.h"
+#include <QSet>
 #include <QSyntaxHighlighter>
 
-// Подсветка текста УП, сверловки и Gerber: одна на все окна, цвета -- из
+// Подсветка текста УП, сверловки, Gerber и скриптов: одна на все окна, цвета -- из
 // настроек (GuiColors::Syntax*). Отличаются форматы только комментариями и
-// расширенными командами, слова «буква + число» разбираются одинаково.
+// расширенными командами, слова «буква + число» разбираются одинаково. JavaScript
+// разбирается отдельно.
 class SyntaxHighlighter final : public QSyntaxHighlighter {
 public:
     enum Format {
         GCode,    // ; и ( ) -- комментарии
         Excellon, // ; -- комментарий
         Gerber,   // G04…* -- комментарий, %…% -- расширенная команда, бывает на несколько строк
+        JavaScript,
     };
 
     SyntaxHighlighter(QTextDocument* document, Format format);
@@ -30,6 +33,9 @@ public:
     // Перекрасить открытые окна: цвета в настройках сменились.
     static void rehighlightAll();
 
+    // Имена, которые скрипту даёт программа: file, tp, ctx...
+    void setApiNames(QSet<QString> names);
+
 protected:
     void highlightBlock(const QString& text) override;
 
@@ -37,12 +43,16 @@ private:
     enum State {
         Default = -1, // так Qt помечает и строку до первой
         Extended,     // строка кончилась внутри %…%
+        BlockComment, // внутри /* */
+        Template,     // внутри `…`
     };
 
     void highlightGerber(const QString& text);
+    void highlightScript(const QString& text);
     // Слова в text[begin, end).
     void highlightWords(const QString& text, qsizetype begin, qsizetype end);
     void paint(qsizetype begin, qsizetype end, GuiColors::Name color);
 
     const Format format_;
+    QSet<QString> apiNames_;
 };

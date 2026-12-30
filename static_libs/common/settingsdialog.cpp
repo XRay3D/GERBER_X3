@@ -47,6 +47,9 @@ const char* const colorName[GuiColors::Count]{
     QT_TRANSLATE_NOOP("QObject", "Numbers"),
     QT_TRANSLATE_NOOP("QObject", "Extended Gerber commands (%)"),
     QT_TRANSLATE_NOOP("QObject", "Comments"),
+    QT_TRANSLATE_NOOP("QObject", "Script keywords"),
+    QT_TRANSLATE_NOOP("QObject", "Script strings"),
+    QT_TRANSLATE_NOOP("QObject", "Program functions in scripts"),
 };
 
 ////////////////////////////////////////////////////////////////////////////
