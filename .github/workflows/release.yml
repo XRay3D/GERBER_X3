@@ -99,6 +99,14 @@ jobs:
       - name: Open CASCADE
         run: packaging/occt/get-occt.sh windows-x64 "$PWD/occt"
 
+      # Сразу, а не после программы: её ошибка не должна стоить новой сборки.
+      - name: Keep Open CASCADE
+        shell: bash # здесь есть gh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: packaging/occt/keep-occt.sh windows-x64 occt
+
       - name: Configure
         run: |
           cmake -S . -B build -G Ninja \
@@ -200,14 +208,6 @@ jobs:
           path: GGEasy-*-windows-x64.zip
           if-no-files-found: error
 
-      # После сборки и упаковки: эта Open CASCADE точно годится.
-      - name: Keep Open CASCADE
-        shell: bash # здесь есть gh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: packaging/occt/keep-occt.sh windows-x64 occt
-
   # Linux-сборка (amd64) из пакетов conda-forge.
   #
   # Нужны одновременно свежий тулчейн и старая glibc. Релизный GCC 16 со
@@ -257,6 +257,13 @@ jobs:
       - name: Open CASCADE
         run: packaging/occt/get-occt.sh linux-x64 "$PWD/occt"
 
+      # Сразу, а не после программы: её ошибка не должна стоить новой сборки.
+      - name: Keep Open CASCADE
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: packaging/occt/keep-occt.sh linux-x64 occt
+
       # Флаги, которые выставляет пакет компилятора, не нужны: у проекта свои,
       # а -fvisibility-inlines-hidden разорвал бы общие для ядра и плагинов
       # статические переменные. Остаются только пути к окружению.
@@ -303,13 +310,6 @@ jobs:
           name: GGEasy-linux-targz
           path: GGEasy-*-linux-x64.tar.gz
           if-no-files-found: error
-
-      # После сборки и упаковки: эта Open CASCADE точно годится.
-      - name: Keep Open CASCADE
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: packaging/occt/keep-occt.sh linux-x64 occt
 
   # Готовый архив на чистых системах, от самой старой, где он обязан работать,
   # до самой новой: сборочная машина не показывает, чего не хватит на чужой.

@@ -113,6 +113,13 @@ jobs:
       - name: Open CASCADE
         run: packaging/occt/get-occt.sh macos-arm64 "$PWD/occt"
 
+      # Сразу, а не после программы: её ошибка не должна стоить новой сборки.
+      - name: Keep Open CASCADE
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: packaging/occt/keep-occt.sh macos-arm64 occt
+
       - name: Configure
         run: |
           gcc=$(brew --prefix gcc)/bin
@@ -166,13 +173,6 @@ jobs:
           gh release view "$TAG" --json assets --jq '.assets[].name' | while read -r old; do
             [[ $old == "$FILE" ]] || gh release delete-asset "$TAG" "$old" --yes
           done
-
-      # После сборки и упаковки: эта Open CASCADE точно годится.
-      - name: Keep Open CASCADE
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: packaging/occt/keep-occt.sh macos-arm64 occt
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4

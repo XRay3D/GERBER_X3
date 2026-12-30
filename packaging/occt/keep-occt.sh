@@ -16,7 +16,3 @@ gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --prerelease 
   || gh release view "$tag" >/dev/null
 gh release upload "$tag" "$file" --clobber
 rm "$file"
-# Прежние сборки для этой системы больше никому не нужны.
-assets | { grep "^occt-$version-$1-" || true; } | while read -r old; do
-  [[ $old == "$file" ]] || gh release delete-asset "$tag" "$old" --yes
-done
