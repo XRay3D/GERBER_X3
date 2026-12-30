@@ -20,8 +20,10 @@
     <qresource prefix="/gcode/scripts/toolpaths">
         <file alias="README.md">scripts/toolpaths/README.md</file>
         <file alias="chamfer.js">scripts/toolpaths/chamfer.js</file>
+        <file alias="groove.js">scripts/toolpaths/groove.js</file>
         <file alias="hatch.js">scripts/toolpaths/hatch.js</file>
         <file alias="isolation.js">scripts/toolpaths/isolation.js</file>
+        <file alias="outline.js">scripts/toolpaths/outline.js</file>
         <file alias="pocket.js">scripts/toolpaths/pocket.js</file>
         <file alias="profile.js">scripts/toolpaths/profile.js</file>
     </qresource>

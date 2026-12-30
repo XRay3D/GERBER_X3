@@ -35,6 +35,10 @@ var options = [
       label: { en: "Level height, mm", ru: "Высота ступени, мм" },
       tip: { en: "The smaller it is, the smoother the surface and the more laps.",
              ru: "Чем меньше, тем глаже поверхность и тем больше витков." } },
+    { name: "edges", type: "choice", values: ["all", "holes"], default: "all",
+      label: { en: "Edges", ru: "Кромки" },
+      tip: { en: "All the edges of the selection, or only its holes: at the floor of a pocket the outer edge is a wall.",
+             ru: "Все кромки выделенного или только его отверстия: у дна кармана внешний край -- стенка." } },
 ];
 
 // The form calls this when another tool is picked; what it returns goes into the
@@ -94,9 +98,24 @@ function build(p, tp) {
     for (var i = 1; i <= count; ++i) {
         var z = height * i / count;
         // offset() takes the FULL width: the contour moves by half of it.
-        var lap = source.offset(into * 2 * axisAt(z, height, p, tp)).contours().order();
+        var stand = source.offset(into * 2 * axisAt(z, height, p, tp));
+        var lap = stand.contours().order();
+        if (p.edges == "holes") lap = withoutOuter(lap, stand);
         tp.cutEach(lap, top + z);                   // every lap at its own depth
         tp.progress(i, count);
     }
+    if (tp.passes().length == 0) tp.error("the selection has no edges to chamfer");
     tp.strategy = "profile";
+}
+
+// The laps along the holes: all but those that run along the silhouette.
+function withoutOuter(lines, region) {
+    var outer = region.solid().contours().toArray();
+    return lines.filter(function (path) {
+        return !outer.some(function (o) {
+            return ["left", "right", "top", "bottom"].every(function (side) {
+                return Math.abs(o.bounds[side] - path.bounds[side]) < 1e-4;
+            });
+        });
+    });
 }

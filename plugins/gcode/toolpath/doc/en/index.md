@@ -54,6 +54,8 @@ The tree below the list holds the options the script itself declares: the labels
 | `hatch.js` | A zigzag fill at an angle with a pass along the walls | **Step, mm** (0 — the stepover of the tool); **Angle, °**; **Pass along the walls** — no pass, first or last |
 | `profile.js` | A pass along the contour of the selection — outside, inside or on the line itself — with dog-bones in the inner corners | see below |
 | `chamfer.js` | A chamfer or a rounded edge on the edge of the selection | see below |
+| `groove.js` | A groove or a step open at the ends of the part: the cutter runs past the edge and leaves no radii in the corners, and it ignores the bites that deeper holes take out of the walls. Select the floor of the groove | **Open sides** — on which sides of the canvas the groove runs out; **Overrun, mm** (0 — the cutter diameter); **Straighten the walls** — turn off if the floor is not convex |
+| `outline.js` | The outer contour of a part without its holes: cut it out of the blank. Select the whole view of the model | none |
 
 ### Profile with dog-bones
 
@@ -81,6 +83,7 @@ Here the depth of the cut is not one number but a surface, and the cutter follow
 | **Width, mm** | As seen from above: how far the chamfer goes from the edge into the part. The radius of a rounded edge |
 | **Chamfer angle, °** | The angle between the chamfer and the surface of the board, 5…85. A rounded edge does not use it |
 | **Level height, mm** | How much deeper each lap is than the previous one. The smaller it is, the smoother the surface and the more laps |
+| **Edges** | `all` — all the edges of the selection, `holes` — only its holes. The second one is for the floor of a pocket or a groove: its outer edge is a wall |
 
 **Outside** — the chamfer is on the edge of the selected areas themselves; **Inside** — the selection is treated as a hole, and the chamfer runs along its edge.
 
