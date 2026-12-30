@@ -34,7 +34,11 @@ function generate(file) {
     var depths = file.getDepths();
     var totalH = -depths[depths.length - 1]; // H
 
-    var turns  = Math.max(1, Math.ceil(totalH / lead));
+    // Whole turns of the exact lead: what is left of the last one goes above the
+    // surface. The lead never gives way to the depth -- a screw would not fit. The
+    // small number is for the division: 8.4 / 0.7 is a hair more than 12.
+    var turns  = Math.max(1, Math.ceil(totalH / lead - 1e-6));
+    var zTop   = Math.max(0, turns * lead - totalH);
 
     forEachTile(file, function(file, pathss) {
         for (var pi = 0; pi < pathss.length; pi++) {
@@ -59,9 +63,9 @@ function generate(file) {
                 var stepReal = half / steps;
 
                 if (inside)
-                    cutInternal(file, cx, cy, holeD, toolR, steps, stepReal, starts, turns, totalH, ccw, pitch, fromTop);
+                    cutInternal(file, cx, cy, holeD, toolR, steps, stepReal, starts, turns, totalH, zTop, ccw, pitch, fromTop);
                 else
-                    cutExternal(file, cx, cy, nomD, toolR, approachRoom(curves, ci, toolR), steps, stepReal, starts, turns, totalH, ccw, pitch, fromTop);
+                    cutExternal(file, cx, cy, nomD, toolR, approachRoom(curves, ci, toolR), steps, stepReal, starts, turns, totalH, zTop, ccw, pitch, fromTop);
             }
         }
     });
@@ -99,10 +103,10 @@ function emitHelix(file, g, cx, cy, r, a0, zFrom, z, turns) {
 
 // Bore already exists (pre-drilled to holeD), so it's always safe to travel
 // through the axis: rapid to center once, then step outward pass by pass.
-function cutInternal(file, cx, cy, holeD, toolR, steps, stepReal, starts, turns, totalH, ccw, pitch, fromTop) {
+function cutInternal(file, cx, cy, holeD, toolR, steps, stepReal, starts, turns, totalH, zTop, ccw, pitch, fromTop) {
     var g      = ccw ? file.g3() : file.g2();
     var twoPiN = 2 * Math.PI / starts;
-    var zStart = fromTop ? 0 : -totalH;
+    var zStart = fromTop ? zTop : -totalH;
 
     // Не startPath(): та вдобавок касается поверхности (G1 Z0), а при старте
     // снизу это лишний ход -- на рабочую высоту всё равно уводит первая же
@@ -128,7 +132,7 @@ function cutInternal(file, cx, cy, holeD, toolR, steps, stepReal, starts, turns,
             if (file.circle && !fromTop)
                 emitCircle(file, g, cx, cy, r, a0, -totalH);
 
-            emitHelix(file, g, cx, cy, r, a0, zStart, fromTop ? -totalH : 0, turns);
+            emitHelix(file, g, cx, cy, r, a0, zStart, fromTop ? -totalH : zTop, turns);
 
             if (file.circle && fromTop)
                 emitCircle(file, g, cx, cy, r, a0, -totalH);
@@ -173,11 +177,11 @@ function approachRoom(curves, index, toolR) {
 
 // Stock is solid outside the thread, so every pass must retract clear of it
 // before descending and approach/retreat sideways rather than through center.
-function cutExternal(file, cx, cy, nomD, toolR, room, steps, stepReal, starts, turns, totalH, ccw, pitch, fromTop) {
+function cutExternal(file, cx, cy, nomD, toolR, room, steps, stepReal, starts, turns, totalH, zTop, ccw, pitch, fromTop) {
     var g         = ccw ? file.g3() : file.g2(); // same helix geometry as internal
     var twoPiN    = 2 * Math.PI / starts;
     var approachR = nomD / 2 + toolR + room;
-    var zStart    = fromTop ? 0 : -totalH;
+    var zStart    = fromTop ? zTop : -totalH;
 
     for (var i = 1; i <= steps; i++) {
         var r = nomD / 2 + toolR - i * stepReal;
@@ -195,7 +199,7 @@ function cutExternal(file, cx, cy, nomD, toolR, room, steps, stepReal, starts, t
             if (file.circle && !fromTop)
                 emitCircle(file, g, cx, cy, r, a0, -totalH);
 
-            emitHelix(file, g, cx, cy, r, a0, zStart, fromTop ? -totalH : 0, turns);
+            emitHelix(file, g, cx, cy, r, a0, zStart, fromTop ? -totalH : zTop, turns);
 
             if (file.circle && fromTop)
                 emitCircle(file, g, cx, cy, r, a0, -totalH);

@@ -66,6 +66,8 @@ For an external thread, **Ø hole** is the minor diameter down to which the rod 
 
 The program chooses the direction of the arcs (G2 or G3) from this setting and the thread type: a right-hand thread goes counterclockwise on the way up and clockwise on the way down; a left-hand thread is the opposite.
 
+Climb milling comes out with **Bottom** for a right-hand internal thread and with **Top** for a right-hand external one; a left-hand thread is the opposite.
+
 ## Options
 <!-- help-widget: Threading::Form/groupBox_5 -->
 
@@ -86,7 +88,7 @@ On every pass and for every start, the cutter does the following:
 - **Inside**: moves to the axis of the hole, goes down to **Plunge Z** and then to the starting depth, approaches the wall (the last part at 1/10 of the feed rate) and cuts the helix; after each start it returns to the axis;
 - **Outside**: rises to **Clearance Z**, approaches from outside until 1 mm remains between the cutter and the rod (or in the middle between the rods if the next rod is closer), goes down to the starting depth, cuts into the rod at 1/10 of the feed rate and cuts the helix; after each start it moves back outward.
 
-The number of turns is the thread length divided by the lead of the helix and rounded up; the turns divide the length equally. With the [grblHAL postprocessor](help:gcode/posts.md#grblhal) all the turns of one start are written as one `G2`/`G3` line with the `P` word.
+The number of turns is the thread length divided by the lead of the helix and rounded up. The pitch is always exact: if the length is not a multiple of the lead, the rest of the turn passes through the air above the surface, and the bottom of the thread stays at the depth you set. With the [grblHAL postprocessor](help:gcode/posts.md#grblhal) all the turns of one start are written as one `G2`/`G3` line with the `P` word.
 
 If the mill does not fit, a line with the reason stands in place of the G-code text (see [Errors](help:gcode/scripts.md#errors)):
 

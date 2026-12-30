@@ -332,7 +332,7 @@ struct Tile {
 struct Job {
     QString name, type;
     Program program;
-    double diameter{}, depth{}, threadPitch{};
+    double diameter{}, depth{}, threadLead{}; // threadLead -- ход винта, у левой резьбы отрицательный
     int toolType{}, side{};
     bool trimming{}, slots_{};
     std::vector<Points> paths;       // пути одного экземпляра, как в проекте
@@ -515,6 +515,27 @@ void Job::checkThread() {
             all.emplace_back(tile.map({mark[0]}).front(), outer, inner);
         }
     const double radius = diameter * 0.5;
+
+    // Винт: подъём на оборот против часовой -- ход. Не точный -- винт не ввернётся,
+    // с другим знаком -- резьба не та. Меряется заход целиком: с перекосом осей
+    // виток пишется половинами, и углы у них разные.
+    auto helical = [](const Move& move) { return !move.rapid && !move.level() && !move.vertical(); };
+    for(auto from = program.moves.begin(); (from = std::ranges::find_if(from, program.moves.end(), helical)) != program.moves.end();) {
+        const auto to = std::ranges::find_if_not(from, program.moves.end(), helical);
+        const auto it = std::ranges::min_element(all, {}, [&](const Mark& m) { return length(from->path.front() - m.center); });
+        if(it == all.end()) break;
+        double angle{};
+        for(const Move& move: std::ranges::subrange{from, to})
+            for(size_t i{1}; i < move.path.size(); ++i) {
+                const QPointF a = move.path[i - 1] - it->center, b = move.path[i] - it->center;
+                angle += std::atan2(a.x() * b.y() - a.y() * b.x(), a.x() * b.x() + a.y() * b.y());
+            }
+        const double turns = angle / (2.0 * pi), lead = std::abs(turns) > 0.5 ? (std::prev(to)->to - from->from) / turns : 0.0;
+        if(std::abs(lead - threadLead) > 5e-4)
+            note(u"строка %1: ход винта %2 вместо %3"_s.arg(from->line).arg(lead, 0, 'f', 4).arg(threadLead, 0, 'f', 4));
+        from = to;
+    }
+
     for(const Move& move: program.moves) {
         if(std::min(move.from, move.to) >= -1e-6) continue;
         // Чья это строка: у витка середина -- ось, а подвод к одному стержню
@@ -597,6 +618,7 @@ std::vector<Job> load(const QString& project, const QString& dir, double skew, Q
         if(job.toolType == Drill && angle > 0.0 && angle < 180.0)
             job.depth += job.diameter * 0.5 * std::tan((180.0 - angle) * 0.5 * pi / 180.0);
         job.side = int(number("Side"_L1));
+        job.threadLead = tool["passDepth"_L1].toDouble() * std::max(1.0, number("Starts"_L1)) * (number("LeftHand"_L1) != 0.0 ? -1.0 : 1.0);
         job.slots_ = number("SlotMilling"_L1) != 0.0;
         // Отверстия, которые сверловка фрезерует, -- по ходу фрезы тот же профиль
         // или карман, и проверяются как они.
