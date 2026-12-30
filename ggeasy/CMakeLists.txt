@@ -97,6 +97,9 @@ target_enable_pch(${PROJECT_NAME})
 help_add_module(${PROJECT_NAME})
 # Снимки для справки (make-screenshots.sh), только по запросу.
 add_subdirectory(doc/tools)
+if(BUILD_TESTING AND UNIX AND NOT APPLE)
+  add_subdirectory(tests)
+endif()
 
 qt_add_lupdate(${PROJECT_NAME} TS_FILES ${TS_FILES} SOURCES ${HEADERS} ${SOURCES} ${UIS})
 qt_add_lrelease(${PROJECT_NAME} TS_FILES ${TS_FILES} QM_FILES_OUTPUT_VARIABLE QM_FILES)

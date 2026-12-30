@@ -27,6 +27,8 @@ Tool codes:
 | `D-D0.8MM` | Drill, Ø0.8 mm |
 | `T-D3MM` | Thread mill, Ø3 mm |
 
+A toolpath whose text was [edited by hand](viewer3d.md#editing-the-text) has `[edited]` at the end of its name, or `[outdated edit]` if the edit is outdated.
+
 The tooltip of a row shows the short name and the full name; after saving, the full name is the path to the file on disk.
 
 ## A program with several files
@@ -67,7 +69,7 @@ In edit mode, the **Create** button is called **Update**. It recalculates the to
 |---|---|
 | **Save Toolpath** | Writes the G-code to a file, see [Saving G-code](save.md#saving-one-toolpath) |
 | **Hide other** | Hides the other toolpaths of the same tree level on the canvas |
-| **Show source** | Opens the G-code text and its 3D view, see [G-code viewer](viewer3d.md) |
+| **Show source** | Opens the G-code text and its 3D view, where you can also edit the text, see [G-code viewer](viewer3d.md) |
 | **Delete Toolpath** | Deletes the toolpath from the project |
 
 ## Folder context menu

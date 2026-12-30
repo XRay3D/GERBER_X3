@@ -15,20 +15,20 @@
 #include "gc_viewerpane.h"
 
 #include "app.h"
+#include "codeeditor.h"
+#include "project.h"
 #include "syntaxhighlighter.h"
 
 #include <QBoxLayout>
+#include <QLabel>
+#include <QMessageBox>
 #include <QPushButton>
-#include <QScrollBar>
 #include <QSplitter>
-#include <QTextBrowser>
+#include <QTextBlock>
+#include <QTimer>
+#include <QToolButton>
 
 using namespace Qt::Literals;
-
-using namespace std::placeholders;
-
-namespace r = std ::ranges;
-namespace v = std ::views;
 
 namespace GCode {
 
@@ -55,6 +55,7 @@ Dialog* Dialog::showFor(int32_t fileId, const QString& text, const QString& wind
     }
     auto* dialog = new Dialog{text, windowTitle, parent};
     dialog->fileId_ = fileId;
+    dialog->updateState();
     dialog->setAttribute(Qt::WA_DeleteOnClose);
     dialogs.emplace(fileId, dialog);
     dialog->show();
@@ -63,8 +64,15 @@ Dialog* Dialog::showFor(int32_t fileId, const QString& text, const QString& wind
 
 void Dialog::programChanged(const File& file) {
     auto& dialogs = openDialogs();
-    if(auto it = dialogs.find(file.id()); it != dialogs.end())
+    if(auto it = dialogs.find(file.id()); it != dialogs.end()) {
+        // Набранное, но ещё не отданное: у правленой УП оно и есть текст, а у
+        // пересчитанной заново -- уже ни к чему.
+        if(it->second->editTimer->isActive()) {
+            if(file.isTextEdited()) it->second->commitEdit();
+            else it->second->editTimer->stop();
+        }
         it->second->setProgram(file.lines2(), file.name());
+    }
 }
 
 void Dialog::programClosed(int32_t fileId) {
@@ -75,6 +83,7 @@ void Dialog::programClosed(int32_t fileId) {
         // отложенно, и до этого момента id успел бы достаться новому файлу --
         // тот получил бы уже закрывающееся окно.
         dialogs.erase(it);
+        dialog->editTimer->stop();
         dialog->fileId_ = -1; // деструктору искать больше нечего
         dialog->close();
     }
@@ -86,48 +95,41 @@ Dialog::~Dialog() {
     settings.setValue(gchGeometryKey, saveGeometry());
     settings.endGroup();
 
-    if(fileId_ > -1) openDialogs().erase(fileId_);
+    if(fileId_ > -1) {
+        if(editTimer->isActive()) commitEdit();
+        openDialogs().erase(fileId_);
+    }
+}
+
+bool Dialog::resolveStale(File& file, QWidget* parent) {
+    file.regenerate(); // сверить с нынешними настройками
+    if(!file.isTextStale()) return true;
+    QMessageBox box{QMessageBox::Warning, tr("Outdated edit"),
+        tr("The text of \"%1\" was edited by hand, and the calculated text has changed since then: the settings, the board side or the zero point are different now.")
+            .arg(file.shortName()),
+        QMessageBox::Cancel, parent};
+    auto* asIs = box.addButton(tr("Save as Is"), QMessageBox::AcceptRole);
+    auto* revert = box.addButton(tr("Take the Calculated"), QMessageBox::DestructiveRole);
+    box.setDefaultButton(QMessageBox::Cancel);
+    box.exec();
+    if(box.clickedButton() == revert) file.revertEditedText();
+    return box.clickedButton() == revert || box.clickedButton() == asIs;
 }
 
 void Dialog::setProgram(const QString& text, const QString& windowTitle) {
     setWindowTitle(windowTitle);
+    updateState();
 
     if(text == text_) return; // сохранение тоже пересобирает текст
     text_ = text;
-
-    // Место в тексте сохраняется строкой: при перегенерации текст обычно тот же
-    // по смыслу, и терять то, на что человек смотрел, незачем.
-    const int cursorLine = tbCode->textCursor().blockNumber();
-    const int cursorColumn = tbCode->textCursor().positionInBlock();
-    const int scroll = tbCode->verticalScrollBar()->value();
 
     // Уводить камеру на строку с курсором незачем: слежение включаем только
     // после первой синхронизации. Снять его надо до замены текста -- та сама
     // двигает курсор.
     centeringArmed_ = false;
-    tbCode->setPlainText(text);
-
-    const int lineCount = text.count(u'\n') + 3;
-    tbLine->setPlainText(v::iota(1, lineCount)
-        | v::transform(std::bind(qOverload<int, int>(QString::number), _1, 10))
-        | v::join_with(u'\n')
-        | r::to<QString>());
-    tbLine->setFixedWidth(QFontMetrics{tbLine->font()}.boundingRect(QString::number(lineCount * 10)).width());
-
-    const QTextDocument* doc = tbCode->document();
-    const QTextBlock block = doc->findBlockByNumber(std::min(cursorLine, doc->blockCount() - 1));
-    QTextCursor cursor{block};
-    cursor.setPosition(block.position() + std::min(cursorColumn, block.length() - 1));
-    tbCode->setTextCursor(cursor);
-
-    // Раскладка текста ленивая: пока конец не разложен, полоса прокрутки короче.
-    for(QTextEdit* edit: {tbLine, static_cast<QTextEdit*>(tbCode)}) {
-        QTextCursor end{edit->document()};
-        end.movePosition(QTextCursor::End);
-        edit->cursorRect(end);
-        edit->verticalScrollBar()->setValue(scroll);
-    }
-
+    loading_ = true;
+    tbCode->replaceText(text);
+    loading_ = false;
     if(viewer) viewer->setProgramText(text);
     syncViewerFromText();
     centeringArmed_ = true;
@@ -145,34 +147,70 @@ Dialog::Dialog(const QString& text, const QString& windowTitle, QWidget* parent)
     }
     setWindowTitle(windowTitle);
 
-    QFont font{
-        {u"JetBrains Mono"_s, u"Iosevka Extended"_s, u"Monospace"_s}
-    };
-    font.setPointSize(16);
-
     auto textPane = new QWidget{this};
-    tbCode = new QTextBrowser{textPane};
-    tbCode->setFont(font);
-    tbCode->setWordWrapMode({});
+    tbCode = new CodeEditor{textPane};
     // Курсор должен ходить и с клавиатуры — иначе не отследить текущую строку.
+    tbCode->setReadOnly(true);
     tbCode->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
+    // Скобочный комментарий концом строки не закрывается: его не ставим.
+    if(File::comment(u"x"_s).startsWith(u';')) tbCode->setLineComment(u";"_s);
+    // Подсветка выбранных строк тем же цветом, что и отрезки в 3D.
+    QColor color = App::settings().guiColor(GuiColors::Pin);
+    color.setAlpha(std::min(color.alpha(), 96));
+    tbCode->setCurrentLineColor(color);
     new SyntaxHighlighter{tbCode->document(), SyntaxHighlighter::GCode};
 
-    tbLine = new QTextEdit{textPane};
-    tbLine->setFont(font);
-    tbLine->setReadOnly(true);
-    tbLine->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    auto button = [this, textPane](const QString& icon, const QString& text, const QString& tip) {
+        auto* tool = new QToolButton{textPane};
+        tool->setIcon(QIcon::fromTheme(icon));
+        tool->setText(text);
+        tool->setToolTip(tip);
+        tool->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        tool->setFocusPolicy(Qt::NoFocus);
+        return tool;
+    };
+    btnEdit = button(u"document-edit"_s, tr("Edit"), tr("Edit the text by hand. The edited text is stored in the project and is written to the file instead of the calculated one"));
+    btnEdit->setCheckable(true);
+    btnRevert = button(u"edit-undo"_s, tr("Calculated"), tr("Drop the edit and return the calculated text"));
+    btnKeep = button(u"dialog-ok-apply"_s, tr("Keep"), tr("The edit is right for the current settings: do not consider it outdated"));
+    lblState = new QLabel{textPane};
+    lblState->setTextFormat(Qt::PlainText);
 
-    connect(
-        tbCode->verticalScrollBar(), &QScrollBar::valueChanged,
-        tbLine->verticalScrollBar(), &QScrollBar::setValue);
+    editTimer = new QTimer{this};
+    editTimer->setSingleShot(true);
+    editTimer->setInterval(400);
+    connect(editTimer, &QTimer::timeout, this, &Dialog::commitEdit);
+    connect(tbCode, &QPlainTextEdit::textChanged, this, &Dialog::textEdited);
+    connect(btnEdit, &QToolButton::toggled, this, [this](bool on) {
+        if(editTimer->isActive()) commitEdit();
+        tbCode->setReadOnly(!on);
+        if(!on) tbCode->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
+        tbCode->setFocus();
+    });
+    connect(btnRevert, &QToolButton::clicked, this, [this] {
+        auto* program = file();
+        if(!program || QMessageBox::question(this, tr("Calculated"), tr("Drop the edit and return the calculated text?")) != QMessageBox::Yes) return;
+        editTimer->stop();
+        btnEdit->setChecked(false);
+        program->revertEditedText(); // новый текст придёт через programChanged
+        updateState();
+    });
+    connect(btnKeep, &QToolButton::clicked, this, [this] {
+        if(auto* program = file()) program->acceptEditedText();
+        updateState();
+    });
 
     {
-        auto textLayout = new QHBoxLayout{textPane};
+        auto tools = new QHBoxLayout;
+        tools->addWidget(btnEdit);
+        tools->addWidget(btnRevert);
+        tools->addWidget(btnKeep);
+        tools->addWidget(lblState, 1);
+        auto textLayout = new QVBoxLayout{textPane};
         textLayout->setContentsMargins(0, 0, 0, 0);
-        textLayout->setSpacing(0);
-        textLayout->addWidget(tbLine);
-        textLayout->addWidget(tbCode);
+        textLayout->setSpacing(4);
+        textLayout->addLayout(tools);
+        textLayout->addWidget(tbCode, 1);
     }
 
     auto viewPane = new ViewerPane{false, this};
@@ -188,8 +226,8 @@ Dialog::Dialog(const QString& text, const QString& windowTitle, QWidget* parent)
     setProgram(text, windowTitle);
 
     // Текст -> 3D и 3D -> текст.
-    connect(tbCode, &QTextEdit::cursorPositionChanged, this, &Dialog::syncViewerFromText);
-    connect(tbCode, &QTextEdit::selectionChanged, this, &Dialog::syncViewerFromText);
+    connect(tbCode, &QPlainTextEdit::cursorPositionChanged, this, &Dialog::syncViewerFromText);
+    connect(tbCode, &QPlainTextEdit::selectionChanged, this, &Dialog::syncViewerFromText);
     if(viewer) connect(viewer, &Viewer3d::lineSelected, this, &Dialog::syncTextFromViewer);
 
     auto splitter = new QSplitter{Qt::Horizontal, this};
@@ -197,6 +235,7 @@ Dialog::Dialog(const QString& text, const QString& windowTitle, QWidget* parent)
     splitter->addWidget(viewPane);
     splitter->setStretchFactor(0, 1);
     splitter->setStretchFactor(1, 2);
+    splitter->setSizes({450, 750});
 
     auto layout = new QHBoxLayout{this};
     layout->setContentsMargins(6, 6, 6, 6);
@@ -217,7 +256,6 @@ void Dialog::syncViewerFromText() {
         if(centeringArmed_ && first != centeredLine_) viewer->centerOnHighlight();
         centeredLine_ = first;
     }
-    updateExtraSelections();
 }
 
 void Dialog::syncTextFromViewer(int lineNo) {
@@ -231,17 +269,56 @@ void Dialog::syncTextFromViewer(int lineNo) {
     tbCode->ensureCursorVisible();
 }
 
-void Dialog::updateExtraSelections() {
-    // Подсветка выбранных строк тем же цветом, что и отрезки в 3D.
-    QColor color = App::settings().guiColor(GuiColors::Pin);
-    color.setAlpha(std::min(color.alpha(), 96));
+File* Dialog::file() const {
+    return fileId_ < 0 ? nullptr : dynamic_cast<File*>(App::project().file(fileId_));
+}
 
-    QTextEdit::ExtraSelection selection;
-    selection.format.setBackground(color);
-    selection.format.setProperty(QTextFormat::FullWidthSelection, true);
-    selection.cursor = tbCode->textCursor();
-    selection.cursor.clearSelection();
-    tbCode->setExtraSelections({selection});
+void Dialog::textEdited() {
+    if(loading_) return;
+    auto* program = file();
+    if(!program) return;
+    // Первая правка отдаётся сразу: пока файл не знает, что правлен, любая смена
+    // настроек пересобрала бы его текст поверх набранного.
+    if(!program->isTextEdited()) {
+        calculated_ = text_;
+        commitEdit();
+    } else {
+        editTimer->start();
+    }
+}
+
+void Dialog::commitEdit() {
+    editTimer->stop();
+    auto* program = file();
+    if(!program) return;
+    text_ = tbCode->toPlainText();
+    // Всё отменили -- правки нет.
+    if(!calculated_.isEmpty() && text_ == calculated_ && !program->isTextStale()) program->revertEditedText();
+    else program->setEditedText(text_);
+    // Траектория перерисовывается на месте: камеру правка не двигает.
+    if(viewer) viewer->setProgramText(text_);
+    const bool armed = std::exchange(centeringArmed_, false);
+    syncViewerFromText();
+    centeringArmed_ = armed;
+    updateState();
+}
+
+void Dialog::updateState() {
+    const auto* program = file();
+    const bool edited = program && program->isTextEdited(), stale = program && program->isTextStale();
+    btnEdit->setEnabled(program);
+    btnRevert->setVisible(edited);
+    btnKeep->setVisible(stale);
+    lblState->setText(stale ? tr("The edit is outdated") : edited ? tr("Edited by hand")
+                                                                  : QString{});
+    lblState->setToolTip(stale ? tr("The settings, the board side or the zero point have changed since the text was edited. The calculated text is different now") : QString{});
+    lblState->setStyleSheet(stale ? u"QLabel {color: #d03030; font-weight: bold}"_s : QString{});
+}
+
+bool Dialog::event(QEvent* event) {
+    // Уходят в другое окно -- оттуда проект могут сохранить.
+    if(event->type() == QEvent::WindowDeactivate && editTimer->isActive()) commitEdit();
+    return QDialog::event(event);
 }
 
 } // namespace GCode

@@ -71,6 +71,14 @@ protected:
     // которая была перед нажатием Create, включая погашенные файлы.
     std::map<int32_t, bool> visibility_;
 
+    // Текст правлен руками: lines_ главнее расчётного.
+    bool textEdited_{};
+    // От какого расчётного текста правили -- сумма без комментариев и имени. Пусто --
+    // правили уже устаревший: такой не сойдётся ни с чем.
+    QString textSum_;
+    // Расчётный с тех пор другой: сменились сторона, ноль, пост, настройки.
+    bool textStale_{};
+
 public:
     File(Params&& newGcp)
         : gcp{std::move(newGcp)} {
@@ -98,7 +106,8 @@ public:
     // Причина неудачи -- в saveError(). С неисправным постом УП не пишется вовсе:
     // в ней не было бы ни единиц, ни включения шпинделя. С ошибкой скрипта --
     // тоже: траектория оборвалась бы на полпути.
-    bool save(const QString& name);
+    // Устаревшую правку не пишет, пока не сказано anyway.
+    bool save(const QString& name, bool anyway = false);
     const QString& saveError() const { return saveError_; }
 
     // Пересобрать lines_ (текст G-кода) из текущих параметров: стороны платы,
@@ -113,7 +122,16 @@ public:
         Footer = 4,
         All = Header | Body | Footer,
     };
+    //
+    // Правленный руками текст не трогает, а только сверяет: устарел ли.
     void regenerate(unsigned sections = All);
+
+    // Правка текста руками, из окна просмотра. Хранится в проекте.
+    bool isTextEdited() const { return textEdited_; }
+    bool isTextStale() const { return textEdited_ && textStale_; }
+    void setEditedText(const QString& text);
+    void acceptEditedText(); // оставить правку при нынешних настройках
+    void revertEditedText(); // вернуть расчётный
     // Почему последний regenerate() не дал годной УП; пусто -- всё в порядке.
     QString generationError() const;
 
@@ -291,6 +309,15 @@ protected:
     // задана допуском геометрии, и к минутам с оборотами он отношения не
     // имеет -- у них своя запись, до трёх знаков без хвостовых нулей.
     static QString formatValue(double val);
+
+    void updateEditMark(); // пометка в дереве
+    // Собрать расчётный текст в lines_.
+    void build(unsigned sections);
+    // Сумма расчётного текста; lines_ остаётся как был.
+    QString calculatedSum();
+    // Идёт сборка для суммы: имя программы в шапке ни на что не влияет, а после
+    // сохранения оно другое.
+    [[= Serial::skip]] bool nameless_{};
 
     void initSave();
     void writeHeader();

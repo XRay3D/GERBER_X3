@@ -1200,6 +1200,7 @@ void MainWindow::saveGCodeFile(int32_t id) {
     if(project_->pinsPlacedMessage())
         return;
     auto* file = project_->file<GCode::File>(id);
+    if(!GCode::Dialog::resolveStale(*file, this)) return;
     QString name(getSaveName(this, tr("Save GCode file"),
         GCode::File::getLastDir().append(file->shortName()),
         tr("GCode (*.%1)").arg(App::gcSettings().fileExtension()),
@@ -1208,7 +1209,7 @@ void MainWindow::saveGCodeFile(int32_t id) {
     if(name.isEmpty())
         return;
 
-    if(!file->save(name))
+    if(!file->save(name, true))
         QMessageBox::warning(this, tr("Warning"), tr("Cannot write file %1:\n%2.")
                 .arg(QDir::toNativeSeparators(name), file->saveError()));
 }
@@ -1248,12 +1249,18 @@ void MainWindow::saveSelectedGCodeFiles() {
     using GcFiles = QList<GCode::File*>;
 
     std::map<Key, GcFiles> gcFilesMap;
+    // Правленные руками -- каждая своим файлом: где у них кончается шапка и
+    // начинается концовка, уже не узнать.
+    std::vector<GcFiles> groups;
     for(GCode::File* file: gcFiles)
-        gcFilesMap[{file->tool().hash2(), file->side()}].append(file);
+        if(file->isTextEdited()) groups.push_back({file});
+        else gcFilesMap[{file->tool().hash2(), file->side()}].append(file);
+    groups.append_range(gcFilesMap | v::values);
 
-    for(const auto& [key, files]: gcFilesMap) {
+    for(const auto& files: groups) {
         if(files.size() < 2) {
             for(GCode::File* file: files) {
+                if(!GCode::Dialog::resolveStale(*file, this)) return;
                 QString name(GCode::File::getLastDir().append(file->shortName()));
                 if(!name.endsWith(App::gcSettings().fileExtension()))
                     name += sideSuffix(file->side());
@@ -1266,7 +1273,7 @@ void MainWindow::saveSelectedGCodeFiles() {
 
                 if(name.isEmpty())
                     return;
-                if(!file->save(name)) {
+                if(!file->save(name, true)) {
                     QMessageBox::warning(this, tr("Warning"), tr("Cannot write file %1:\n%2.")
                             .arg(QDir::toNativeSeparators(name), file->saveError()));
                     return;

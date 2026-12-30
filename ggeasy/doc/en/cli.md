@@ -101,7 +101,7 @@ The settings of the program and the tool database are read but not changed by a 
 | `set parameter=value ...` | [G-code parameters](help:gcode/properties.md) of the project: the heights `safe-z`, `clearance`, `plunge`, the thicknesses `board` and `copper`, `glue`, the work area `area`, the points `home` and `zero`, the layout `steps` and `space`, the drill retract `drill-retract` |
 | `tools` | Print the tool database: number, kind, diameter, name. `tools file=<tools.json>` takes the tools from another file for this run |
 | `post <name>` | Choose the [postprocessor](help:gcode/posts.md) and its options: `post grblhal coolant=M8` |
-| `save-gcode <folder>` | Write the toolpaths, each to its own file named after the toolpath. `toolpath=<name>` — only these, `post=<name>` — with this postprocessor |
+| `save-gcode <folder>` | Write the toolpaths, each to its own file named after the toolpath. `toolpath=<name>` — only these, `post=<name>` — with this postprocessor. A toolpath with an [outdated manual edit](help:gcode/viewer3d.md#editing-the-text) is an error: open the project in the window and decide which text is right |
 | `save-project <file.g2g>` | Save the project |
 | `list` | Print the files and the toolpaths of the project |
 | `quit` | Close the program without questions. With `--batch` it runs at the end by itself |

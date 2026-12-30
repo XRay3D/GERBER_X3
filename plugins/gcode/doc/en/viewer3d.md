@@ -11,7 +11,23 @@ The window title is the name of the toolpath or, after saving, the path to the f
 
 On the left is the G-code text with line numbers. Commands, address letters, numbers and comments are colored, and the colors of X, Y and Z match the axis colors in the 3D view. You can change the colors in the [settings](help:ggeasy/settings.md#colors).
 
-The text is read-only. You can move the cursor through it and select lines with the mouse and the keyboard.
+You can move the cursor through the text and select lines with the mouse and the keyboard. Ctrl+F finds text, F3 goes to the next match, and Ctrl+wheel changes the font size.
+
+## Editing the text
+
+Press **Edit** above the text and change it as in any editor: Ctrl+Z undoes, Ctrl+H finds and replaces. The path in 3D and the [machining preview](machining.md) are updated as you type.
+
+The edited text is stored in the project and is written to the file instead of the calculated one. “Edited by hand” appears above the text, and the toolpath is marked `[edited]` in the project tree.
+
+| Button | What it does |
+|---|---|
+| **Edit** | Allows and forbids changing the text. An edit you have already made stays |
+| **Calculated** | Drops the edit and returns the calculated text |
+| **Keep** | Shown only for an outdated edit: consider it right for the current settings |
+
+An edit becomes **outdated** if you then change something the text depends on: the board side, the zero point, the heights, the postprocessor or the scripts. The text stays yours, but the label changes to “The edit is outdated”: the coordinates in it are the old ones. Return the settings, check the text and press **Keep**, or take the calculated one. Before writing such a toolpath to a file, GGEasy asks what to do with the edit.
+
+If you recalculate the toolpath with the **Update** button of the operation form, the new text replaces the edited one. GGEasy warns you about this too.
 
 ## 3D view
 

@@ -16,6 +16,7 @@ The toolpaths selected in the tree are saved. If no toolpath is selected in the 
 
 - A toolpath with a unique combination of tool and side is written to its own file. The default name is the name of the toolpath with the side suffix `_TS` or `_BS`.
 - Several toolpaths with the same tool and side are written to **one** file. The default name is the tool code with the side suffix, for example `M-D1MM_TS`. The postprocessor header is taken only from the first toolpath, and the footer only from the last one. The comment “Contains files:” at the start of the file lists the toolpaths in it.
+- A toolpath [edited by hand](viewer3d.md#editing-the-text) is always written to its own file.
 
 A save window opens for each file. If you cancel any of them, the remaining files are not saved.
 
@@ -30,6 +31,8 @@ If the setting is off, the folder where you last saved G-code is offered.
 ## Before saving
 
 If the pins are not placed, GGEasy warns you: “Board dimensions may have changed…” and asks whether to continue saving. Click **No**, select the working objects and choose **Service → Autoplace All Refpoints**.
+
+If the text of a toolpath was [edited by hand](viewer3d.md#editing-the-text) and the settings have changed since then, GGEasy asks what to write: **Save as Is** writes the edited text, and **Take the Calculated** writes the new one and drops the edit.
 
 If there is an error in the postprocessor script, the file is not written. The message “Cannot write file…” appears with the text “Error in the post-processor script:” and a description of the error. See [Postprocessors](posts.md#errors-in-a-post).
 

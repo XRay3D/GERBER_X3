@@ -1142,11 +1142,27 @@ int32_t Form::placeFile(File* gcode, NameVars vars, int32_t reuseId, bool editTa
         target = reuseId;
     else if(editMode_ && !editTaken && dynamic_cast<File*>(App::project().file(fileId)))
         target = fileId;
-    if(target > -1)
+    // Правленную руками не отдали -- новая ложится рядом.
+    if(target > -1 && dropEdits({target}))
         App::project().replaceFile(target, gcode);
     else
         target = App::project().addFile(gcode);
     return target;
+}
+
+bool Form::dropEdits(const std::vector<int32_t>& ids) {
+    QStringList names;
+    for(int32_t id: ids)
+        if(auto* file = dynamic_cast<File*>(App::project().file(id)); file && file->isTextEdited()) names << file->shortName();
+    if(names.empty()) return true;
+    if(Cli::active()) return false;
+    QMessageBox box{QMessageBox::Warning, tr("Warning"),
+        tr("The text of the program was edited by hand:\n%1\n\nThe new calculation will replace it, and the edit will be lost.").arg(names.join(u'\n')),
+        QMessageBox::Cancel, this};
+    auto* replace = box.addButton(tr("Replace"), QMessageBox::AcceptRole);
+    box.setDefaultButton(QMessageBox::Cancel);
+    box.exec();
+    return box.clickedButton() == replace;
 }
 
 bool Form::resolveFileName() {
@@ -1172,7 +1188,7 @@ bool Form::resolveFileName() {
         // обычный повторный расчёт уже существующей УП.
         if(orig && origName == target) {
             replacedIds_ = programIds(origName);
-            return true;
+            return dropEdits(replacedIds_);
         }
         // Имя сменилось само, вслед за стороной: спрашивать не о чем.
         if(orig && target == autoName_)
@@ -1211,7 +1227,7 @@ bool Form::resolveFileName() {
 
     fileName_ = target;
     if(leName->text() != target) leName->setText(target);
-    return true;
+    return dropEdits(replacedIds_);
 }
 
 std::vector<Gi::Item*> Form::selectedItems() {

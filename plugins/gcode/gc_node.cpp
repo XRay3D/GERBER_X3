@@ -107,6 +107,13 @@ bool Node::setData(const QModelIndex& index, const QVariant& value, int role) {
     }
 }
 
+QString Node::editMark() const {
+    const auto* gcFile = static_cast<const File*>(file);
+    if(gcFile->isTextStale()) return u" ["_s + QObject::tr("outdated edit") + u']';
+    if(gcFile->isTextEdited()) return u" ["_s + QObject::tr("edited") + u']';
+    return {};
+}
+
 QVariant Node::data(const QModelIndex& index, int role) const {
     switch(index.column()) {
     case FileTree::Column::NameColorVisible:
@@ -118,13 +125,20 @@ QVariant Node::data(const QModelIndex& index, int role) const {
             return {
                 file->shortName() + QStringList{u"_TS"_s, u"_BS"_s}
                   [file->side()]
+                + editMark()
             };
         case Qt::EditRole: {
             // Правится имя программы; суффикс инструмента к нему допишет setData.
             const QString& name = static_cast<File*>(file)->programName();
             return name.isEmpty() ? file->shortName() : name;
         }
-        case Qt::ToolTipRole   : return {file->shortName() + u'\n' + file->name()};
+        case Qt::ToolTipRole: {
+            QString tip = file->shortName() + u'\n' + file->name();
+            const auto* gcFile = static_cast<const File*>(file);
+            if(gcFile->isTextStale()) tip += u'\n' + QObject::tr("The text was edited by hand and is outdated: the settings, the side or the zero point have changed since then");
+            else if(gcFile->isTextEdited()) tip += u'\n' + QObject::tr("The text was edited by hand");
+            return tip;
+        }
         case Qt::CheckStateRole: return file->itemGroup()->isVisible() ? Qt::Checked : Qt::Unchecked;
         case Qt::DecorationRole: return file->icon();
         case FileTree::Id      : return id();

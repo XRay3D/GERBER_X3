@@ -19,6 +19,7 @@ namespace GCode {
 class Node : public FileTree::Node {
     friend class ::AbstractFile;
     AbstractFile* file;
+    QString editMark() const; // правлена ли УП руками
 
 public:
     explicit Node(AbstractFile* file);

@@ -12,16 +12,19 @@
 
 #include <QDialog>
 
-class QTextDocument;
-class QTextBrowser;
+class CodeEditor;
+class QLabel;
+class QTimer;
+class QToolButton;
 
 namespace GCode {
 
 class File;
 class Viewer3d;
 
-// Просмотр УП: слева текст с подсветкой синтаксиса, справа 3D-вид траектории.
-// Подсветка отрезков в 3D и выделение в тексте синхронизированы в обе стороны.
+// Просмотр и правка УП: слева текст, справа 3D-вид траектории. Подсветка отрезков
+// в 3D и выделение в тексте синхронизированы в обе стороны. Правленый текст
+// хранит сам файл (File::setEditedText), окно отдаёт его по ходу набора.
 class Dialog : public QDialog {
     Q_OBJECT
 public:
@@ -38,20 +41,36 @@ public:
     // Файл удалён -- смотреть больше нечего.
     static void programClosed(int32_t fileId);
 
+    // Устаревшую правку перед записью в файл: взять как есть, вернуть расчётный
+    // текст или отменить. false -- не писать.
+    static bool resolveStale(File& file, QWidget* parent);
+
     void setProgram(const QString& text, const QString& windowTitle);
+
+protected:
+    bool event(QEvent* event) override;
 
 private:
     int32_t fileId_{-1};
     QString text_;
-    QTextEdit* tbLine;
-    QTextBrowser* tbCode;
+    CodeEditor* tbCode;
+    QToolButton* btnEdit;
+    QToolButton* btnRevert;
+    QToolButton* btnKeep;
+    QLabel* lblState;
+    QTimer* editTimer; // набранное отдаётся файлу, когда рука остановилась
+    QString calculated_; // текст до правки: вернулись к нему -- правки нет
+    bool loading_{};     // текст меняет программа, а не пользователь
     Viewer3d* viewer{};     // nullptr, если OpenGL недоступен
     int centeredLine_{-1};  // строка, на которую уже наведена камера
     bool centeringArmed_{}; // слежение выключено на время смены программы
 
     void syncViewerFromText();
     void syncTextFromViewer(int lineNo);
-    void updateExtraSelections();
+    File* file() const;
+    void textEdited();
+    void commitEdit();
+    void updateState();
 };
 
 } // namespace GCode

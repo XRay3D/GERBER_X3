@@ -30,6 +30,7 @@
 #include "plugintypes.h"
 #include "project.h"
 
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -186,7 +187,7 @@ void File::setSide(Side side) {
     gcp.params[Params::FileSide].setValue(side);
 }
 
-void File::regenerate(unsigned sections) {
+void File::build(unsigned sections) {
     App::gcSettings().post().clearCallError();
     jsError_.clear();
     initSave();
@@ -219,6 +220,82 @@ void File::regenerate(unsigned sections) {
         lines_.emplace(lines_.begin(), comment(u"ERROR: post-processor "_s + error));
 
     std::erase_if(lines_, std::bind(&QString::isEmpty, _1)); // remove epty lines
+}
+
+namespace {
+
+// Сумма того, что исполнит станок: без комментариев.
+QString textSum(const std::vector<QString>& lines, const Post& post) {
+    QCryptographicHash hash{QCryptographicHash::Md5};
+    for(const QString& line: lines) {
+        if(post.isComment(line)) continue;
+        hash.addData(line.toUtf8());
+        hash.addData("\n");
+    }
+    return QString::fromLatin1(hash.result().toHex());
+}
+
+} // namespace
+
+QString File::calculatedSum() {
+    auto lines = std::exchange(lines_, {});
+    nameless_ = true;
+    build(All);
+    nameless_ = false;
+    const QString sum = generationError().isEmpty() ? textSum(lines_, App::gcSettings().post()) : QString{};
+    lines_ = std::move(lines);
+    return sum;
+}
+
+void File::updateEditMark() {
+    if(node_ && QThread::isMainThread()) App::fileModel().updateNode(node_);
+}
+
+void File::setEditedText(const QString& text) {
+    const bool first = !textEdited_;
+    if(first) {
+        // Открытый проект держит текст, собранный при прежних настройках: сверяем
+        // его с нынешним, иначе устаревшая правка сошла бы за свежую.
+        const auto shown = std::exchange(lines_, {});
+        build(All);
+        const Post& post = App::gcSettings().post();
+        const bool fresh = textSum(shown, post) == textSum(lines_, post);
+        textSum_ = fresh ? calculatedSum() : QString{};
+        textEdited_ = true;
+        textStale_ = textSum_.isEmpty();
+    }
+    lines_ = text.split(u'\n') | r::to<std::vector>();
+    while(!lines_.empty() && lines_.back().isEmpty()) lines_.pop_back();
+    if(first) updateEditMark();
+    App::project().setChanged();
+    SimDialog::projectChanged();
+}
+
+void File::acceptEditedText() {
+    if(!textEdited_) return;
+    textSum_ = calculatedSum();
+    textStale_ = textSum_.isEmpty();
+    updateEditMark();
+    App::project().setChanged();
+}
+
+void File::revertEditedText() {
+    if(!textEdited_) return;
+    textEdited_ = textStale_ = false;
+    textSum_.clear();
+    regenerate();
+    updateEditMark();
+    App::project().setChanged();
+}
+
+void File::regenerate(unsigned sections) {
+    if(textEdited_) {
+        const QString sum = calculatedSum();
+        if(const bool stale = textSum_.isEmpty() || sum != textSum_; std::exchange(textStale_, stale) != stale) updateEditMark();
+    } else {
+        build(sections);
+    }
+
     // QClipboard -- объект GUI-потока.
     if(sections == All && QThread::isMainThread())
         qApp->clipboard()->setText(lines_
@@ -241,12 +318,17 @@ QString File::generationError() const {
     return {};
 }
 
-bool File::save(const QString& name) {
+bool File::save(const QString& name, bool anyway) {
     saveError_.clear();
     if(name.isEmpty()) return false;
 
     regenerate();
-    if(saveError_ = generationError(); !saveError_.isEmpty()) {
+    if(isTextStale()) { // расчётный текст здесь ни при чём, и ошибки его скриптов -- тоже
+        if(!anyway) saveError_ = QObject::tr("The program was edited by hand, and the calculated text has changed since then: the edit is outdated");
+    } else {
+        saveError_ = generationError();
+    }
+    if(!saveError_.isEmpty()) {
         qWarning() << "GCode save refused:" << saveError_;
         return false;
     }
@@ -286,8 +368,8 @@ Post::Context File::postContext() {
     Post& post = App::gcSettings().post();
     Post::Context ctx;
     ctx.laser = toolType() == Tool::Laser;
-    ctx.name = shortName();
-    ctx.programName = programName_;
+    ctx.name = nameless_ ? u"program"_s : shortName();
+    ctx.programName = nameless_ ? QString{} : programName_;
     ctx.spindleSpeed = spindleSpeed();
     ctx.feedRate = feedRate();
     ctx.plungeRate = plungeRate();

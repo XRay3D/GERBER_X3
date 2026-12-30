@@ -26,6 +26,62 @@
         <source>Machining preview: what this program leaves of the stock</source>
         <translation>Предпросмотр обработки: что эта программа оставит от заготовки</translation>
     </message>
+    <message>
+        <source>Outdated edit</source>
+        <translation>Устаревшая правка</translation>
+    </message>
+    <message>
+        <source>The text of &quot;%1&quot; was edited by hand, and the calculated text has changed since then: the settings, the board side or the zero point are different now.</source>
+        <translation>Текст «%1» правлен вручную, а расчётный с тех пор изменился: теперь другие настройки, сторона платы или ноль.</translation>
+    </message>
+    <message>
+        <source>Save as Is</source>
+        <translation>Записать как есть</translation>
+    </message>
+    <message>
+        <source>Take the Calculated</source>
+        <translation>Взять расчётный</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Править</translation>
+    </message>
+    <message>
+        <source>Edit the text by hand. The edited text is stored in the project and is written to the file instead of the calculated one</source>
+        <translation>Править текст вручную. Правленый текст хранится в проекте и записывается в файл вместо расчётного</translation>
+    </message>
+    <message>
+        <source>Calculated</source>
+        <translation>Расчётный</translation>
+    </message>
+    <message>
+        <source>Drop the edit and return the calculated text</source>
+        <translation>Отбросить правку и вернуть расчётный текст</translation>
+    </message>
+    <message>
+        <source>Drop the edit and return the calculated text?</source>
+        <translation>Отбросить правку и вернуть расчётный текст?</translation>
+    </message>
+    <message>
+        <source>Keep</source>
+        <translation>Оставить</translation>
+    </message>
+    <message>
+        <source>The edit is right for the current settings: do not consider it outdated</source>
+        <translation>Правка годится и для нынешних настроек: не считать её устаревшей</translation>
+    </message>
+    <message>
+        <source>The edit is outdated</source>
+        <translation>Правка устарела</translation>
+    </message>
+    <message>
+        <source>Edited by hand</source>
+        <translation>Правлено вручную</translation>
+    </message>
+    <message>
+        <source>The settings, the board side or the zero point have changed since the text was edited. The calculated text is different now</source>
+        <translation>После правки сменились настройки, сторона платы или ноль. Расчётный текст теперь другой</translation>
+    </message>
 </context>
 <context>
     <name>GCode::SimDialog</name>
@@ -452,6 +508,16 @@ A toolpath is made for each.</source>
         <location filename="gc_form.cpp" line="674"/>
         <source>Depth %1 mm: %2</source>
         <translation>Глубина %1 мм: %2</translation>
+    </message>
+    <message>
+        <source>The text of the program was edited by hand:
+%1
+
+The new calculation will replace it, and the edit will be lost.</source>
+        <translation>Текст УП правлен вручную:
+%1
+
+Новый расчёт заменит его, и правка пропадёт.</translation>
     </message>
 </context>
 <context>
@@ -923,6 +989,26 @@ A toolpath is made for each.</source>
         <location filename="gc_form.cpp" line="116"/>
         <source>Area mm²</source>
         <translation>Площадь мм²</translation>
+    </message>
+    <message>
+        <source>The program was edited by hand, and the calculated text has changed since then: the edit is outdated</source>
+        <translation>УП правлена вручную, а расчётный текст с тех пор изменился: правка устарела</translation>
+    </message>
+    <message>
+        <source>The text was edited by hand and is outdated: the settings, the side or the zero point have changed since then</source>
+        <translation>Текст правлен вручную и устарел: с тех пор сменились настройки, сторона или ноль</translation>
+    </message>
+    <message>
+        <source>The text was edited by hand</source>
+        <translation>Текст правлен вручную</translation>
+    </message>
+    <message>
+        <source>outdated edit</source>
+        <translation>правка устарела</translation>
+    </message>
+    <message>
+        <source>edited</source>
+        <translation>правлено</translation>
     </message>
 </context>
 </TS>

@@ -26,6 +26,62 @@
         <source>Machining preview: what this program leaves of the stock</source>
         <translation>Machining preview: what this program leaves of the stock</translation>
     </message>
+    <message>
+        <source>Outdated edit</source>
+        <translation>Outdated edit</translation>
+    </message>
+    <message>
+        <source>The text of &quot;%1&quot; was edited by hand, and the calculated text has changed since then: the settings, the board side or the zero point are different now.</source>
+        <translation>The text of &quot;%1&quot; was edited by hand, and the calculated text has changed since then: the settings, the board side or the zero point are different now.</translation>
+    </message>
+    <message>
+        <source>Save as Is</source>
+        <translation>Save as Is</translation>
+    </message>
+    <message>
+        <source>Take the Calculated</source>
+        <translation>Take the Calculated</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Edit</translation>
+    </message>
+    <message>
+        <source>Edit the text by hand. The edited text is stored in the project and is written to the file instead of the calculated one</source>
+        <translation>Edit the text by hand. The edited text is stored in the project and is written to the file instead of the calculated one</translation>
+    </message>
+    <message>
+        <source>Calculated</source>
+        <translation>Calculated</translation>
+    </message>
+    <message>
+        <source>Drop the edit and return the calculated text</source>
+        <translation>Drop the edit and return the calculated text</translation>
+    </message>
+    <message>
+        <source>Drop the edit and return the calculated text?</source>
+        <translation>Drop the edit and return the calculated text?</translation>
+    </message>
+    <message>
+        <source>Keep</source>
+        <translation>Keep</translation>
+    </message>
+    <message>
+        <source>The edit is right for the current settings: do not consider it outdated</source>
+        <translation>The edit is right for the current settings: do not consider it outdated</translation>
+    </message>
+    <message>
+        <source>The edit is outdated</source>
+        <translation>The edit is outdated</translation>
+    </message>
+    <message>
+        <source>Edited by hand</source>
+        <translation>Edited by hand</translation>
+    </message>
+    <message>
+        <source>The settings, the board side or the zero point have changed since the text was edited. The calculated text is different now</source>
+        <translation>The settings, the board side or the zero point have changed since the text was edited. The calculated text is different now</translation>
+    </message>
 </context>
 <context>
     <name>GCode::SimDialog</name>
@@ -451,6 +507,16 @@ A toolpath is made for each.</translation>
         <location filename="gc_form.cpp" line="674"/>
         <source>Depth %1 mm: %2</source>
         <translation>Depth %1 mm: %2</translation>
+    </message>
+    <message>
+        <source>The text of the program was edited by hand:
+%1
+
+The new calculation will replace it, and the edit will be lost.</source>
+        <translation>The text of the program was edited by hand:
+%1
+
+The new calculation will replace it, and the edit will be lost.</translation>
     </message>
 </context>
 <context>
@@ -922,6 +988,26 @@ A toolpath is made for each.</translation>
         <location filename="gc_form.cpp" line="116"/>
         <source>Area mm²</source>
         <translation>Area mm²</translation>
+    </message>
+    <message>
+        <source>The program was edited by hand, and the calculated text has changed since then: the edit is outdated</source>
+        <translation>The program was edited by hand, and the calculated text has changed since then: the edit is outdated</translation>
+    </message>
+    <message>
+        <source>The text was edited by hand and is outdated: the settings, the side or the zero point have changed since then</source>
+        <translation>The text was edited by hand and is outdated: the settings, the side or the zero point have changed since then</translation>
+    </message>
+    <message>
+        <source>The text was edited by hand</source>
+        <translation>The text was edited by hand</translation>
+    </message>
+    <message>
+        <source>outdated edit</source>
+        <translation>outdated edit</translation>
+    </message>
+    <message>
+        <source>edited</source>
+        <translation>edited</translation>
     </message>
 </context>
 </TS>
