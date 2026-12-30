@@ -182,6 +182,9 @@ public:
     // Глубина, на которой элемент лежит в чертеже, мм от поверхности. NaN --
     // чертёж её не задаёт. Ставит файл, когда строит элементы.
     double depth() const { return depth_; }
+    // Который по счёту выделен; 0 -- порядка нет (рамка, «Выделить всё»).
+    int selectOrder() const { return selectOrder_; }
+    void dropSelectOrder() { selectOrder_ = 0; }
     void setDepth(double depth); // и строкой в подсказке
 
 protected:
@@ -215,6 +218,7 @@ protected:
     QColor penColor_;
 
     int32_t id_ = -1;
+    int selectOrder_{};
     double depth_ = std::numeric_limits<double>::quiet_NaN();
     double scaleFactor() const;
     enum ColorState {

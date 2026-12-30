@@ -102,6 +102,11 @@
         <translation>Select at least two shapes</translation>
     </message>
     <message>
+        <location filename="shape_ops.cpp"/>
+        <source>Select at least two outlines</source>
+        <translation>Select at least two outlines</translation>
+    </message>
+    <message>
         <location filename="shape_ops.cpp" line="233"/>
         <source>Select at least two closed shapes</source>
         <translation>Select at least two closed shapes</translation>

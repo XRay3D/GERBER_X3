@@ -102,6 +102,11 @@
         <translation>Выделите хотя бы две фигуры</translation>
     </message>
     <message>
+        <location filename="shape_ops.cpp"/>
+        <source>Select at least two outlines</source>
+        <translation>Выделите хотя бы два контура</translation>
+    </message>
+    <message>
         <location filename="shape_ops.cpp" line="233"/>
         <source>Select at least two closed shapes</source>
         <translation>Выделите хотя бы две замкнутые фигуры</translation>

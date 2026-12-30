@@ -288,6 +288,12 @@ QVariant Item::itemChange(QGraphicsItem::GraphicsItemChange change,
         if(auto* view = App::grViewPtr())
             fl ? view->addAnimated(this) : view->removeAnimated(this);
     } break;
+    case ItemSelectedHasChanged: {
+        // Рамка задевает элементы как попало: порядок выделения по ней не судить.
+        static int counter{};
+        const auto* view = App::grViewPtr();
+        selectOrder_ = value.toBool() && view && view->rubberBandRect().isNull() ? ++counter : 0;
+    } break;
     case ItemSceneChange:
         // Уходим со сцены -- выписываемся, иначе реестр останется с висячим
         // указателем.

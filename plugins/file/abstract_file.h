@@ -135,17 +135,18 @@ public:
     };
     virtual Stock stock() const { return {}; }
 
-    // Правка меди фигурами: регион элемента group/index (в его координатах)
-    // вместо того, что строит createGi(). Опустевший элемент не удаляется: по
-    // номерам в группе на элементы ссылаются УП.
+    // Правка операциями: регион заливки или линии контура group/index (в его
+    // координатах) вместо того, что строит createGi(). Опустевший элемент не
+    // удаляется: по номерам в группе на элементы ссылаются УП.
     struct ItemEdit {
         int group{}, index{};
         Geo::Polygons region;
+        Geo::Polylines lines;
     };
     // Правка элемента, если она есть.
     const ItemEdit* itemEdit(int group, int index) const;
-    // Заменить регион; edited == false -- это его исходный вид, правку забыть.
-    void setItemRegion(int group, int index, const Geo::Polygons& region, bool edited = true);
+    // Поставить правку; edited == false -- это исходный вид элемента, правку забыть.
+    void setItemEdit(const ItemEdit& edit, bool edited = true);
     // Элементы построены заново (файл правят в редакторе): прежним правкам
     // меди и их шагам отмены применяться не к чему.
     void forgetItemEdits() { itemEdits_.clear(), ++itemsVersion_; }

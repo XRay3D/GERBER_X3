@@ -48,7 +48,7 @@ const QPainterPath& DataPath::selectionShape(double sf) const {
 
 void DataPath::geometryChanged() {
     prepareGeometryChange();
-    boundingRect_ = shape_.boundingRect()
+    boundingRect_ = shape_.isEmpty() ? QRectF{} : shape_.boundingRect()
                         .adjusted(-kSelMarginMm, -kSelMarginMm, kSelMarginMm, kSelMarginMm);
     strokeScale_ = std::numeric_limits<double>::quiet_NaN();
 }
@@ -60,6 +60,14 @@ DataPath::DataPath(Geo::Polylines curves, AbstractFile* file)
     geometryChanged();
     setAcceptHoverEvents(true);
     setFlag(ItemIsSelectable, true);
+}
+
+void DataPath::setLocalCurves(Geo::Polylines curves) {
+    curves_ = std::move(curves);
+    shape_ = Geo::toPath(curves_);
+    geometryChanged();
+    setFlag(ItemIsSelectable, !curves_.empty()); // снимает и выделение
+    update();
 }
 
 QPainterPath DataPath::shape() const { return selectionShape(scaleFactor()); }

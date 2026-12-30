@@ -58,6 +58,17 @@ Where the change has no effect:
 - **A file reloaded from disk** opens without the changes, and this cannot be undone.
 - [Thermal reliefs](help:gcthermal/index.md) and the clearance check take the copper from the file as it was before the change. [Profile](help:gcprofile/index.md) and [Pocket](help:gcpocketoffset/index.md) use the changed copper.
 
+If there are no shapes in the selection, the copper is cut by the selected closed outlines. An outline that matches the border of the copper itself does not count.
+
+## Editing outlines
+
+The operations take the outlines of files too: DXF lines, STEP outlines and sketches, everything shown with the **Paths** type.
+
+- **Outlines alone** are combined with each other, like [shapes](#operations-on-shapes). The first one is the outline that was clicked first. **Union** likewise builds a closed outline from separate lines and arcs.
+- **Outlines together with shapes**: the outlines change, the shapes only cut them and stay in place. This is how to cut a window in a drawing or to remove a piece of a line.
+
+The result stays in the file, in the layer of the original outline, with its color and depth. Outlines that became a part of another one disappear. The edit can be undone and is kept in the project just like an edit of the copper.
+
 ## Groups
 ![A group of shapes in the project tree](images/shape-group.png)
 

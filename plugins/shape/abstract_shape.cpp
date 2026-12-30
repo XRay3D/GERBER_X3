@@ -92,7 +92,6 @@ std::vector<AbstractShape*> AbstractShape::shapes() {
 
 namespace {
 
-int selectCounter{};
 
 QColor stateColor(int state) {
     const bool hovered = state & 1, selected = state & 2; // Gi::Item::ColorState
@@ -203,7 +202,8 @@ void AbstractShape::completeGroups() {
 }
 
 void AbstractShape::dropSelectOrder() {
-    for(AbstractShape* shape: App::project().shapes()) shape->selectOrder_ = 0;
+    for(QGraphicsItem* item: App::grView().scene()->selectedItems())
+        if(auto* gi = dynamic_cast<Gi::Item*>(item)) gi->dropSelectOrder();
 }
 
 void AbstractShape::paint(QPainter* painter, const QStyleOptionGraphicsItem* /*option*/, QWidget*) {
@@ -566,9 +566,6 @@ QVariant AbstractShape::itemChange(GraphicsItemChange change, const QVariant& va
         prepareGeometryChange();
         updateHandleShape();
         newEditSession();
-        // Рамка задевает фигуры как попало: порядок выделения по ней не судить.
-        const auto* view = App::grViewPtr();
-        selectOrder_ = value.toBool() && view && view->rubberBandRect().isNull() ? ++selectCounter : 0;
         if(value.toBool()) plugin->editor()->updateData();
     } else if(change == ItemPositionHasChanged || change == ItemVisibleHasChanged || change == ItemZValueHasChanged || change == ItemSceneHasChanged)
         groupChanged();

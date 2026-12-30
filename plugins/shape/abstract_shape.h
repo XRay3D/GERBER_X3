@@ -103,8 +103,7 @@ public:
     static void completeGroups();
     static void updateGrabMargins(); // сменился масштаб вида
 
-    // Который по счёту выделена; 0 -- порядка нет (рамка, «Выделить всё»).
-    int selectOrder() const { return selectOrder_; }
+    // Забыть, в каком порядке выделяли: группу довыделяют, «Выделить всё».
     static void dropSelectOrder();
 
     // QGraphicsItem interface
@@ -233,7 +232,6 @@ protected:
     // Нажали на ручку фигуры, выделенной в группе одной (строкой дерева): её
     // правят отдельно, остальных не довыделять.
     [[= Serial::skip]] bool solo_{};
-    [[= Serial::skip]] int selectOrder_{};
 
     // Заливаются только замкнутые контуры: открытая ломаная или дуга,
     // залитая по неявной хорде, выглядела бы областью, а щелчок внутри неё

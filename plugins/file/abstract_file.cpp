@@ -9,6 +9,7 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  ********************************************************************************/
 #include "abstract_file.h"
+#include "gi_datapath.h"
 #include "gi_datasolid.h"
 #include "graphicsview.h"
 #include "project.h"
@@ -30,11 +31,17 @@ void AbstractFile::setTransform(const Transform& transform) {
 
 namespace {
 
-Gi::DataFill* fillAt(const std::vector<Gi::Group*>& groups, int group, int index) {
-    if(group < 0 || std::cmp_greater_equal(group, groups.size())) return nullptr;
-    const auto& items = *groups[group];
-    if(index < 0 || std::cmp_greater_equal(index, items.size())) return nullptr;
-    return dynamic_cast<Gi::DataFill*>(items[index].get());
+void show(const std::vector<Gi::Group*>& groups, const AbstractFile::ItemEdit& edit) {
+    if(edit.group < 0 || std::cmp_greater_equal(edit.group, groups.size())) return;
+    const auto& items = *groups[edit.group];
+    if(edit.index < 0 || std::cmp_greater_equal(edit.index, items.size())) return;
+    Gi::Item* item = items[edit.index].get();
+    if(auto* fill = dynamic_cast<Gi::DataFill*>(item)) {
+        fill->setLocalRegion(edit.region);
+        if(edit.region.empty()) fill->setSelected(false);
+    } else if(auto* path = dynamic_cast<Gi::DataPath*>(item)) {
+        path->setLocalCurves(edit.lines);
+    }
 }
 
 } // namespace
@@ -44,18 +51,14 @@ const AbstractFile::ItemEdit* AbstractFile::itemEdit(int group, int index) const
     return it == itemEdits_.end() ? nullptr : &*it;
 }
 
-void AbstractFile::setItemRegion(int group, int index, const Geo::Polygons& region, bool edited) {
-    auto* item = fillAt(itemGroups_, group, index);
-    if(!item) return;
-    std::erase_if(itemEdits_, [=](const ItemEdit& e) { return e.group == group && e.index == index; });
-    if(edited) itemEdits_.push_back({group, index, region});
-    item->setLocalRegion(region);
-    if(region.empty()) item->setSelected(false);
+void AbstractFile::setItemEdit(const ItemEdit& edit, bool edited) {
+    std::erase_if(itemEdits_, [&](const ItemEdit& e) { return e.group == edit.group && e.index == edit.index; });
+    if(edited) itemEdits_.push_back(edit);
+    show(itemGroups_, edit);
 }
 
 void AbstractFile::applyItemEdits() {
-    for(const ItemEdit& edit: itemEdits_)
-        if(auto* item = fillAt(itemGroups_, edit.group, edit.index)) item->setLocalRegion(edit.region);
+    for(const ItemEdit& edit: itemEdits_) show(itemGroups_, edit);
 }
 
 void TransformDialog::apply(int32_t id, const Transform& transform) {

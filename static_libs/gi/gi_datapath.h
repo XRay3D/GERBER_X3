@@ -41,6 +41,11 @@ public:
     // DataPath(const Paths& paths, AbstractFile* file)
     //     : DataPath{toCurves(paths), file} { }
 
+    // Контуры в координатах самого элемента, без поворота и сдвига файла. Без
+    // них элемент остаётся на своём месте в группе, но выделить его нельзя.
+    const Geo::Polylines& localCurves() const { return curves_; }
+    void setLocalCurves(Geo::Polylines curves);
+
 protected:
     // QGraphicsItem interface
     QPainterPath shape() const override;
