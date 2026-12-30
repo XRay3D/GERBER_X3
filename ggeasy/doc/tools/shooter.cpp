@@ -1043,10 +1043,53 @@ void dxfSteps() {
     });
 }
 
+// STEP: сборка, из которой взята одна деталь, и вкладка настроек.
+void stepSteps() {
+    static const auto bodies = [] { return row(tr(u"Тела"_s, u"Bodies"_s)); };
+    static const auto top = [] { return row(tr(u"3D сверху"_s, u"3D Top"_s)); };
+    static const auto idle = [] { return tree()->model()->rowCount() > 0 && !topLevel("LoadProgressDialog"); };
+    append({
+        once(layout),
+        {idle, 240},
+        pause(2),
+        once([] {
+            tree()->expand(tree()->model()->index(0, 0));
+            tree()->expand(tree()->model()->index(0, 0, tree()->model()->index(0, 0)));
+            tree()->expand(bodies());
+            auto model = tree()->model();
+            for(int r = 1; r < model->rowCount(bodies()); ++r)
+                model->setData(model->index(r, 0, bodies()), Qt::Unchecked, Qt::CheckStateRole);
+        }),
+        pause(5), // счёт начинается через полсекунды
+        {idle, 240},
+        once([] {
+            tree()->expand(top());
+            tree()->resizeColumnToContents(0);
+            QRectF r;
+            for(auto* item: view()->scene()->items())
+                if(auto* gi = dynamic_cast<Gi::Item*>(item); gi && gi->isVisible()) r |= gi->sceneBoundingRect();
+            fit(r);
+        }),
+        pause(2),
+        once([] { save(u"step-model"_s, mw()); }),
+        once([] { save(u"step-tree"_s, treeDock()); }),
+        once([] { trigger(tr(u"Параметры"_s, u"Settings"_s)); }),
+        {[] { return modal() != nullptr; }},
+        once([] {
+            if(!modal()) return;
+            modal()->adjustSize();
+            modal()->findChild<QTabWidget*>(u"tabwMain"_s)->setCurrentWidget(modal()->findChild<QWidget*>(u"tabStep"_s));
+        }),
+        once([] { save(u"step-settings"_s, modal()); }),
+        once(reject),
+    });
+}
+
 void setup() {
     QGuiApplication::styleHints()->setColorScheme(Qt::ColorScheme::Light);
     const QString phase = qEnvironmentVariable("SHOT_PHASE");
     if(phase == u"dxf"_s) dxfSteps();
+    else if(phase == u"step"_s) stepSteps();
     else if(phase == u"x3"_s) x3Steps();
     else if(phase == u"lines"_s) linesSteps();
     else boardSteps();

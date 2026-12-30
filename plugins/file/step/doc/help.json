@@ -1,0 +1,7 @@
+{
+    "id": "file_step",
+    "title": "STEP",
+    "group": {"ru": "Файлы", "en": "Files"},
+    "order": 125,
+    "pages": ["index.md"]
+}

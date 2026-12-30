@@ -104,6 +104,9 @@ A silhouette is a closed contour with holes. Each side has its own layer color.
 An empty silhouette gives no layer. The set of sides is taken from the settings
 when the file is opened.
 
+If your CAD can save the model as STEP, prefer that format: arcs stay arcs there, and
+the holes get into drilling, see [STEP](help:file_step/index.md).
+
 ![A DXF file with a 3D mesh](images/dxf-projections.png)
 
 The program suggests the height of the model as the thickness of the workpiece in

@@ -27,6 +27,7 @@ license from GeometryFactory. All other components are compatible with GPL versi
 | [simdjson](https://github.com/simdjson/simdjson) | reading projects | MIT or Apache-2.0, used under [MIT](LICENSES/MIT-simdjson.txt) |
 | [CTRE](https://github.com/hanickadot/compile-time-regular-expressions) | parsing files | [Apache-2.0 with LLVM exceptions](LICENSES/Apache-2.0-with-LLVM-exception.txt) |
 | [constexpr-md5-cpp](https://github.com/Wodann/constexpr-md5-cpp), `static_libs/common/md5.h` | type identifiers | [MIT](LICENSES/MIT-constexpr-md5.txt) |
+| [Open CASCADE Technology](https://dev.opencascade.org/), © OPEN CASCADE SAS; only in the STEP plugin | reading STEP files, `plugins/file/step` | [LGPL-2.1-only](LICENSES/LGPL-2.1.txt) with the [Open CASCADE exception](LICENSES/OCCT-LGPL-exception.txt) |
 | [Breeze icons](https://invent.kde.org/frameworks/breeze-icons), © 2014 Uri Herrera and others; part of `ggeasy/res/icons`, some modified | icons | [LGPL-3.0-or-later](LICENSES/LGPL-3.0.txt) |
 
 ## Libraries shipped next to the program

@@ -1,10 +1,10 @@
 # GGEasy
 
-GGEasy prepares G-code programs for making printed circuit boards on a CNC mill or a laser. It works from the files that PCB CAD exports: Gerber (copper layers, board outline, solder mask), Excellon (drilling) and DXF (drawings).
+GGEasy prepares G-code programs for making printed circuit boards on a CNC mill or a laser. It works from the files that PCB CAD exports: Gerber (copper layers, board outline, solder mask) and Excellon (drilling), as well as from DXF drawings and STEP 3D models.
 
 What the program does:
 
-- opens Gerber, Excellon and DXF files and shows them on one canvas;
+- opens Gerber, Excellon, DXF and STEP files and shows them on one canvas;
 - builds toolpaths: profiles, pockets, drilling, thermal reliefs, Voronoi track isolation, crosshatching, thread milling;
 - keeps a tool database: end mills, drills, engravers, lasers;
 - draws additional shapes: circles, rectangles, polylines, arcs, text;
@@ -15,7 +15,7 @@ What the program does:
 
 ## Workflow
 
-1. Open the board files: **File → Open...** (`Ctrl+O`), or drag them onto the canvas with the mouse. More about the formats: [Gerber](help:file_gerber/index.md), [Excellon](help:file_excellon/index.md), [DXF](help:file_dxf/index.md).
+1. Open the board files: **File → Open...** (`Ctrl+O`), or drag them onto the canvas with the mouse. More about the formats: [Gerber](help:file_gerber/index.md), [Excellon](help:file_excellon/index.md), [DXF](help:file_dxf/index.md), [STEP](help:file_step/index.md).
 2. Check the files in the **Files** tree: turn on the ones you need, turn off the rest, and set the side to **Bottom** for bottom layers. See [File tree](files.md).
 3. Set the work area and the reference points. Select the board outline on the canvas and choose **Service → Autoplace All Refpoints**: the program places the **G-Code Zero Point** and **G-Code Home Point** markers and the pins around the selected objects. The workpiece and clearance height settings are in **Service → G-Code Properties** (`Ctrl+Shift+G`), see [G-code](help:gcode/index.md).
 4. Set up your tools in **Service → Tool Base**, see [Tool database](help:tooldatabase/index.md).

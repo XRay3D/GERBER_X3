@@ -11,7 +11,7 @@ GGEasy --version
 
 ## Opening files
 
-Files given on the command line are opened at startup in the same way as with **File → Open...**: Gerber, Excellon or DXF files, or a `*.g2g` project.
+Files given on the command line are opened at startup in the same way as with **File → Open...**: Gerber, Excellon, DXF or STEP files, or a `*.g2g` project.
 
 ```
 GGEasy board-F_Cu.gbr board.drl
@@ -95,9 +95,9 @@ The settings of the program and the tool database are read but not changed by a 
 
 | Command | Action |
 |---|---|
-| `open <file> ...` | Open Gerber, Excellon or DXF files, or a `.g2g` project |
+| `open <file> ...` | Open Gerber, Excellon, DXF or STEP files, or a `.g2g` project |
 | `select <name>` | Select the items of a file on the canvas — toolpaths are made from the selected. `*` and `?` are allowed in the name; `all` — everything, `none` — clear the selection, `shapes` — the drawn shapes. `type=gerber` keeps the files of one kind, `add=yes` keeps the previous selection |
-| `view <name> as=areas\|lines` | What of a Gerber or DXF file is on the canvas: areas (lines take their width) or the bare lines |
+| `view <name> as=areas\|lines` | What of a Gerber, DXF or STEP file is on the canvas: areas (lines take their width) or the bare lines |
 | `set parameter=value ...` | [G-code parameters](help:gcode/properties.md) of the project: the heights `safe-z`, `clearance`, `plunge`, the thicknesses `board` and `copper`, `glue`, the work area `area`, the points `home` and `zero`, the layout `steps` and `space`, the drill retract `drill-retract` |
 | `tools` | Print the tool database: number, kind, diameter, name. `tools file=<tools.json>` takes the tools from another file for this run |
 | `post <name>` | Choose the [postprocessor](help:gcode/posts.md) and its options: `post grblhal coolant=M8` |
@@ -133,6 +133,8 @@ Files have their own commands too:
 | Command | Action |
 |---|---|
 | `dxf-layers` | Show and hide the layers of a DXF file (`only`, `show`, `hide`), take layers as areas or lines (`areas`, `lines`). Without parameters prints the layers |
+| `step-layers` | Show and hide the views and areas of a STEP model; the parameters are the same as in `dxf-layers` |
+| `step-bodies` | Choose the bodies of a STEP assembly from which the views are built (`only`, `show`, `hide`). Without parameters prints the bodies |
 | `excellon-format` | Number format of a drill file: `units`, `zeros`, `integer`, `decimal` |
 
 ### Script example

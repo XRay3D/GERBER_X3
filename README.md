@@ -4,14 +4,14 @@ V1.0.0
 📖 **[Справка на русском](https://xray3d.github.io/GERBER_X3/)** · **[Help in English](https://xray3d.github.io/GERBER_X3/en/)**
 
 Программа для подготовки Г-кода из файлов Gerber (RS-274X Revision 2020.09) для фрезеровки плат на ЧПУ.
-Частичная поддержка файлов DXF.
+Частичная поддержка файлов DXF, 3D-модели STEP.
 
 Форумы по программе:
 * [cnc-club.ru](https://www.cnc-club.ru/forum/viewtopic.php?f=155&t=22277)
 * [cnc3018.ru](https://cnc3018.ru/threads/ggeasy-grber2gcode-frezerovka-pechatnyx-plat-na-chpu-zasvetka-lazerom-izuchaem-delimsja-opytom-i-dostizhenijami.2231/)
 
 Program for preparing G-code from Gerber (RS-274X Revision 2020.09) files for CNC milling.
-Partial support for DXF files.
+Partial support for DXF files, STEP 3D models.
 
 ![Window](Window.PNG)
 

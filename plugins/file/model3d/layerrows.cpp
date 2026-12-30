@@ -44,7 +44,7 @@ void FileRow::rowsChanged() {
 std::vector<FileTree::Node*> FileRow::layerRows() {
     struct Floor {
         QString name;
-        double depth;
+        std::pair<bool, double> place; // сначала площадки сверху вниз, потом прочее
     };
     std::map<QString, std::vector<Floor>> floors; // вид -> его площадки
     std::vector<QString> views;
@@ -52,13 +52,13 @@ std::vector<FileTree::Node*> FileRow::layerRows() {
         const auto state = layer(name);
         if(!state) continue;
         if(state->parent.isEmpty()) views.push_back(name);
-        else floors[state->parent].emplace_back(name, state->depth);
+        else floors[state->parent].emplace_back(name, std::pair{!state->title.isEmpty(), std::isnan(state->depth) ? -1.0 : state->depth});
     }
     std::vector<FileTree::Node*> rows;
     for(const QString& view: views) {
         auto* row = rows.emplace_back(new LayerRow{this, view});
         // Сверху вниз, а не по имени: «10.000» по алфавиту раньше «2.000».
-        r::stable_sort(floors[view], {}, &Floor::depth);
+        r::stable_sort(floors[view], {}, &Floor::place);
         for(const Floor& floor: floors[view]) row->addChild(new LayerRow{this, floor.name});
     }
     return rows;
@@ -189,8 +189,12 @@ Qt::ItemFlags LayerRow::flags(const QModelIndex& index) const {
     if(childs.empty()) flags |= Qt::ItemNeverHasChildren;
     switch(FileTree::Column(index.column())) {
     case FileTree::Column::NameColorVisible: return flags | Qt::ItemIsUserCheckable;
-    case FileTree::Column::ItemsType       : return flags | Qt::ItemIsEditable;
-    default                                : return flags;
+    case FileTree::Column::ItemsType: {
+        // Эскиз -- одни линии, выбирать ему не из чего.
+        const auto state = owner_->layer(name_);
+        return state && state->title.isEmpty() ? flags | Qt::ItemIsEditable : flags;
+    }
+    default: return flags;
     }
 }
 
@@ -202,6 +206,7 @@ QVariant LayerRow::data(const QModelIndex& index, int role) const {
     case FileTree::Column::NameColorVisible:
         switch(role) {
         case Qt::DisplayRole:
+            if(!state->title.isEmpty()) return state->title;
             if(!state->parent.isEmpty() && !std::isnan(state->depth)) return QCoreApplication::translate("Dxf::DxfObj", "Depth: %1 mm").arg(state->depth, 0, 'f', 3);
             [[fallthrough]];
         case Qt::ToolTipRole   : return name_;

@@ -13,6 +13,7 @@
 | Gerber X3 | Чтение файлов Gerber — см. [Gerber](help:file_gerber/index.md) |
 | Excellon | Чтение файлов сверловки — см. [Excellon](help:file_excellon/index.md) |
 | DXF | Чтение файлов DXF — см. [DXF](help:file_dxf/index.md) |
+| STEP | Чтение файлов STEP — см. [STEP](help:file_step/index.md) |
 
 Вкладки форматов файлов добавляют плагины: набор зависит от того, какие плагины загружены.
 

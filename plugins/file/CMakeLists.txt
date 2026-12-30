@@ -33,5 +33,8 @@ add_subdirectory(model3d)
 
 foreach(SUBDIRECTORY ${FILE_PLUGINS})
   add_subdirectory(${SUBDIRECTORY})
-  target_link_ggcore(file_${SUBDIRECTORY})
+  # Модуля может не быть: STEP собирается, только если есть Open CASCADE.
+  if(TARGET file_${SUBDIRECTORY})
+    target_link_ggcore(file_${SUBDIRECTORY})
+  endif()
 endforeach()

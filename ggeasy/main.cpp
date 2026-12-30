@@ -81,7 +81,7 @@ int main(int argc, char* argv[]) {
     // выходят, не показав заставку и не загрузив плагины. Переводы ещё не
     // поставлены, поэтому текст -- английский, как у ключей самого Qt.
     QCommandLineParser parser;
-    parser.setApplicationDescription(uR"(Gerber, Excellon and DXF to G-code converter.
+    parser.setApplicationDescription(uR"(Gerber, Excellon, DXF and STEP to G-code converter.
 
 Making toolpaths from the command line: every command starts when the previous
 one is done, the first error stops the run (see --keep-going). The exit code
@@ -95,7 +95,7 @@ is 0 - done, 1 - a command failed, 2 - a command is written incorrectly.
   GGEasy --help <command>             parameters of a command)"_s);
     parser.addHelpOption();
     parser.addVersionOption();
-    parser.addPositionalArgument(u"files"_s, u"Gerber, Excellon or DXF files, or a .g2g project, to open."_s, u"[files...]"_s);
+    parser.addPositionalArgument(u"files"_s, u"Gerber, Excellon, DXF or STEP files, or a .g2g project, to open."_s, u"[files...]"_s);
     CommandLine::declare(parser);
     // Значение читает OpenGlCheck::selectMode ещё до QApplication; здесь ключ
     // объявлен, чтобы process() не отверг его как неизвестный и чтобы он попал

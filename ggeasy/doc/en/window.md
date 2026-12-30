@@ -25,7 +25,7 @@ The window position and size, the layout of the panels and the visibility of too
 | Item | Keys | Action |
 |---|---|---|
 | New project | `Ctrl+N` | Closes the current project and starts a new, unnamed one |
-| Open... | `Ctrl+O` | Opens Gerber, Excellon or DXF files, or a `*.g2g` project. You can select several files at once |
+| Open... | `Ctrl+O` | Opens Gerber, Excellon, DXF or STEP files, or a `*.g2g` project. You can select several files at once |
 | Save project | `Ctrl+S` | Saves the project. If it has no name yet, asks for one |
 | Save project As... | `Ctrl+Shift+S` | Saves the project under a new name |
 | Close project "…" | `Ctrl+W` | Closes the project; the item shows its name |

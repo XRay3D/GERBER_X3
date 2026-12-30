@@ -24,7 +24,7 @@ The operation buttons and the **G-Code Properties** button work as toggles: a pr
 
 ## How to create a toolpath
 
-1. Open the board files (Gerber, Excellon, DXF, etc.) or draw shapes. See [GGEasy](help:ggeasy/index.md).
+1. Open the board files (Gerber, Excellon, DXF, STEP, etc.) or draw shapes. See [GGEasy](help:ggeasy/index.md).
 2. Check the [G-code properties](properties.md): board and copper thickness, safe heights, position of the zero point.
 3. On the canvas, select the objects to build the toolpath from. An operation uses **only what is selected**.
 4. Open the operation with a button on the **Toolpath** toolbar, from the **Toolpaths** menu or with a keyboard shortcut.

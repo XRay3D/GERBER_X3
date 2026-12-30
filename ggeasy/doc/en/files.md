@@ -3,7 +3,7 @@
 
 The **Files** window on the left shows everything in the project, in folders by kind:
 
-- **Gerber Files**, **Excellon**, **Dxf Files** — the open board files (the folder names are set by the file plugins);
+- **Gerber Files**, **Excellon**, **Dxf Files**, **STEP Models** — the open board files (the folder names are set by the file plugins);
 - **GCode** — the created toolpaths. Several toolpaths of one program are collected in a nested folder;
 - **Shapes** — the shapes you have drawn.
 
@@ -51,7 +51,7 @@ Each kind of item has its own menu. The most common items are:
 - **Close** — remove the file from the project;
 - **Save Toolpath**, **Delete Toolpath** — for toolpaths.
 
-The full list is in the help for each kind of item: [Gerber](help:file_gerber/index.md), [Excellon](help:file_excellon/index.md), [DXF](help:file_dxf/index.md), [toolpaths](help:gcode/index.md), [shapes](help:shape/index.md).
+The full list is in the help for each kind of item: [Gerber](help:file_gerber/index.md), [Excellon](help:file_excellon/index.md), [DXF](help:file_dxf/index.md), [STEP](help:file_step/index.md), [toolpaths](help:gcode/index.md), [shapes](help:shape/index.md).
 
 If several rows are selected, the menu also has **Delete Selected**, which removes all selected items from the project. If the selection includes board files, it also has **Transform**.
 

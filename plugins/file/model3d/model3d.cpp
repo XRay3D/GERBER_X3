@@ -657,7 +657,7 @@ std::vector<Model::Wire> Model::wires(View view) const {
 
 double roundDepth(double depth) { return std::round(depth * 1e6) / 1e6; }
 
-std::optional<Projection> Model::projection(View view, double topZero) const {
+std::optional<Projection> Model::projection(View view, double topZero, const QString& name) const {
     Geo::Polygons silhouette = project(view);
     if(silhouette.empty()) return {};
     const Rounding rounding{*this, view};
@@ -670,7 +670,7 @@ std::optional<Projection> Model::projection(View view, double topZero) const {
         return depth < -1e-6 ? std::numeric_limits<double>::quiet_NaN() : roundDepth(std::max(depth, 0.0));
     };
 
-    Projection p{view, viewName(view), viewColor(view), std::move(silhouette), depthOf(extent.bottom), {}, {}};
+    Projection p{view, name, viewColor(view), std::move(silhouette), depthOf(extent.bottom), {}, {}};
     for(Wire& wire: wires(view)) {
         rounding.apply(wire.path);
         p.lines.emplace_back(wire.height ? depthOf(*wire.height) : std::numeric_limits<double>::quiet_NaN(), std::move(wire.path));
@@ -694,6 +694,10 @@ std::optional<Projection> Model::projection(View view, double topZero) const {
 
 std::vector<Projection> Model::projections(uint8_t views, double topZero, const std::function<void()>& ready) const {
     std::array<std::optional<Projection>, size_t(View::Count)> sides;
+    // Имена -- до запуска потоков: перевод, спрошенный сразу из шести, изредка
+    // не находится, а имя слоя хранится в проекте.
+    std::array<QString, size_t(View::Count)> names;
+    for(int i{}; i < int(View::Count); ++i) names[i] = viewName(View(i));
     std::exception_ptr error;
     std::mutex mutex;
     {
@@ -703,7 +707,7 @@ std::vector<Projection> Model::projections(uint8_t views, double topZero, const 
                 threads.emplace_back([&, i, token = Geo::cancelToken()] {
                     const Geo::CancelScope scope{token}; // в свой поток отмена сама не приходит
                     try {
-                        sides[i] = projection(View(i), topZero);
+                        sides[i] = projection(View(i), topZero, names[i]);
                         std::lock_guard lock{mutex};
                         if(ready) ready();
                     } catch(...) {

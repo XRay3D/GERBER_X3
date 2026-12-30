@@ -34,10 +34,11 @@ A laser has no depth: each toolpath is followed once.
 
 ### Auto
 
-The depth is given by the selected objects themselves: fills and outlines of a [DXF drawing](help:file_dxf/entities.md#depth). The tooltip of an object shows its depth when you point at it. The field shows the depth of the selected objects and changes with the selection; a dash means that they have no depth.
+The depth is given by the selected objects themselves: fills and outlines of a [DXF drawing](help:file_dxf/entities.md#depth) or a [STEP model](help:file_step/index.md#depth). The tooltip of an object shows its depth when you point at it. The field shows the depth of the selected objects and changes with the selection; a dash means that they have no depth.
 
 If objects at different depths are selected, **Create** makes a toolpath for each depth. All of them are under one program name, and the depth is in the file name: `Pocket Inside_2mm_M-D1MM`, `Pocket Inside_5mm_M-D1MM`. The field then shows the largest depth, and its tooltip lists them all.
 
+- Openings in an area are avoided only if material sticks up in them, such as a boss or a post. The tool passes straight over a hole or a deeper pocket: it is empty there anyway. With a depth set by hand all the openings are avoided.
 - The diameter of an engraver and the allowance of the finishing pass are calculated for each depth separately.
 - Objects on the surface and objects without a depth are skipped, and the program tells how many there were.
 - Editing any of these toolpaths brings back the whole selection and **A**; **Update** recalculates all the depths.

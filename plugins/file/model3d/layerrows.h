@@ -30,6 +30,7 @@ struct LayerState {
     bool visible;
     int itemsType; // номер в AbstractFile::displayedTypes()
     QColor color;
+    QString title{}; // чем строка подписана, если не именем и не глубиной
 };
 
 // Сделать со слоем и с площадками под ним: вид и его площадки прячут,

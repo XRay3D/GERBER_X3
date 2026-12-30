@@ -140,7 +140,7 @@ struct Model {
     std::vector<Projection> projections(uint8_t views, double topZero, const std::function<void()>& ready = {}) const;
 
 private:
-    std::optional<Projection> projection(View view, double topZero) const;
+    std::optional<Projection> projection(View view, double topZero, const QString& name) const;
     // Номера граней, от которых силуэт и площадки зависят: без закрытых целиком
     // и видимых с ребра. Точная геометрия дорога, а у собранной детали снаружи
     // видна малая доля граней.

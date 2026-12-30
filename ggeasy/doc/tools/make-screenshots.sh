@@ -8,7 +8,7 @@
 # can2usb из gerber-job-format-x3-librepcb-sample-1_en). Отдельными запусками:
 # SHOT_X3 -- каталог платы с цепями и компонентами (пример Ucamco
 # gerber-layer-format-x3-stickhub_en), SHOT_DXF (плоский чертёж со слоями) и
-# SHOT_DXF3D (с 3D-сетью). База инструментов и параметры форм -- из SHOT_TOOLS (по
+# SHOT_DXF3D (с 3D-сетью). Модель STEP -- из тестов её модуля. База инструментов и параметры форм -- из SHOT_TOOLS (по
 # умолчанию рабочие ~/.local/share/XrSoft/GGEasy), настройки -- чистые, во
 # временном каталоге: рабочие настройки и списки последних файлов не меняются.
 #
@@ -19,6 +19,7 @@
 #   SHOT_LANG=ru|en     язык интерфейса и справки (по умолчанию ru); у базы
 #                       инструментов из SHOT_TOOLS имена должны быть на нём же;
 #   SHOT_ONLY=имя,имя   снять только эти;
+#   SHOT_PHASES='x y'   только эти запуски: board, lines, x3, dxf, step;
 #   SHOT_RAW=<каталог>  копия всех снимков как есть;
 #   SHOT_DRY=1          не раскладывать по справке;
 #   SHOT_THEME=0|1|2    тема: системная (по умолчанию; без экрана -- светлая),
@@ -55,6 +56,7 @@ printf '{"tag_name": "v9.9.9", "html_url": "https://github.com/XRay3D/GERBER_X3/
 shoot() {
   local phase=$1
   shift
+  [[ -z ${SHOT_PHASES:-} || " $SHOT_PHASES " == *" $phase "* ]] || return 0
   (cd "$tmp" &&
     XDG_CONFIG_HOME="$tmp/cfg" XDG_DATA_HOME="$tmp/data" SHOT_OUT="$tmp/out" SHOT_DATA="$tmp/board" \
     SHOT_LANG="$lang" SHOT_PHASE="$phase" SHOT_ONLY="${SHOT_ONLY:-}" GGEASY_UPDATE_URL="file://$tmp/release.json" \
@@ -88,6 +90,7 @@ if [[ -n ${SHOT_DXF:-} && -n ${SHOT_DXF3D:-} ]]; then
 else
   echo "SHOT_DXF и SHOT_DXF3D не заданы: снимки DXF пропущены"
 fi
+shoot step "$root/plugins/file/step/tests/enclosure.step"
 
 if [[ -n ${SHOT_RAW:-} ]]; then
   mkdir -p "$SHOT_RAW"

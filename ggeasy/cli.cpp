@@ -237,11 +237,11 @@ std::vector<Cli::Command> CommandLine::commands() {
         {u"select"_s, u"Select items on the field; toolpaths are made from the selected"_s,
          {
              {.name = u"file"_s, .value = u"<name>|all|none|shapes"_s, .help = u"items of this file, * and ? are allowed; shapes - the drawn shapes"_s, .required = true, .many = true},
-             {.name = u"type"_s, .value = u"<type>"_s, .help = u"only the files of this type: gerber, excellon, dxf..."_s},
+             {.name = u"type"_s, .value = u"<type>"_s, .help = u"only the files of this type: gerber, excellon, dxf, step..."_s},
              {.name = u"add"_s, .value = yes, .help = u"keep the previous selection"_s, .byDefault = u"no"_s},
          },
          [this](const Values& values) { select(values); }},
-        {u"view"_s, u"Choose what of a Gerber or DXF file is on the field and can be selected"_s,
+        {u"view"_s, u"Choose what of a Gerber, DXF or STEP file is on the field and can be selected"_s,
          {
              {.name = u"file"_s, .value = u"<name>|all"_s, .help = u"name of the file, * and ? are allowed"_s, .required = true, .many = true},
              {.name = u"as"_s, .value = u"areas|lines"_s, .help = u"areas - filled shapes, lines take their width; lines - the bare lines"_s, .required = true},
@@ -393,7 +393,7 @@ void CommandLine::setView(const Cli::Values& values) {
             file->setItemType(type);
             ++count;
         }
-        if(!count) throw Cli::Error{u"%1: there is no Gerber or DXF file with this name"_s.arg(mask)};
+        if(!count) throw Cli::Error{u"%1: there is no Gerber, DXF or STEP file with this name"_s.arg(mask)};
     }
 }
 

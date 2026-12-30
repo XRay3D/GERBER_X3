@@ -13,6 +13,7 @@ Tabs:
 | Gerber X3 | Reading Gerber files — see [Gerber](help:file_gerber/index.md) |
 | Excellon | Reading drill files — see [Excellon](help:file_excellon/index.md) |
 | DXF | Reading DXF files — see [DXF](help:file_dxf/index.md) |
+| STEP | Reading STEP files — see [STEP](help:file_step/index.md) |
 
 The file format tabs are added by plugins, so the set of tabs depends on which plugins are loaded.
 

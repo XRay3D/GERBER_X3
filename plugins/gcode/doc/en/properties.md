@@ -34,7 +34,7 @@ If an open file states the thickness itself, a row appears under the fields with
 | Source | What is taken |
 |---|---|
 | Gerber job file (`.gbrjob`) in the same folder as the layer | Board thickness and, if it is recorded, the thickness of the outer copper. The job file that lists this layer is used |
-| [3D model in a DXF drawing](help:file_dxf/entities.md#3d-model-and-projections) | Height of the model along Z from top to bottom. This is the thickness of the workpiece if the model is the part itself and lies flat |
+| [3D model in a DXF drawing](help:file_dxf/entities.md#3d-model-and-projections), [STEP model](help:file_step/index.md) | Height of the model along Z from top to bottom. This is the thickness of the workpiece if the model is the part itself and lies flat |
 
 When you open a file, the status bar also reports a thickness that differs from the current one.
 
