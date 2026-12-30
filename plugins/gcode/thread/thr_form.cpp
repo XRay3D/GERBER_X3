@@ -126,7 +126,7 @@ int32_t Form::sourceId() const {
 
 AbstractFile* Form::sourceFile() const { return sourceId() < 0 ? nullptr : App::project().file(sourceId()); }
 
-void Form::updateFiles() {
+void Form::updateFiles(int32_t keep) {
     disconnect(ui->cbxFile, &QComboBox::currentIndexChanged, this, &Form::on_cbxFileCurrentIndexChanged);
     ui->cbxFile->clear();
 
@@ -140,10 +140,34 @@ void Form::updateFiles() {
         ui->cbxFile->addItem(shapes.front()->icon(), shapes.front()->name(), ShapesId);
     }
 
-    if(ui->cbxFile->count())
-        on_cbxFileCurrentIndexChanged();
+    if(const int kept = ui->cbxFile->findData(keep); kept >= 0) ui->cbxFile->setCurrentIndex(kept);
+    on_cbxFileCurrentIndexChanged();
+    if(!holeWatch) holeWatch = new GCode::HoleWatch{this, criterias, [this] { holesChanged(); }};
+    holeWatch->sync();
 
     connect(ui->cbxFile, &QComboBox::currentIndexChanged, this, &Form::on_cbxFileCurrentIndexChanged);
+}
+
+void Form::holesChanged() {
+    if(editMode_ || busy()) return; // таблица принадлежит правящейся УП или идущему расчёту
+    // Выбранные инструменты и галочки остаются у тех же отверстий.
+    struct Choice {
+        Tool::ID tool;
+        bool use;
+    };
+    std::map<QStringList, Choice> choices;
+    if(model)
+        for(int i{}; const auto& row: model->data()) choices.try_emplace(row.name, model->toolId(i), model->useForCalc(i)), ++i;
+    updateFiles(sourceId());
+    if(!model) return;
+    for(int i{}; const auto& row: model->data()) {
+        if(const auto it = choices.find(row.name); it != choices.end()) {
+            if(it->second.tool > Tool::ID::Null) model->setToolId(i, it->second.tool);
+            model->setCreate(i, it->second.use);
+        }
+        ++i;
+    }
+    header->onChecked();
 }
 
 bool Form::canToShow() {
@@ -304,6 +328,7 @@ void Form::on_cbxFileCurrentIndexChanged() {
     try {
         if(AbstractFile* file = sourceFile()) execFile(file);
         else if(sourceId() == ShapesId) execShapes();
+        else if(ui->toolTable->model()) model = new Model{0, ui->toolTable}; // отверстий больше нет
         App::grView().scene()->update();
     } catch(const std::exception& exc) {
         return rollback(exc.what());

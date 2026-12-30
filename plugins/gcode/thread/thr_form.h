@@ -11,6 +11,7 @@
 #pragma once
 
 #include "gc_form.h"
+#include "gc_holewatch.h"
 #include "gc_plugin.h"
 #include "thr_file.h"
 
@@ -40,12 +41,15 @@ public:
     explicit Form(GCode::Plugin* plugin);
     ~Form() override;
 
-    void updateFiles();
+    // keep -- файл, который остаётся выбранным, если отверстия в нём ещё есть.
+    void updateFiles(int32_t keep = -2);
     static bool canToShow();
 
 private:
     Ui::ThreadForm* ui;
     class Model* model = nullptr;
+    GCode::HoleWatch* holeWatch{};
+    void holesChanged(); // пока форма открыта
     int32_t sourceId() const;
     class AbstractFile* sourceFile() const;
     class Header* header;
