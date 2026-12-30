@@ -10,7 +10,7 @@ To open it, choose **Service → Script Editor**. The button with a pencil next 
 - in the [hook](hooks.md#in-the-operation-form) row of any operation;
 - in the [G-code settings](settings.md), next to the postprocessor and to the script of each operation. While the settings are open, you can use the editor on top of them.
 
-<!-- снимок: gcode-editor.png -- окно редактора скриптов со списком подсказок -->
+![The script editor with the list of suggestions](images/gcode-editor.png)
 
 ## List of scripts
 <!-- help-widget: ScriptEditor/scripts -->
@@ -68,6 +68,8 @@ You can stop a script at a line and see what is going on in it, in a real run wi
 1. Click to the left of the line number or press `F9`: a red breakpoint appears. The **Debug** mode turns on by itself.
 2. Run the script. A toolpath script or a hook is run by the **Create** button of the form. A post, a generation script or a shape is run by the **Run Again** button: it builds the text of all toolpaths again or rebuilds the selected shapes.
 3. When the script reaches the breakpoint, the window comes up by itself. The arrow shows the line that has not been executed yet.
+
+![A script stopped by the debugger](images/gcode-debugger.png)
 
 | Button | What it does |
 |---|---|

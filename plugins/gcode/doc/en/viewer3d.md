@@ -3,7 +3,7 @@
 
 The viewer window shows the G-code text and its toolpath in 3D. To open it: context menu of a toolpath in the tree → **Show source**.
 
-<!-- снимок: gcode-viewer.png — the viewer window: highlighted text with line numbers on the left, 3D view with a highlighted segment on the right -->
+![The viewer window](images/gcode-viewer.png)
 
 The window title is the name of the toolpath or, after saving, the path to the file. Each toolpath has one window; choosing **Show source** again brings up the window that is already open. The window updates itself when the toolpath is recalculated, when its side changes or when the G-code properties change, and it closes when the toolpath is deleted. The position in the text and the view of the toolpath are kept; the view is fitted again only if the toolpath has moved to another place, for example if it was mirrored for the bottom side. The size and position of the window are remembered.
 

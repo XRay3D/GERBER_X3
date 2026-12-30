@@ -19,9 +19,11 @@
 #   SHOT_LANG=ru|en     язык интерфейса и справки (по умолчанию ru); у базы
 #                       инструментов из SHOT_TOOLS имена должны быть на нём же;
 #   SHOT_ONLY=имя,имя   снять только эти;
-#   SHOT_PHASES='x y'   только эти запуски: board, lines, x3, dxf, step;
+#   SHOT_PHASES='x y'   только эти запуски: board, lines, x3, dxf, step, editor;
 #   SHOT_RAW=<каталог>  копия всех снимков как есть;
 #   SHOT_DRY=1          не раскладывать по справке;
+#   SHOT_QPA=xcb        на настоящем экране с OpenGL: без него нет 3D-вида, а с
+#                       ним и gcode-viewer (editor);
 #   SHOT_THEME=0|1|2    тема: системная (по умолчанию; без экрана -- светлая),
 #                       светлая, тёмная.
 set -euo pipefail
@@ -60,7 +62,7 @@ shoot() {
   (cd "$tmp" &&
     XDG_CONFIG_HOME="$tmp/cfg" XDG_DATA_HOME="$tmp/data" SHOT_OUT="$tmp/out" SHOT_DATA="$tmp/board" \
     SHOT_LANG="$lang" SHOT_PHASE="$phase" SHOT_ONLY="${SHOT_ONLY:-}" GGEASY_UPDATE_URL="file://$tmp/release.json" \
-    QT_SCALE_FACTOR=2 QT_QPA_PLATFORM="offscreen:configfile=$here/screen.json" LD_PRELOAD="$shooter" \
+    QT_SCALE_FACTOR=2 QT_QPA_PLATFORM="${SHOT_QPA:-offscreen:configfile=$here/screen.json}" LD_PRELOAD="$shooter" \
     timeout 900 "$exe" "$@" 2>&1 | grep '^SHOT' || true)
 }
 shoot board "${files[@]}"
@@ -91,6 +93,20 @@ else
   echo "SHOT_DXF и SHOT_DXF3D не заданы: снимки DXF пропущены"
 fi
 shoot step "$root/plugins/file/step/tests/enclosure.step"
+# Просмотр УП и редактор скриптов -- на готовом проекте.
+sample=$root/plugins/gcode/tests/board
+cat > "$tmp/editor.txt" <<EOF
+tools file="$sample/tools.json"
+open "$sample/copper.gbr" "$sample/outline.gbr"
+set copper=0.035 board=1.5 home=-5,-5 zero=0,0
+select outline.gbr
+profile tool="mill 1" depth=board side=outside name=outline
+save-project "$tmp/editor.g2g"
+EOF
+if [[ -z ${SHOT_PHASES:-} || " $SHOT_PHASES " == *" editor "* ]]; then
+  XDG_CONFIG_HOME="$tmp/cfg" XDG_DATA_HOME="$tmp/data" QT_QPA_PLATFORM=offscreen "$exe" --batch --script "$tmp/editor.txt"
+  shoot editor "$tmp/editor.g2g"
+fi
 
 if [[ -n ${SHOT_RAW:-} ]]; then
   mkdir -p "$SHOT_RAW"

@@ -14,6 +14,7 @@
 //   SHOT_DATA  -- каталог файлов платы: их правка вызывает окно перезагрузки;
 //   SHOT_ONLY  -- снимать только эти имена (через запятую), для отладки.
 #include "abstract_file.h"
+#include "codeeditor.h"
 #include "gi.h"
 #include "graphicsview.h"
 #include "helpwindow.h"
@@ -31,6 +32,7 @@
 #include <QGroupBox>
 #include <QHeaderView>
 #include <QKeyEvent>
+#include <QLabel>
 #include <QLineEdit>
 #include <QListView>
 #include <QMainWindow>
@@ -42,6 +44,7 @@
 #include <QStyleHints>
 #include <QTabWidget>
 #include <QTableView>
+#include <QTextBlock>
 #include <QTextBrowser>
 #include <QTimer>
 #include <QToolBar>
@@ -545,7 +548,7 @@ void boardSteps() {
         }},
         pause(2),
         once([] {
-            // 3D-вида offscreen нет (без OpenGL) -- снимок вручную.
+            // 3D-вида offscreen нет (без OpenGL) -- снимок в editorSteps.
             if(auto w = topLevel("GCode::Dialog")) {
                 w->close();
             }
@@ -1085,6 +1088,85 @@ void stepSteps() {
     });
 }
 
+// Готовая УП в просмотре (только с OpenGL: SHOT_QPA=xcb) и редактор скриптов --
+// с подсказками и на остановке отладчика.
+void editorSteps() {
+    static const auto window = [] { return topLevel("ScriptEditor"); };
+    static const auto text = [] { return window()->findChild<CodeEditor*>(u"scriptText"_s); };
+    static const auto open = [](const QString& name) {
+        auto* scripts = window()->findChild<QTreeWidget*>(u"scripts"_s);
+        for(QTreeWidgetItemIterator it{scripts}; *it; ++it)
+            if((*it)->data(0, Qt::UserRole).toString().endsWith(name)) return scripts->setCurrentItem(*it);
+        log(u"no script "_s + name);
+    };
+    // Путь временного каталога -- на обычный.
+    static const auto shoot = [](const QString& name, const QList<QWidget*>& overlays = {}) {
+        for(auto* label: window()->findChildren<QLabel*>())
+            if(const qsizetype at = label->text().indexOf(u"/scripts/"); at > 0) label->setText(u"~/.local/share/XrSoft/GGEasy"_s + label->text().sliced(at));
+        save(name, window(), overlays, window()->rect());
+    };
+    static const auto lineOf = [](const QString& part) { return text()->document()->find(part).blockNumber(); };
+    append({
+        once(layout),
+        {[] { return firstToolpath().isValid() && !topLevel("LoadProgressDialog"); }, 240},
+        pause(2),
+    });
+    if(QGuiApplication::platformName() != u"offscreen") append({
+        once([] { contextMenu(firstToolpath()); }),
+        {[] { return menuPick({u"Показать источник"_s, u"Show source"_s}); }},
+        {[] {
+            auto* w = topLevel("GCode::Dialog");
+            if(w) w->resize(1200, 700);
+            return w != nullptr;
+        }},
+        pause(3),
+        once([] {
+            auto* w = topLevel("GCode::Dialog");
+            auto* program = w ? w->findChild<CodeEditor*>() : nullptr;
+            if(!program) return;
+            // Самый заметный рез: первый проход по наружному контуру.
+            const auto* text = program->document();
+            program->goTo(text->blockCount() * 3 / 5);
+            for(auto* b: w->findChildren<QAbstractButton*>())
+                if(plain(b->text()) == tr(u"Вписать"_s, u"Fit"_s)) b->click(); // строка увела вид к своему месту
+        }),
+        pause(3),
+        once([] { save(u"gcode-viewer"_s, topLevel("GCode::Dialog")); }),
+    });
+    else append({
+        once([] { trigger(tr(u"Редактор скриптов"_s, u"Script Editor"_s)); }),
+        {[] { return window() != nullptr; }},
+        once([] {
+            window()->resize(1100, 700);
+            open(u"/toolpaths/profile.js"_s);
+            text()->goTo(lineOf(u"// offset() takes"_s) - 1);
+            for(const QChar c: u"    var inner = source."_s) QCoreApplication::postEvent(text(), new QKeyEvent{QEvent::KeyPress, 0, Qt::NoModifier, QString{c}});
+        }),
+        pause(2),
+        once([] {
+            QWidget* names{};
+            for(auto* w: QApplication::allWidgets())
+                if(w->objectName() == u"scriptNames") names = w;
+            shoot(u"gcode-editor"_s, {names});
+            names->hide();
+            while(text()->document()->isModified()) text()->undo();
+            open(u"/posts/generic.js"_s);
+            text()->toggleBreakpoint(lineOf(u"var lines ="_s));
+            // Очередью: на остановке крутится свой цикл событий.
+            const auto actions = window()->findChild<QToolBar*>()->actions();
+            for(auto* a: actions)
+                if(a->shortcut() == QKeySequence{Qt::CTRL | Qt::Key_F5}) trigger(a);
+        }),
+        pause(3),
+        once([] {
+            for(auto* a: window()->findChild<QToolBar*>()->actions())
+                if(a->shortcut() == QKeySequence{Qt::Key_F10}) trigger(a);
+        }),
+        pause(3),
+        once([] { shoot(u"gcode-debugger"_s); }),
+    });
+}
+
 void setup() {
     QGuiApplication::styleHints()->setColorScheme(Qt::ColorScheme::Light);
     const QString phase = qEnvironmentVariable("SHOT_PHASE");
@@ -1092,6 +1174,7 @@ void setup() {
     else if(phase == u"step"_s) stepSteps();
     else if(phase == u"x3"_s) x3Steps();
     else if(phase == u"lines"_s) linesSteps();
+    else if(phase == u"editor"_s) editorSteps();
     else boardSteps();
     QTimer::singleShot(1500, qApp, runSteps);
 }
