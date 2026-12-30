@@ -4,16 +4,22 @@
 #include "codeeditor.h"
 #include "ft_model.h"
 #include "ft_view.h"
+#include "gc_creator.h"
 #include "gc_file.h"
+#include "gc_plugin.h"
+#include "gc_post.h"
 #include "gc_programdialog.h"
+#include "gc_steps_js.h"
 #include "gi_point.h"
 #include "graphicsview.h"
+#include "help.h"
 #include "helpregistry.h"
 #include "jsdebugger.h"
 #include "paths.h"
 #include "project.h"
 #include "scriptapi.h"
 #include "scripteditor.h"
+#include "scriptgeo.h"
 #include "settingsdialog.h"
 #include "shapepluginin.h"
 #include "tool_selectorform.h"
@@ -61,17 +67,21 @@ QAbstractButton* button(QWidget* parent, const QString& text) {
 }
 
 // Ответить на следующий вопрос этой кнопкой: вопрос крутит свой цикл событий.
-void answer(const QString& text) {
+// Результат -- спросили ли уже.
+std::shared_ptr<bool> answer(const QString& text) {
+    auto answered = std::make_shared<bool>();
     auto* timer = new QTimer{qApp};
-    QObject::connect(timer, &QTimer::timeout, timer, [timer, text] {
+    QObject::connect(timer, &QTimer::timeout, timer, [timer, text, answered] {
         auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
         if(!box) return;
         timer->deleteLater();
         auto* press = button(box, text);
         if(!press) fail(u"no button "_s + text + u" in: "_s + box->text(), __LINE__);
+        *answered = true;
         press->click();
     });
     timer->start(50);
+    return answered;
 }
 
 GCode::File* program(const QString& name) {
@@ -243,9 +253,11 @@ void testScriptApi() {
     typeIs("toolpaths", u"function adjust(p, tool) { tool| }"_s, u"Tool"_s);
     typeIs("hooks", u"function loops(lines, p, tp) { lines| }"_s, u"Lines"_s);
     typeIs("hooks", u"function passes(groups, p, tp) { return groups.map(function (g) { return g|; }); }"_s, u"Lines"_s);
-    typeIs("generate", u"function generate(file) { var pathss = file.getToolPaths(0, 0); var start = pathss[0][1][0]; start| }"_s, u"Vertex"_s);
-    typeIs("generate", u"function generate(file) { var ext = file.ext; var piece = ext.chain(0, 0)[1]; piece.bridge| }"_s, u"bool"_s);
-    typeIs("generate", u"function generate(file) { file.properties.home| }"_s, u"Point"_s);
+    typeIs("generate", u"function generate(file) { var pathss = file.getToolPaths(0, 0); var start = pathss[0][1].points[0]; start| }"_s, u"Point"_s);
+    typeIs("generate", u"function generate(file) { var cut = geo.lines(file.getToolPaths(0, 0)[0]).subtract(geo.circle(0, 0, 5)); cut| }"_s, u"Lines"_s);
+    typeIs("generate", u"function generate(file) { var part = geo.region(geo.rectangle(0, 0, 9, 9)).exclude(geo.circle(0, 0, 5)); part| }"_s, u"Region"_s);
+    typeIs("generate", u"function generate(file) { var ext = file.ext; var piece = ext.chain(file.getToolPaths(0, 0)[0][0])[1]; piece.bridge| }"_s, u"bool"_s);
+    typeIs("generate", u"function generate(file) { file.properties.home| }"_s, u"Position"_s);
     typeIs("posts", u"var post = { header: function(ctx) { ctx.tool.note| } };"_s, u"string"_s);
     typeIs("posts", u"var post = { drill: (ctx, holes) => holes.points[0].x| };"_s, u"string"_s);
     typeIs("shapes", u"function build(p, sh) { var pl = sh.begin(0, 0); pl.lineTo(1, 1).arcTo|(1, 2, 1); }"_s, u"Builder"_s);
@@ -266,7 +278,7 @@ void testScriptApi() {
     CHECK(Place(u"toolpaths"_s, options + build.arg(u"p.|"_s)).names() == QStringList({u"angle"_s, u"walls"_s}));
     typeIs("toolpaths", options + build.arg(u"p.walls|"_s), u"string"_s);
     CHECK(Place(u"posts"_s, u"var post = { options: [ { name: 'pause', type: 'number' } ], header: function(ctx) { return ctx.options.|; } };"_s).names() == QStringList{u"pause"_s});
-    CHECK(Place(u"shapes"_s, u"var params = { teeth: { value: 20, min: 4 }, bore: 6 };\nfunction build(p, sh) { p.| }"_s).names() == QStringList({u"bore"_s, u"teeth"_s}));
+    CHECK(Place(u"shapes"_s, u"var options = [ { name: 'teeth', type: 'number', default: 20 }, { name: 'bore', type: 'bool' } ];\nfunction build(p, sh) { p.| }"_s).names() == QStringList({u"bore"_s, u"teeth"_s}));
     const QStringList around = Place(u"toolpaths"_s, u"var limit = 1; function other() { var hidden; } "_s + build.arg(u"var near = 2; |"_s)).names();
     for(const auto& name: {u"limit"_s, u"other"_s, u"build"_s, u"near"_s, u"p"_s, u"tp"_s, u"Math"_s, u"return"_s}) CHECK(around.contains(name));
     CHECK(!around.contains(u"hidden"));
@@ -275,7 +287,24 @@ void testScriptApi() {
     const QStringList fields = Place(u"toolpaths"_s, u"var options = [ { name: 'a', type: 'bool', | } ];"_s).names();
     CHECK(fields.contains(u"label") && !fields.contains(u"name") && !fields.contains(u"tp"));
     CHECK(Place(u"posts"_s, u"var post = { name: 'x', | };"_s).names().contains(u"header"));
-    CHECK(Place(u"shapes"_s, u"var params = { a: { | } };"_s).names().contains(u"decimals"));
+    CHECK(Place(u"shapes"_s, u"var options = [ { | } ];"_s).names().contains(u"decimals"));
+
+    // F1: страница о том, что под курсором; об убранном имени -- «Переименования».
+    auto topicIs = [](const char* kind, const QString& text, const QString& topic) {
+        const Place place{QString::fromLatin1(kind), text};
+        if(const QString found = place.script.topic(place.position); found != u"help:scripting/"_s + topic) fail(u"%1: %2, not %3"_s.arg(text, found, topic), __LINE__);
+    };
+    topicIs("toolpaths", build.arg(u"tp.source().off|set(2);"_s), u"region.md#offsetdelta"_s);
+    topicIs("toolpaths", build.arg(u"tp.source().bod|ies();"_s), u"region.md#form"_s);
+    topicIs("toolpaths", build.arg(u"var a = tp.source(); a|"_s), u"region.md"_s);
+    topicIs("hooks", u"function loops(lines, p, tp) { return lines.subt|ract(geo.circle(0, 0, 1)); }"_s, u"lines.md#subtractregion"_s);
+    topicIs("generate", u"function generate(file) { file.path|Lines(1); }"_s, u"file.md#pathlinespath-depth"_s);
+    topicIs("generate", u"function generate(file) { mill|ingProfileTile(file); }"_s, u"common.md"_s);
+    topicIs("generate", u"function generate(file) { file.toolDia|meter; }"_s, u"renames.md"_s);
+    topicIs("toolpaths", build.arg(u"tp.source().un|ion(1);"_s), u"renames.md"_s);
+    topicIs("posts", u"var post = { drill: (ctx, holes) => holes.pe|ck };"_s, u"ctx.md#holes"_s);
+    topicIs("shapes", u"function build(p, sh) { sh.ad|d(1); }"_s, u"shape.md#addwhat"_s);
+    topicIs("shapes", u"function build(p, sh) { geo.unit|e(1, 2); }"_s, u"geo.md#unitea-b"_s);
 
     // Подпись функции и который параметр набирают.
     CHECK(Place(u"toolpaths"_s, build.arg(u"tp.source().loops(1, |"_s)).hint() == u"loops(step, limit, base) #1");
@@ -305,6 +334,376 @@ void testScriptApi() {
     }
     say(u"%1 scripts"_s.arg(scripts));
     CHECK(scripts > 25);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Справка о скриптах против самой программы
+
+const QString root = qEnvironmentVariable("GUI_TEST_ROOT");
+
+QString docText(const QString& language, const QString& page) { return QString::fromUtf8(fileText(root + u"/ggeasy/scripting/doc/"_s + language + u'/' + page)); }
+
+bool apiHas(const QString& type, const QString& name) {
+    return r::any_of(ScriptApi::kinds(), [&](const auto& kind) { return kind->types.contains(type) && r::contains(ScriptApi::members(*kind, type), name, &ScriptApi::Member::name); });
+}
+
+// Указатели строятся из того же, из чего подсказки, поэтому с программой не
+// расходятся. UPDATE=1 gui_test.sh записывает их в исходники.
+QString indexPage(bool ru, bool functions) {
+    static const QString prefix = u"help:scripting/"_s;
+    struct Entry {
+        QString name, owner, text, topic;
+    };
+    std::map<QString, Entry> entries;             // подпись и тип -- без повторов у разных видов
+    std::map<QString, std::pair<QString, QStringList>> classes; // тип -> раздел и где доступен
+    const std::vector<std::pair<QString, QString>> kinds{
+        {u"generate"_s,  ru ? u"[генерация УП](generate.md)"_s : u"[G-code generation](generate.md)"_s  },
+        {u"posts"_s,     ru ? u"[постпроцессоры](postprocessor.md)"_s : u"[postprocessors](postprocessor.md)"_s},
+        {u"hooks"_s,     ru ? u"[вставки](hooks.md)"_s : u"[hook scripts](hooks.md)"_s                  },
+        {u"toolpaths"_s, ru ? u"[сценарии](toolpaths.md)"_s : u"[toolpath scripts](toolpaths.md)"_s     },
+        {u"shapes"_s,    ru ? u"[фигуры](shapes.md)"_s : u"[shapes](shapes.md)"_s                       },
+    };
+    auto add = [&](const ScriptApi::Member& member, const QString& owner, const QString& ownerPage) {
+        const QString topic = member.topic.sliced(prefix.size());
+        if(topic.section(u'#', 0, 0) != ownerPage.section(u'#', 0, 0)) return; // tp.offset() -- это region.offset()
+        const QString sentence = member.text.section(QRegularExpression{u"(?<=[.])\\s"_s}, 0, 0);
+        const QString key = member.name.toLower() + u' ' + member.name + u' ' + owner;
+        entries.try_emplace(key, Entry{QString{member.signature}.replace(u'|', u"\\|"_s), u"[%1](%2)"_s.arg(owner, ownerPage), QString{sentence}.replace(u'|', u"\\|"_s), topic});
+    };
+    for(const auto& [id, label]: kinds) {
+        const auto& kind = *ScriptApi::kind(id);
+        for(const auto& [name, list]: kind.types) {
+            QString type = name; // TpTool -- тот же Tool, Properties.tiling -- часть Properties
+            if(const auto parent = kind.parents.find(name); parent != kind.parents.end()) type = parent->second;
+            type = type.section(u'.', 0, 0);
+            const QString topic = ScriptApi::topicOf(kind, type);
+            if(topic.isEmpty()) continue;
+            CHECK(topic.startsWith(prefix));
+            auto& [page, where] = classes[type];
+            page = topic.sliced(prefix.size());
+            if(!where.contains(label)) where << label;
+            for(const auto& member: ScriptApi::members(kind, name))
+                if(!member.topic.isEmpty()) add(member, type, page);
+        }
+    }
+    const auto& generate = *ScriptApi::kind(u"generate"_s);
+    const QString common = QString::fromUtf8(fileText(Paths::scripts() + u'/' + generate.common)), empty = u"function generate(file) {  }"_s;
+    for(const auto& item: ScriptApi::Script{generate, empty, common}.complete(int(empty.size()) - 2).items)
+        if(item.topic.startsWith(prefix + u"common.md")) add(item, generate.common, u"common.md"_s);
+
+    QString out;
+    if(functions) {
+        out = ru ? u"# Все функции и свойства\n\nПо алфавиту. Имя ведёт к описанию, класс — на его страницу.\n"_s
+                 : u"# All functions and properties\n\nIn alphabetical order. The name leads to the description, the class to its page.\n"_s;
+        QChar letter;
+        for(const auto& [key, entry]: entries) {
+            if(const QChar first = key[0].toUpper(); first != letter) {
+                letter = first;
+                out += u"\n## %1\n\n"_s.arg(letter) + (ru ? u"| Имя | Класс | Что это |\n"_s : u"| Name | Class | What it is |\n"_s) + u"|---|---|---|\n"_s;
+            }
+            out += u"| [`%1`](%2) | %3 | %4 |\n"_s.arg(entry.name, entry.topic, entry.owner, entry.text);
+        }
+        return out;
+    }
+    out = ru ? u"# Все классы\n\nПо алфавиту. Готовые функции скриптов генерации — отдельно, в [common_gcode.js](common.md).\n\n| Класс | Что это | Где доступен |\n|---|---|---|\n"_s
+             : u"# All classes\n\nIn alphabetical order. The ready functions for generation scripts are apart, in [common_gcode.js](common.md).\n\n| Class | What it is | Available in |\n|---|---|---|\n"_s;
+    for(const auto& [type, description]: classes) {
+        // Первый абзац под заголовком этого типа.
+        const QStringList lines = docText(ru ? u"ru"_s : u"en"_s, description.first.section(u'#', 0, 0)).split(u'\n');
+        qsizetype i{};
+        while(i < lines.size() && !(lines[i].startsWith(u'#') && lines[i].section(u' ', 1) == type)) ++i;
+        while(++i < lines.size() && lines[i].isEmpty()) { }
+        if(i >= lines.size() || lines[i].startsWith(u'<') || lines[i].startsWith(u'|') || lines[i].startsWith(u'#')) fail(u"no description of the class "_s + type, __LINE__);
+        out += u"| [%1](%2) | %3 | %4 |\n"_s.arg(type, description.first, lines[i].section(QRegularExpression{u"(?<=[.])\\s"_s}, 0, 0), description.second.join(u", "_s));
+    }
+    return out;
+}
+
+void testScriptDocs() {
+    auto& help = Help::Registry::instance();
+    const QString language = help.language();
+    // Объекты, как их пишут в тексте.
+    const std::map<QString, QString> objects{
+        {u"tool"_s, u"Tool"_s}, {u"file"_s, u"File"_s}, {u"properties"_s, u"Properties"_s}, {u"ext"_s, u"Bridges"_s}, {u"path"_s, u"Path"_s}, {u"point"_s, u"Point"_s},
+        {u"tp"_s, u"Tp"_s}, {u"sh"_s, u"Shape"_s}, {u"region"_s, u"Region"_s}, {u"lines"_s, u"Lines"_s}, {u"geo"_s, u"Geo"_s},
+    };
+    static const QRegularExpression code{u"`([^`]+)`"_s}, member{uR"(^(\w+)\.(\w+))"_s};
+    for(const auto& item: ScriptApi::removed())
+        for(const auto& name: item.now.split(u", "_s))
+            if(const auto now = member.match(name); now.hasMatch() && !apiHas(objects.at(now.captured(1)), now.captured(2))) fail(name, __LINE__);
+
+    for(const QString& language: {u"ru"_s, u"en"_s}) {
+        help.setLanguage(language);
+        for(const bool functions: {false, true}) {
+            const QString name = functions ? u"functions.md"_s : u"classes.md"_s, text = indexPage(language == u"ru", functions);
+            const QString path = (qEnvironmentVariableIsSet("UPDATE") ? QString{root + u"/ggeasy/scripting/doc/"_s + language + u"/"_s} : QString{out + u"/"_s + language + u"-"_s}) + name;
+            QFile file{path};
+            CHECK(file.open(QFile::WriteOnly) && file.write(text.toUtf8()) > 1000);
+            file.close();
+            if(docText(language, name) != text) fail(language + u'/' + name + u" is out of date: run ggeasy/tests/gui_test.sh with UPDATE=1"_s, __LINE__);
+        }
+
+        // «Переименования»: каждое убранное имя, и ничего лишнего.
+        std::set<std::pair<QString, QString>> told;
+        const QString renames = docText(language, u"renames.md"_s);
+        for(const QString& line: renames.split(u'\n')) {
+            if(!line.startsWith(u"| `")) continue;
+            const QStringList cells = line.split(u" | "_s);
+            for(const auto& match: code.globalMatch(cells[0])) {
+                const QString text = match.captured(1);
+                if(text == u"path[i]") told.emplace(u"Path"_s, u"0"_s);
+                else if(text.startsWith(u"var params")) told.emplace(u"Script"_s, u"params"_s);
+                else if(const auto old = member.match(text); old.hasMatch()) {
+                    const QString type = objects.at(old.captured(1)), name = old.captured(2);
+                    if(ScriptApi::isRemoved(type, name)) told.emplace(type, name);
+                    else if(!apiHas(type, name)) fail(language + u"/renames.md: "_s + text + u" has never been removed"_s, __LINE__); // сменился смысл
+                } else fail(text, __LINE__);
+            }
+            for(const auto& match: code.globalMatch(cells[1]))
+                if(const auto now = member.match(match.captured(1)); now.hasMatch() && !apiHas(objects.at(now.captured(1)), now.captured(2))) fail(match.captured(1), __LINE__);
+        }
+        for(const auto& item: ScriptApi::removed())
+            if(!told.contains({item.type, item.name})) fail(language + u"/renames.md: nothing about "_s + item.type + u'.' + item.name, __LINE__);
+
+        // Готовые функции описаны все.
+        const QString common = QString::fromUtf8(fileText(Paths::scripts() + u"/common_gcode.js"_s)), described = docText(language, u"common.md"_s);
+        static const QRegularExpression function{uR"(^function (\w+)\(([^)]*)\))"_s, QRegularExpression::MultilineOption};
+        int count{};
+        for(const auto& match: function.globalMatch(common)) {
+            if(!described.contains(u"| `"_s + match.captured(1) + u'(' + match.captured(2) + u")` |"_s)) fail(language + u"/common.md: "_s + match.captured(0), __LINE__);
+            ++count;
+        }
+        CHECK(count > 8 && described.count(u"\n| `"_s) == count);
+
+        // Примеры -- те же файлы.
+        const QString examples = docText(language, u"examples.md"_s);
+        QDirIterator it{root + u"/examples/scripts"_s, {u"*.js"_s}, QDir::Files, QDirIterator::Subdirectories};
+        while(it.hasNext()) {
+            const QString path = it.next(), name = path.section(u'/', -2);
+            const qsizetype at = examples.indexOf(u'`' + name + u'`'), begin = examples.indexOf(u"```js\n"_s, at) + 6;
+            CHECK(at > 0 && begin > 6);
+            if(examples.sliced(begin, examples.indexOf(u"```"_s, begin) - begin) != QString::fromUtf8(fileText(path))) fail(language + u"/examples.md: another text of "_s + name, __LINE__);
+        }
+    }
+    // Окно справки: открытая страница выделена в содержании.
+    help.setLanguage(language);
+    for(const auto& page: {u"index"_s, u"region"_s, u"functions"_s, u"examples"_s}) {
+        Help::show(u"help:scripting/"_s + page + u".md"_s, nullptr);
+        QTextBrowser* browser{};
+        for(QWidget* widget: QApplication::allWidgets())
+            if(auto* text = qobject_cast<QTextBrowser*>(widget); text && text->isVisible() && text->source().toString().contains(u"scripting")) browser = text;
+        CHECK(browser);
+        browser->window()->resize(1100, 900);
+        QTest::qWait(100);
+        browser->window()->grab().save(out + u"/help-"_s + page + u".png"_s);
+        const auto trees = browser->window()->findChildren<QTreeWidget*>();
+        CHECK(r::any_of(trees, [&](auto* tree) { return tree->currentItem() && tree->currentItem()->data(0, Qt::UserRole).toString().startsWith(u"help:scripting/"_s + page + u".md"_s); }));
+    }
+}
+
+void write(const QString& path, const QString& text) {
+    QFile file{path};
+    CHECK(file.open(QFile::WriteOnly) && file.write(text.toUtf8()) > 0);
+}
+
+// Примеры из справки, убранные имена и булевы операции -- на деле.
+void testExamples() {
+    const QString scripts = Paths::scripts(), examples = root + u"/examples/scripts/"_s;
+    auto& settings = App::gcSettings();
+    auto* file = program(u"one"_s);
+    const QString operation = App::gCodePlugin(file->type())->gcName(), builtIn = settings.scriptPath(operation);
+    const QString before = file->lines2();
+    auto generated = [&](const QString& text) {
+        const QString path = scripts + u"/example.js"_s;
+        write(path, text);
+        settings.setScriptPath(operation, path);
+        GCode::regenerateGCodeFiles();
+        settings.setScriptPath(operation, builtIn);
+        return file->lines2();
+    };
+    auto example = [&](const QString& name) { return QString::fromUtf8(fileText(examples + name)); };
+    auto lifts = [](const QString& text) { return text.count(u"\nG0Z10\n"_s); };
+
+    // Генерация.
+    const QString simple = generated(example(u"generate/simple.js"_s));
+    write(out + u"/simple.nc"_s, simple);
+    CHECK(simple.contains(u"path 1, ") && lifts(simple) == 6 && !simple.contains(u"ERROR"));
+    const QString corner = generated(example(u"generate/corner-start.js"_s));
+    write(out + u"/corner.nc"_s, corner);
+    CHECK(!corner.contains(u"ERROR") && lifts(corner) == lifts(before) && corner != before);
+    const QString clamp = generated(example(u"generate/clamp.js"_s));
+    write(out + u"/clamp.nc"_s, clamp);
+    CHECK(!clamp.contains(u"ERROR") && lifts(clamp) > lifts(before));
+
+    // Путь, прошедший через скрипт, пишется так же, как свой: любой пост, перекос осей.
+    const QString rebuilt = uR"js(function generate(file) {
+        forEachTile(file, function (file, groups) {
+            millingProfileTile(file, groups.map(function (paths) { return paths.map(function (path) {
+                return geo.path(path.points.map(function (v) { return [v.x, v.y, v.bulge]; }), path.closed);
+            }); }), file.getDepths());
+        });
+    })js"_s;
+    const QString plain = u"function generate(file) { forEachTile(file, function (file, groups) { millingProfileTile(file, groups, file.getDepths()); }); }"_s;
+    const auto straight = settings.millSkew_;
+    std::set<QString> texts;
+    for(const auto& post: {u"generic"_s, u"heidenhain_iso"_s, u"klipper"_s})
+        for(const double angle: {0.0, 0.4}) {
+            settings.postId_ = post;
+            // Диагонали прямоугольника 100 x 100, как их намерили бы на таком станке.
+            const double sine = std::sin(angle * std::numbers::pi / 180.0);
+            settings.millSkew_ = {.diagonal1 = angle ? 100.0 * std::sqrt(2.0 + 2.0 * sine) : 0.0, .diagonal2 = angle ? 100.0 * std::sqrt(2.0 - 2.0 * sine) : 0.0};
+            const QString own = generated(plain);
+            CHECK(!own.contains(u"ERROR") && own.size() > 200 && texts.insert(own).second);
+            CHECK(generated(rebuilt) == own);
+        }
+    settings.millSkew_ = straight;
+
+    // Пост.
+    write(scripts + u"/posts/my-grbl.js"_s, example(u"posts/my-grbl.js"_s));
+    CHECK(r::contains(GCode::Post::available(), u"My grbl"_s, &GCode::Post::Info::name));
+    settings.postId_ = u"my-grbl"_s;
+    GCode::regenerateGCodeFiles();
+    CHECK(file->lines2().contains(u"\nG4 P3\n") && file->lines2().contains(u"\nM30") && !file->lines2().contains(u"ERROR"));
+    settings.postId_ = u"generic"_s;
+    GCode::regenerateGCodeFiles();
+    CHECK(file->lines2() == before);
+
+    // Геометрия: одна и та же у всех скриптов, поэтому хватает одного движка.
+    QJSEngine engine;
+    ScriptGeo geo{engine, 0.01};
+    auto js = [&](const QString& text) { return engine.evaluate(text); };
+    auto isTrue = [&](const char* text) {
+        if(const QJSValue result = js(QString::fromLatin1(text)); !result.isBool() || !result.toBool()) fail(QString::fromLatin1(text) + u" -- "_s + result.toString(), __LINE__);
+    };
+    js(uR"js(
+        var a = geo.region(geo.rectangle(0, 0, 10, 10)), b = geo.rectangle(5, 0, 10, 10), c = geo.circle(0, 0, 4);
+        function near(x, y) { return Math.abs(x - y) < 1e-6; }
+        function fails(f) { try { f(); } catch (e) { return e.message.length > 5; } return false; }
+    )js"_s);
+    isTrue("near(a.unite(b).area, 150) && a.unite(b).count === 1");
+    isTrue("near(a.subtract(b).area, 50) && near(a.intersect(b).area, 50)");
+    isTrue("near(a.exclude(b).area, 100) && a.exclude(b).count === 2");
+    isTrue("near(a.area, 100)"); // исходная не тронута
+    isTrue("a.unite(geo.rectangle(10, 0, 10, 10)).count === 1"); // общая сторона
+    isTrue("near(a.unite(geo.rectangle(10, 10, 10, 10)).area, 200)"); // касание углом
+    isTrue("a.intersect(geo.rectangle(30, 0, 10, 10)).empty && a.intersect(geo.rectangle(30, 0, 10, 10)).area === 0");
+    isTrue("a.subtract(a).empty && a.subtract(geo.rectangle(0, 0, 20, 20)).count === 0");
+    isTrue("near(a.subtract(c).area, 100 - 4 * Math.PI) && a.subtract(c).count === 1 && a.subtract(c).toArray()[0].holes.length === 1");
+    isTrue("near(a.subtract(c).unite(geo.circle(0, 0, 2)).area, 100 - 3 * Math.PI)"); // остров в отверстии
+    isTrue("near(geo.region([geo.circle(0, 0, 20), geo.circle(0, 0, 10)]).area, 75 * Math.PI)"); // вложенность
+    isTrue("near(geo.region(a.subtract(c).toArray()).area, a.subtract(c).area)");
+    isTrue("near(a.subtract([geo.circle(-2, 0, 2), geo.circle(2, 0, 2)]).area, 100 - 2 * Math.PI)");
+    isTrue("near(a.intersect([geo.circle(-2, 0, 2), geo.circle(2, 0, 2)]).area, 2 * Math.PI)"); // массив складывается
+    isTrue("near(geo.unite(a, b, c).area, 150) && near(geo.unite([a, b, c]).area, 150)");
+    isTrue("near(geo.subtract(geo.rectangle(0, 0, 10, 10), b).area, 50) && near(geo.intersect(a, b).area, 50) && near(geo.exclude(a, b).area, 100)");
+    // Дуги остаются дугами: половина круга -- дуга и отрезок.
+    isTrue("(function () { var half = geo.region(geo.circle(0, 0, 10)).subtract(geo.rectangle(0, -10, 20, 20)).contours().toArray();"
+           " return half.length === 1 && half[0].points.length <= 4 && half[0].points.some(function (v) { return v.bulge !== 0; }) && near(Math.abs(half[0].area), 12.5 * Math.PI); })()");
+    isTrue("a.contains(4, 4) && a.contains({ x: 0, y: 0 }) && !a.contains(6, 0) && !a.subtract(c).contains(0, 0)");
+    isTrue("near(a.offset(2).area, 100 + 40 + Math.PI) && near(a.offset(-2).area, 64) && a.offset(-20).empty");
+    isTrue("a.subtract(c).solid().area === a.area && a.exclude(b).bodies().length === 2");
+    js(u"var line = geo.lines(geo.path([[-20, 0], [20, 0]], false));"_s);
+    isTrue("line.subtract(a).count === 2 && near(line.subtract(a).length, 30) && near(line.intersect(a).length, 10)");
+    isTrue("line.subtract(geo.rectangle(0, 50, 1, 1)).count === 1 && line.intersect(geo.rectangle(0, 50, 1, 1)).empty");
+    isTrue("fails(function () { a.subtract(line); }) && fails(function () { geo.region(geo.path([[0, 0], [1, 1]], false)); }) && fails(function () { a.unite(5); })");
+    isTrue("near(geo.arcCenter({ x: 1, y: 0, bulge: geo.bulge(1, 0, 0, 1, 0, 0) }, { x: 0, y: 1 }).x, 0) && geo.arcCenter({ x: 1, y: 0 }, { x: 0, y: 1 }) === null");
+
+    // Сценарий и вставка -- на детали 40 x 20 с отверстием.
+    const Tool tool = file->tool(); // «mill 1»
+    GCode::Creator creator;
+    auto job = [&] {
+        GCode::Params params{tool, 1.0};
+        params.params[GCode::Params::Side] = GCode::Outer;
+        params.params[GCode::Params::Convent] = 0;
+        return std::make_unique<GCode::Job>(creator, std::move(params), geo.region(js(u"geo.region(geo.rectangle(0, 0, 40, 20)).subtract(geo.circle(0, 0, 8))"_s)), GCode::Lines{});
+    };
+    auto build = [&](const QString& script, const QVariantMap& values) {
+        try {
+            return GCode::runBuild(*job(), tool, script, values);
+        } catch(const std::exception& e) {
+            fail(script + u": "_s + QString::fromUtf8(e.what()), __LINE__);
+        }
+    };
+    write(scripts + u"/toolpaths/clear-around.js"_s, example(u"toolpaths/clear-around.js"_s));
+    CHECK(ScriptApi::kind(u"toolpaths"_s)->check(scripts + u"/toolpaths/clear-around.js"_s).isEmpty());
+    const auto built = build(scripts + u"/toolpaths/clear-around.js"_s, {{u"margin"_s, 5.0}});
+    CHECK(built.strategy == u"pocket" && !built.cut.passes.empty() && !built.cut.swept.empty());
+    engine.globalObject().setProperty(u"cleared"_s, geo.wrap(built.cut.passes | std::views::join | r::to<GCode::Lines>()));
+    isTrue("cleared.count > 3 && cleared.intersect(geo.region(geo.rectangle(0, 0, 40, 20)).offset(0.98)).empty"); // деталь не задета
+    isTrue("cleared.bounds.width > 49 && cleared.bounds.width < 50.1");
+
+    write(scripts + u"/hooks/pocketoffset.js"_s, example(u"hooks/pocketoffset.js"_s));
+    const auto hooked = job();
+    GCode::ScriptTaps taps{*hooked, scripts + u"/hooks/pocketoffset.js"_s, {}};
+    GCode::Lines loops = geo.lines(js(u"[geo.circle(0, 0, 10), geo.circle(0, 0, 1)]"_s));
+    taps.tap("loops", loops);
+    CHECK(loops.size() == 1);
+
+    // Убранные имена: каждое -- ошибка с новым.
+    auto probe = [](const QStringList& types, const QString& objects, const QString& report) {
+        QStringList names;
+        for(const auto& item: ScriptApi::removed())
+            if(types.contains(item.type)) names << u"[%1, '%2']"_s.arg(item.type, item.name);
+        CHECK(names.size() > 1);
+        return u"%1; var left = []; [%2].forEach(function (item) { try { item[0][item[1]]; left.push(item[1]); } catch (e) { if (!/ is gone, use /.test(e.message)) left.push(e.message); } }); %3"_s.arg(objects, names.join(u", "_s), report);
+    };
+    const QString path = scripts + u"/toolpaths/old.js"_s;
+    const QString values = u"var Region = geo.region(geo.rectangle(0, 0, 9, 9)), Lines = Region.contours(), Path = Lines.toArray()[0], Point = Path.points[0]"_s;
+    write(path, u"function build(p, tp) { %1 }"_s.arg(probe({u"Tool"_s, u"Tp"_s, u"Region"_s, u"Lines"_s, u"Path"_s, u"Point"_s}, values + u", Tool = tp.tool, Tp = tp"_s, u"if (left.length) tp.error(left.join()); tp.cut(Lines);"_s)));
+    build(path, {});
+    const QString olds = generated(u"function generate(file) { %1 }"_s.arg(probe({u"Tool"_s, u"Properties"_s, u"File"_s, u"Bridges"_s, u"Path"_s, u"Point"_s, u"Region"_s, u"Lines"_s},
+        u"var Region = geo.region(geo.rectangle(0, 0, 9, 9)), Lines = Region.contours(), Path = file.getToolPaths(0, 0)[0][0], Point = Path.points[0], Tool = file.tool, Properties = file.properties, File = file, Bridges = file.ext"_s, u"file.addLine('left:' + left.join());"_s)));
+    if(!olds.contains(u"\nleft:\n")) fail(olds.left(2000), __LINE__);
+    // Непойманная ошибка -- вместо УП, и такая не сохраняется.
+    const QString wrong = generated(u"function generate(file) {\n    file.addLine(\"\" + file.tool.lenght);\n}\n"_s);
+    if(!wrong.contains(u"ERROR: example.js:2: Error: tool.lenght is gone, use tool.length")) fail(wrong, __LINE__);
+    settings.setScriptPath(operation, scripts + u"/example.js"_s);
+    GCode::regenerateGCodeFiles();
+    CHECK(!file->save(out + u"/wrong.nc"_s) && !QFile::exists(out + u"/wrong.nc"_s));
+    settings.setScriptPath(operation, builtIn);
+    write(scripts + u"/posts/old.js"_s, u"var post = { name: 'old', extension: 'nc', comment: ';', arcs: 'ij', format: { milling: { linear: 'G?X?Y?Z?F?S?', arc: 'G?X?Y?I+J+Z?F?S?' }, laser: { linear: 'G?X?Y?F?S?', arc: 'G?X?Y?I+J+F?S?' } }, footer: [], header: function (ctx) { %1 } };"_s.arg(probe({u"Tool"_s, u"Properties"_s}, u"var Tool = ctx.tool, Properties = ctx.properties"_s, u"return ['left:' + left.join()];"_s)));
+    settings.postId_ = u"old"_s;
+    GCode::regenerateGCodeFiles();
+    if(!file->lines2().startsWith(u"left:\n")) fail(file->lines2().left(500), __LINE__);
+    settings.postId_ = u"generic"_s;
+    GCode::regenerateGCodeFiles();
+    CHECK(file->lines2() == before);
+
+    // Фигуры -- на месте встроенной: программа перечитывает её сама.
+    Shapes::Plugin* shapes{};
+    for(auto& [type, plugin]: App::shapePlugins())
+        if(plugin->typeName() == "Script") shapes = plugin;
+    CHECK(shapes);
+    auto* shape = shapes->createShape();
+    shapes->addNewShape(shape);
+    CHECK(shape->boundingRect().width() > 30);
+    // Габарит и площадь того, что нарисовано.
+    auto draws = [&](const QString& text, double width, double height, double area) {
+        write(scripts + u"/shapes/gear.js"_s, text);
+        const QString drawn = u"[drawn.bounds.width, drawn.bounds.height, geo.region(drawn).area].map(function (x) { return x.toFixed(3); }).join(' ')"_s;
+        const QString expected = u"%1 %2 %3"_s.arg(width, 0, 'f', 3).arg(height, 0, 'f', 3).arg(area, 0, 'f', 3);
+        auto now = [&] {
+            engine.globalObject().setProperty(u"drawn"_s, geo.wrap(shape->curves()));
+            return js(drawn).toString();
+        };
+        if(!QTest::qWaitFor([&] { return now() == expected; }, 10'000)) fail(now() + u", not "_s + expected, __LINE__);
+    };
+    constexpr double pi = std::numbers::pi;
+    draws(example(u"shapes/flange.js"_s), 40, 40, pi * (20 * 20 - 6 * 1.6 * 1.6 - 2 * 2) - 10 * 4);
+    // Значения фигуры лежат по именам: hole остался от фланца.
+    draws(example(u"shapes/bracket.js"_s), 76, 16, 60 * 16 + pi * (8 * 8 - 2 * 1.6 * 1.6) - 30 * 16.0 / 3);
+    draws(u"function build(p, sh) { %1 }"_s.arg(probe({u"Shape"_s, u"Region"_s, u"Lines"_s, u"Path"_s, u"Point"_s}, values + u", Shape = sh"_s, u"sh.rectangle(0, 0, 30 + left.length, 7);"_s)), 30, 7, 210);
+    // Сто отверстий булевой операцией, и фигуру тянут мышью: каждое движение
+    // не должно быть заметно.
+    draws(u"function build(p, sh) { var holes = []; for (var i = 0; i < 100; ++i) holes.push(geo.circle(i % 10 * 5 - 22.5, Math.floor(i / 10) * 5 - 22.5, 3)); sh.add(geo.region(geo.rectangle(0, 0, 50, 50)).subtract(holes)); }"_s, 50, 50, 2500 - 100 * pi * 2.25);
+    QElapsedTimer timer;
+    timer.start();
+    for(int i{}; i < 50; ++i) shape->redraw();
+    const double move = timer.nsecsElapsed() / 50e6;
+    say(u"100 holes: %1 ms"_s.arg(move, 0, 'f', 1));
+    CHECK(move < 50);
+    write(scripts + u"/shapes/old.js"_s, u"var params = { a: 1 };\nfunction build(p, sh) { }\n"_s);
+    CHECK(ScriptApi::kind(u"shapes"_s)->check(scripts + u"/shapes/old.js"_s).contains(u"var params is gone, use var options"));
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -395,7 +794,7 @@ void testScriptEditor() {
     QTest::keyClicks(text, u"function build(p, tp) {"_s);
     QTest::keyClick(text, Qt::Key_Return);
     QTest::keyClicks(text, u"var a = tp.so"_s);
-    CHECK(popup->isVisible() && popup->currentIndex().data().toString() == u"solid");
+    CHECK(popup->isVisible() && popup->currentIndex().data().toString().startsWith(u"so"));
     QTest::keyClick(popup, Qt::Key_Down);
     window->grab().save(out + u"/editor.png"_s);
     popup->grab().save(out + u"/names.png"_s);
@@ -432,9 +831,9 @@ void testScriptEditor() {
     WAIT(text->toPlainText() == u"function build(p, tp) { }\n");
     CHECK(!text->document()->isModified());
     QTest::keyClicks(text, u"/"_s);
-    answer(u"No"_s);
+    const auto asked = answer(u"No"_s);
     write(own, "function build(p, tp) { return; }\n");
-    QTest::qWait(700);
+    WAIT(*asked);
     CHECK(text->toPlainText().startsWith(u"/") || text->toPlainText().contains(u"/"));
 
     // Закрытие с несохранённым.
@@ -744,6 +1143,8 @@ void run() {
     QTest::qWait(300);
     if(name == u"program") testProgram();
     else if(name == u"scriptapi") testScriptApi();
+    else if(name == u"scriptdocs") testScriptDocs();
+    else if(name == u"examples") testExamples();
     else if(name == u"scripteditor") testScriptEditor();
     else if(name == u"debugger") testDebugger();
     else fail(u"no test "_s + name, __LINE__);

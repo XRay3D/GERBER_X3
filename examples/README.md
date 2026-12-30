@@ -27,3 +27,11 @@ module (`file_step` in `plugins`).
 
 The cutting data in `tools.json` is for a rigid setup and 12 000 rpm. Check it for
 your machine.
+
+## scripts
+
+Небольшие скрипты на каждый случай: свой вывод УП, пост, вставка, сценарий обработки,
+фигуры. Описаны в справке, «Скрипты» → «Примеры».
+
+Small scripts of every kind: G-code output, a post, a hook, a toolpath script, shapes.
+They are described in the help, Scripting → Examples.
