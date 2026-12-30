@@ -672,21 +672,6 @@ effect after restarting the application.</source>
         <translation>Масштабировать маркеры штифтов</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="727"/>
-        <source>Clipper2Lib arcs aprox</source>
-        <translation>Аппроксимация дуг Clipper2Lib</translation>
-    </message>
-    <message>
-        <location filename="settingsdialog.cpp" line="728"/>
-        <source>Minimum points of circle aproximation:</source>
-        <translation>Минимум точек аппроксимации окружности:</translation>
-    </message>
-    <message>
-        <location filename="settingsdialog.cpp" line="729"/>
-        <source>The minimum length of circle aproximation:</source>
-        <translation>Минимальная длина сегмента аппроксимации:</translation>
-    </message>
-    <message>
         <location filename="settingsdialog.cpp" line="731"/>
         <source>Utils</source>
         <translation>Утилиты</translation>

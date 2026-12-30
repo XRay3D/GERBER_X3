@@ -672,21 +672,6 @@ effect after restarting the application.</translation>
         <translation>Scale Pin Markers</translation>
     </message>
     <message>
-        <location filename="settingsdialog.cpp" line="727"/>
-        <source>Clipper2Lib arcs aprox</source>
-        <translation>Clipper2Lib arcs approx</translation>
-    </message>
-    <message>
-        <location filename="settingsdialog.cpp" line="728"/>
-        <source>Minimum points of circle aproximation:</source>
-        <translation>Minimum points of circle approximation:</translation>
-    </message>
-    <message>
-        <location filename="settingsdialog.cpp" line="729"/>
-        <source>The minimum length of circle aproximation:</source>
-        <translation>The minimum length of circle approximation:</translation>
-    </message>
-    <message>
         <location filename="settingsdialog.cpp" line="731"/>
         <source>Utils</source>
         <translation>Utils</translation>

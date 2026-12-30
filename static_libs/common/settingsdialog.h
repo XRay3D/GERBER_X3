@@ -104,12 +104,6 @@ private:
         QLabel* labelAPIcon;
         QCheckBox* chbxScaleHZMarkers;
         QCheckBox* chbxScalePinMarkers;
-        QGroupBox* groupBox_4;
-        QFormLayout* formLayout_3;
-        QLabel* minimumCircleSegmentsLabel;
-        QSpinBox* sbxMinCircleSegments;
-        QLabel* minimumCircleSegmentLengthLabel;
-        DoubleSpinBox* dsbxMinCircleSegmentLength;
         QSpacerItem* verticalSpacer_2;
 
         void setupUi(QDialog* SettingsDialog); // setupUi

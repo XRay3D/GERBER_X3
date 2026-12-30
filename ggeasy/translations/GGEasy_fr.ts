@@ -1508,18 +1508,6 @@ Do you want to save your changes?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../settingsdialog.ui" line="614"/>
-        <location filename="../settingsdialog.cpp" line="702"/>
-        <source>Minimum points of circle aproximation:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.ui" line="631"/>
-        <location filename="../settingsdialog.cpp" line="703"/>
-        <source>The minimum length of circle aproximation:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <location filename="../settingsdialog.cpp" line="150"/>
         <source>Open Settings Folder</source>
         <translation type="unfinished"></translation>
@@ -1528,11 +1516,6 @@ Do you want to save your changes?</source>
         <location filename="../settingsdialog.cpp" line="305"/>
         <source>The complete translation of the application will take
 effect after restarting the application.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../settingsdialog.cpp" line="701"/>
-        <source>Clipper2Lib arcs aprox</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

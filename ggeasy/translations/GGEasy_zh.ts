@@ -1476,18 +1476,6 @@ Do you want to save your changes?</translation>
             <translation>ClipperLib圆弧近似</translation>
         </message>
         <message>
-            <location filename="../settingsdialog.ui" line="624" />
-            <source>Minimum points of circle aproximation:</source>
-            <translation>Minimum points of circle aproximation:</translation>
-            <translation>圆弧近似最小点数：</translation>
-        </message>
-        <message>
-            <location filename="../settingsdialog.ui" line="641" />
-            <source>The minimum length of circle aproximation:</source>
-            <translation>The minimum length of circle aproximation:</translation>
-            <translation>圆弧近似最小长度：</translation>
-        </message>
-        <message>
             <location filename="../settingsdialog.ui" line="350" />
             <location filename="../settingsdialog.ui" line="375" />
             <location filename="../settingsdialog.ui" line="450" />

@@ -84,19 +84,6 @@ bool AppSettings::scalePinMarkers() const { return scalePinMarkers_; }
 int AppSettings::theme() const { return theme_; }
 QColor AppSettings::accentColor() const { return accentColor_; }
 
-/*cl::Clipper64*/
-int AppSettings::clpCircleSegments(double radius) const {
-    const double length = clpMinCircleSegmentLength_; // mm
-    // Радиус не больше полусегмента (переходные отверстия < 0.5 мм): asin
-    // от аргумента > 1 -- NaN, а int(NaN) -- UB. Такой круг -- минимум сегментов.
-    if(!(radius > length * 0.5)) return clpMinCircleSegments_;
-    const int destSteps = static_cast<int>(pi / asin((length * 0.5) / radius));
-    int intSteps = clpMinCircleSegments_;
-    while(intSteps < destSteps)
-        intSteps <<= 1;
-    return intSteps;
-}
-
 /*Markers*/
 QPointF AppSettings::mkrPinOffset() const { return mrkPinOffset_; }
 QPointF AppSettings::mkrHomeOffset() const { return mrkHomeOffset_; }

@@ -333,21 +333,6 @@ effect after restarting the application.</source>
             <translation>缩放定位销标记</translation>
         </message>
         <message>
-            <location filename="settingsdialog.cpp" line="697" />
-            <source>Clipper2Lib arcs aprox</source>
-            <translation>Clipper2Lib圆弧近似</translation>
-        </message>
-        <message>
-            <location filename="settingsdialog.cpp" line="698" />
-            <source>Minimum points of circle aproximation:</source>
-            <translation>圆弧近似最小点数：</translation>
-        </message>
-        <message>
-            <location filename="settingsdialog.cpp" line="699" />
-            <source>The minimum length of circle aproximation:</source>
-            <translation>圆弧近似最小长度：</translation>
-        </message>
-        <message>
             <location filename="settingsdialog.cpp" line="701" />
             <source>Utils</source>
             <translation>实用工具</translation>

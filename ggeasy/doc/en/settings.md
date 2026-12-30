@@ -8,7 +8,7 @@ Tabs:
 | Tab | What it sets |
 |---|---|
 | UI | Language, font, theme, canvas, colors — [below](#ui-tab) |
-| Utils | Auto-placement of markers and pins, circle approximation — [below](#utils-tab) |
+| Utils | Auto-placement of markers and pins — [below](#utils-tab) |
 | G-Code | G-code format, postprocessor, scripts — see [G-code](help:gcode/index.md) |
 | Gerber X3 | Reading Gerber files — see [Gerber](help:file_gerber/index.md) |
 | Excellon | Reading drill files — see [Excellon](help:file_excellon/index.md) |
@@ -116,15 +116,3 @@ If the pin offset is negative and would take the pins past the center of the boa
 |---|---|
 | Scale Home/Zero Markers | On — the **G-Code Home Point** and **G-Code Zero Point** markers have the same size on the screen at any zoom. Off — they have a fixed size on the board and grow and shrink with it |
 | Scale Pin Markers | The same for the pins |
-
-### Clipper2Lib arcs approx
-<!-- help-widget: SettingsDialog/groupBox_4 -->
-
-In calculations, circles and arcs are replaced with polygons. These fields set how fine the polygons are.
-
-| Field | What it sets | Limits |
-|---|---|---|
-| Minimum points of circle approximation: | The smallest number of polygon sides, even for a small circle | 36…360, 36 by default |
-| The minimum length of circle approximation: | The desired length of a polygon side. For large circles the number of sides is doubled until a side is no longer than this value | 0.1…10 mm, 0.5 mm by default |
-
-Finer polygons make toolpaths along arcs more accurate but the calculation slower.

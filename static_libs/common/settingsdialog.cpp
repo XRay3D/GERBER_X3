@@ -190,14 +190,6 @@ void SettingsDialog::readSettings() {
     ui.cbxFontSize->setCurrentText(fontSize);
     settings.endGroup();
 
-    /*cl::Clipper64*/
-    settings.beginGroup(u"cl::Clipper64"_s);
-    App::settings().clpMinCircleSegmentLength_
-        = settings.getValue(ui.dsbxMinCircleSegmentLength, App::settings().clpMinCircleSegmentLength_);
-    App::settings().clpMinCircleSegments_
-        = settings.getValue(ui.sbxMinCircleSegments, App::settings().clpMinCircleSegments_);
-    settings.endGroup();
-
     /*Markers*/
     settings.beginGroup(u"Home"_s);
     settings.getValue(u"homeOffset"_s, App::settings().mrkHomeOffset_);
@@ -256,12 +248,6 @@ void SettingsDialog::saveSettings() {
 
     settings.beginGroup(u"Application"_s);
     settings.setValue(u"FontSize"_s, ui.cbxFontSize->currentText());
-    settings.endGroup();
-
-    /*cl::Clipper64*/
-    settings.beginGroup(u"cl::Clipper64"_s);
-    App::settings().clpMinCircleSegmentLength_ = settings.setValue(ui.dsbxMinCircleSegmentLength);
-    App::settings().clpMinCircleSegments_ = settings.setValue(ui.sbxMinCircleSegments);
     settings.endGroup();
 
     /*Markers*/
@@ -620,39 +606,6 @@ void SettingsDialog::Ui::setupUi(QDialog* SettingsDialog) {
 
     verticalLayout->addWidget(chbxScalePinMarkers);
 
-    groupBox_4 = new QGroupBox{tabUtils};
-    groupBox_4->setObjectName(u"groupBox_4"_s);
-    formLayout_3 = new QFormLayout{groupBox_4};
-    formLayout_3->setObjectName(u"formLayout_3"_s);
-    formLayout_3->setLabelAlignment(Qt::AlignRight | Qt::AlignTrailing | Qt::AlignVCenter);
-    formLayout_3->setContentsMargins(6, 9, 6, 6);
-    minimumCircleSegmentsLabel = new QLabel{groupBox_4};
-    minimumCircleSegmentsLabel->setObjectName(u"minimumCircleSegmentsLabel"_s);
-
-    formLayout_3->setWidget(0, QFormLayout::LabelRole, minimumCircleSegmentsLabel);
-
-    sbxMinCircleSegments = new QSpinBox{groupBox_4};
-    sbxMinCircleSegments->setObjectName(u"sbxMinCircleSegments"_s);
-    sbxMinCircleSegments->setRange(36, 360);
-
-    formLayout_3->setWidget(0, QFormLayout::FieldRole, sbxMinCircleSegments);
-
-    minimumCircleSegmentLengthLabel = new QLabel{groupBox_4};
-    minimumCircleSegmentLengthLabel->setObjectName(u"minimumCircleSegmentLengthLabel"_s);
-
-    formLayout_3->setWidget(1, QFormLayout::LabelRole, minimumCircleSegmentLengthLabel);
-
-    dsbxMinCircleSegmentLength = new DoubleSpinBox{groupBox_4};
-    dsbxMinCircleSegmentLength->setObjectName(u"dsbxMinCircleSegmentLength"_s);
-    dsbxMinCircleSegmentLength->setDecimals(2);
-    dsbxMinCircleSegmentLength->setRange(0.1, 10.0);
-    dsbxMinCircleSegmentLength->setSingleStep(0.05);
-    dsbxMinCircleSegmentLength->setValue(0.50);
-
-    formLayout_3->setWidget(1, QFormLayout::FieldRole, dsbxMinCircleSegmentLength);
-
-    verticalLayout->addWidget(groupBox_4);
-
     verticalSpacer_2 = new QSpacerItem{20, 40, QSizePolicy::Minimum, QSizePolicy::Expanding};
 
     verticalLayout->addItem(verticalSpacer_2);
@@ -727,10 +680,6 @@ void SettingsDialog::Ui::retranslateUi(QDialog* SettingsDialog) {
     labelAPIcon->setText(QString());
     chbxScaleHZMarkers->setText(QCoreApplication::translate("SettingsDialog", "Scale Home/Zero Markers", nullptr));
     chbxScalePinMarkers->setText(QCoreApplication::translate("SettingsDialog", "Scale Pin Markers", nullptr));
-    groupBox_4->setTitle(QCoreApplication::translate("SettingsDialog", "Clipper2Lib arcs aprox", nullptr));
-    minimumCircleSegmentsLabel->setText(QCoreApplication::translate("SettingsDialog", "Minimum points of circle aproximation:", nullptr));
-    minimumCircleSegmentLengthLabel->setText(QCoreApplication::translate("SettingsDialog", "The minimum length of circle aproximation:", nullptr));
-    dsbxMinCircleSegmentLength->setSuffix(QCoreApplication::translate("SettingsDialog", " mm", nullptr));
     tabwMain->setTabText(tabwMain->indexOf(tabUtils), QCoreApplication::translate("SettingsDialog", "Utils", nullptr));
 }
 

@@ -206,9 +206,6 @@ public:
     int theme() const;
     QColor accentColor() const;
 
-    /*cl::Clipper64*/
-    int clpCircleSegments(double radius) const;
-
     /*Markers*/
     QPointF mkrPinOffset() const;
     QPointF mkrHomeOffset() const;
@@ -267,10 +264,6 @@ private:
     bool scalePinMarkers_{};
     int theme_{};
     QColor accentColor_{61, 174, 233};
-
-    /*cl::Clipper64*/
-    double clpMinCircleSegmentLength_{0.5};
-    int clpMinCircleSegments_{36};
 
     /*Markers*/
     QPointF mrkHomeOffset_;
