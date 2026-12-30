@@ -92,23 +92,40 @@ public:
             return name;
         }();
 
-        // Таблица стилей приложения (ею задан размер шрифта) убирает отступы
-        // внутри поля с числом, и оно выходит ниже кнопок и текстовых полей.
-        // Высота -- как у текстового поля.
-        class FusionStyle : public QProxyStyle {
-        public:
-            FusionStyle()
-                : QProxyStyle{u"Fusion"_s} { }
-
-            QSize sizeFromContents(ContentsType type, const QStyleOption* option, const QSize& size, const QWidget* widget) const override {
-                QSize result = QProxyStyle::sizeFromContents(type, option, size, widget);
-                if(type != CT_SpinBox || !option || !widget) return result;
+        // Высота текстового поля -- общая мера. Ей равны:
+        // - поля с числом: таблица стилей приложения (ею задан размер шрифта)
+        //   убирает их отступы, и они выходят ниже кнопок и текстовых полей;
+        // - строки таблиц и деревьев, не меньше: иначе высота у каждого своя, от
+        //   значков и галочек в строке. Значок 24 пикселя с полем в пиксель
+        //   входит всегда -- со значками и без них строки одинаковы.
+        class ProgramStyle : public QProxyStyle {
+            int editHeight(const QWidget* widget) const {
                 QStyleOptionFrame edit;
                 edit.initFrom(widget);
                 edit.lineWidth = pixelMetric(PM_DefaultFrameWidth, &edit, widget);
-                const QSize text{size.width(), option->fontMetrics.height() + 2};
-                result.setHeight(qMax(result.height(), QProxyStyle::sizeFromContents(CT_LineEdit, &edit, text, widget).height()));
+                const QSize text{0, edit.fontMetrics.height() + 2};
+                return QProxyStyle::sizeFromContents(CT_LineEdit, &edit, text, widget).height();
+            }
+
+            int rowHeight(const QWidget* view) const { return qMax(editHeight(view), 26); }
+
+        public:
+            explicit ProgramStyle(const QString& name = u"Fusion"_s)
+                : QProxyStyle{name} { }
+
+            QSize sizeFromContents(ContentsType type, const QStyleOption* option, const QSize& size, const QWidget* widget) const override {
+                QSize result = QProxyStyle::sizeFromContents(type, option, size, widget);
+                // Выпадающие списки и подсказки -- не таблицы: их строки прежние.
+                const bool row = type == CT_ItemViewItem && widget && widget->window()->windowType() != Qt::Popup
+                    && (qobject_cast<const QTreeView*>(widget) || qobject_cast<const QTableView*>(widget) || qobject_cast<const QListView*>(widget));
+                if(row) result.setHeight(qMax(result.height(), rowHeight(widget)));
+                if(type == CT_SpinBox && widget) result.setHeight(qMax(result.height(), editHeight(widget)));
                 return result;
+            }
+
+            int pixelMetric(PixelMetric metric, const QStyleOption* option, const QWidget* widget) const override {
+                if(metric == PM_HeaderDefaultSectionSizeVertical && widget) return rowHeight(widget);
+                return QProxyStyle::pixelMetric(metric, option, widget);
             }
         };
 
@@ -190,7 +207,7 @@ public:
                 "    ##    ",
             };
 
-            class Style : public FusionStyle {
+            class Style : public ProgramStyle {
             public:
                 QPixmap getPixmap(StandardPixmap standardPixmap) const {
                     switch(standardPixmap) {
@@ -294,7 +311,7 @@ public:
             qApp->setPalette(palette);
             qApp->setStyle(new Style);
         } else {
-            qApp->setStyle(style.compare(u"Fusion"_s, Qt::CaseInsensitive) ? QStyleFactory::create(style) : new FusionStyle);
+            qApp->setStyle(new ProgramStyle{style});
             qApp->setPalette(systemPalette);
         }
 

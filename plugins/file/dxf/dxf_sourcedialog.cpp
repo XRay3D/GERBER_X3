@@ -38,7 +38,6 @@ SourceDialog::SourceDialog(int fileId, QWidget* parent)
     // vertical Header
     tableView->verticalHeader()->setVisible(false);
     tableView->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
-    tableView->verticalHeader()->setDefaultSectionSize(QFontMetrics(tableView->font()).height());
 
     tableView->setAlternatingRowColors(true);
 
