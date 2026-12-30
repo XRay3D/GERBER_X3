@@ -11,6 +11,8 @@
 #pragma once
 #include "gi.h"
 
+#include <memory>
+
 namespace Gerber {
 class File;
 }
@@ -37,10 +39,21 @@ public:
     // так его правят булевы операции, не пропуская через double.
     const Geo::Polygons& localRegion() const { return region_; }
     void setLocalRegion(Geo::Polygons region);
+
+    // Ямы -- места в отверстиях заливки, где материала выше её глубины нет. Одни
+    // на все заливки слоя. В свойстве элемента, а не полем: модуль, собранный
+    // отдельно, работает и с программой, которая о ямах ещё не знает.
+    using Pits = std::shared_ptr<const Geo::Polygons>;
+    void setPits(const Pits& pits) { setData(PitsKey, QVariant::fromValue(pits)); }
+    // region() без отверстий-ям: так обрабатывают площадку на своей глубине.
+    // Отверстие, в котором материал торчит выше, остаётся.
+    Geo::Polygons regionOverPits() const;
+
     // Item interface
     void updateColors() override;
 
 private:
+    static constexpr int PitsKey = 0x50697473; // "Pits"
     // Заливка -- единственный элемент, у которого вложенность известна точно:
     // она пришла из файла разобранным регионом. Плоские контуры (curves_) её
     // теряют, поэтому регион хранится отдельно, а не выводится из них.

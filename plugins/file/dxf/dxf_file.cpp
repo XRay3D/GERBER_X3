@@ -62,38 +62,26 @@ void File::setItemType(int type) {
 
 int File::itemsType() const { return itemsType_; }
 
+static const QString& parentOf(const Layer* layer) { return layer->parentName(); }
+
 void File::setLayerVisible(const QString& name, bool visible) {
-    layers_.at(name)->setVisible(visible);
-    layersVisible_[name] = visible;
-    // Вид 3D-модели прячут и показывают вместе с его площадками.
-    for(const auto& [child, layer]: layers_)
-        if(layer->parentName() == name && !layer->isEmpty()) {
-            layer->setVisible(visible);
-            layersVisible_[child] = visible;
-        }
+    M3d::withFloors(layers_, name, &parentOf, [&](const QString& key, Layer* layer) {
+        if(key != name && layer->isEmpty()) return;
+        layer->setVisible(visible);
+        layersVisible_[key] = visible;
+    });
     if(visible) visible_ = true; // слой показали у спрятанного файла
     layersChanged();
 }
 
 void File::setLayerItemsType(const QString& name, ItemsType type) {
-    layers_.at(name)->setItemsType(type);
+    M3d::withFloors(layers_, name, &parentOf, [type](const QString&, Layer* layer) { layer->setItemsType(type); });
     layersChanged();
 }
 
 void File::layersChanged() {
     App::project().setChanged();
-    if(!node_) return;
-    auto& model = App::fileModel();
-    const QModelIndex file = node_->index();
-    emit model.dataChanged(file, file);
-    // Площадки 3D-модели лежат уровнем ниже, под строкой своего вида.
-    auto changed = [&model](this auto&& self, const QModelIndex& parent) -> void {
-        const int rows = model.rowCount(parent);
-        if(!rows) return;
-        emit model.dataChanged(model.index(0, 0, parent), model.index(rows - 1, model.columnCount(parent) - 1, parent));
-        for(int row{}; row < rows; ++row) self(model.index(row, 0, parent));
-    };
-    changed(file);
+    if(node_) static_cast<Node*>(node_)->rowsChanged();
 }
 
 // Разбор вложенности вручную больше не нужен: Geo::Polygons и ЕСТЬ разобранный
@@ -122,7 +110,7 @@ void File::initFrom(AbstractFile* file) {
     AbstractFile::initFrom(file);
     auto* node = static_cast<Node*>(node_);
     node->closeWindows(); // прежний файл ещё жив, окна смотрят на него
-    node->file = this;
+    node->setFile(this);
     // Слои, которые прятали или показывали в дереве, остаются как были. У
     // спрятанного целиком файла их видимость лежит в снимке.
     const auto* old = static_cast<const File*>(file);
@@ -243,6 +231,7 @@ void File::createProjectionLayers() {
             floor->parent_ = projection.name;
             floor->setColor(level.color);
             floor->groupedCurves_ |= level.region;
+            floor->pits_ |= level.pits;
             for(Geo::Polyline& contour: level.region.contours()) {
                 floor->addGraphicObject(DxfGo{-1, std::move(contour)});
                 floor->graphicObjects_.back().setDepth(level.depth);
@@ -301,16 +290,25 @@ void Layer::buildFill() {
         const double lk = std::round(std::log(l.area) * 1e6), rk = std::round(std::log(r.area) * 1e6);
         return lk != rk ? lk < rk : l.key > r.key;
     });
-    std::map<qint64, std::vector<Geo::Polygon>> levels;
+    std::map<qint64, std::vector<Geo::Polygon>> levels, pits;
     for(size_t i{}; i < bodies.size(); ++i) {
-        Geo::Polygons rest = bodies[i].region;
-        for(size_t k{}; k < i; ++k)
-            if(bodies[k].key != bodies[i].key && bodies[k].box.intersects(bodies[i].box)) rest -= bodies[k].region;
+        Geo::Polygons rest = bodies[i].region, solid; // solid -- вместе с ямами
+        bool deeper{};
+        for(bool pit: {false, true})
+            for(size_t k{}; k < i; ++k) {
+                if(bodies[k].key == bodies[i].key || bodies[k].key > bodies[i].key != pit || !bodies[k].box.intersects(bodies[i].box)) continue;
+                if(pit && !std::exchange(deeper, true)) solid = rest;
+                rest -= bodies[k].region;
+            }
+        if(deeper)
+            for(const Geo::Polygon& p: solid - rest)
+                if(p.area() > 1e-4) pits[bodies[i].key].push_back(p);
         for(const Geo::Polygon& p: rest)
             if(p.area() > 1e-4) levels[bodies[i].key].push_back(p);
     }
     for(auto& [key, polygons]: levels)
-        levels_.push_back({byDepth.at(key).front()->depth(), Geo::Polygons{std::span<const Geo::Polygon>{polygons}}});
+        levels_.push_back({byDepth.at(key).front()->depth(), Geo::Polygons{std::span<const Geo::Polygon>{polygons}},
+            Geo::Polygons{std::span<const Geo::Polygon>{pits[key]}}});
 }
 
 void File::createGi() {
@@ -371,16 +369,18 @@ void File::createGi() {
                 }
             }
 
-            auto addFill = [&](const Geo::Polygons& region, double depth) {
+            auto addFill = [&](const Geo::Polygons& region, const Geo::Polygons& pits, double depth) {
+                const auto under = pits.empty() ? nullptr : std::make_shared<const Geo::Polygons>(pits);
                 for(const Geo::Polygon& polygon: region) {
                     auto gItem = new Gi::DataFill{Geo::Polygons{polygon}, this};
                     gItem->setColorPtr(&layer->colorNorm_);
                     gItem->setDepth(depth);
+                    gItem->setPits(under);
                     igNorm->push_back(gItem);
                 }
             };
-            if(layer->levels_.empty()) addFill(layer->groupedCurves_, layer->depth());
-            for(const Layer::Level& level: layer->levels_) addFill(level.region, level.depth);
+            if(layer->levels_.empty()) addFill(layer->groupedCurves_, layer->pits_, layer->depth());
+            for(const Layer::Level& level: layer->levels_) addFill(level.region, level.pits, level.depth);
 
             igNorm->shrink_to_fit();
             igPath->shrink_to_fit();

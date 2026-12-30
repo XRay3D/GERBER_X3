@@ -144,13 +144,11 @@ protected:
 };
 
 Node::Node(File* file)
-    : FileTree::Node(FileTree::File)
-    , file(file) {
-}
+    : FileRow{file} { }
 
 Node::~Node() {
     closeWindows();
-    App::project().deleteFile(file->id());
+    App::project().deleteFile(file()->id());
 }
 
 void Node::closeWindows() {
@@ -158,84 +156,28 @@ void Node::closeWindows() {
     delete layersWindow_;
 }
 
-bool Node::setData(const QModelIndex& index, const QVariant& value, int role) {
-    switch(role) {
-    case Qt::CheckStateRole:
-        file->setVisible(value.value<Qt::CheckState>() == Qt::Checked);
-        file->layersChanged(); // площадки видов -- не прямые дети
-        // У файла без непустых слоёв строк-детей нет вовсе (см. Plugin::
-        // updateFileModel), и front()/back() смотрели бы в пустой вектор.
-        // Соседняя ветка ItemsType такую проверку уже делает.
-        if(childs.empty()) return true;
-        emit App::fileModel().dataChanged(
-            childs.front() -> index(index.column()),
-            childs.back()->index(index.column()), {role});
-        return true;
-    case Qt::EditRole:
-        switch(FileTree::Column(index.column())) {
-        case FileTree::Column::Side:
-            file->setSide(static_cast<Side>(value.toBool())); // emit App::fileModel().dataChanged(childs.front()->index(index.column()), childs.back()->index(index.column()), { role });
-            return true;
-        case FileTree::Column::ItemsType:
-            file->setItemType(value.toInt());
-            file->layersChanged();
-            if(childs.empty()) return {};
-            emit App::fileModel().dataChanged(
-                childs.front() -> index(index.column()),
-                childs.back()->index(index.column()), {role});
-            return true;
-        default: break;
-        }
-        break;
-    case FileTree::Select:
-        for(auto ig: file->itemGroups())
-            ig->setZValue((value.toBool() ? +(file->id() + 1) : -(file->id() + 1)) * 1000);
-        return true;
-    }
-    return {};
+File* Node::file() const { return static_cast<File*>(FileRow::file()); }
+
+std::vector<QString> Node::layerNames() const {
+    return file()->layers()
+        | v::filter([](const auto& layer) { return !layer.second->isEmpty(); })
+        | v::keys | r::to<std::vector>();
 }
 
-Qt::ItemFlags Node::flags(const QModelIndex& index) const {
-    Qt::ItemFlags itemFlag = Qt::ItemIsEnabled | Qt::ItemIsSelectable;
-    switch(FileTree::Column(index.column())) {
-    case FileTree::Column::NameColorVisible: return itemFlag | Qt::ItemIsUserCheckable;
-    case FileTree::Column::Side            : return itemFlag | Qt::ItemIsEditable;
-    case FileTree::Column::ItemsType       : return itemFlag | Qt::ItemIsEditable;
-    default                                : return itemFlag;
-    }
+std::optional<M3d::LayerState> Node::layer(const QString& name) const {
+    const auto it = file()->layers().find(name);
+    if(it == file()->layers().end()) return {};
+    const Layer& layer = *it->second;
+    return M3d::LayerState{layer.parentName(), layer.depth(), layer.isVisible(), int(layer.itemsType()), layer.color()};
 }
 
-QVariant Node::data(const QModelIndex& index, int role) const {
-    switch(FileTree::Column(index.column())) {
-    case FileTree::Column::NameColorVisible:
-        switch(role) {
-        case Qt::DisplayRole   : return file->shortName();
-        case Qt::ToolTipRole   : return {file->shortName() + u'\n' + file->name()};
-        case Qt::CheckStateRole: return file->isVisible() ? Qt::Checked : Qt::Unchecked;
-        case Qt::DecorationRole: return file->icon();
-        }
-        break;
-    case FileTree::Column::Side:
-        switch(role) {
-        case Qt::DisplayRole:
-        case Qt::ToolTipRole: return sideStr(file->side());
-        case Qt::EditRole   : return static_cast<bool>(file->side());
-        }
-        break;
-    case FileTree::Column::ItemsType:
-        switch(role) {
-        case Qt::DisplayRole: return file->displayedTypes().at(int(file->itemsType())).shortActName();
-        case Qt::ToolTipRole: return file->displayedTypes().at(int(file->itemsType())).actToolTip;
-        case Qt::EditRole   : return file->displayedTypes().at(int(file->itemsType())).id;
-        }
-        break;
-    default: break;
-    }
-    switch(role) {
-    case FileTree::Id: return id();
-    default          : return {};
-    }
-    return {};
+void Node::setLayerVisible(const QString& name, bool visible) { file()->setLayerVisible(name, visible); }
+
+void Node::setLayerItemsType(const QString& name, int type) { file()->setLayerItemsType(name, ItemsType(type)); }
+
+void Node::setLayerColor(const QString& name, const QColor& color) {
+    file()->layers().at(name)->setColor(color);
+    App::project().setChanged();
 }
 
 void Node::menu(QMenu& menu, FileTree::View* tv) {
@@ -246,112 +188,22 @@ void Node::menu(QMenu& menu, FileTree::View* tv) {
         delete dialog;
     });
     menu.addSeparator();
-    menu.addAction(QIcon::fromTheme(u"color-management"_s), DxfObj::tr("Colorize"), [this] {
-        // Вместе с площадками 3D-видов, вложенными в строку вида.
-        std::vector<Layer*> layers;
-        for(int row{}; row < childCount(); ++row) {
-            const auto* node = static_cast<NodeLayer*>(child(row));
-            layers.push_back(node->layer);
-            for(int floor{}; floor < node->childCount(); ++floor)
-                layers.push_back(static_cast<NodeLayer*>(node->child(floor))->layer);
-        }
-        const auto count = layers.size();
-        for(size_t i{}; i < count; ++i)
-            layers[i]->setColor(QColor::fromHsv(count > 1 ? int(200.0 * i / (count - 1)) : 0, 255, 255));
-    });
+    menu.addAction(QIcon::fromTheme(u"color-management"_s), DxfObj::tr("Colorize"), [this] { colorize(); });
 
     menu.addSeparator();
     if(!layersWindow_)
         menu.addAction(QIcon::fromTheme(u"layer-visible-on"_s), DxfObj::tr("&Layers"), [tv, this] {
-            layersWindow_ = new Dialog{file, tv};
+            layersWindow_ = new Dialog{file(), tv};
             layersWindow_->show();
         });
     if(!headerWindow_)
         menu.addAction(QIcon::fromTheme(u"/*document-close*/"_s), DxfObj::tr("Header"), [tv, this] {
-            headerWindow_ = new TreeWidget{file, tv};
+            headerWindow_ = new TreeWidget{file(), tv};
             headerWindow_->show();
         });
 
     menu.addSeparator();
     menu.addAction(QIcon::fromTheme(u"document-close"_s), DxfObj::tr("&Close"), tv, &FileTree::View::closeFile);
-}
-
-int Node::id() const { return file->id(); }
-
-///////////////////////////////////
-///// \brief Node::NodeLayer
-///// \param id
-NodeLayer::NodeLayer(const QString& name, Layer* layer)
-    : FileTree::Node(FileTree::SubFile)
-    , name(name)
-    , layer(layer) {
-}
-
-bool NodeLayer::setData(const QModelIndex& index, const QVariant& value, int role) {
-    switch(FileTree::Column(index.column())) {
-    case FileTree::Column::NameColorVisible:
-        if(role == Qt::CheckStateRole) {
-            const bool visible = value.value<Qt::CheckState>() == Qt::Checked;
-            layer->file()->setLayerVisible(name, visible);
-        }
-        return true;
-    case FileTree::Column::ItemsType:
-        if(role == Qt::EditRole)
-            layer->file()->setLayerItemsType(name, static_cast<ItemsType>(value.toInt()));
-        return true;
-    default: return false;
-    }
-}
-
-Qt::ItemFlags NodeLayer::flags(const QModelIndex& index) const {
-    Qt::ItemFlags itemFlag = Qt::ItemIsEnabled; //| Qt::ItemIsSelectable;
-    if(childs.empty()) itemFlag |= Qt::ItemNeverHasChildren;
-    switch(FileTree::Column(index.column())) {
-    case FileTree::Column::NameColorVisible: return itemFlag | Qt::ItemIsUserCheckable;
-    case FileTree::Column::ItemsType       : return itemFlag | Qt::ItemIsEditable;
-    default                                : return itemFlag;
-    }
-}
-
-QVariant NodeLayer::data(const QModelIndex& index, int role) const {
-    switch(FileTree::Column(index.column())) {
-    case FileTree::Column::NameColorVisible:
-        switch(role) {
-        case Qt::DisplayRole:
-            if(!layer->parentName().isEmpty() && !std::isnan(layer->depth())) return DxfObj::tr("Depth: %1 mm").arg(layer->depth(), 0, 'f', 3);
-            [[fallthrough]];
-        case Qt::ToolTipRole   : return name;
-        case Qt::CheckStateRole: return layer->isVisible() ? Qt::Checked : Qt::Unchecked;
-        case Qt::DecorationRole: return decoration(layer->color());
-        case FileTree::Id      : return id();
-        default                : return {};
-        }
-    case FileTree::Column::ItemsType: {
-        auto file(layer->file());
-        int type(static_cast<int>(layer->itemsType()));
-        switch(role) {
-        case Qt::DisplayRole: return file->displayedTypes().at(type).shortActName();
-        case Qt::ToolTipRole: return file->displayedTypes().at(type).actToolTip;
-        case Qt::EditRole   : return file->displayedTypes().at(type).id;
-        case FileTree::Id   : return file->id();
-        default             : return {};
-        }
-    }
-    default: return {};
-    }
-    return {};
-}
-
-void NodeLayer::menu(QMenu& menu, FileTree::View* tv) {
-    menu.addAction(QIcon::fromTheme(u"color-management"_s), DxfObj::tr("Change color"), [tv, this] {
-        QColorDialog cd{tv};
-        cd.setCurrentColor(layer->color());
-        if(cd.exec()) layer->setColor(cd.currentColor());
-    });
-}
-
-int NodeLayer::id() const {
-    return layer->file()->id();
 }
 
 } // namespace Dxf

@@ -73,8 +73,10 @@ private:
     struct Level {
         double depth{std::numeric_limits<double>::quiet_NaN()};
         Geo::Polygons region;
+        Geo::Polygons pits; // места внутри заливки, где чертёж только глубже
     };
     std::vector<Level> levels_;
+    Geo::Polygons pits_; // то же, когда глубина одна: у площадки 3D-модели
     void buildFill(); // groupedCurves_ и levels_ по объектам
     // Слой вида, под которым этот стоит в дереве: площадка 3D-модели.
     QString parent_;

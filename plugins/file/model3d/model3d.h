@@ -19,8 +19,10 @@
 
 #include "geo/polygon.h"
 
+#include <QColor>
 #include <QVector3D>
 #include <array>
+#include <functional>
 #include <optional>
 #include <vector>
 
@@ -71,7 +73,7 @@ struct Projection {
         QString name;
         QColor color;
         double depth;
-        Geo::Polygons region;
+        Geo::Polygons region, pits;
     };
     std::vector<Floor> floors;
 };
@@ -117,6 +119,9 @@ struct Model {
     struct Level {
         double height;
         Geo::Polygons region;
+        // Что из отверстий площадки -- ямы: модель там только глубже или её нет
+        // вовсе. Прочее в них торчит выше площадки.
+        Geo::Polygons pits;
     };
     std::vector<Level> levels(View v) const;
 
@@ -130,8 +135,16 @@ struct Model {
     std::vector<Wire> wires(View v) const;
 
     // Всё вместе по сторонам из маски views. Ноль глубины вида сверху -- topZero,
-    // у прочих -- ближняя к зрителю точка модели.
-    std::vector<Projection> projections(uint8_t views, double topZero) const;
+    // у прочих -- ближняя к зрителю точка модели. Стороны считаются одновременно;
+    // ready зовётся после каждой, из рабочего потока, но не двумя сразу.
+    std::vector<Projection> projections(uint8_t views, double topZero, const std::function<void()>& ready = {}) const;
+
+private:
+    std::optional<Projection> projection(View view, double topZero) const;
+    // Номера граней, от которых силуэт и площадки зависят: без закрытых целиком
+    // и видимых с ребра. Точная геометрия дорога, а у собранной детали снаружи
+    // видна малая доля граней.
+    std::vector<int> exposed(View v) const;
 };
 
 } // namespace M3d

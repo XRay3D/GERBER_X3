@@ -17,6 +17,7 @@
 #include "doublespinbox.h"
 #include "ft_model.h"
 #include "geo/boolean.h"
+#include "gi_datasolid.h"
 #include "gi_error.h"
 #include "gi_group.h"
 #include "graphicsview.h"
@@ -1022,7 +1023,9 @@ const Params& Form::getNewGcpWithGi() {
                 gcp.openCurves.emplace_back(std::move(curve));
             else if(!exact)
                 closedContours.emplace_back(std::move(curve));
-        if(exact) closedParts.append_range(gi->region().all());
+        // «Авто»: отверстие в площадке обходят, только если в нём торчит материал.
+        // Над ямой фреза идёт насквозь -- ниже там всё равно пусто.
+        if(exact) closedParts.append_range((onlyDepth_ ? static_cast<Gi::DataFill*>(gi)->regionOverPits() : gi->region()).all());
         gi->side() == Side::Bottom ? --side : ++side;
 
         // } break;

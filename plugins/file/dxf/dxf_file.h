@@ -30,12 +30,10 @@ namespace Dxf {
 
 class Layer;
 class LayerModel;
-class NodeLayer;
 struct SectionParser;
 
 class[[= Serial::name("Dxf")]] File : public AbstractFile {
     friend class LayerModel;
-    friend class NodeLayer;
     friend class Plugin;
     friend struct SectionENTITIES;
     // NOTE use private crutch

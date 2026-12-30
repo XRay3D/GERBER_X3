@@ -4,32 +4,32 @@
 <context>
     <name>Dxf</name>
     <message>
-        <location filename="dxf_model3d.cpp" line="22"/>
+        <location filename="../model3d/model3d.cpp" line="34"/>
         <source>3D Top (XY)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="dxf_model3d.cpp" line="23"/>
+        <location filename="../model3d/model3d.cpp" line="35"/>
         <source>3D Bottom (XY)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="dxf_model3d.cpp" line="24"/>
+        <location filename="../model3d/model3d.cpp" line="36"/>
         <source>3D Front (XZ)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="dxf_model3d.cpp" line="25"/>
+        <location filename="../model3d/model3d.cpp" line="37"/>
         <source>3D Back (XZ)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="dxf_model3d.cpp" line="26"/>
+        <location filename="../model3d/model3d.cpp" line="38"/>
         <source>3D Right (YZ)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="dxf_model3d.cpp" line="27"/>
+        <location filename="../model3d/model3d.cpp" line="39"/>
         <source>3D Left (YZ)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -59,6 +59,7 @@
     </message>
     <message>
         <location filename="dxf_node.cpp" line="240"/>
+        <location filename="../model3d/layerrows.cpp" line="218"/>
         <source>&amp;Hide other</source>
         <translation type="unfinished"></translation>
     </message>
@@ -83,7 +84,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="dxf_node.cpp" line="335"/>
+        <location filename="../model3d/layerrows.cpp" line="219"/>
         <source>Change color</source>
         <translation type="unfinished"></translation>
     </message>
@@ -220,7 +221,7 @@ type</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="dxf_node.cpp" line="321"/>
+        <location filename="../model3d/layerrows.cpp" line="205"/>
         <source>Depth: %1 mm</source>
         <translation>Depth: %1 mm</translation>
     </message>

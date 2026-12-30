@@ -73,6 +73,42 @@ Geo::Polygons DataFill::region() const {
     return Geo::transformed(region_, transform());
 }
 
+Geo::Polygons DataFill::regionOverPits() const {
+    const Pits pits = data(PitsKey).value<Pits>();
+    if(!pits || pits->empty()) return region();
+    std::vector<Geo::Polygon> bodies;
+    for(const Geo::Polygon& body: region_) {
+        Geo::Polylines holes;
+        std::vector<Geo::Polygon> parts; // ямы рядом с торчащим
+        for(const Geo::Polyline& hole: body.holes()) {
+            const QRectF box = hole.boundingRect();
+            std::vector<Geo::Polygon> inside;
+            r::copy_if(*pits, std::back_inserter(inside), [&](const Geo::Polygon& pit) { return pit.boundingRect().intersects(box); });
+            if(!inside.empty()) {
+                const Geo::Polygons opening{Geo::Polylines{hole.reversed()}};
+                // Стенки ямы и отверстия -- одна линия, но дуга одной могла
+                // остаться у другой ломаной: полоска между ними не материал.
+                inside = (opening & Geo::Polygons{std::span<const Geo::Polygon>{inside}}).all();
+                const double pit = r::fold_left(inside | v::transform(&Geo::Polygon::area), 0.0, std::plus{});
+                if(opening.area() - pit < hole.perimeter() * 2e-3) continue;
+            }
+            holes.push_back(hole);
+            parts.append_range(std::move(inside));
+        }
+        Geo::Polygon open{body.outer(), holes};
+        if(parts.empty()) {
+            bodies.push_back(std::move(open));
+            continue;
+        }
+        // Яма, не слившаяся с площадкой, -- отверстие в самой бобышке, и к этой
+        // глубине оно не относится.
+        parts.push_back(std::move(open));
+        const Geo::Polygons joined{std::span<const Geo::Polygon>{parts}};
+        bodies.push_back(r::max(joined, {}, [](const Geo::Polygon& p) { return p.outer().area(); }));
+    }
+    return Geo::transformed(Geo::Polygons{std::span<const Geo::Polygon>{bodies}}, transform());
+}
+
 void DataFill::setLocalRegion(Geo::Polygons region) {
     shape_ = region.toPath();
     curves_ = region.contours();

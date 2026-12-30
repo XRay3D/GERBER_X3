@@ -37,7 +37,9 @@ target_link_libraries(${PROJECT_NAME} PRIVATE Qt6::Widgets file_model3d)
 
 target_link_ggcore(${PROJECT_NAME})
 
-target_setup_translations(${PROJECT_NAME} ${HEADERS} ${SOURCES} ${UIS})
+# Строки общего с STEP кода переведены здесь.
+file(GLOB MODEL3D CONFIGURE_DEPENDS ../model3d/*.cpp)
+target_setup_translations(${PROJECT_NAME} ${HEADERS} ${SOURCES} ${UIS} ${MODEL3D})
 
 # Справка модуля -- doc/ (ресурсы :/help/file_dxf/).
 help_add_module(${PROJECT_NAME})
