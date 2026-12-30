@@ -20,16 +20,17 @@ The fields common to all operations (**Tool**, **Depth**, **Name**, the **Create
 5. Click **Create**.
 
 ## Script
-<!-- help-widget: Toolpath::Form/cbxScript Toolpath::Form/pbReload Toolpath::Form/pbFolder Toolpath::Form/lblError -->
+<!-- help-widget: Toolpath::Form/cbxScript Toolpath::Form/pbEdit Toolpath::Form/pbReload Toolpath::Form/pbFolder Toolpath::Form/lblError -->
 
 | Item | What it does |
 |---|---|
 | **Script:** | The list of the `*.js` files in `toolpaths` in the [scripts folder](help:gcode/scripts.md#where-they-are) |
+| **Edit the script** (button) | Opens the script in the [script editor](help:gcode/editor.md) |
 | **Read the script again** (button) | Reads the selected file again. Usually you do not need it: the form itself notices that the file has changed or that a new one has appeared in the folder |
 | **Open the folder of toolpath scripts** (button) | Opens the folder in the file manager |
 | Red line | A script error: the file name, the line number and the text. While it is shown, the **Create** button is disabled |
 
-GGEasy updates the built-in scripts [by the same rules](help:gcode/scripts.md#where-they-are) as the generation scripts: your edits are not lost. To restore an original script, delete the file and restart GGEasy.
+GGEasy updates the built-in scripts [by the same rules](help:gcode/scripts.md#where-they-are) as the generation scripts: your edits are not lost. The [script editor](help:gcode/editor.md) restores an original script.
 
 ## Side and direction
 <!-- help-widget: Toolpath::Form/grbxSide Toolpath::Form/grbxDirection -->

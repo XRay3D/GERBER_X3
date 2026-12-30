@@ -11,7 +11,9 @@
 #include "script_engine.h"
 #include "geo/util.h"
 #include "paths.h"
+#include "scriptapi.h"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -254,6 +256,57 @@ Params Script::merge(const Params& own, const Params& remembered) const {
     }
     return out;
 }
+
+//////////////////////////////////////////
+/// Подсказки редактора скриптов
+
+namespace {
+
+const bool described = (ScriptApi::provide([] {
+    ScriptApi::Kind kind;
+    kind.id = u"shapes"_s;
+    kind.title = [] { return QCoreApplication::translate("ShScript::ScriptRegistry", "Shapes"); };
+    kind.dir = u"shapes"_s;
+    kind.topic = u"help:shscript/api.md"_s;
+    kind.pages = {kind.topic};
+    kind.sample = uR"js(// Shown in the "Script" list of the shape under the name of this file.
+
+var params = {
+    width:  { value: 20, min: 0.1, max: 1000, step: 1, decimals: 2, description: "Width, mm" },
+    height: { value: 10, min: 0.1, max: 1000, step: 1, decimals: 2, description: "Height, mm" }
+};
+
+function build(p, sh) {
+    sh.rectangle(0, 0, p.width, p.height);
+}
+)js"_s;
+    kind.addObject(u"Shape"_s, ShapeApi::staticMetaObject, {
+        {u"begin"_s, u"Builder"_s},
+        {u"polar"_s, u"Point"_s  }
+    });
+    kind.addObject(u"Builder"_s, PathBuilder::staticMetaObject, {
+        {u"lineTo"_s, u"Builder"_s},
+        {u"arcTo"_s,  u"Builder"_s},
+        {u"arcToC"_s, u"Builder"_s},
+        {u"arcToR"_s, u"Builder"_s}
+    });
+    kind.add(u"Point"_s, {u"x number"_s, u"y number"_s});
+    kind.entries[u"build"_s] = {u"Params"_s, u"Shape"_s};
+    kind.add(u"Param"_s, {u"value number"_s, u"min number"_s, u"max number"_s, u"step number"_s, u"decimals number"_s, u"description string"_s});
+    kind.literals[u"params"_s] = u"Param{}"_s;
+    kind.names = {
+        {u"p"_s,  u"Params"_s},
+        {u"sh"_s, u"Shape"_s }
+    };
+    kind.check = [](const QString& path) {
+        ScriptRegistry registry;
+        const auto* script = registry.get(QFileInfo{path}.fileName());
+        return script->error.isEmpty() ? QString{} : script->name + u": "_s + script->error;
+    };
+    ScriptApi::add(std::move(kind));
+}, 0), true);
+
+} // namespace
 
 //////////////////////////////////////////
 /// ScriptRegistry

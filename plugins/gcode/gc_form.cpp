@@ -22,6 +22,7 @@
 #include "gi_group.h"
 #include "graphicsview.h"
 #include "project.h"
+#include "scripteditor.h"
 #include "settings.h"
 
 #include <QAbstractTableModel>
@@ -442,11 +443,18 @@ void Form::createHook() {
     pbFolder->setToolTip(tr("Open the folder of hook scripts"));
     connect(pbFolder, &QToolButton::clicked, this, [] { QDesktopServices::openUrl(QUrl::fromLocalFile(hooksDir())); });
 
+    auto pbEdit = new QToolButton{hookBox};
+    pbEdit->setObjectName(u"pbHookEdit"_s);
+    pbEdit->setIcon(QIcon::fromTheme(u"document-edit"_s));
+    pbEdit->setToolTip(tr("Edit the hook script"));
+    connect(pbEdit, &QToolButton::clicked, this, [this] { ScriptEditor::open(hooksDir() + u'/' + hookFile()); });
+
     hookOptions = new OptionsView{hookBox};
     hookOptions->setObjectName(u"hookOptions"_s);
 
     auto top = new QHBoxLayout;
     top->addWidget(lblHook, 1);
+    top->addWidget(pbEdit);
     top->addWidget(pbFolder);
     auto layout = new QVBoxLayout{hookBox};
     layout->setContentsMargins({});

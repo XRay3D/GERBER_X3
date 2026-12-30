@@ -47,6 +47,6 @@ Drilling works differently: you choose the file and the holes in the form itself
 
 ## Where the G-code text comes from
 
-GGEasy calculates the toolpath, and JavaScript scripts turn it into G-code text. The operation script decides how to follow the toolpath and in what order, and the [postprocessor](posts.md) decides which words to write for your machine. The scripts are in the data folder of the program, and you can edit them. See [Generation scripts](scripts.md).
+GGEasy calculates the toolpath, and JavaScript scripts turn it into G-code text. The operation script decides how to follow the toolpath and in what order, and the [postprocessor](posts.md) decides which words to write for your machine. The scripts are in the data folder of the program, and you can edit them in the [script editor](editor.md). See [Generation scripts](scripts.md).
 
 The G-code text is rebuilt when you create or save a toolpath, change the board side, confirm the [G-code properties](properties.md) with the **Ok** button, or change the [axes skew compensation](settings.md#machine-axes-skew). After each full rebuild, the G-code text without comments is copied to the clipboard.

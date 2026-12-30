@@ -68,5 +68,9 @@
         <source>Scripted</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Edit the script</source>
+        <translation>Edit the script</translation>
+    </message>
 </context>
 </TS>

@@ -743,4 +743,117 @@ effect after restarting the application.</source>
         <translation>Закрыть (Esc)</translation>
     </message>
 </context>
+<context>
+    <name>ScriptEditor</name>
+    <message>
+        <source>Script Editor</source>
+        <translation>Редактор скриптов</translation>
+    </message>
+    <message>
+        <source>New Script</source>
+        <translation>Новый скрипт</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Сохранить</translation>
+    </message>
+    <message>
+        <source>Restore the Original</source>
+        <translation>Вернуть исходный</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Find and Replace</source>
+        <translation>Найти и заменить</translation>
+    </message>
+    <message>
+        <source>Open the Folder</source>
+        <translation>Открыть папку</translation>
+    </message>
+    <message>
+        <source>Help on These Scripts</source>
+        <translation>Справка об этих скриптах</translation>
+    </message>
+    <message>
+        <source>Script</source>
+        <translation>Скрипт</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Состояние</translation>
+    </message>
+    <message>
+        <source>not saved</source>
+        <translation>не сохранён</translation>
+    </message>
+    <message>
+        <source>own</source>
+        <translation>свой</translation>
+    </message>
+    <message>
+        <source>edited</source>
+        <translation>правлен</translation>
+    </message>
+    <message>
+        <source>Line %1:</source>
+        <translation>Строка %1:</translation>
+    </message>
+    <message>
+        <source>Cannot write the file %1:
+%2</source>
+        <translation>Не удалось записать файл %1:
+%2</translation>
+    </message>
+    <message>
+        <source>%1 has been changed by another program. Load it and lose your changes?</source>
+        <translation>Файл %1 изменила другая программа. Загрузить его, потеряв ваши правки?</translation>
+    </message>
+    <message>
+        <source>Save the changed scripts?</source>
+        <translation>Сохранить изменённые скрипты?</translation>
+    </message>
+    <message>
+        <source>Kind:</source>
+        <translation>Вид:</translation>
+    </message>
+    <message>
+        <source>Name:</source>
+        <translation>Имя:</translation>
+    </message>
+    <message>
+        <source>The name must not contain \ / : * ? &quot; &lt; &gt; |</source>
+        <translation>В имени не должно быть \ / : * ? &quot; &lt; &gt; |</translation>
+    </message>
+    <message>
+        <source>There is already such a script</source>
+        <translation>Такой скрипт уже есть</translation>
+    </message>
+    <message>
+        <source>Copy of %1</source>
+        <translation>Копия %1</translation>
+    </message>
+    <message>
+        <source>Return %1 to the version that comes with the program? Your version will be kept in the backup folder.</source>
+        <translation>Вернуть %1 к версии из программы? Ваша останется в папке backup.</translation>
+    </message>
+    <message>
+        <source>Cannot save a copy of %1, so it is left as it is.</source>
+        <translation>Не удалось сохранить копию %1, поэтому файл оставлен как есть.</translation>
+    </message>
+    <message>
+        <source>Delete %1?</source>
+        <translation>Удалить %1?</translation>
+    </message>
+    <message>
+        <source>A copy will be kept in the backup folder.</source>
+        <translation>Копия останется в папке backup.</translation>
+    </message>
+    <message>
+        <source>Cannot delete the file %1</source>
+        <translation>Не удалось удалить файл %1</translation>
+    </message>
+</context>
 </TS>

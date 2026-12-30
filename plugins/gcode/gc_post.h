@@ -86,6 +86,8 @@ public:
     bool load(const QString& id);
     // Перечитать, если файл на диске изменился.
     void reloadIfChanged();
+    // Файл только что записан: проверить его при следующем обращении.
+    void recheck() { statTimer_.invalidate(); }
 
     const QString& id() const { return id_; }
     const QString& name() const { return name_; }

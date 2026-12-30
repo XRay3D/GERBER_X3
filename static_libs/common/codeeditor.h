@@ -36,8 +36,11 @@ public:
     // Кегль -- один на все редакторы, запоминается.
     void setCodeFontSize(int points);
 
+    // Показать другой текст: у документа своя раскладка QPlainTextDocumentLayout.
+    void showDocument(QTextDocument* document);
     // Заменить текст, сохранив место: строку, столбец и прокрутку.
-    void replaceText(const QString& text);
+    // undoable -- одним шагом отмены, иначе история начинается заново.
+    void replaceText(const QString& text, bool undoable = false);
     int currentLine() const { return textCursor().blockNumber(); }
     // Показать строку посередине; column < 0 -- выделить её целиком.
     void goTo(int line, int column = 0);

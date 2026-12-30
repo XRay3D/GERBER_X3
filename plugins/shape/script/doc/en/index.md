@@ -22,6 +22,7 @@ Operations use the closed contours of a script as areas and the open ones as lin
 | Item | What it does |
 |---|---|
 | **Script:** | List of scripts from the [scripts folder](#scripts-folder). Choosing one changes the script of the selected shapes and sets the script for new ones |
+| **Edit the script** (button) | Opens the script in the [script editor](help:gcode/editor.md) |
 | **Reload scripts** (button) | Updates the list and rereads all loaded scripts from disk |
 | **Open scripts folder** (button) | Opens the scripts folder in the file manager |
 | Red line | Script error of the selected shape: the script name and the error text. The line is shown only when there is an error |

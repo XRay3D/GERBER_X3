@@ -41,6 +41,10 @@
         <source>Close</source>
         <translation>Закрыть</translation>
     </message>
+    <message>
+        <source>Edit the script</source>
+        <translation>Править скрипт</translation>
+    </message>
 </context>
 <context>
     <name>ShScript::Model</name>
@@ -48,6 +52,13 @@
         <location filename="editor.cpp" line="100"/>
         <source> Center</source>
         <translation> Центр</translation>
+    </message>
+</context>
+<context>
+    <name>ShScript::ScriptRegistry</name>
+    <message>
+        <source>Shapes</source>
+        <translation>Фигуры</translation>
     </message>
 </context>
 </TS>

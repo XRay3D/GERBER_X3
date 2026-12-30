@@ -16,7 +16,7 @@ The **Postprocessor (CNC controller dialect):** list selects the G-code dialect 
 
 If the post has its own options, the **Postprocessor options** group appears below: coolant, drilling cycles, your own lines at the start and the end of the program, etc. Each post has its own, see [Postprocessor options](posts.md#postprocessor-options).
 
-The **Open scripts folder** button opens the `scripts` folder with the posts and the generation scripts. For where it is, see [Generation scripts](scripts.md#where-they-are).
+The **Edit** button opens the chosen post in the [script editor](editor.md), and **Open scripts folder** opens the `scripts` folder with the posts and the generation scripts. For where it is, see [Generation scripts](scripts.md#where-they-are).
 
 For details, see the [Postprocessors](posts.md) page.
 
@@ -88,6 +88,7 @@ The tab of each operation has the internal name of the operation: **Profile**, *
 | Button | What it does |
 |---|---|
 | **Browse...** | Choose your own `.js` file |
+| **Edit** | Open this script in the [script editor](editor.md) |
 | **Default** | Enter the path to the default script |
 
 A script inside the program folder is stored as a relative path, so you can move GGEasy to another folder together with the scripts. If the stored script is missing, the default one is used.

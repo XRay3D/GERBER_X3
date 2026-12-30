@@ -115,13 +115,13 @@ The posts are the files `posts/<name>.js` in the [scripts folder](scripts.md#whe
 
 The list is rebuilt each time you open the settings window, so to add a post, just put a file in the folder. **Generic ISO** is always first.
 
-GGEasy updates the built-in posts [by the same rules](scripts.md#where-they-are) as the scripts: your edits are not lost. To restore an original post, delete the file and restart GGEasy.
+GGEasy updates the built-in posts [by the same rules](scripts.md#where-they-are) as the scripts: your edits are not lost. The [script editor](editor.md) restores an original post.
 
 GGEasy reads a post file again if it has changed on disk: your edits take effect the next time the G-code text is rebuilt, without a restart.
 
 ## Your own postprocessor
 
-The easiest way is to copy a similar post under a new name and edit it. The file declares a global object `post`:
+The easiest way is to copy a similar post under a new name and edit it: the [script editor](editor.md) does this. The file declares a global object `post`:
 
 ```js
 var post = {
@@ -152,6 +152,7 @@ var post = {
 };
 ```
 
+<!-- script-api: Post -->
 | Field | What it sets |
 |---|---|
 | `name` | Name in the list. If missing, the file name is shown |
@@ -162,11 +163,15 @@ var post = {
 | `arcTolerance` | Maximum deviation of a chord from the arc for `"linear"`, mm |
 | `format` | Block format, see below. Separate for milling and laser; without `laser`, the milling format is used |
 | `lineNumbers` | Block numbering: `false` or `{ start: 10, step: 10 }` |
-| `header`, `footer` | Header and footer of the program |
-| `spindleOn`, `spindleOff` | Spindle on and off |
-| `laserOn`, `laserOff` | Laser on and off; `dynamic` means dynamic power |
+| `header` | Header of the program |
+| `footer` | Footer of the program |
+| `spindleOn` | Spindle on |
+| `spindleOff` | Spindle off |
+| `laserOn` | Laser on; the second parameter of the function, `dynamic`, means dynamic power |
+| `laserOff` | Laser off |
 | `options` | [Options of the post](#options-of-your-own-post). Without it there is no group in the settings |
-| `helix`, `drill` | [Helix and drilling cycles](#helix-and-drilling-cycles). Without them ordinary blocks are written |
+| `helix` | How much of a [helix](#helix-and-drilling-cycles) the controller takes in one command: `"half"`, `"turn"`, `"turns"`. Without it, half a turn |
+| `drill` | [Drilling cycles](#helix-and-drilling-cycles): the function returns the lines of the cycle. Without it, holes are written as ordinary blocks |
 
 The text fields (`header`, `footer` and the spindle and laser codes) are a string, an array of strings, or a function that returns a string or an array. If empty, nothing is written.
 
@@ -187,15 +192,17 @@ N numbers are added to all blocks except comments, lines with `%` and lines that
 
 The functions receive the `ctx` object:
 
+<!-- script-api: Ctx -->
 | Field | What it is |
 |---|---|
 | `laser` | The program is for a laser |
 | `name` | Name of the G-code file |
 | `programName` | Name of the program |
 | `spindleSpeed` | Spindle speed (for a laser, the power) |
-| `feedRate`, `plungeRate` | Feed rate and plunge rate |
-| `tool` | Tool parameters |
-| `properties` | [G-code properties](properties.md): safe heights, work area, layout, markers, etc. |
+| `feedRate` | Feed rate, mm/min |
+| `plungeRate` | Plunge rate, mm/min |
+| `tool` | [Tool parameters](scripts.md#tool) |
+| `properties` | [G-code properties](scripts.md#project-properties): safe heights, work area, layout, markers, etc. |
 | `options` | Values of the [options of the post](#options-of-your-own-post) by their names |
 
 ### Options of your own post
@@ -221,16 +228,21 @@ header: function(ctx) {
 },
 ```
 
+<!-- script-api: Option -->
 | Field of an option | What it sets |
 |---|---|
 | `name` | Name: the value is kept under it in `ctx.options` and in the settings. In a script it is written with hyphens: `spindlePause` — `spindle-pause` |
 | `type` | `"bool"` — a checkbox, `"number"` — a number, `"choice"` — a list, `"text"` — several lines of text. Without it, `"bool"` |
 | `default` | Default value. Without it: off, `min`, the first choice, empty |
 | `values` | Choices for `"choice"`. The `"off"` choice is shown in the list as “no” |
-| `min`, `max` | Limits for `"number"`. Without them, from 0 to 1 000 000 |
-| `step`, `decimals` | Step of the field and the number of decimal places for `"number"`. Without them, 1 and 3 |
+| `min` | Lower limit for `"number"`. Without it, 0 |
+| `max` | Upper limit for `"number"`. Without it, 1 000 000 |
+| `step` | Step of the field for `"number"`. Without it, 1 |
+| `decimals` | Number of decimal places for `"number"`. Without it, 3 |
 | `label` | Label: a string, or labels by language `{ en: "…", ru: "…" }`. Without it, the name of the option |
 | `tip` | Explanation for the tooltip: a string or `{ en: "…", ru: "…" }` |
+| `group` | This is not an option but a group: here is its title, a string or labels by language |
+| `options` | The options and nested groups of this group |
 
 An item of the list with a `group` field is a group: `group` sets its title (a string or labels by language), and its own `options` field lists the options and nested groups. Groups can be nested to any depth; a group without options is not shown, and neighbouring groups with the same title merge into one. A group is only the layout of the window: a value comes as `ctx.options.<name>` whatever group the option is in, so the names must not repeat across the groups either. The options can be moved to another group — the saved values stay with them.
 
@@ -248,6 +260,7 @@ An option described incorrectly (no name, a name already taken, unknown type, a 
 
 `drill(ctx, holes)` writes [drilling](help:gcdrill/index.md) with the cycles of the machine. GGEasy itself brings the drill to the first hole and lowers it to **Clearance Z**, and the function returns the lines of the cycle. `holes` holds numbers ready to be written:
 
+<!-- script-api: Holes -->
 | Field | What it is |
 |---|---|
 | `points` | The holes in order: `{ x, y }`, with the skew correction already applied |

@@ -12,6 +12,7 @@
 
 #include "gc_options.h"
 #include "paths.h"
+#include "scripteditor.h"
 #include "settings.h"
 #include "tool_selectorform.h"
 
@@ -47,9 +48,11 @@ Form::Form(GCode::Plugin* plugin)
         return pb;
     };
     auto pbReload = button(u"view-refresh"_s, tr("Read the script again"));
+    auto pbEdit = button(u"document-edit"_s, tr("Edit the script"));
     auto pbFolder = button(u"folder"_s, tr("Open the folder of toolpath scripts"));
     // Имена -- литералами: по ним справка привязывает страницу к виджету.
     pbReload->setObjectName(u"pbReload"_s);
+    pbEdit->setObjectName(u"pbEdit"_s);
     pbFolder->setObjectName(u"pbFolder"_s);
 
     lblError = new QLabel{content};
@@ -94,6 +97,7 @@ Form::Form(GCode::Plugin* plugin)
     auto scriptRow = new QHBoxLayout;
     scriptRow->addWidget(new QLabel{tr("Script:"), content});
     scriptRow->addWidget(cbxScript, 1);
+    scriptRow->addWidget(pbEdit);
     scriptRow->addWidget(pbReload);
     scriptRow->addWidget(pbFolder);
 
@@ -125,6 +129,10 @@ Form::Form(GCode::Plugin* plugin)
 
     connect(cbxScript, &QComboBox::currentIndexChanged, this, &Form::loadScript);
     connect(pbReload, &QToolButton::clicked, this, &Form::loadScript);
+    connect(pbEdit, &QToolButton::clicked, this, [this] {
+        const QString name = cbxScript->currentText();
+        ScriptEditor::open(name.isEmpty() ? QString{} : GCode::toolpathsDir() + u'/' + name + u".js"_s);
+    });
     connect(pbFolder, &QToolButton::clicked, this, [] { QDesktopServices::openUrl(QUrl::fromLocalFile(GCode::toolpathsDir())); });
     connect(toolHolder, &ToolSelectorForm::updateName, this, &Form::updateName);
     connect(toolHolder, &ToolSelectorForm::updateName, this, &Form::updateFinishing);

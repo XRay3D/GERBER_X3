@@ -250,11 +250,26 @@ void CodeEditor::changeEvent(QEvent* event) {
     if(event->type() == QEvent::PaletteChange && gutter_) updateExtraSelections();
 }
 
-void CodeEditor::replaceText(const QString& text) {
+void CodeEditor::showDocument(QTextDocument* document) {
+    document->setDefaultFont(font());
+    errors_.clear();
+    executionLine_ = -1;
+    setDocument(document);
+    layoutPanes();
+    updateExtraSelections();
+}
+
+void CodeEditor::replaceText(const QString& text, bool undoable) {
     const int line = currentLine();
     const int column = textCursor().positionInBlock();
     const int scroll = verticalScrollBar()->value();
-    setPlainText(text);
+    const QSet<int> points = breakpoints();
+    if(undoable) {
+        QTextCursor all{document()};
+        all.select(QTextCursor::Document);
+        all.insertText(text);
+    } else setPlainText(text);
+    if(!points.isEmpty()) setBreakpoints(points);
     const QTextBlock block = document()->findBlockByNumber(std::min(line, blockCount() - 1));
     QTextCursor cursor{block};
     cursor.setPosition(block.position() + std::min(column, block.length() - 1));

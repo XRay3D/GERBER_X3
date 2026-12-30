@@ -11,6 +11,7 @@
 #include "editor.h"
 #include "celldelegate.h"
 #include "project.h"
+#include "scripteditor.h"
 #include "shape.h"
 
 #include <QDesktopServices>
@@ -187,6 +188,10 @@ Editor::Editor(Shapes::Plugin* plugin, ScriptRegistry& registry)
             button->setDefaultAction(action);
             hLayout->addWidget(button);
         };
+        toolButton(u"document-edit"_s, tr("Edit the script"), [this] {
+            const QString name = scriptBox->currentText();
+            ScriptEditor::open(name.isEmpty() ? QString{} : ScriptRegistry::dirPath() + u'/' + name);
+        });
         toolButton(u"view-refresh"_s, tr("Reload scripts"), [this] {
             refreshScripts();
             for(const auto& name: registry_.scripts()) registry_.reload(name);

@@ -33,6 +33,7 @@
 
 #include "gc_job.h"
 #include "gc_options.h"
+#include "scriptapi.h"
 
 #include <QVariantMap>
 
@@ -56,6 +57,9 @@ struct GGCORE_EXPORT ScriptInfo {
 // когда выбран другой инструмент. Нет функции -- пусто; ошибка -- в error.
 GGCORE_EXPORT QVariantMap adjustOptions(const QString& path, const std::vector<Option>& options,
     const QVariantMap& values, const Tool& tool, QString& error);
+
+// Значения и шаги сценариев -- для подсказок редактора: типы Region, Lines, Tp...
+GGCORE_EXPORT void describeSteps(ScriptApi::Kind& kind);
 
 // Папки сценариев -- в Paths::scripts().
 GGCORE_EXPORT QString toolpathsDir(); // scripts/toolpaths

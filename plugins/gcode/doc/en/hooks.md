@@ -33,7 +33,7 @@ The folder ships empty: it holds only `README.md` and the `examples` folder with
 No file, or no function for a point — the value goes on as it is, and the toolpaths are exactly the same as without hook scripts.
 
 ## In the operation form
-<!-- help-widget: Profile::Form/lblHook Profile::Form/pbHookFolder Profile::Form/hookOptions -->
+<!-- help-widget: Profile::Form/lblHook Profile::Form/pbHookEdit Profile::Form/pbHookFolder Profile::Form/hookOptions -->
 
 When the hook script file is there, the operation form shows the line **Hook script: \<file>** below its fields, and below the line — the tree of the options the hook script declares. The form watches the folder: the line appears and disappears together with the file, and the options are updated when the file is saved.
 
@@ -41,6 +41,7 @@ When the hook script file is there, the operation form shows the line **Hook scr
 |---|---|
 | **Hook script: \<file>** | The hook script of this operation is found and will be applied. The tooltip lists its functions, that is, the points it takes |
 | Red line | An error in the hook script: the file name, the line number and the text |
+| **Edit the hook script** (button) | Opens the hook in the [script editor](editor.md) |
 | **Open the folder of hook scripts** (button) | Opens `scripts/hooks` in the file manager |
 | Tree of options | Works the same way as the [postprocessor options](posts.md#postprocessor-options) |
 

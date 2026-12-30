@@ -30,6 +30,7 @@
 #include "loadprogressdialog.h"
 #include "plugindialog.h"
 #include "project.h"
+#include "scripteditor.h"
 #include "settingsdialog.h"
 #include "shape_ops.h"
 #include "shapepluginin.h"
@@ -887,6 +888,9 @@ void MainWindow::createActionsService() {
     // Settings
     action = serviceMenu->addAction(QIcon::fromTheme(u"configure-shortcuts"_s), tr("&Settings"), [this] { SettingsDialog(this).exec(); });
     action->setStatusTip(tr("Show the application's settings box"));
+    // Script editor
+    action = serviceMenu->addAction(QIcon::fromTheme(u"text-x-script"_s), tr("Script &Editor"), [] { ScriptEditor::open(); });
+    action->setStatusTip(tr("Edit toolpath scripts, postprocessors, hooks and shapes"));
     // Separator
     // toolpathToolBar->addSeparator();
     serviceMenu->addSeparator();
@@ -1420,6 +1424,7 @@ void MainWindow::setCurrentFile(const QString& fileName) {
 void MainWindow::closeEvent(QCloseEvent* event) {
 
     saveSettings();
+    if(!ScriptEditor::canClose()) return event->ignore();
 
     if(App::isDebug() || maybeSave()) {
         abandonLoading();

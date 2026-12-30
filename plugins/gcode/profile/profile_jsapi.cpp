@@ -9,6 +9,7 @@
  * http://www.boost.org/LICENSE_1_0.txt                                         *
  ********************************************************************************/
 #include "profile_jsapi.h"
+#include "scriptapi.h"
 #include "profile.h"
 #include "profile_bridges.h"
 
@@ -19,6 +20,26 @@
 #include <QJSEngine>
 
 namespace Profile {
+
+namespace {
+
+// Подсказки редактора скриптов: в profile.js есть file.ext.
+const bool described = (ScriptApi::provide([] {
+    auto* kind = ScriptApi::kind(u"generate"_s);
+    if(!kind) return;
+    kind->addObject(u"Bridges"_s, BridgesApi::staticMetaObject, {
+        {u"chain"_s, u"Chain"_s     },
+        {u"split"_s, u"Hump"_s      },
+        {u"lines"_s, u"string[]"_s  }
+    });
+    kind->add(u"Chain"_s, {u"startX number"_s, u"startY number"_s, u"entryX number"_s, u"entryY number"_s});
+    kind->items[u"Chain"_s] = u"Piece"_s;
+    kind->add(u"Piece"_s, {u"id number"_s, u"bridge bool"_s, u"perimeter number"_s});
+    kind->add(u"Hump"_s, {u"up number"_s, u"flat number"_s, u"down number"_s});
+    kind->add(u"File"_s, {u"ext Bridges"_s});
+}), true);
+
+} // namespace
 
 BridgesApi::BridgesApi(File* file, GCode::GcFileProxy* proxy)
     : QObject{}

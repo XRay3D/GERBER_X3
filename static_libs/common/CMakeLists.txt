@@ -31,6 +31,7 @@ target_link_libraries(
   ${PROJECT_NAME}
   PUBLIC ICU::i18n
          ICU::uc
+         apphelp
          filetree
          gi
          shape

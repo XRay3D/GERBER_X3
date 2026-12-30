@@ -1345,6 +1345,14 @@ Do you want to save your changes?</source>
         <source>This version of GGEasy has new versions of scripts you have edited. They have been replaced, your files are kept in %1:</source>
         <translation>В этой версии GGEasy новые версии скриптов, которые вы правили. Они заменены, ваши файлы сохранены в %1:</translation>
     </message>
+    <message>
+        <source>Script &amp;Editor</source>
+        <translation>&amp;Редактор скриптов</translation>
+    </message>
+    <message>
+        <source>Edit toolpath scripts, postprocessors, hooks and shapes</source>
+        <translation>Правка сценариев обработки, постпроцессоров, вставок и фигур</translation>
+    </message>
 </context>
 <context>
     <name>Project</name>

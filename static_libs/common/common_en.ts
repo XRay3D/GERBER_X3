@@ -743,4 +743,117 @@ effect after restarting the application.</translation>
         <translation>Close (Esc)</translation>
     </message>
 </context>
+<context>
+    <name>ScriptEditor</name>
+    <message>
+        <source>Script Editor</source>
+        <translation>Script Editor</translation>
+    </message>
+    <message>
+        <source>New Script</source>
+        <translation>New Script</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Save</translation>
+    </message>
+    <message>
+        <source>Restore the Original</source>
+        <translation>Restore the Original</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Delete</translation>
+    </message>
+    <message>
+        <source>Find and Replace</source>
+        <translation>Find and Replace</translation>
+    </message>
+    <message>
+        <source>Open the Folder</source>
+        <translation>Open the Folder</translation>
+    </message>
+    <message>
+        <source>Help on These Scripts</source>
+        <translation>Help on These Scripts</translation>
+    </message>
+    <message>
+        <source>Script</source>
+        <translation>Script</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>State</translation>
+    </message>
+    <message>
+        <source>not saved</source>
+        <translation>not saved</translation>
+    </message>
+    <message>
+        <source>own</source>
+        <translation>own</translation>
+    </message>
+    <message>
+        <source>edited</source>
+        <translation>edited</translation>
+    </message>
+    <message>
+        <source>Line %1:</source>
+        <translation>Line %1:</translation>
+    </message>
+    <message>
+        <source>Cannot write the file %1:
+%2</source>
+        <translation>Cannot write the file %1:
+%2</translation>
+    </message>
+    <message>
+        <source>%1 has been changed by another program. Load it and lose your changes?</source>
+        <translation>%1 has been changed by another program. Load it and lose your changes?</translation>
+    </message>
+    <message>
+        <source>Save the changed scripts?</source>
+        <translation>Save the changed scripts?</translation>
+    </message>
+    <message>
+        <source>Kind:</source>
+        <translation>Kind:</translation>
+    </message>
+    <message>
+        <source>Name:</source>
+        <translation>Name:</translation>
+    </message>
+    <message>
+        <source>The name must not contain \ / : * ? &quot; &lt; &gt; |</source>
+        <translation>The name must not contain \ / : * ? &quot; &lt; &gt; |</translation>
+    </message>
+    <message>
+        <source>There is already such a script</source>
+        <translation>There is already such a script</translation>
+    </message>
+    <message>
+        <source>Copy of %1</source>
+        <translation>Copy of %1</translation>
+    </message>
+    <message>
+        <source>Return %1 to the version that comes with the program? Your version will be kept in the backup folder.</source>
+        <translation>Return %1 to the version that comes with the program? Your version will be kept in the backup folder.</translation>
+    </message>
+    <message>
+        <source>Cannot save a copy of %1, so it is left as it is.</source>
+        <translation>Cannot save a copy of %1, so it is left as it is.</translation>
+    </message>
+    <message>
+        <source>Delete %1?</source>
+        <translation>Delete %1?</translation>
+    </message>
+    <message>
+        <source>A copy will be kept in the backup folder.</source>
+        <translation>A copy will be kept in the backup folder.</translation>
+    </message>
+    <message>
+        <source>Cannot delete the file %1</source>
+        <translation>Cannot delete the file %1</translation>
+    </message>
+</context>
 </TS>

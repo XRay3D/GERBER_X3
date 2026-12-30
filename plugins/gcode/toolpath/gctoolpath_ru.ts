@@ -68,5 +68,9 @@
         <source>Scripted</source>
         <translation>По сценарию</translation>
     </message>
+    <message>
+        <source>Edit the script</source>
+        <translation>Править сценарий</translation>
+    </message>
 </context>
 </TS>

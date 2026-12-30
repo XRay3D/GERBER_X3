@@ -519,6 +519,10 @@ The new calculation will replace it, and the edit will be lost.</source>
 
 Новый расчёт заменит его, и правка пропадёт.</translation>
     </message>
+    <message>
+        <source>Edit the hook script</source>
+        <translation>Править вставку</translation>
+    </message>
 </context>
 <context>
     <name>GCode::PropertiesForm</name>
@@ -867,6 +871,10 @@ The new calculation will replace it, and the edit will be lost.</source>
         <source>Browse...</source>
         <translation>Обзор...</translation>
     </message>
+    <message>
+        <source>Edit</source>
+        <translation>Править</translation>
+    </message>
 </context>
 <context>
     <name>QObject</name>
@@ -1009,6 +1017,29 @@ The new calculation will replace it, and the edit will be lost.</source>
     <message>
         <source>edited</source>
         <translation>правлено</translation>
+    </message>
+</context>
+<context>
+    <name>GCode::ScriptEditor</name>
+    <message>
+        <source>Toolpath scripts</source>
+        <translation>Сценарии обработки</translation>
+    </message>
+    <message>
+        <source>Postprocessors</source>
+        <translation>Постпроцессоры</translation>
+    </message>
+    <message>
+        <source>Hook scripts</source>
+        <translation>Вставки</translation>
+    </message>
+    <message>
+        <source>G-code generation</source>
+        <translation>Генерация G-кода</translation>
+    </message>
+    <message>
+        <source>there is no function %1()</source>
+        <translation>нет функции %1()</translation>
     </message>
 </context>
 </TS>

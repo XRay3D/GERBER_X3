@@ -1069,6 +1069,79 @@ void ScriptTaps::tap(std::string_view point, Region& value) { impl_->apply(point
 void ScriptTaps::tap(std::string_view point, Lines& value) { impl_->apply(point, value); }
 void ScriptTaps::tap(std::string_view point, Passes& value) { impl_->apply(point, value); }
 
+namespace {
+
+// Тип результата шага -- именем, под которым его знает сценарий.
+template <class T>
+QString scriptType(ScriptApi::Kind& kind) {
+    if constexpr(std::same_as<T, Region>) return u"Region"_s;
+    else if constexpr(std::same_as<T, Lines>) return u"Lines"_s;
+    else if constexpr(std::same_as<T, Bodies>) return u"Region[]"_s;
+    else if constexpr(std::same_as<T, Passes>) return u"Lines[]"_s;
+    else if constexpr(std::is_arithmetic_v<T>) return u"number"_s;
+    else {
+        const QString name = QString::fromLatin1(std::define_static_string(identifier_of(^^T)));
+        template for(constexpr info member: std::define_static_array(nonstatic_data_members_of(^^T, unchecked)))
+            kind.add(name, {QString::fromLatin1(std::define_static_string(identifier_of(member))) + u' ' + scriptType<typename [:type_of(member):]>(kind)});
+        return name;
+    }
+}
+
+} // namespace
+
+void describeSteps(ScriptApi::Kind& kind) {
+    // Имена методов -- у самих обёрток: prelude поднимается с пустым заданием.
+    std::map<QString, QStringList> steps;
+    std::map<QString, std::map<QString, QString>> results;
+    template for(constexpr info function: stepList()) {
+        using Self = Param<function, 0>;
+        const QString name = stepName<function>();
+        const QString result = scriptType<std::remove_cvref_t<typename [:return_type_of(function):]>>(kind);
+        auto note = [&](const QString& group, const QString& type) {
+            if(!steps[group].contains(name)) steps[group] << name;
+            results[type].try_emplace(name, result);
+        };
+        note(u"free"_s, u"Tp"_s);
+        // join() нужна массиву регионов, а не региону.
+        if constexpr(std::same_as<Self, Region> || std::same_as<Self, Bodies> || std::same_as<Self, Geo::Polygon>)
+            if(name != u"join") note(u"region"_s, u"Region"_s);
+        if constexpr(std::same_as<Self, Lines>) note(u"lines"_s, u"Lines"_s);
+    }
+
+    QJSEngine engine;
+    QJSValue groups = engine.newObject();
+    for(const auto& [group, names]: steps) groups.setProperty(group, engine.toScriptValue(names));
+    const QJSValue stub = engine.evaluate(u"(function (names) { return { names: function (group) { return names[group]; }, context: function () { return { tool: {} }; } }; })"_s).call({groups});
+    const QJSValue made = engine.evaluate(QString{prelude}, u"prelude"_s).call({stub});
+    const QJSValue names = engine.evaluate(u"(function (object) { return Object.getOwnPropertyNames(object); })"_s);
+
+    // Что возвращает остальное. Свойства подписаны без скобок.
+    static const std::map<QString, QStringList> known{
+        {u"Region"_s, {u"toArray() Body[]"_s, u"count number"_s, u"empty bool"_s, u"area number"_s, u"bounds Bounds"_s, u"union() Region"_s}},
+        {u"Lines"_s, {u"toArray() Path[]"_s, u"flatten() Lines"_s, u"add() Lines"_s, u"forEach(Path) Lines"_s, u"map(Path) Lines"_s, u"filter(Path) Lines"_s, u"sortBy(Path) Lines"_s, u"reverse() Lines"_s, u"direction() Lines"_s, u"count number"_s, u"empty bool"_s, u"length number"_s, u"bounds Bounds"_s}},
+        {u"Path"_s, {u"closed bool"_s, u"points Point[]"_s, u"length number"_s, u"area number"_s, u"bounds Bounds"_s}},
+        {u"Tp"_s, {u"source() Region"_s, u"open() Lines"_s, u"lines() Lines"_s, u"region() Region"_s, u"passes() Lines[]"_s, u"polar() Point"_s, u"bulge() number"_s, u"deg2rad() number"_s, u"rad2deg() number"_s, u"strategy string"_s, u"view string"_s, u"tool TpTool"_s}},
+    };
+    for(const auto& [type, object]: {std::pair{u"Region"_s, made.property(u"Region"_s).property(u"prototype"_s)}, std::pair{u"Lines"_s, made.property(u"Lines"_s).property(u"prototype"_s)}, std::pair{u"Path"_s, made.property(u"Path"_s).property(u"prototype"_s)}, std::pair{u"Tp"_s, made.property(u"tp"_s)}}) {
+        const QStringList all = engine.fromScriptValue<QStringList>(names.call({object}));
+        for(const QString& name: all) {
+            if(name == u"constructor") continue;
+            const auto step = results[type].find(name);
+            kind.add(type, {name + u"() "_s + (step == results[type].end() ? u"void"_s : step->second)});
+        }
+        kind.add(type, known.at(type));
+    }
+    // То, что отдаёт StepsApi::context().
+    kind.add(u"Tp"_s, {u"toolDiameter number"_s, u"toolCount number"_s, u"laser bool"_s, u"depth number"_s, u"side string"_s, u"convent bool"_s, u"direction string"_s, u"materialLeft bool"_s, u"start Point"_s, u"allowance number"_s, u"weld number"_s, u"glue number"_s});
+    kind.add(u"TpTool"_s, {u"name string"_s, u"type string"_s, u"diameter number"_s, u"stepOver number"_s, u"angle number"_s, u"passDepth number"_s, u"length number"_s, u"index number"_s, u"diameterAt() number"_s});
+    // Инструмент adjust(): глубины там ещё нет.
+    kind.add(u"Tool"_s, {u"name string"_s, u"type string"_s, u"diameter number"_s, u"stepOver number"_s, u"angle number"_s, u"passDepth number"_s, u"length number"_s});
+    kind.add(u"Point"_s, {u"x number"_s, u"y number"_s, u"bulge number"_s});
+    kind.add(u"Bounds"_s, {u"left number"_s, u"right number"_s, u"top number"_s, u"bottom number"_s, u"width number"_s, u"height number"_s});
+    kind.add(u"Body"_s, {u"outer Path"_s, u"holes Path[]"_s});
+    kind.bases[u"Tp"_s] = {u"Region"_s, u"Lines"_s};
+}
+
 } // namespace GCode
 
 #include "moc_gc_steps_js_p.cpp"

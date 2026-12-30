@@ -15,6 +15,7 @@
 #include "gc_options.h"
 #include "gc_types.h"
 #include "paths.h"
+#include "scripteditor.h"
 
 #include "geo/boolean.h"
 
@@ -101,6 +102,13 @@ PluginTab::PluginTab(Plugin* plugin, QWidget* parent)
     });
     hLayout->addWidget(btnBrowse);
 
+    auto btnEdit = new QPushButton{QApplication::translate("GCodeSettings", "Edit", nullptr), this};
+    btnEdit->setObjectName(u"btnEditScript"_s);
+    QObject::connect(btnEdit, &QPushButton::clicked, leScript_, [this] {
+        ScriptEditor::open(leScript_->text().isEmpty() ? defaultScriptPath(gcName_) : leScript_->text());
+    });
+    hLayout->addWidget(btnEdit);
+
     auto btnDefault = new QPushButton{QApplication::translate("GCodeSettings", "Default", nullptr), this};
     QObject::connect(btnDefault, &QPushButton::clicked, leScript_, [this] {
         leScript_->setText(defaultScriptPath(gcName_));
@@ -170,6 +178,19 @@ Tab::Tab(QWidget* parent)
         cbxPost = new QComboBox{tabCommon};
         cbxPost->setObjectName(u"cbxPost"_s);
         hLayout->addWidget(cbxPost, 1);
+        auto btnEdit = new QPushButton{QApplication::translate("GCodeSettings", "Edit", nullptr), tabCommon};
+        btnEdit->setObjectName(u"btnEditPost"_s);
+        QObject::connect(btnEdit, &QPushButton::clicked, tabCommon, [this, tabCommon] {
+            auto* editor = ScriptEditor::open(Post::postsDir() + u'/' + cbxPost->currentData().toString() + u".js"_s);
+            // Поправили пост -- описание и параметры под списком уже другие.
+            QObject::disconnect(editor, &ScriptEditor::scriptSaved, tabCommon, nullptr);
+            QObject::connect(editor, &ScriptEditor::scriptSaved, tabCommon, [this] {
+                collectPostOptions();
+                fillPosts();
+                showPostDescription();
+            });
+        });
+        hLayout->addWidget(btnEdit);
         auto btnFolder = new QPushButton{QApplication::translate("GCodeSettings", "Open scripts folder", nullptr), tabCommon};
         QObject::connect(btnFolder, &QPushButton::clicked, tabCommon, [] {
             QDesktopServices::openUrl(QUrl::fromLocalFile(Paths::scripts()));

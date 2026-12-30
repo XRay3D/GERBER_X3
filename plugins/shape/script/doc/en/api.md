@@ -31,6 +31,7 @@ var params = {
 };
 ```
 
+<!-- script-api: Param -->
 | Field | What it sets | Default |
 |---|---|---|
 | `value` | Default value | 0 |
@@ -55,6 +56,7 @@ var params = {
 
 Each call adds a separate contour.
 
+<!-- script-api: Shape -->
 | Call | What it adds |
 |---|---|
 | `sh.line(x1, y1, x2, y2)` | A segment, an open contour of two points |
@@ -75,6 +77,7 @@ sh.polyline([[0, 0], [10, 0, 1], [10, 10], [0, 10]], true);
 
 The builder is a convenient way to draw a complex contour:
 
+<!-- script-api: Builder, sh: Shape -->
 | Call | What it does |
 |---|---|
 | `var pl = sh.begin(x, y)` | Starts a contour at the point (x, y) |
@@ -93,11 +96,13 @@ sh.begin(0, 0).lineTo(10, 0).arcTo(10, 10, 0.5).lineTo(0, 10).close();
 
 ## Helper functions
 
+<!-- script-api: Shape -->
 | Call | What it returns |
 |---|---|
 | `sh.bulge(x1, y1, x2, y2, cx, cy, ccw = true)` | The bulge of an arc from the first point to the second, given by the center and direction; use it to build vertices for `sh.polyline` |
 | `sh.polar(r, deg)` | The point `{x, y}` at the distance `r` from (0, 0) at the angle `deg` |
-| `sh.deg2rad(deg)`, `sh.rad2deg(rad)` | Convert degrees to radians and back |
+| `sh.deg2rad(deg)` | Degrees converted to radians |
+| `sh.rad2deg(rad)` | Radians converted to degrees |
 
 `console.log(...)` writes to the GGEasy log, which is handy for debugging.
 

@@ -1,6 +1,6 @@
 # Writing a script
 
-A toolpath script is a `*.js` file in `toolpaths` in the [scripts folder](help:gcode/scripts.md#where-they-are). The [Scripted](index.md) form shows it in the list, builds the tree of options from its description and runs it during the calculation. You do not need to restart GGEasy: the form itself notices a new or changed file.
+A toolpath script is a `*.js` file in `toolpaths` in the [scripts folder](help:gcode/scripts.md#where-they-are). The [Scripted](index.md) form shows it in the list, builds the tree of options from its description and runs it during the calculation. You do not need to restart GGEasy: the form itself notices a new or changed file. It is convenient to write in the [script editor](help:gcode/editor.md): it suggests the steps and the options.
 
 The script does not write G-code. It builds the paths — where the center of the tool goes — and names a ready output strategy: profile, pocket or raster. The text is made from the paths by the same [generation scripts](help:gcode/scripts.md) and [postprocessor](help:gcode/posts.md) as for the built-in operations.
 
@@ -55,10 +55,13 @@ The tool and the job are not written in the steps: `region.offset(d)` already kn
 
 ### Region steps
 
+<!-- script-api: Region -->
 | Step | What it gives |
 |---|---|
 | `offset(delta)` | The region grown (`delta > 0`) or shrunk (`delta < 0`). `delta` is the **full width**: the boundary moves by half of it. `offset(d)` with the cutter diameter is where the center of a cutter that touches the edge goes |
-| `unite(r)`, `subtract(r)`, `intersect(r)` | Union, difference, intersection with another region. `union(r)` is the same as `unite(r)` |
+| `unite(r)`, `union(r)` | Union with another region: two names of one step |
+| `subtract(r)` | Difference: without another region |
+| `intersect(r)` | Intersection with another region |
 | `solid()` | The silhouette: the same bodies without holes |
 | `removeSmall(size)` | No tiny pieces: those smaller than a circle of radius `size` are removed |
 | `bodies()` | An array of regions — the bodies one by one |
@@ -69,9 +72,11 @@ The tool and the job are not written in the steps: `region.offset(d)` already kn
 | `innerLoops(limit)` | Loops inwards from the wall, the first one at the cutter radius from it, the step is taken from the tool. `limit` — at most that many, 0 — to the end |
 | `zigzag(step, angle)` | A zigzag: strokes with the step `step` at the angle `angle` (degrees, clockwise), joined along the walls |
 | `outline()` | A pass around the part on the outside, at the radius from the silhouette: an object `{ loops, swept, keepOut }` — the loops, the strip they remove, and the area that must not be entered afterwards |
+| `fillArea(forbidden, minFeature)` | The area for the tool center: the bodies shrunk by the radius, without the region `forbidden` and pieces smaller than `minFeature`. For an array of regions — `tp.fillArea(bodies, …)` |
 
 ### Line steps
 
+<!-- script-api: Lines -->
 | Step | What it gives |
 |---|---|
 | `offset(delta)` | A region — a strip of width `delta` around the lines |
@@ -80,24 +85,36 @@ The tool and the job are not written in the steps: `region.offset(d)` already kn
 | `order(mode)` | Profile contours in the order of travel (from the inside out), turned by the side and the direction from the form. `mode` is `"byDepth"` (default) or `"byBranch"` |
 | `nearest(point)` | From nearest to nearest, starting from the point `point` — usually `tp.start` |
 | `merge(glue, loops)` | Joins the lines whose ends are no farther apart than `glue`; `loops = true` closes those that have met |
-| `reversed(on)` | Reverses all the lines (`on = false` — as they are). `reverse()` is the same as `reversed(true)` |
+| `reversed(on)` | Reverses all the lines; `on = false` — as they are |
+| `reverse()` | The same as `reversed(true)` |
 | `direction()` | Reverses by the direction from the form: conventional — reversed |
 | `trimEnds()` | Open lines shortened by the radius at each end; those shorter than the diameter are removed |
 | `dogBones(convent)` | Dives along the bisector in inner right angles — the built-in corner trimming of the profile |
 | `stack()` | An array of lines — the loops by plunge groups: nested loops no farther apart than the diameter go as one chain from the inside out |
 | `each()` | An array of lines — every line by itself |
+| `solidLines()` | Without lines of fewer than two vertices |
 
-The same steps are free functions of `tp` too: `tp.offset(region, d)`. This is how you call the steps that take an array: `tp.join(array_of_regions)` merges the bodies back into one region, `tp.fillArea(bodies, forbidden, minFeature)` gives the area for the tool center — the bodies shrunk by the radius, minus the forbidden region.
+The same steps are free functions of `tp` too: `tp.offset(region, d)`. This is how you call the steps that take an array of regions: `tp.join(bodies)`, `tp.fillArea(bodies, forbidden, minFeature)`.
 
 ### Properties and your own functions
 
+<!-- script-api: Lines, region: Region -->
 | | |
 |---|---|
-| `lines.count`, `lines.length`, `lines.bounds`, `lines.empty` | The number of lines, the total length, the bounding box, whether it is empty |
-| `region.area`, `region.bounds`, `region.empty` | The area, the bounding box, whether it is empty |
+| `lines.count` | The number of lines |
+| `lines.length` | The total length, mm |
+| `lines.bounds` | The bounding box of all the lines |
+| `lines.empty` | There are no lines |
+| `region.count` | The number of bodies |
+| `region.area` | The area, mm² |
+| `region.bounds` | The bounding box of the region |
+| `region.empty` | The region is empty |
 | `lines.add(other)` | Appends lines to the end — in place, without a new value |
 | `lines.flatten(tolerance)` | Arcs as chords with a deviation of at most `tolerance` |
-| `lines.map(fn)`, `lines.filter(fn)`, `lines.sortBy(fn)`, `lines.forEach(fn)` | Your own function for every path, see [below](#raw-data) |
+| `lines.map(fn)` | Every path through your own function: path → path, an array of paths or `null` (drop it), see [below](#raw-data) |
+| `lines.filter(fn)` | Only the paths for which the function returned `true` |
+| `lines.sortBy(fn)` | In ascending order of the number the function returned for the path |
+| `lines.forEach(fn)` | Calls the function for every path; the lines do not change |
 
 ## Raw data
 
@@ -116,6 +133,7 @@ var loops = pocket.loops(-step)
 
 A whole value turns into a plain array and back:
 
+<!-- script-api: Lines, tp: Tp, region: Region -->
 | | |
 |---|---|
 | `lines.toArray()` | An array of paths |
@@ -123,10 +141,36 @@ A whole value turns into a plain array and back:
 | `region.toArray()` | An array of `{ outer, holes }`: the outer path and the paths of the holes |
 | `tp.region(array)` | A region from such an array or from an array of paths. It is built the same way as the selection: tiny gaps are welded, nesting is even-odd |
 
-Arcs are easier to calculate with the ready functions: `tp.bulge(x1, y1, x2, y2, cx, cy, ccw)` — the bulge of an arc from point to point around a center, `tp.polar(radius, deg)` — a point on a circle, `tp.deg2rad`, `tp.rad2deg`.
+The fields of the objects your function works with:
+
+<!-- script-api: Path, point: Point, body: Body, outline: Outline -->
+| | |
+|---|---|
+| `path.points` | The vertices of the path in order |
+| `path.closed` | The path is closed: a segment goes from the last vertex to the first |
+| `path.length` | The length of the path, mm |
+| `path.area` | The area inside the path, mm²; above zero — counterclockwise |
+| `path.bounds` | The bounding box of the path |
+| `point.bulge` | The bulge of the segment that starts at the vertex: 0 — a straight segment, above zero — a counterclockwise arc |
+| `body.outer` | The outer path of a body from `region.toArray()` |
+| `body.holes` | The paths of the holes of the body |
+| `outline.loops` | The loops around the part from `region.outline()` |
+| `outline.swept` | The strip these loops remove |
+| `outline.keepOut` | Where the tool must not go afterwards |
+
+Arcs are easier to calculate with the ready functions:
+
+<!-- script-api: Tp -->
+| | |
+|---|---|
+| `tp.bulge(x1, y1, x2, y2, cx, cy, ccw)` | The bulge of an arc from point to point around a center; `ccw` — counterclockwise |
+| `tp.polar(radius, deg)` | A point on a circle around (0, 0) |
+| `tp.deg2rad(deg)` | Degrees to radians |
+| `tp.rad2deg(rad)` | Radians to degrees |
 
 ## Result
 
+<!-- script-api: Tp -->
 | | |
 |---|---|
 | `tp.cut(lines, depth)` | One plunge group: the tool goes down once and passes all these lines |
@@ -138,7 +182,8 @@ Arcs are easier to calculate with the ready functions: `tp.bulge(x1, y1, x2, y2,
 | `tp.strategy` | The output strategy, see below |
 | `tp.view` | [View on the canvas](#view-on-the-canvas) |
 | `tp.error(text)` | Stop the calculation with this message |
-| `tp.message(text)`, `tp.progress(value, max)` | The label and the progress bar of the calculation |
+| `tp.message(text)` | The label of the calculation progress |
+| `tp.progress(value, max)` | The progress bar of the calculation: `value` of `max` is done |
 
 `depth` is optional: the depth of this group instead of the one in the form, see [Depth as a surface](#depth-as-a-surface). Without it the group goes to the depth from the form.
 
@@ -255,22 +300,34 @@ The bricks are drawn in the order they are listed: first the underlay (`area`, `
 
 ## What tp has
 
+<!-- script-api: Tp, tp.tool: TpTool -->
 | | |
 |---|---|
 | `tp.source()` | The selected closed contours — a region |
 | `tp.open()` | The selected open lines |
 | `tp.tool.diameter` | The diameter of the tool at the depth from the form (for an engraver — the diameter of the cone at this depth, for a laser — the width of the trace) |
 | `tp.tool.diameterAt(t)` | The diameter at the height `t` above the tip |
-| `tp.tool.stepOver`, `tp.tool.passDepth`, `tp.tool.angle`, `tp.tool.length` | The stepover, the pass depth, the angle and the length of the cutting edge of the tool |
-| `tp.tool.name`, `tp.tool.type` | The name and the kind: `"drill"`, `"endMill"`, `"engraver"`, `"laser"`, `"threadMill"` |
+| `tp.tool.stepOver` | The stepover of the tool, mm |
+| `tp.tool.passDepth` | The pass depth of the tool, mm |
+| `tp.tool.angle` | The angle of the engraver cone or of the drill tip, degrees |
+| `tp.tool.length` | The length of the cutting edge, mm |
+| `tp.tool.name` | The name of the tool |
+| `tp.tool.type` | The kind of the tool: `"drill"`, `"endMill"`, `"engraver"`, `"laser"`, `"threadMill"` |
+| `tp.tool.index` | Which of the chosen tools it is, from zero |
+| `tp.join(bodies)` | An array of regions merged back into one region |
+| `tp.toolCount` | How many tools are chosen |
+| `tp.tool` | The tool of the calculation |
+| `tp.toolDiameter` | The same as `tp.tool.diameter` |
 | `tp.laser` | The tool is a laser |
 | `tp.depth` | The depth from the form, mm |
 | `tp.side` | The side from the form: `"outer"`, `"inner"`, `"on"` |
-| `tp.direction`, `tp.convent` | The direction: `"climb"` or `"conventional"`; `convent` — it is conventional |
+| `tp.direction` | The direction from the form: `"climb"` or `"conventional"` |
+| `tp.convent` | The direction from the form is conventional |
 | `tp.allowance` | The allowance of the finishing pass from the form, mm; 0 — no finishing pass |
 | `tp.materialLeft` | For contours after `order()`: the part is on the left of travel |
 | `tp.start` | The point from which “nearest” is counted: the tool comes there before the program |
-| `tp.weld`, `tp.glue` | The tolerance for welding the ends of strokes and the glue of the project: ends closer than this count as one point |
+| `tp.weld` | The tolerance for welding the ends of strokes, mm: ends closer than this count as one point |
+| `tp.glue` | The glue of the project, mm: ends of lines this close are joined |
 
 ## Options
 
@@ -306,11 +363,22 @@ function adjust(p, tool) {
 }
 ```
 
-- `p` holds the current values of the options. `tool` is the tool from the tool base: `name`, `type`, `diameter`, `angle`, `length` (the length of the cutting edge), `passDepth`, `stepOver`. There is no depth yet, so `tool.diameter` is the diameter from the tool, not the one at the depth as `tp.tool.diameter` is.
+- `p` holds the current values of the options. `tool` is the tool from the database, its fields are in the table below. There is no depth here yet, so `tool.diameter` is the diameter of the tool and not the one at the depth, unlike `tp.tool.diameter`.
 - The function returns an object “option name — value”. Options that are not in it are left alone; the function may return nothing. A number outside the limits of the option is brought to the nearest limit.
 - When the tool is changed, all the returned values are put in. When the form is opened or a script is chosen — only into the options that stand at their defaults: what you entered yourself stays.
 - When a finished toolpath is edited, the function is not called: the values come from the toolpath.
 - In the command line the function is called in the same way; the options named in the command take precedence.
+
+<!-- script-api: Tool -->
+| | |
+|---|---|
+| `tool.name` | The name of the tool |
+| `tool.type` | The kind: `"drill"`, `"endMill"`, `"engraver"`, `"laser"`, `"threadMill"` |
+| `tool.diameter` | The diameter of the tool, mm |
+| `tool.angle` | The angle of the engraver cone or of the drill tip, degrees |
+| `tool.length` | The length of the cutting edge, mm |
+| `tool.passDepth` | The pass depth, mm |
+| `tool.stepOver` | The stepover, mm |
 
 ## Errors and debugging
 
