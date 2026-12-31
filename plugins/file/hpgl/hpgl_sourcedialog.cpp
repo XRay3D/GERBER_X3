@@ -40,7 +40,6 @@ SourceDialog::SourceDialog(int fileId, QWidget* parent)
     // tableView->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
     // tableView->verticalHeader()->setDefaultSectionSize(QFontMetrics(tableView->font()).height());
 
-    // tableView->setAlternatingRowColors(true);
 
     // class ItemDelegate : public QItemDelegate {
     // public:

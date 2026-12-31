@@ -106,7 +106,6 @@ class TreeWidget : public QTreeWidget {
 public:
     TreeWidget(File* file, QWidget* parent = nullptr)
         : QTreeWidget{nullptr} {
-        setAlternatingRowColors(true);
         setAnimated(true);
         setUniformRowHeights(true);
 

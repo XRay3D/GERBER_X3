@@ -39,7 +39,6 @@ SourceDialog::SourceDialog(int fileId, QWidget* parent)
     tableView->verticalHeader()->setVisible(false);
     tableView->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
 
-    tableView->setAlternatingRowColors(true);
 
     // class ItemDelegate : public QItemDelegate {
     // public:

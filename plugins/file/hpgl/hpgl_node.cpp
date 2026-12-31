@@ -112,7 +112,6 @@ public:
     TreeWidget(File* file, bool& fl, QWidget* parent = nullptr)
         : QTreeWidget(nullptr)
         , fl(fl = false) {
-        // setAlternatingRowColors(true);
         // setAnimated(true);
         // setUniformRowHeights(true);
 

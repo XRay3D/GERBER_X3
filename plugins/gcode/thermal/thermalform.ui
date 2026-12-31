@@ -31,9 +31,6 @@
    </property>
    <item row="7" column="0" colspan="3">
     <widget class="QTreeView" name="treeView">
-     <property name="alternatingRowColors">
-      <bool>true</bool>
-     </property>
      <property name="selectionMode">
       <enum>QAbstractItemView::MultiSelection</enum>
      </property>

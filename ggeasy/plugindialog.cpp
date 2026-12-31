@@ -29,7 +29,6 @@ DialogAboutPlugins::DialogAboutPlugins(QWidget* parent): QDialog{parent} {
 
     treeWidget->header()->setSectionResizeMode(QHeaderView::ResizeToContents);
     treeWidget->header()->setSectionResizeMode(2, QHeaderView::Stretch);
-    treeWidget->setAlternatingRowColors(true);
     treeWidget->setIconSize({24, 24});
 
     auto addRows = [](QTreeWidgetItem* twItem, QChar c, auto map) {

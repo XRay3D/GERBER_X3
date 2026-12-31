@@ -40,7 +40,6 @@ namespace FileTree {
 
 View::View(QWidget* parent)
     : QTreeView{parent} {
-    setAlternatingRowColors(true);
     setAnimated(true);
     setUniformRowHeights(true);
 

@@ -1065,6 +1065,16 @@ function generate(file) { var o = file.options; file.addLine("OWN " + [o.flag, o
         say(u"theme %1: height %2, icon %3 %6, tree %4, table %5, list %7"_s.arg(theme).arg(height).arg(tree.visualItemRect(picture).height()).arg(tree.visualItemRect(item).height()).arg(table.rowHeight(0)).arg(picture->icon(0).isNull() ? u"null"_s : u"ok"_s).arg(list.sizeHintForRow(0)));
         CHECK(!picture->icon(0).isNull() && tree.visualItemRect(picture).height() == height);
         CHECK(tree.visualItemRect(item).height() == height && table.rowHeight(0) == height && list.sizeHintForRow(0) == height);
+
+        // Строки чередуются, и чередование видно; у выпадающего списка -- нет.
+        CHECK(tree.alternatingRowColors() && table.alternatingRowColors() && list.alternatingRowColors());
+        CHECK(page.palette().color(QPalette::Base) != page.palette().color(QPalette::AlternateBase));
+        QComboBox combo{&page};
+        combo.addItems({u"a"_s, u"b"_s});
+        combo.show();
+        combo.showPopup();
+        CHECK(!combo.view()->alternatingRowColors());
+        combo.hidePopup();
     }
 }
 

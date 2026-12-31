@@ -21,7 +21,6 @@ ToolTreeView::ToolTreeView(QWidget* parent)
     : QTreeView{parent} {
     setDragDropMode(QAbstractItemView::InternalMove);
     setDefaultDropAction(Qt::MoveAction);
-    setAlternatingRowColors(true);
     setAnimated(true);
 
     model_ = new ToolModel{this};

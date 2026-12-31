@@ -98,6 +98,7 @@ public:
         // - строки таблиц и деревьев, не меньше: иначе высота у каждого своя, от
         //   значков и галочек в строке. Значок 24 пикселя с полем в пиксель
         //   входит всегда -- со значками и без них строки одинаковы.
+        // Чередование цвета строк -- тоже отсюда, а не из каждого окна.
         class ProgramStyle : public QProxyStyle {
             int editHeight(const QWidget* widget) const {
                 QStyleOptionFrame edit;
@@ -109,16 +110,25 @@ public:
 
             int rowHeight(const QWidget* view) const { return qMax(editHeight(view), 26); }
 
+            // Выпадающие списки и подсказки -- не таблицы: у них всё прежнее.
+            static bool hasRows(const QWidget* widget) {
+                return widget && widget->window()->windowType() != Qt::Popup
+                    && (qobject_cast<const QTreeView*>(widget) || qobject_cast<const QTableView*>(widget) || qobject_cast<const QListView*>(widget));
+            }
+
         public:
             explicit ProgramStyle(const QString& name = u"Fusion"_s)
                 : QProxyStyle{name} { }
 
+            using QProxyStyle::polish;
+            void polish(QWidget* widget) override {
+                QProxyStyle::polish(widget);
+                if(hasRows(widget)) static_cast<QAbstractItemView*>(widget)->setAlternatingRowColors(true);
+            }
+
             QSize sizeFromContents(ContentsType type, const QStyleOption* option, const QSize& size, const QWidget* widget) const override {
                 QSize result = QProxyStyle::sizeFromContents(type, option, size, widget);
-                // Выпадающие списки и подсказки -- не таблицы: их строки прежние.
-                const bool row = type == CT_ItemViewItem && widget && widget->window()->windowType() != Qt::Popup
-                    && (qobject_cast<const QTreeView*>(widget) || qobject_cast<const QTableView*>(widget) || qobject_cast<const QListView*>(widget));
-                if(row) result.setHeight(qMax(result.height(), rowHeight(widget)));
+                if(type == CT_ItemViewItem && hasRows(widget)) result.setHeight(qMax(result.height(), rowHeight(widget)));
                 if(type == CT_SpinBox && widget) result.setHeight(qMax(result.height(), editHeight(widget)));
                 return result;
             }
