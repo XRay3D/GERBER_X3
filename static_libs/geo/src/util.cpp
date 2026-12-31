@@ -215,6 +215,8 @@ bool hasArcs(const Polyline& polyline) {
 Polyline& transform(Polyline& polyline, const QTransform& tr) {
     if(tr.isIdentity()) return polyline;
 
+    polyline.width *= std::sqrt(std::abs(tr.determinant())); // линия толстеет вместе с чертежом
+
     if(hasArcs(polyline) && !isSimilarity(tr)) // дуга станет эллипсом -- собираем овал
         return polyline = mapped(polyline, [&tr](QPointF p) { return tr.map(p); });
 

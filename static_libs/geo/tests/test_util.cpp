@@ -161,7 +161,9 @@ void UtilTest::transformKeepsShapeAndFlipsOnMirror() {
 
     // Равномерный масштаб: площадь по квадрату коэффициента, периметр -- линейно.
     Polyline scaled = obround(10.0, 4.0);
+    scaled.width = 0.5;
     transform(scaled, QTransform::fromScale(3.0, 3.0));
+    QVERIFY(near(scaled.width, 1.5, 1e-12)); // линия толстеет вместе с чертежом
     QVERIFY(near(scaled.area(), area * 9.0, 1e-8));
     QVERIFY(near(scaled.perimeter(), perimeter * 3.0, 1e-9));
 }
