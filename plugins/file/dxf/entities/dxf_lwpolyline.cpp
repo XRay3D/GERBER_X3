@@ -143,11 +143,15 @@ DxfGo LwPolyline::toGo() const {
         && qFuzzyCompare(poly.front().bulge, 1.)
         && qFuzzyCompare(poly.back().bulge, 1.)) {
         QPointF center = (poly.front() + poly.back()) / 2;
-        Geo::Polyline circle = Geo::circle(Geo::distance(poly.front(), poly.back()) + width, center);
+        const double diameter = Geo::distance(poly.front(), poly.back());
+        Geo::Polyline circle = Geo::circle(diameter + width, center);
+        // Контур -- ось линии; у сплошной точки (перо шире окружности) -- её край.
+        Geo::Polyline axis = circle;
+        if(width < diameter) axis = Geo::circle(diameter, center), axis.width = width;
 
         DxfGo go{
             id,
-            Geo::Polyline{circle},
+            std::move(axis),
             Geo::Polygons{Geo::Polylines{std::move(circle)}},
         };
         go.GraphicObject::pos = center;

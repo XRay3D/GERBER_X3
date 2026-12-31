@@ -28,7 +28,7 @@ The **File:** list contains all project files in which holes were found and, if 
 |---|---|---|
 | Excellon | Holes and slots, by the tools in the file (`T1`, `T2`, …) | Tool diameter from the file |
 | Gerber | Aperture flashes (pads), by aperture (`D10`, `D11`, …) | The aperture hole if it is defined; otherwise the smallest dimension of the aperture |
-| DXF | Circles and other closed “stamp” objects on visible layers. A circle can also be drawn with arcs: as two halves or as a polyline (`ARC`, `LWPOLYLINE`, `POLYLINE`) | The shorter side of the object's bounding box; for a circle made of arcs, the diameter along the center of the line |
+| DXF | Circles and other closed “stamp” objects on visible layers. A circle can also be drawn with arcs: as two halves or as a polyline (`ARC`, `LWPOLYLINE`, `POLYLINE`) | The shorter side of the object's bounding box; for a circle drawn with a line width it depends on the [display type](help:file_dxf/index.md#display-type) of the layer: **Paths** — along the center of the line, **Normal** and **Both** — including the line width |
 | STEP | Round holes of the visible views of the model, see [Holes](help:file_step/index.md#holes) | Hole diameter |
 | Circle | Circles drawn in the project (see [Circle](help:shcircle/index.md)); hidden ones are not included | Circle diameter |
 

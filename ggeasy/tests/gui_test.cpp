@@ -968,15 +968,24 @@ void checkCirclesOfArcs() {
     const auto file = r::find_if(files, [](AbstractFile* f) { return f->shortName() == u"circles.dxf"; });
     CHECK(file != files.end());
     Criteria stamps[]{{std::vector{GraphicObject::FlStamp}}};
-    std::map<int, double> holes; // X -> диаметр
-    const auto found = (*file)->getDataForGC(stamps, GCType::Drill);
-    for(const GraphicObject& go: found) {
-        say(u"hole %1 at %2"_s.arg(std::any_cast<double>(go.raw)).arg(go.pos.x()));
-        CHECK(go.path.empty() && std::abs(go.pos.y()) < 1e-6);
-        holes[qRound(go.pos.x())] = std::round(std::any_cast<double>(go.raw) * 1e6) * 1e-6;
-    }
-    CHECK(found.size() == holes.size()); // нарисованная дважды -- одно отверстие
-    CHECK((holes == std::map<int, double>{{0, 4.0}, {10, 3.0}, {20, 2.0}, {30, 5.0}, {40, 6.0}, {80, 1.0}}));
+    auto check = [&](int type, const std::map<int, double>& expected) {
+        (*file)->setItemType(type);
+        std::map<int, double> holes; // X -> диаметр
+        const auto found = (*file)->getDataForGC(stamps, GCType::Drill);
+        for(const GraphicObject& go: found) {
+            const double diameter = std::any_cast<double>(go.raw);
+            say(u"type %1: hole %2 at %3"_s.arg(type).arg(diameter).arg(go.pos.x()));
+            CHECK(go.path.empty() && std::abs(go.pos.y()) < 1e-6);
+            CHECK(std::abs(go.fill.boundingRect().width() - diameter) < 1e-3);
+            holes[qRound(go.pos.x())] = std::round(diameter * 1e6) * 1e-6;
+        }
+        CHECK(found.size() == holes.size()); // нарисованная дважды -- одно отверстие
+        CHECK(holes == expected);
+    };
+    // Заливка -- вместе с толщиной линии, контуры -- по её оси; сплошная точка целиком в обоих.
+    check(0, {{0, 4.1}, {10, 3.0}, {20, 2.0}, {30, 5.0}, {40, 6.0}, {80, 1.0}, {90, 2.1}, {100, 4.2}, {110, 1.0}});
+    check(1, {{0, 4.0}, {10, 3.0}, {20, 2.0}, {30, 5.0}, {40, 6.0}, {80, 1.0}, {90, 2.0}, {100, 4.0}, {110, 1.0}});
+    check(0, {{0, 4.1}, {10, 3.0}, {20, 2.0}, {30, 5.0}, {40, 6.0}, {80, 1.0}, {90, 2.1}, {100, 4.2}, {110, 1.0}});
 }
 
 void testOptions() {

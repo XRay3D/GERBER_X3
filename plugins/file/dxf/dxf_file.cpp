@@ -531,6 +531,7 @@ std::vector<DxfGo> circlesOfArcs(const std::vector<DxfGo>& objects, double toler
     struct Circle {
         QPointF center;
         double radius;
+        double width; // толщина линии
         double depth;
         std::vector<std::pair<double, double>> spans; // углы внутри оборота
     };
@@ -561,7 +562,8 @@ std::vector<DxfGo> circlesOfArcs(const std::vector<DxfGo>& objects, double toler
         auto it = circles.lower_bound(main.center.x() - tolerance);
         const auto end = circles.upper_bound(main.center.x() + tolerance);
         while(it != end && !(same(it->second.center, it->second.radius) && sameDepth(it->second.depth, go.depth()))) ++it;
-        if(it == end) it = circles.emplace(main.center.x(), Circle{main.center, main.radius, go.depth(), {}});
+        if(it == end) it = circles.emplace(main.center.x(), Circle{main.center, main.radius, path.width, go.depth(), {}});
+        it->second.width = std::max(it->second.width, path.width);
 
         for(const Geo::Arc& arc: arcs) {
             const double from = std::fmod(std::min(arc.startAngle, arc.endAngle()) + 4.0 * pi, 2.0 * pi), to = from + std::abs(arc.theta);
@@ -580,8 +582,10 @@ std::vector<DxfGo> circlesOfArcs(const std::vector<DxfGo>& objects, double toler
             reached = std::max(reached, to);
         }
         if(reached < 2.0 * pi - gap) continue; // не вся: скругление, условная резьба
-        Geo::Polyline path = Geo::circle(circle.radius * 2.0, circle.center);
-        DxfGo& go = found.emplace_back(-1, Geo::Polyline{path}, Geo::Polygons{Geo::Polylines{std::move(path)}});
+        // Как у LwPolyline::toGo: контур -- ось, у сплошной точки -- край.
+        Geo::Polyline edge = Geo::circle(circle.radius * 2.0 + circle.width, circle.center), axis = edge;
+        if(circle.width < circle.radius * 2.0) axis = Geo::circle(circle.radius * 2.0, circle.center), axis.width = circle.width;
+        DxfGo& go = found.emplace_back(-1, std::move(axis), Geo::Polygons{Geo::Polylines{std::move(edge)}});
         go.type = GraphicObject::Type(GraphicObject::FlStamp | GraphicObject::Circle);
         go.pos = circle.center;
         go.setDepth(circle.depth);
@@ -623,8 +627,13 @@ std::vector<GraphicObject> File::getDataForGC(std::span<Criteria> criterias, GCT
                         // else
                         // drillDiameter = ap.minSize();
                         drillDiameter = std::min(rect.width(), rect.height());
-                        if(go.entityId() == size_t(-1)) drillDiameter = std::round(drillDiameter * 1e3) * 1e-3; // собрана из дуг: координаты в файле округлены
                         // name += QObject::tr(", drill Ø%1mm").arg(drillDiameter);
+                        // Диаметр -- какой виден: в «Контурах» по оси линии, в заливке -- вместе с ней.
+                        if(const double width = transformedGo.path.width; width > 0.0 && layer->itemsType() == ItemsType::Paths) {
+                            drillDiameter -= width;
+                            g.fill = Geo::Polygons{Geo::Polylines{Geo::circle(drillDiameter, rect.center())}};
+                        }
+                        if(go.entityId() == size_t(-1)) drillDiameter = std::round(drillDiameter * 1e3) * 1e-3; // собрана из дуг: координаты в файле округлены
                         g.raw = drillDiameter /** go.scaleX()*/;
                         g.depth = go.depth();
                         g.name = /*u"С Ø"_s +*/ QString::number(drillDiameter);
