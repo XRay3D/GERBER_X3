@@ -962,7 +962,25 @@ void checkFitted() {
     CHECK(std::abs(view.getScale() - scale) < 1e-9);
 }
 
+// Окружности DXF, записанные дугами, -- отверстия для сверловки и резьбы.
+void checkCirclesOfArcs() {
+    const auto& files = App::project().files();
+    const auto file = r::find_if(files, [](AbstractFile* f) { return f->shortName() == u"circles.dxf"; });
+    CHECK(file != files.end());
+    Criteria stamps[]{{std::vector{GraphicObject::FlStamp}}};
+    std::map<int, double> holes; // X -> диаметр
+    const auto found = (*file)->getDataForGC(stamps, GCType::Drill);
+    for(const GraphicObject& go: found) {
+        say(u"hole %1 at %2"_s.arg(std::any_cast<double>(go.raw)).arg(go.pos.x()));
+        CHECK(go.path.empty() && std::abs(go.pos.y()) < 1e-6);
+        holes[qRound(go.pos.x())] = std::round(std::any_cast<double>(go.raw) * 1e6) * 1e-6;
+    }
+    CHECK(found.size() == holes.size()); // нарисованная дважды -- одно отверстие
+    CHECK((holes == std::map<int, double>{{0, 4.0}, {10, 3.0}, {20, 2.0}, {30, 5.0}, {40, 6.0}, {80, 1.0}}));
+}
+
 void testOptions() {
+    checkCirclesOfArcs();
     // Списки прежних версий стали параметрами скриптов: выбранное перенесено (см. gui_test.sh).
     CHECK(GCode::Generator::optionValues(u"Drilling"_s).value(u"retract"_s).toString() == u"short");
     CHECK(GCode::Generator::optionValues(u"Profile"_s).value(u"order"_s).toString() == u"parts");

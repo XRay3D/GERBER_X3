@@ -24,6 +24,7 @@ select outline.gbr
 profile tool="mill 1" depth=board side=outside name=one
 select panel.dxf
 profile tool="mill 1" depth=1 side=on name=two
+$([ "$name" = options ] && echo "open \"$root/ggeasy/tests/circles.dxf\"")
 save-project "$out/test.g2g"
 END
 gg "$exe" --batch --script "$out/script.txt" > "$out/prepare.txt" 2>&1 || { cat "$out/prepare.txt"; exit 1; }

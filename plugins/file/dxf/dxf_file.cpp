@@ -522,14 +522,87 @@ std::vector<Geo::Polygon> File::keepOut(bool ignoreCopper) const {
     return copper;
 }
 
+namespace {
+
+// Окружности, которые записаны дугами: двумя половинами порознь (ARC или
+// незамкнутые LWPOLYLINE) или одной полилинией из дуг. Нарисованное дважды --
+// одна окружность. tolerance -- в единицах чертежа.
+std::vector<DxfGo> circlesOfArcs(const std::vector<DxfGo>& objects, double tolerance) {
+    struct Circle {
+        QPointF center;
+        double radius;
+        double depth;
+        std::vector<std::pair<double, double>> spans; // углы внутри оборота
+    };
+    std::multimap<double, Circle> circles; // по X центра
+
+    auto sameDepth = [](double l, double r) { return std::isnan(l) ? std::isnan(r) : std::abs(l - r) < 1e-3; };
+
+    for(const DxfGo& go: objects) {
+        const Geo::Polyline& path = go.path;
+        if(go.type & GraphicObject::FlStamp || path.size() < 2) continue;
+
+        std::vector<Geo::Arc> arcs;
+        bool round = true;
+        for(size_t i{}, count = path.size() - !path.isClosed(); round && i < count; ++i) {
+            const Geo::Vertex &from = path[i], &to = path[(i + 1) % path.size()];
+            if(const auto arc = Geo::arcOf(from, to, from.bulge)) arcs.push_back(*arc);
+            else round = Geo::distance(from, to) <= tolerance; // замыкающий отрезок в ноль длиной
+        }
+        if(!round || arcs.empty()) continue;
+
+        // Центр точнее всего у самой длинной дуги.
+        const Geo::Arc& main = *r::max_element(arcs, {}, [](const Geo::Arc& arc) { return std::abs(arc.theta); });
+        auto same = [&](QPointF center, double radius) {
+            return Geo::distance(center, main.center) <= tolerance && std::abs(radius - main.radius) <= tolerance;
+        };
+        if(main.radius <= 2.0 * tolerance || !r::all_of(arcs, [&](const Geo::Arc& arc) { return same(arc.center, arc.radius); })) continue;
+
+        auto it = circles.lower_bound(main.center.x() - tolerance);
+        const auto end = circles.upper_bound(main.center.x() + tolerance);
+        while(it != end && !(same(it->second.center, it->second.radius) && sameDepth(it->second.depth, go.depth()))) ++it;
+        if(it == end) it = circles.emplace(main.center.x(), Circle{main.center, main.radius, go.depth(), {}});
+
+        for(const Geo::Arc& arc: arcs) {
+            const double from = std::fmod(std::min(arc.startAngle, arc.endAngle()) + 4.0 * pi, 2.0 * pi), to = from + std::abs(arc.theta);
+            it->second.spans.emplace_back(from, std::min(to, 2.0 * pi));
+            if(to > 2.0 * pi) it->second.spans.emplace_back(0.0, to - 2.0 * pi);
+        }
+    }
+
+    std::vector<DxfGo> found;
+    for(auto& [_, circle]: circles) {
+        const double gap = 2.0 * tolerance / circle.radius;
+        double reached{};
+        r::sort(circle.spans);
+        for(const auto& [from, to]: circle.spans) {
+            if(from > reached + gap) break;
+            reached = std::max(reached, to);
+        }
+        if(reached < 2.0 * pi - gap) continue; // не вся: скругление, условная резьба
+        Geo::Polyline path = Geo::circle(circle.radius * 2.0, circle.center);
+        DxfGo& go = found.emplace_back(-1, Geo::Polyline{path}, Geo::Polygons{Geo::Polylines{std::move(path)}});
+        go.type = GraphicObject::Type(GraphicObject::FlStamp | GraphicObject::Circle);
+        go.pos = circle.center;
+        go.setDepth(circle.depth);
+    }
+    return found;
+}
+
+} // namespace
+
 std::vector<GraphicObject> File::getDataForGC(std::span<Criteria> criterias, GCType gcType, bool test) const {
 
     std::vector<GraphicObject> retData;
+    // Насколько у кусков одной окружности расходятся центр и радиус, мм.
+    constexpr double tolerance = 0.01;
+    const double scale = std::sqrt(std::abs(transform_.scale.x() * transform_.scale.y()));
     auto t = transform_.toQTransform(); // cached  QTransform
     for(auto&& criterion: criterias) {
         for(auto&& [name, layer]: layers()) {
             if(!layer->isVisible()) continue;
-            for(const auto& go: layer->graphicObjects()) {
+            const auto circles = gcType == GCType::Drill && scale > 0.0 ? circlesOfArcs(layer->graphicObjects(), tolerance / scale) : std::vector<DxfGo>{};
+            for(const auto& go: std::array{std::span{layer->graphicObjects()}, std::span{circles}} | v::join) {
                 auto transformedGo = go * t; // return copy
                 if(criterion.test(transformedGo)) {
                     auto& g = retData.emplace_back(transformedGo);
@@ -550,6 +623,7 @@ std::vector<GraphicObject> File::getDataForGC(std::span<Criteria> criterias, GCT
                         // else
                         // drillDiameter = ap.minSize();
                         drillDiameter = std::min(rect.width(), rect.height());
+                        if(go.entityId() == size_t(-1)) drillDiameter = std::round(drillDiameter * 1e3) * 1e-3; // собрана из дуг: координаты в файле округлены
                         // name += QObject::tr(", drill Ø%1mm").arg(drillDiameter);
                         g.raw = drillDiameter /** go.scaleX()*/;
                         g.depth = go.depth();
